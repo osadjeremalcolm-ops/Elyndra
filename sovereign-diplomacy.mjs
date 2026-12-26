@@ -4,7 +4,7 @@ import {own,key,only,courtAt,officer,usable,delegation,tally,binding} from './co
 import {publicBorderRoad,provinceAt} from './political-geography.mjs';
 import {present,localDesk} from './family-support.mjs';
 import {targetValues} from './validation-targets.mjs';
-import {preparePolitics,applyPolitics} from './politics.mjs';
+import {preparePolitics,applyPolitics,knownRivalry} from './politics.mjs';
 import {diplomaticRoute} from './diplomatic-routes.mjs';
 
 export const day=86400;
@@ -19,7 +19,7 @@ const map=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const integer=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi;
 export const label=(s,org)=>s.world.entities[org].name;
 export const pair=(m,a,b)=>m.from===a&&m.to===b||m.from===b&&m.to===a;
-export const rival=(s,a,b)=>s.politics?.rivalries?.some(r=>pair(r,a,b))??false;
+export const rival=(s,a,b)=>s.politics?.rivalries?.some(r=>pair(r,a,b)&&knownRivalry(s,r,a))??false;
 export const accords=(s,a,b)=>Object.values(s.politics?.treaties??{}).filter(r=>r.status==='active'&&pair(r,a,b));
 export const live=(s,m)=>['draft','sealed'].includes(m.status)&&s.time<m.expires;
 export const arrived=(s,m)=>m.status==='sealed'&&m.arrives!==undefined&&s.time>=m.arrives;

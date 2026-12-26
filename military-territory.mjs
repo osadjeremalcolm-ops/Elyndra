@@ -6,7 +6,15 @@ export function currentFront(s,location){
  const superseded=new Set(entries.map(([,f])=>f.supersedes).filter(Boolean));
  return entries.find(([k])=>!superseded.has(k))??null;
 }
-export function ownerAt(s,location){return currentFront(s,location)?.[1].owner;}
+export function ownerAt(s,location){
+ const f=currentFront(s,location)?.[1],w=s.conquest?.wars[f?.campaign];
+ // A defending sovereign leaves the district's own government in place.
+ if(w?.declared!==undefined){
+  const local=location===s.civilianSettlements[w.home]?.location;
+  if(f.owner===(local?w.from:w.to))return s.civilianSettlements[local?w.home:w.target].founder;
+ }
+ return f?.owner;
+}
 export function isCurrentFront(s,k){const f=s.militaryFronts?.[k];return !!f&&currentFront(s,f.location)?.[0]===k;}
 export function newFront(s,k,v){
  const existing=currentFront(s,v.location);
@@ -56,20 +64,27 @@ const bilateral=(x,a,b)=>x.from===a&&x.to===b||x.from===b&&x.to===a;
 export function militaryTreaty(s,a,b,kind){return Object.values(s.politics?.treaties??{}).some(x=>x.kind===kind&&x.status==='active'&&bilateral(x,a,b));}
 export function militaryRivalry(s,a,b){return (s.politics?.rivalries??[]).some(x=>bilateral(x,a,b));}
 export function militaryParticipant(w,o){const g=warGroup(w,o);return !!g&&(!w.coalitions||g[0]===o||(w.joined??[]).includes(o));}
+function frontierService(s,w){
+ return !!s.conquest&&Object.entries(s.conquest.wars).some(([k,r])=>r.declared!==undefined&&s.militaryCampaigns[k]===w);
+}
 export function militaryHostile(s,w,a,b){
- return w?.status==='active'&&opposingSides(w,a,b)&&militaryParticipant(w,a)&&militaryParticipant(w,b)&&militaryRivalry(s,a,b)&&!militaryTreaty(s,a,b,'truce');
+ return w?.status==='active'&&opposingSides(w,a,b)&&militaryParticipant(w,a)&&militaryParticipant(w,b)&&!militaryTreaty(s,a,b,'truce')&&
+  (frontierService(s,w)?militaryRivalry(s,w.coalitions?.[0][0]??w.sides[0],w.coalitions?.[1][0]??w.sides[1])&&
+    !militaryTreaty(s,warGroup(w,a)[0],warGroup(w,b)[0],'truce'):militaryRivalry(s,a,b));
 }
 export function militaryEnemies(s,w,a){return (w?.sides??[]).filter(b=>militaryHostile(s,w,a,b));}
 export function militaryAllied(s,w,a,b){
  const g=warGroup(w,a);if(!g||!g.includes(b)||!militaryParticipant(w,a)||!militaryParticipant(w,b))return false;
- return a===b||[a,b].every(o=>o===g[0]||militaryTreaty(s,o,g[0],'alliance'));
+ return a===b||frontierService(s,w)||[a,b].every(o=>o===g[0]||militaryTreaty(s,o,g[0],'alliance'));
 }
 export function militaryCanDeclare(s,w,o){
  const g=warGroup(w,o);if(!g)return false;
  if(w.status==='planned'){
-  const [a,b]=warGroups(w).map(x=>x[0]);return g[0]===o&&militaryRivalry(s,a,b)&&!militaryTreaty(s,a,b,'truce');
+  const [a,b]=warGroups(w).map(x=>x[0]);return g[0]===o&&!militaryTreaty(s,a,b,'truce')&&
+  (frontierService(s,w)?militaryRivalry(s,w.coalitions?.[0][0]??w.sides[0],w.coalitions?.[1][0]??w.sides[1])&&
+    !militaryTreaty(s,warGroup(w,a)[0],warGroup(w,b)[0],'truce'):militaryRivalry(s,a,b));
  }
- return w.status==='active'&&!!w.coalitions&&!militaryParticipant(w,o)&&militaryTreaty(s,o,g[0],'alliance')&&w.sides.some(b=>opposingSides(w,o,b)&&militaryParticipant(w,b)&&militaryRivalry(s,o,b)&&!militaryTreaty(s,o,b,'truce'));
+ return w.status==='active'&&!frontierService(s,w)&&!!w.coalitions&&!militaryParticipant(w,o)&&militaryTreaty(s,o,g[0],'alliance')&&w.sides.some(b=>opposingSides(w,o,b)&&militaryParticipant(w,b)&&militaryRivalry(s,o,b)&&!militaryTreaty(s,o,b,'truce'));
 }
 export function militaryPeace(s,w){
  if(w.coalitions)return !w.sides.some(a=>militaryEnemies(s,w,a).length);

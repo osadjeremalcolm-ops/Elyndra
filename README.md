@@ -23,6 +23,33 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## War and conquest
+
+Phase VII extends territorial defence and sovereign diplomacy. The GM can enable it once with `{"conquest":{"version":1}}` in world registration. All existing and future actors use the same local options, knowledge, institutions and military resources. Enabling the rules creates an empty register. It starts no crisis and changes no one's allegiance.
+
+### A contested frontier
+
+Inspect the actor's local actions. Use `enterprise` with the returned inputs at the local desk, first `{kind:'press-claim', home, target}` for two civilian district IDs and then `{kind, war}` for that claim. The scope is a pair of adjacent districts with public walking routes in both directions, two recognised governments and a working diplomatic channel. Check treaties, competing claims, prior fronts, live control and current roads. The government needs a legitimate seat, an informed officer and, where appropriate, an institutional majority.
+
+| Decision | What changes |
+| --- | --- |
+| `press-claim`, `support-claim`, `oppose-claim` | Open a private hearing for up to fourteen days. A binding assembly or confederacy requires at least two supporting bodies and more support than opposition. Count only eligible voices. A signer cannot vote their own measure through. |
+| `issue-ultimatum`, `cancel-claim` | After at least one hour, a signer may send a demand through the public post. An existing rivalry remains public. The recipient learns a new one on arrival. A signer may withdraw before hostilities. A truce settles outstanding demands. |
+| `commit-company`, `recall-pledge` | The actual local commander chooses service and can recall a pledge before war. The defender needs notice. A district house may serve its sovereign without acquiring a permanent alliance. The company keeps its commander, personnel and supplies. |
+| `declare-war` | Allow a day for reply after delivery. Recheck current support and an available, provisioned home company. Demands lapse fourteen days after delivery. The two fronts preserve previous terrain and occupation history. |
+| `secure-hold`, `concede-front` | A day after actual capture, a local commander with a ready force can pay a garrison ration. The defeated government may then concede while a ready force still holds the district. Concession ends this campaign. |
+| `abandon-offensive`, `restore-control` | An attacker can withdraw its claim while the original frontier is intact. After hostilities, the controlling government may give the district back. Record the transfer in the same occupation history. |
+
+### Command and consequences in Elyndra
+
+Use returned `attempt` targets to march, scout, assemble, fight, breach, repair walls, capture and withdraw. A fortified position needs a breach. Movement uses real travel time, stores, borders and current conditions. A new war supersedes its own earlier fronts and invalidates stale orders. Commanders can regroup or stay home. No automatic levy of named practitioners, spirits or independent allies follows a declaration.
+
+Rulers may reconsider a claim after learning of a rival's demonstrated battlefield protection or empowerment. The evidence comes from a successful native action attributed to the beneficiary, or fresh military reconnaissance. An undisclosed display, hidden reserve or cultivation rank gives no such evidence. Existing discipline-specific actions, costs, formation support and wards still resolve through the original combat system. A pledged district company can protect its sovereign's fort. Creature territories, damaged terrain and restricted crossings still constrain the route. A rift is no substitute for a public march between neighbouring districts.
+
+Physical control affects recruitment, access and recovery. Civil founders and hereditary titles survive occupation. An occupied seat may exchange truce letters specifically with its opponent under the usual delivery, delegate and signature rules. Other business stays restricted. Local relief uses `enterprise` with the district and the exact unit or material offered. `shelter-work` spends an hour and light effort for a copper from available local funds. `share-provisions` uses real stores or a company's surplus. After fighting ends, `repair-district` uses materials and `return-households` uses housing and provisions. Respect public reserves, displaced residents, daily limits, terrain and market access. For a local report request `records:['war']`. Ordinary conversations keep their existing windows.
+
+Design references include [English Heritage on medieval siege warfare](https://www.english-heritage.org.uk/learn/story-of-england/medieval/siege-warfare/) for fortifications and [the ICRC on occupation](https://www.icrc.org/en/law-and-policy/occupation) for separating effective control from sovereignty. Durations, resources and political choices are Elyndra game rules.
+
 ## Territorial defence
 
 Enable once through GM registration with `{"territorialDefence":{"version":1}}` in a surveyed campaign using political economy. Each civilian district, including one registered later, can organise defence. No army, budget, war, oath or employment contract appears at registration. A province can exist without an enumerated recruitment pool. Its people retain the ordinary rules and can participate on reaching an eligible district.

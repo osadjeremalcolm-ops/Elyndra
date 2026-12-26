@@ -12,7 +12,6 @@ import {dailyNeed,projectedMilitary} from './military-logistics.mjs';
 import {applyCivilian,allocateRecruits} from './civilian-economy.mjs';
 import {registerWarfare,applyWarfare} from './warfare.mjs';
 import {applySettlement} from './military-settlement.mjs';
-import {targetValues} from './validation-targets.mjs';
 
 const orders={
  'open-defence':300,'close-defence':300,'fund-defence':300,'release-defence':300,
@@ -37,7 +36,8 @@ function vacant(s,h){
 }
 function freeToTransfer(s,h){
  // Never invalidate a pre-existing order bound to a particular commander.
- return !targetValues(s).some(t=>t.warfare?.unit===h.d.unit&&t.context?.actorId===h.unit.commander);
+ const generated=new Set(Object.values(s.conquest?.wars??{}).flatMap(w=>Object.keys(w.orders??{})));
+ return !Object.entries(s.targets).some(([k,t])=>!generated.has(k)&&t.warfare?.unit===h.d.unit&&t.context?.actorId===h.unit.commander);
 }
 function build(s,h,x,end){
  const {d,c,org,officer,treasurer,id,open,unit:u}=h,k=x.kind;
@@ -189,7 +189,12 @@ export function applyDefence(n,q,p){
   }else if(kind==='train-guardians'){
    n.economy.militaryFunds[org]-=p.coins;u.supplies-=p.food;u.kind='guardian';
    d.drilled=n.time;r.coinsSpent=p.coins;r.suppliesSpent=p.food;
-  }else if(kind==='assume-command'){u.commander=id;delete d.watch;}
+  }else if(kind==='assume-command'){
+   u.commander=id;delete d.watch;
+   for(const w of Object.values(n.conquest?.wars??{}))for(const k of Object.keys(w.orders??{})){
+    const t=n.targets[k];if(t.warfare.unit===unit)t.context.actorId=id;
+   }
+  }
   else if(kind==='supply-company')draw(n,h,u,p.amount);
   else if(kind==='renew-company'){
    n.economy.militaryFunds[org]-=p.coins;r.coinsSpent=p.coins;d.paidUntil=n.time+warrantLife;

@@ -11,7 +11,7 @@ const base=u=>Math.max(1,Math.floor(u.active*(50+u.training)*(50+u.morale)/10000
 export function validateFormationSupport(s,k,u){
  const x=u.assembly;if(x===undefined)return;
  const t=s.targets[x?.target],p=t?.warfare;
- if(!x||Object.keys(x).length!==4||p?.kind!=='assemble'||p.unit!==k||p.front!==x.front||t.context.uses!==0||t.progress!==1||!int(x.until,1,Number.MAX_SAFE_INTEGER)||x.until-s.time>86400||!int(x.revision,1,s.revision))throw Error('invalid military assembly');
+ if(!x||Object.keys(x).length!==4||p?.kind!=='assemble'||p.unit!==k||p.front!==x.front||(t.militaryRoutine?t.context.uses!==1||t.progress<1:t.context.uses!==0||t.progress!==1)||!int(x.until,1,Number.MAX_SAFE_INTEGER)||x.until-s.time>86400||!int(x.revision,1,s.revision))throw Error('invalid military assembly');
 }
 export function assembled(s,k,front,seconds=0){
  const u=s.militaryUnits[k],x=u.assembly,a=s.actors[u.commander],role=s.organisations[u.org]?.roles[s.organisations[u.org]?.members[u.commander]?.role];
@@ -65,7 +65,7 @@ export function applyFormationBattle(s,z,success){
 export function prepareSiege(s,p){
  const u=s.militaryUnits[p.unit],f=s.militaryFronts[p.front],wall=f.fortification??0;
  if(p.kind==='repair-wall'){
-  if(f.owner!==u.org||wall>=100)return {reason:'military-fortification'};
+  if(f.owner!==u.org&&!(s.conquest?.wars[p.campaign]?.pledges[p.unit]&&militaryAllied(s,s.militaryCampaigns[p.campaign],u.org,f.owner))||wall>=100)return {reason:'military-fortification'};
   return {p,certain:true,amount:Math.min(100-wall,10)};
  }
  if(!militaryHostile(s,s.militaryCampaigns[p.campaign],u.org,f.owner)||wall<=0)return {reason:'military-fortification'};

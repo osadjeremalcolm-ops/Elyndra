@@ -1,3 +1,4 @@
+import {knownRivalry} from './politics.mjs';
 // The district keeps the warrants. Population, personnel, money, provisions,
 // native capabilities and command remain on their original ledgers.
 import {own,key,only,adult,usable} from './court-government.mjs';
@@ -84,7 +85,7 @@ export function condition(s,h){
  const foes=new Set();
  for(const r of s.politics?.rivalries??[]){
   if([h.org,h.sovereign].includes(r.from))foes.add(r.to);
-  if([h.org,h.sovereign].includes(r.to))foes.add(r.from);
+  if([h.org,h.sovereign].includes(r.to)&&knownRivalry(s,r,r.to))foes.add(r.from);
  }
  const native=Math.max(0,...Array.from(foes,o=>diplomaticNativePressure(s,h.id,h.org,o)));
  const war=atWar(s,h);

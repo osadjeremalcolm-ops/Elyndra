@@ -311,4 +311,10 @@ export function politicalGoalAdjustment(s,a,g){
  return 0;
 }
 // Treaties remain private to their parties unless the GM reveals a world fact.
-export function politicsView(s,a){if(!s.politics)return {};const belongs=o=>own(s.organisations[o].members,a);return {...recognitionView(s,a),...contractView(s,a),treaties:Object.entries(s.politics.treaties).filter(([,r])=>belongs(r.from)||belongs(r.to)).map(([id,r])=>({id,...r})),rivalries:s.politics.rivalries.filter(r=>belongs(r.from)||belongs(r.to)).map(r=>({...r})),nominations:Object.entries(s.politics.nominations).filter(([,n])=>[n.outgoing,n.incoming].includes(a)).map(([org,n])=>({org,...n}))};}
+// A new rivalry proclaimed in a sealed demand is known to its author
+// immediately. Any pre-existing public rivalry keeps its own revision.
+export function knownRivalry(s,r,org){
+ return org!==r.to||!s.conquest||!Object.values(s.conquest.wars).some(w=>
+  w.rivalRevision===r.revision&&w.from===r.from&&w.to===r.to&&s.time<w.arrives);
+}
+export function politicsView(s,a){if(!s.politics)return {};const belongs=o=>own(s.organisations[o].members,a);return {...recognitionView(s,a),...contractView(s,a),treaties:Object.entries(s.politics.treaties).filter(([,r])=>belongs(r.from)||belongs(r.to)).map(([id,r])=>({id,...r})),rivalries:s.politics.rivalries.filter(r=>belongs(r.from)||belongs(r.to)&&knownRivalry(s,r,r.to)).map(r=>({...r})),nominations:Object.entries(s.politics.nominations).filter(([,n])=>[n.outgoing,n.incoming].includes(a)).map(([org,n])=>({org,...n}))};}

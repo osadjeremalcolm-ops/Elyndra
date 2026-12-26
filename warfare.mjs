@@ -1,3 +1,5 @@
+import {theatreOrderAllowed} from './theatre-orders.mjs';
+import {warGroup} from './military-territory.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {restrictedMilitary,militaryFunds,ensureMilitaryControls} from './economic-funding.mjs';
 // Formation-level warfare owns anonymous personnel only. Named actors retain
@@ -85,6 +87,7 @@ const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const strength=u=>Math.max(1,Math.floor(u.active*(50+u.training)*(50+u.morale)/10000));
 export function prepareWarfare(s,q,t){
  const p=t.warfare;if(!p)return null;
+ if(!theatreOrderAllowed(s,t))return {reason:'theatre-unavailable'};
  // Logistics must be affordable at arrival, but the directed passage
  // must actually be open at departure for the full crossing duration.
  const departure=s;
@@ -174,7 +177,7 @@ export function applyWarfare(s,q,z,success){
  else if(['march','withdraw'].includes(p.kind)){r.suppliesSpent=spend(u,ration(u));u.location=z.travel.to;delete u.assembly;clearNativeField(u);if(p.kind==='withdraw')u.morale=Math.max(0,u.morale-5);r.location=u.location;}
  else if(p.kind==='rally'){r.suppliesSpent=spend(u,ration(u));u.morale=Math.min(100,u.morale+15);}
  else if(p.kind==='recover-wounded'){r.suppliesSpent=spend(u,Math.max(1,Math.ceil(u.wounded/10)));const healed=Math.max(1,Math.floor(u.wounded/4));u.wounded-=healed;u.active+=healed;r.recovered=healed;}
- else if(p.kind==='capture'){r.suppliesSpent=spend(u,ration(u));const f=s.militaryFronts[p.front];Object.assign(r,recordOccupation(s,f,u.org));r.front=p.front;const historicalFact=archiveOccupation(s,q,p.front,r);if(historicalFact)r.historicalFact=historicalFact;}
+ else if(p.kind==='capture'){r.suppliesSpent=spend(u,ration(u));const f=s.militaryFronts[p.front];Object.assign(r,recordOccupation(s,f,s.conquest?.wars[p.campaign]?.declared!==undefined?warGroup(w,u.org)[0]:u.org));r.front=p.front;const historicalFact=archiveOccupation(s,q,p.front,r);if(historicalFact)r.historicalFact=historicalFact;}
  else {
   const v=s.militaryUnits[p.opponent],a=u.active,b=v.active;
   r.suppliesSpent=spend(u,ration(u));r.defenderSuppliesSpent=spend(v,ration(v));
@@ -189,8 +192,12 @@ export function applyWarfare(s,q,z,success){
 }
 export function settleMilitaryTruces(s){
  const ended=[];
- for(const [id,w] of Object.entries(s.militaryCampaigns??{}))if(w.status==='active'&&militaryPeace(s,w)){w.status='ended';w.revision=s.revision;for(const u of Object.values(s.militaryUnits??{})){if(u.assembly&&s.militaryFronts[u.assembly.front]?.campaign===id)delete u.assembly;if(u.surrenderOffer?.campaign===id)delete u.surrenderOffer;settleNativeField(s,u,id);}ended.push(id);}
+ for(const [id,w] of Object.entries(s.militaryCampaigns??{}))if(w.status==='active'&&militaryPeace(s,w)){endCampaign(s,id);ended.push(id);}
  return ended;
+}
+export function endCampaign(s,id){
+ const w=s.militaryCampaigns[id];w.status='ended';w.revision=s.revision;
+ for(const u of Object.values(s.militaryUnits??{})){if(u.assembly&&s.militaryFronts[u.assembly.front]?.campaign===id)delete u.assembly;if(u.surrenderOffer?.campaign===id)delete u.surrenderOffer;settleNativeField(s,u,id);}
 }
 export function warfareView(s,a){
  const member=o=>own(s.organisations[o]?.members,a);

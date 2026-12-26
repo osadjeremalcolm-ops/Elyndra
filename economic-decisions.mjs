@@ -1,3 +1,4 @@
+import {validWarInputs,prepareWar,applyWar,warChoices,warGoals,warPriority} from './war-actions.mjs';
 import {validDefenceInputs,prepareDefence,applyDefence,defenceChoices,defenceGoals,defencePriority} from './defence-actions.mjs';
 import {validDiplomaticInputs,prepareDiplomacy,applyDiplomacy,diplomaticChoices,diplomaticGoals} from './diplomatic-actions.mjs';
 import {validCourtInputs,prepareCourt,applyCourt,courtChoices,courtGoals} from './court-actions.mjs';
@@ -18,18 +19,19 @@ function here(s,id){
 }
 const civil=(s,k)=>Object.hasOwn(politicalEconomy(s).districts,k);
 export function validPolicyInputs(q){
- return validDefenceInputs(q)||validDiplomaticInputs(q)||validCourtInputs(q)||validEstateInputs(q)||validProjectInputs(q)||validBorderInputs(q)||q.intent==='enterprise'&&!!q.inputs?.district&&(validFiscalInputs(q)||validTradeInputs(q)||validInfluenceInputs(q)||validWorksInputs(q));
+ return validWarInputs(q)||validDefenceInputs(q)||validDiplomaticInputs(q)||validCourtInputs(q)||validEstateInputs(q)||validProjectInputs(q)||validBorderInputs(q)||q.intent==='enterprise'&&!!q.inputs?.district&&(validFiscalInputs(q)||validTradeInputs(q)||validInfluenceInputs(q)||validWorksInputs(q));
 }
 export function policyChoices(s,id,t){
  if(t.enterprise?.personal!==true||t!==s.targets[localDesk(s,id)])return [];
  const k=here(s,id);
- const list=[...borderChoices(s,id),...projectChoices(s,id),...estateChoices(s,id),...courtChoices(s,id),...diplomaticChoices(s,id),...defenceChoices(s,id)];
+ const list=[...borderChoices(s,id),...projectChoices(s,id),...estateChoices(s,id),...courtChoices(s,id),...diplomaticChoices(s,id),...defenceChoices(s,id),...warChoices(s,id)];
  if(!k)return list.filter(x=>!reservedByCourt(s,x));
  list.push(...tradeChoices(s,id,k));
  if(civil(s,k))list.push(...fiscalChoices(s,id,k),...influenceChoices(s,id,k),...worksChoices(s,id,k));
  return list.filter(x=>!reservedByCourt(s,x));
 }
 export function preparePolicy(s,q,t){
+ if(validWarInputs(q))return prepareWar(s,q,t);
  if(validDefenceInputs(q))return prepareDefence(s,q,t);
  if(validDiplomaticInputs(q))return prepareDiplomacy(s,q,t);
  if(validCourtInputs(q))return prepareCourt(s,q,t);
@@ -49,6 +51,7 @@ export function preparePolicy(s,q,t){
  return {reason:'jurisdiction-unavailable'};
 }
 export function applyPolicy(n,q,p){
+ if(validWarInputs(q))return applyWar(n,q,p);
  if(validDefenceInputs(q))return applyDefence(n,q,p);
  if(validDiplomaticInputs(q))return applyDiplomacy(n,q,p);
  if(validCourtInputs(q))return applyCourt(n,q,p);
@@ -69,7 +72,7 @@ function courtPriority(x){
 export function civicGoals(s,id){
  const a=s.actors[id];
  if(a?.controller!=='world'||!a.agency)return [];
- const k=here(s,id),choices=[...borderGoals(s,id),...projectGoals(s,id),...estateGoals(s,id),...courtGoals(s,id),...diplomaticGoals(s,id),...defenceGoals(s,id)];
+ const k=here(s,id),choices=[...borderGoals(s,id),...projectGoals(s,id),...estateGoals(s,id),...courtGoals(s,id),...diplomaticGoals(s,id),...defenceGoals(s,id),...warGoals(s,id)];
  if(!k&&!choices.length)return [];
  const targetId=localDesk(s,id),out=[];
  if(k)choices.push(...tradeGoals(s,id,k));
@@ -77,7 +80,7 @@ export function civicGoals(s,id){
  for(const inputs of choices){
   const q={actorId:id,targetId,intent:'enterprise',inputs};
   if(!validPolicyInputs(q)||preparePolicy(s,q,s.targets[targetId]).reason)continue;
-  out.push({id:targetId,targetId,intent:q.intent,inputs,source:'livelihood',motive:['work-project','build-project','estate-service','claim-relief'].includes(inputs.kind)?'survival':'duty',priority:validDefenceInputs(q)?defencePriority(s,id,inputs):validDiplomaticInputs(q)?(inputs.kind==='draft-accord'?68:83):validCourtInputs(q)?courtPriority(inputs):validEstateInputs(q)?(inputs.kind==='estate-service'?70:85):['open-works','commission-project'].includes(inputs.kind)?45:60,repeat:true,done:false});
+  out.push({id:targetId,targetId,intent:q.intent,inputs,source:'livelihood',motive:['work-project','build-project','estate-service','claim-relief','shelter-work'].includes(inputs.kind)?'survival':'duty',priority:validWarInputs(q)?warPriority(inputs):validDefenceInputs(q)?defencePriority(s,id,inputs):validDiplomaticInputs(q)?(inputs.kind==='draft-accord'?68:83):validCourtInputs(q)?courtPriority(inputs):validEstateInputs(q)?(inputs.kind==='estate-service'?70:85):['open-works','commission-project'].includes(inputs.kind)?45:60,repeat:true,done:false});
  }
  return out;
 }

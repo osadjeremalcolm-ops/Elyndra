@@ -1,3 +1,4 @@
+import {theatreGoals,theatreStrategyAllowed} from './theatre-orders.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {militaryBudgetGoals} from './economic-funding.mjs';
 import {opposingSides,militaryHostile,isCurrentFront,warGroup,militaryParticipant,militaryTreaty} from './military-territory.mjs';
@@ -7,7 +8,7 @@ import {fieldEffects} from './military-native.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),DAY=86400;
 const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const objectives=['defend','conquer','preserve'];
-export const recurringOrders=['muster','resupply','stock-depot','draw-depot','convoy','march','withdraw','rally','recover-wounded','recon','engage','battle','breach','repair-wall','demobilize','requisition','supply-prisoners','relief','rebuild','resettle','release-surplus','repatriate','civilian-convoy','collect-levy','fund-settlement','purchase-provisions','sell-provisions','civic-service','purchase-service-supplies','reclaim-terrain'];
+export const recurringOrders=['assemble','capture','muster','resupply','stock-depot','draw-depot','convoy','march','withdraw','rally','recover-wounded','recon','engage','battle','breach','repair-wall','demobilize','requisition','supply-prisoners','relief','rebuild','resettle','release-surplus','repatriate','civilian-convoy','collect-levy','fund-settlement','purchase-provisions','sell-provisions','civic-service','purchase-service-supplies','reclaim-terrain'];
 const militaryOrder=t=>t.warfare??(t.combat?.kind==='battlefield'?t.combat:null);
 const known=(s,a,t)=>t.context?.actorId===a&&t.context.requiresKnowledge.every(k=>s.actors[a].knowledge.includes(k));
 export function validateMilitaryStrategy(s,a){
@@ -100,10 +101,11 @@ function voluntaryAidGoals(s,a){
  });
 }
 export function militaryGoals(s,a){
- const actor=s.actors[a],policy=actor.agency.militaryStrategy,aid=[...voluntaryAidGoals(s,a),...militaryBudgetGoals(s,a)];if(!policy)return aid;
- return [...aid,...Object.entries(s.targets).filter(([id,t])=>militaryOrder(t)&&!t.combat?.independent&&t.context.uses===1&&known(s,a,t)&&t.location===actor.location&&policy.campaigns.includes(militaryOrder(t).campaign)&&!actor.agency.goals.some(g=>g.targetId===id&&g.intent==='attempt'&&!g.done)).map(([targetId,t])=>({id:targetId,source:'military',targetId,intent:'attempt',motive:['withdraw','rally','recover-wounded','resupply','draw-depot','offer-surrender','release-prisoners','demobilize'].includes(militaryOrder(t).kind)||t.combat?.mode==='protect'?'survival':'duty',priority:35,repeat:true,done:false}))];
+ const actor=s.actors[a],policy=actor.agency.militaryStrategy,aid=[...theatreGoals(s,a),...voluntaryAidGoals(s,a),...militaryBudgetGoals(s,a)];if(!policy)return aid;
+ return [...aid,...Object.entries(s.targets).filter(([id,t])=>militaryOrder(t)&&theatreStrategyAllowed(s,a,id)&&!t.combat?.independent&&t.context.uses===1&&known(s,a,t)&&t.location===actor.location&&policy.campaigns.includes(militaryOrder(t).campaign)&&!actor.agency.goals.some(g=>g.targetId===id&&g.intent==='attempt'&&!g.done)).map(([targetId,t])=>({id:targetId,source:'military',targetId,intent:'attempt',motive:['withdraw','rally','recover-wounded','resupply','draw-depot','offer-surrender','release-prisoners','demobilize'].includes(militaryOrder(t).kind)||t.combat?.mode==='protect'?'survival':'duty',priority:35,repeat:true,done:false}))];
 }
 export function strategicAdjustment(s,a,g,planned){
+ if(g.theatre===true&&g.source==='military')return 1;
  const actor=s.actors[a],policy=actor.agency.militaryStrategy,t=s.targets[g.targetId],p=militaryOrder(t);
  // Budget goals have already checked the known local order, available cash,
  // reserve and treasury permission. They are not battlefield orders.
@@ -148,7 +150,9 @@ export function strategicAdjustment(s,a,g,planned){
  case 'stock-depot':score=days>=3?15:-10;break;
  case 'rally':score=80-u.morale+Math.floor(cautious/5);break;
  case 'recover-wounded':score=hurt*2+Math.floor(traits.compassion/3)-(days<2?40:0);break;
- case 'withdraw':score=(u.morale<30?80:0)+(days<1?55:0)+hurt+danger+Math.floor(cautious/4)+(mode==='preserve'?20:0)-65;break;
+ case 'withdraw':
+  if(s.conquest?.wars[p.campaign]?.orders?.[g.targetId]&&(days<2||s.militaryCampaigns[p.campaign].status==='ended'))return 80;
+  score=(u.morale<30?80:0)+(days<1?55:0)+hurt+danger+Math.floor(cautious/4)+(mode==='preserve'?20:0)-65;break;
  case 'recon':score=report?0:40+Math.floor(cautious/5)+(s.militaryCampaigns[p.campaign].status==='planned'?15:0);break;
  case 'assemble':score=attack+(days>=3?20:-25)+(report?10:-15)-Math.floor(supernatural/2);break;
  case 'battle':case 'engage':case 'breach':score=attack+Math.floor(u.morale/4)-low-danger-Math.floor(hurt/2)-(report?0:35);break;

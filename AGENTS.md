@@ -18,6 +18,12 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## War and conquest
+
+Use [war and conquest](README.md#war-and-conquest) when enabled. Check real local options, authority, hearing, delivery, commitments and current control. Keep private votes, rosters and unseen native feats out of other characters' decisions. A formal demand leaves time for diplomacy. Do not volunteer a lord's company, a cultivator or the player by implication.
+
+Resolve accepted military orders once through existing targets. A march, breached wall, capture, sustained occupation, peace and legal succession are separate outcomes. Carry over injuries, unpaid costs, displacement and prior control. Give civilians and occupied courts their own choices. Request the optional war window only when relevant.
+
 ## Territorial defence
 
 Use [territorial defence](README.md#territorial-defence) wherever enabled. Read the actor's actual local options before discussing recruitment or paid service. Check current authority, civilian surplus, restricted military funds, assembly, occupation and the existing personnel ledger. Keep named characters separate from anonymous companies. Local duty is voluntary and age follows species law. A specialist's proven experience can guide routine work. Spellcasting, spirit commands, manifestations and divine interventions still require their own actions.

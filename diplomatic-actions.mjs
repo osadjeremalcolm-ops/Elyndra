@@ -5,7 +5,8 @@ import {estateFunds} from './estate-charters.mjs';
 import {diplomaticNativePressure} from './military-strategy.mjs';
 import {territorialConditions} from './territorial-conditions.mjs';
 import {houseCounsel} from './house-counsel.mjs';
-import {day,articles,party,authorisedSigner,acquainted,neighbours,extract,channel,missions,
+import {negotiatingParty as party,permittedLetter,parleyView} from './war-parley.mjs';
+import {day,articles,authorisedSigner,acquainted,neighbours,extract,channel,missions,
  accords,label,live,arrived,pair,consent,compatible,enact,freshMission} from './sovereign-diplomacy.mjs';
 
 const actions=['support-accord','oppose-accord','send-accord','carry-accord','deliver-accord',
@@ -43,6 +44,11 @@ function plan(s,h,x,complete=false,borders){
  const {kind,mission:k}=x,{id,org}=h,seconds=vote(kind)?180:300;
  const end=s.time+(complete?0:seconds);
  if(!Number.isSafeInteger(end+2*window))return;
+ if(h.parley){
+  if(kind==='draft-accord'){
+   if(x.term!=='truce'||x.other!==h.parley)return;
+  }else if(!permittedLetter(s,h,s.diplomacy.missions[k])||kind==='counter-accord')return;
+ }
  const base={...x,org,coinDelta:0,action:{seconds,cost:0,dc:0}};
  if(kind==='introduce-court'){
   if(x.other!==org&&own(s.diplomacy.capitals,x.other)&&!s.diplomacy.introductions?.[org]?.[x.other]&&extract(s,id,x.other))
@@ -88,13 +94,14 @@ function plan(s,h,x,complete=false,borders){
   if(kind==='counter-accord'&&m.round<3&&x.term!==m.term&&compatible(s,org,other,x.term,k))
    return {...base,summary:'Counteroffer · '+title(s,other,x.term)};
  }
- if(!consent(s,h,m).approved||!compatible(s,org,other,m.term,k))return;
+ const letter=m.term==='truce'?parleyView(s,org,other):s;
+ if(!consent(letter,h,m).approved||!compatible(s,org,other,m.term,k))return;
  if(kind==='send-accord'&&m.status==='draft'){
-  const route=channel(complete?s:{...s,time:end},org,other);
+  const route=channel(complete?letter:{...letter,time:end},org,other);
   if(route&&!Number.isSafeInteger(end+route.seconds+window))return;
   return {...base,delay:route?.seconds??0,summary:'Seal · '+name+(route?'':' · personal delivery required')};
  }
- if(kind==='accept-accord'&&m.status==='sealed'&&authorisedSigner(s,m.signedBy,m.from,m.to))
+ if(kind==='accept-accord'&&m.status==='sealed'&&authorisedSigner(letter,m.signedBy,m.from,m.to))
   return {...base,summary:'Ratify · '+name};
 }
 export function prepareDiplomacy(s,q,t){
@@ -182,7 +189,7 @@ export function diplomaticChoices(s,id,auto=false){
  const add=x=>{if(plan(s,h,x))choices.push(x);};
  let negotiating=false,recent=false;
  for(const [mission,m] of entries){
-  if(![m.from,m.to].includes(org))continue;
+  if(![m.from,m.to].includes(org)||!permittedLetter(s,h,m))continue;
   const other=m.from===org?m.to:m.from;
   const push=(kind,term)=>add({kind,mission,round:m.round,...(term?{term}:{})});
   if(m.from===org&&s.time-m.opened<30*day)recent=true;
@@ -212,7 +219,7 @@ export function diplomaticChoices(s,id,auto=false){
    }else{push('support-accord');push('oppose-accord');}
    continue;
   }
-  const count=consent(s,h,m),score=interests(s,h,other)[m.term]+10*(count.yes-count.no);
+  const count=consent(h.parley?parleyView(s,org,other):s,h,m),score=interests(s,h,other)[m.term]+10*(count.yes-count.no);
   if(!sign){push(score>=0?'support-accord':'oppose-accord');continue;}
   if(s.time<openDate(m))continue;
   if(binding(h.c)&&!count.approved&&s.time<openDate(m)+day)continue;
@@ -229,12 +236,12 @@ export function diplomaticChoices(s,id,auto=false){
  if(auto&&choices.length)return choices.slice(0,1);
  const borders=sign?neighbours(s,org):undefined,offers=[];
  for(const other of Object.keys(s.diplomacy.capitals)){
-  if(other===org)continue;
+  if(other===org||h.parley&&other!==h.parley)continue;
   if(!auto||traits.sociability+traits.diligence>=120)add({kind:'introduce-court',other});
   if(!sign||auto&&(negotiating||recent)||!acquainted(s,h,other,borders)||actorIsMember(s,id,other))continue;
   if(auto){
    const best=preferred(s,h,other);
-   if(best&&best.score>=15&&channel(s,org,other))offers.push({other,...best});
+   if(best&&best.score>=15&&channel(best.term==='truce'?parleyView(s,org,other):s,org,other))offers.push({other,...best});
   }else for(const term of terms()){
    const x={kind:'draft-accord',other,term};
    if(plan(s,h,x,false,borders))choices.push(x);
@@ -259,14 +266,14 @@ export function diplomacyView(s,id){
    rows.push({label:title(s,other,m.term),value:articles[m.term].terms});
    continue;
   }
-  if(!live(s,m)||!h)continue;
+  if(!live(s,m)||!h||!permittedLetter(s,h,m))continue;
   if(m.carrier===id&&!m.arrives){
    rows.push({label:'Sealed dispatch',value:'For '+label(s,m.to)});continue;
   }
   if(!(h.sign||h.body)||local!==m.from&&!arrived(s,m))continue;
   let note='Sealed · '+(m.arrives?'dispatched':'awaiting courier');
   if(speaking(s,m)===local){
-   const {yes,no}=consent(s,h,m);
+   const {yes,no}=consent(h.parley?parleyView(s,local,other):s,h,m);
    note=(m.status==='draft'?'Draft':'Received')+' · '+yes+' for · '+no+' against';
   }
   rows.push({label:title(s,other,m.term),value:note+' · round '+m.round});
@@ -278,7 +285,7 @@ export function nextDiplomaticBoundary(s,id){
  if(!h)return Infinity;
  let next=Infinity;
  for(const [,m] of missions(s)){
-  if(!live(s,m)||![m.from,m.to].includes(h.org))continue;
+  if(!live(s,m)||![m.from,m.to].includes(h.org)||!permittedLetter(s,h,m))continue;
   if(id===m.carrier)next=Math.min(next,m.expires);
   if(!h.body&&!h.sign)continue;
   if(m.to===h.org&&!arrived(s,m)){
@@ -297,9 +304,9 @@ export function nextDiplomaticBoundary(s,id){
 export function diplomaticNotice(s,x,id){
  const h=party(s,id);
  if(!h||!h.sign&&!h.body)return Infinity;
- if(x.kind==='introduce-court'&&s.diplomacy.introductions?.[h.org]?.[x.other]===s.revision)return s.time;
+ if(!h.parley&&x.kind==='introduce-court'&&s.diplomacy.introductions?.[h.org]?.[x.other]===s.revision)return s.time;
  const m=x.kind==='draft-accord'?Object.values(s.diplomacy.missions).find(m=>m.opened===s.time&&m.to===x.other):s.diplomacy.missions[x.mission];
- if(!m||!live(s,m))return Infinity;
+ if(!m||!live(s,m)||!permittedLetter(s,h,m))return Infinity;
  if(m.to===h.org&&m.arrives>s.time)return m.arrives;
  return speaking(s,m)===h.org?s.time:Infinity;
 }

@@ -7,7 +7,7 @@ import {inspectionSeconds} from './border-policy.mjs';
 import {maintainedRoad} from './estate-service.mjs';
 import {targetValues} from './validation-targets.mjs';
 
-function publicWalk(s,t){
+export function publicWalk(s,t){
  if(!publicBorderRoad(s,t))return false;
  const r=t.travel;
  return Object.keys(t).every(k=>['location','progress','travel'].includes(k))&&
