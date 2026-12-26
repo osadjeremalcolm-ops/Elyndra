@@ -15,7 +15,8 @@ import {prepareTrade,applyTrade,marketPrice} from './goods.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {jurisdictionAt} from './political-geography.mjs';
 import {housingAvailable} from './settlement-development.mjs';
-import {ownerAt} from './military-territory.mjs';
+import {ownerAt,isCurrentFront} from './military-territory.mjs';
+import {defendCivilians} from './defence-pressure.mjs';
 import {facilitiesAt,effectiveFacilityProperty} from './material-creation.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
@@ -65,6 +66,7 @@ export function registerCivilians(s,inputs){
   if(initial!==undefined&&(!only(initial,['displaced','infrastructure','stability','confidence','grievances'])||Object.entries(initial).some(([f,v])=>!int(v,0,f==='displaced'?c.population:100))||!c.governance&&(own(initial,'confidence')||own(initial,'grievances'))))throw Error('invalid initial civilian condition');
   const displaced=initial?.displaced??0;
   dest[k]={...structuredClone(definition),resident:c.population-displaced,displaced,allocated:0,infrastructure:initial?.infrastructure??100,stability:initial?.stability??80,shortageDays:0,revision:s.revision,...(c.governance?{governance:{confidence:{[c.founder]:initial?.confidence??60},grievances:initial?.grievances??0,serviceDays:{}}}:{})};
+  if(s.territorialDefence)s.territorialDefence.districts[k]={};
  }
 }
 export function allocateRecruits(s,u){
@@ -267,13 +269,19 @@ export function civilianReserveAfter(s,key,days){
  return copy[c.food]??0;
 }
 export function civilianPressure(s,front,amount){
- const f=s.militaryFronts?.[front];return f?civilianPressureAt(s,f.location,amount):null;
+ const f=s.militaryFronts?.[front];return f?civilianPressureAt(s,f.location,amount,front):null;
 }
-export function civilianPressureAt(s,location,amount){
+export function civilianPressureAt(s,location,amount,front){
  if(!amount)return null;
  const runicDamage=damageFixedRunes(s,location,amount);
  const entry=Object.entries(s.civilianSettlements??{}).find(([,c])=>c.location===location);
- const [settlement,c]=entry??[],damage=c?Math.min(c.infrastructure,Math.max(0,amount)):0,moved=c?Math.min(c.resident,Math.ceil(c.resident*damage/200)):0;
+ const [settlement,c]=entry??[];
+ // Only the current front can call on the local watch. Regional and world
+ // effects come directly to this owner and retain their full pressure.
+ const defence=c&&s.territorialDefence&&front&&s.militaryFronts?.[front]?.location===location&&isCurrentFront(s,front)
+  ?defendCivilians(s,settlement,amount):undefined;
+ const damage=c?Math.min(c.infrastructure,Math.max(0,amount))-(defence?.prevented??0):0;
+ const moved=c?Math.min(c.resident,Math.ceil(c.resident*damage/200)):0;
  if(c){c.infrastructure-=damage;c.stability=Math.max(0,c.stability-damage);c.resident-=moved;c.displaced+=moved;c.revision=s.revision;civicChange(s,c,-damage,damage);}
  const facilityDamage=[];
  // The same resolved pressure damages individual structures in the affected
@@ -284,7 +292,7 @@ export function civilianPressureAt(s,location,amount){
   if(wear)facilityDamage.push(spendEquipmentWear(s,{item,wear}));
  }
  if(!c&&!facilityDamage.length&&!runicDamage.length)return null;
- return {...(c?{settlement,infrastructureLoss:damage,displaced:moved}:{location}),...(facilityDamage.length?{facilityDamage}:{}),...(runicDamage.length?{runicDamage}:{})};
+ return {...(c?{settlement,infrastructureLoss:damage,displaced:moved}:{location}),...(defence?{defence}:{}),...(facilityDamage.length?{facilityDamage}:{}),...(runicDamage.length?{runicDamage}:{})};
 }
 // Anonymous residents are an ordinary exposed cohort, not a second copy
 // of named actors or allocated military personnel. Only an actual lethal

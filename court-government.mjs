@@ -62,7 +62,7 @@ export function officer(s,id,h){
  if(!h?.atSeat||!adult(s,id)||!present(s,id)||!localDesk(s,id)||!usable(s,h.location))return false;
  return permissions(s,h.org,id).includes('appoint');
 }
-function adult(s,id){
+export function adult(s,id){
  const a=s.actors[id],l=s.lifecycles?.[id];
  return !!a?.living&&populationAdult(s,id)&&(!l||l.ageSeconds+s.time-l.registeredAt>=racialAdultYears(a.living,s)*365*86400);
 }

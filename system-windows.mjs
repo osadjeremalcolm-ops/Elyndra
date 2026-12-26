@@ -260,7 +260,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','defence','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market']};
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
@@ -453,10 +453,11 @@ function passageRows(x){
   ...(x.roadSecondsSaved?[row('Road maintenance saved',x.roadSecondsSaved,'s')]:[]),
   ...(x.inspectionSeconds?[row('Inspection included',x.inspectionSeconds,'s')]:[])];
 }
-export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,purchasingPower,administration,jurisdiction,community,estates,court,diplomacy,territory}={}){
+export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,purchasingPower,administration,jurisdiction,community,estates,court,diplomacy,territory,defence}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const selected=records??[...sceneRecords[scene],'combat-condition','justice-condition','institution-offers'],personal=selected.includes('personal');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
+ if(defence?.length)all.push(panel('defence','Territorial defence',defence.map(x=>row(x.label,x.value))));
  if(diplomacy?.length)all.push(panel('diplomacy','Foreign relations',diplomacy.map(x=>row(x.label,x.value))));
  if(court)all.push(panel('court',court.form,courtRows(court)));
  if(estates?.length)all.push(panel('estates','Landed houses',estates.flatMap(e=>{
@@ -934,7 +935,9 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.evolvedAbility)out.push(panel('natural-ability',r.evolvedAbility.name,[row('Manifestation',r.evolvedAbility.utility),row('Recovery until',r.evolvedAbility.readyAt),row('Active until',r.evolvedAbility.until)]));
  if(r.evolution)out.push(panel('evolution',r.evolution.name,[row('Previous form',r.evolution.previousForm),row('Maximum health',signed(r.evolution.maxHpDelta),'HP'),row('Natural attack bonus',r.evolution.naturalAttackBonus)]));
  if(r.military?.settlement&&r.military.governance){const x=r.military;out.push(panel('civic-update','Settlement administration',[row('Settlement',label(x.settlement)),row('Action',label(x.kind)),row('Coins transferred',x.coinsTransferred,'coins'),row('Coins spent',x.coinsSpent,'coins'),row('Service',label(x.service)),row('Wage',x.wage,'coins'),row('Material consumed',x.consumed),row('Confidence',x.governance.confidence),row('Grievances',x.governance.grievances)]));}
- if(r.military&&!r.military.settlement){const x=r.military;out.push(panel('military-update','Military dispatch',[row('Order',label(x.kind)),row('Campaign',label(x.campaign)),row('Unit',label(x.unit)),row('Status',label(x.status)),row('Joined campaign',label(x.joined)),row('Observed opposing formations',x.intelligence?.formations),row('Observed native effects',x.intelligence?.nativeSignals),row('Assessed supernatural pressure',label(x.intelligence?.nativeThreat)),row('Attributed opposing institution',label(x.intelligence?.nativeOpponent)),row('Recruited',x.recruited),row('Treasury spent',x.coinsSpent,'coins'),row('Military budget remaining',x.militaryFunds,'coins'),row('Supplies transferred',x.transferred),row('Supplies consumed',x.suppliesSpent),row('Active personnel',x.active),row('Morale',x.morale),row('Remaining supplies',x.supplies),row('Location',label(x.location)),row('Wounded recovered',x.recovered),row('Engagement',typeof x.victory==='boolean'?(x.victory?'Victory':'Unsuccessful'):undefined),row('Formation routed',x.routed===true?'Yes':undefined)]));}
+ if(r.military&&!r.military.settlement){const x=r.military;out.push(panel('military-update','Military dispatch',[row('Order',label(x.kind)),
+   ...(x.civilian?.defence?[row('Civilian damage prevented',x.civilian.defence.prevented),row('Guard provisions spent',x.civilian.defence.suppliesSpent)]:[]),
+   row('Campaign',label(x.campaign)),row('Unit',label(x.unit)),row('Status',label(x.status)),row('Joined campaign',label(x.joined)),row('Observed opposing formations',x.intelligence?.formations),row('Observed native effects',x.intelligence?.nativeSignals),row('Assessed supernatural pressure',label(x.intelligence?.nativeThreat)),row('Attributed opposing institution',label(x.intelligence?.nativeOpponent)),row('Recruited',x.recruited),row('Treasury spent',x.coinsSpent,'coins'),row('Military budget remaining',x.militaryFunds,'coins'),row('Supplies transferred',x.transferred),row('Supplies consumed',x.suppliesSpent),row('Active personnel',x.active),row('Morale',x.morale),row('Remaining supplies',x.supplies),row('Location',label(x.location)),row('Wounded recovered',x.recovered),row('Engagement',typeof x.victory==='boolean'?(x.victory?'Victory':'Unsuccessful'):undefined),row('Formation routed',x.routed===true?'Yes':undefined)]));}
  if(r.cultivationCustom==='restricted')out.push(panel('house-custom','House custom',[row('Personal cultivation','Restricted while titled')]));
  if(r.legacy?.businesses?.length){
   out.push(panel('estate-business','Business inheritance',r.legacy.businesses.map(x=>row(x.name,[
@@ -953,6 +956,10 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
     row('Housing places',x.capacity),row('Storage',x.storage),row('Productivity',x.productivity),
     row('Market squares',x.markets)]:[]),
    ...(x.guide?registerRows(x.guide):[]),
+   ...(x.unit&&x.active!==undefined?[row('On duty',x.active),row('Company supplies',x.supplies),row('Training',x.training)]:[]),
+   ...(x.militaryFunds!==undefined?[row('Military funds',x.militaryFunds,'copper')]:[]),
+   ...(['support-defence','watch-defence'].includes(x.kind)?[row('Stability',signed(x.stabilityDelta)),row('Grievances',signed(x.grievanceDelta))]:[]),
+   ...(x.endedWars?.length?[row('Campaigns ended',x.endedWars.length)]:[]),
    ...(x.kind==='file-petition'?[row('Delivery',x.delivery?'Dispatched':'Filed at seat'),row('Response window',7,'days')]:[]),
    ...(x.outcome&&x.subject?[row('Ruling',label(x.outcome))]:[]),
    ...(x.order&&x.subject?[row('Order',x.order.name??label(x.order.kind)),row('New duty',x.order.percent,'%'),

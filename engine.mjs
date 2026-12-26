@@ -1,3 +1,5 @@
+import {validateDefence} from './territorial-defence.mjs';
+import {nextDefenceBoundary,defenceNotice,validDefenceInputs} from './defence-actions.mjs';
 import {validateDiplomacy} from './sovereign-diplomacy.mjs';
 import {nextDiplomaticBoundary,diplomaticNotice,validDiplomaticInputs} from './diplomatic-actions.mjs';
 import {reservedByCourt,validateGovernment} from './court-government.mjs';
@@ -222,6 +224,7 @@ function quietPeriod(s,a,seconds,{encounter=false}={}){
  consider(nextEstateBoundary(s,a));
  consider(nextCourtBoundary(s,a));
  consider(nextDiplomaticBoundary(s,a));
+ consider(nextDefenceBoundary(s,a));
  consider(localOpportunityBoundary(s,a,end));
  for(const e of eventView(s,a).worldEvents??[])if(e.location===actor.location&&e.status==='open')consider(e.closesAt);
  consider(localEventBoundary(s,a,end));
@@ -353,7 +356,8 @@ function checkState(s,reading=false){
  for(const [id,t] of targetEntries(s)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
  for(const t of targetValues(s)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
  validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateCirculation(s);validateGeography(s);validateBorderPolicy(s);validateEstateActions(s);validateGovernment(s);
- validateDiplomacy(s);validateDevelopment(s);if(s.settlementDevelopment)validateProjects(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
+ validateDiplomacy(s);
+ validateDefence(s);validateDevelopment(s);if(s.settlementDevelopment)validateProjects(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
  for(const t of targetValues(s))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
  validateAgencies(s);
  let completedLinks=0,completedGrowth=0,spentParts=0,formActions=0;
@@ -4933,7 +4937,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const institution=organisation?applyOrganisation(n,q,organisation):null;
  const political=politics?applyPolitics(n,q,politics):null;
  const military=warfare?applyWarfare(n,q,warfare,success):null;
- const endedWars=political?settleMilitaryTruces(n):[];if(endedWars.length)political.endedWars=endedWars;
+ const treatyDecision=political??(finance?.kind==='accept-accord'&&n.politics?.treaties?.[finance.treaty]?.kind==='truce'?finance:null);
+ const endedWars=treatyDecision?settleMilitaryTruces(n):[];
+ if(endedWars.length)treatyDecision.endedWars=endedWars;
  const legacy=estate&&success?applyEstate(n,q,estate):null;
  const divine=ascension?applyAscension(n,q,ascension):null;
  if(divine){completeSeaAscension(n,q);if(ascension.p.legacy)registerPatronage(n,{patronages:{[divine.divineId]:ascension.p.legacy}});}
@@ -6044,7 +6050,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
  if(native?.reason)return fail(native.reason);
  // Keep short waits interactive (including encounter checks), but do
  // not step past a personal deadline or a disclosed local work window.
- const pause=waiting?(period?.seconds??Math.min(waitSeconds,nextJudicialDeadline(s,q.actorId)-s.time,nextContractBoundary(s,q.actorId)-s.time,nextEstateBoundary(s,q.actorId)-s.time,nextCourtBoundary(s,q.actorId)-s.time,nextDiplomaticBoundary(s,q.actorId)-s.time)):0;
+ const pause=waiting?(period?.seconds??Math.min(waitSeconds,nextJudicialDeadline(s,q.actorId)-s.time,nextContractBoundary(s,q.actorId)-s.time,nextEstateBoundary(s,q.actorId)-s.time,nextCourtBoundary(s,q.actorId)-s.time,nextDiplomaticBoundary(s,q.actorId)-s.time,nextDefenceBoundary(s,q.actorId)-s.time)):0;
  let action=waiting?{cost:0,seconds:pause,dc:0,...(period?{period:{requested:waitSeconds,boundary:period.boundary}}:{})}:patronage?patronage.action:godhood&&!precision?.godhood?godhood.action:mysticism&&!precision?.mysticism?mysticism.action:covenant&&!precision?.covenant&&!cooperativeCalibration?covenant.action:transmutation&&!precision?.transmutation?transmutation.action:dimensional&&!precision?.dimensional?dimensional.action:runicAction?runic.action:arcaneAction?arcane.action:soulAction?soul.action:martialAction?martial.action:ascensionIntent?ascension.action:estateIntent?estate.action:politicsIntent?politics.action:organisationIntent?organisation.action:goodsIntent?goods.action:contextIntent?context.action:enterpriseIntent?enterprise.action:professionIntent?profession.action:moveIntent?travel.action:socialIntent?social.action:careIntent?care.action:challengeIntent?native.action:actions[q.intent];
  if(warfare)action={...action,seconds:action.seconds+(warfare.travel?.inspectionSeconds??0),dc:warfare.certain?0:Math.max(action.dc,warfare.dc)};
  const nativePlans={technique,arcaneUse,soulAccess,runicUse,dimensional,transmutation,covenant,mysticism,godhood};
@@ -8583,7 +8589,7 @@ function runCalendar(start,request,principal,action,completeBy){
    const chosen=selectNpc(view,calendarRequest(s,id),'world');
    if(!chosen){
     idle.add(id);
-    const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextPracticeRecovery(a,s.time),nextEstateBoundary(view,id),nextCourtBoundary(view,id),nextDiplomaticBoundary(view,id)));
+    const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextPracticeRecovery(a,s.time),nextEstateBoundary(view,id),nextCourtBoundary(view,id),nextDiplomaticBoundary(view,id),nextDefenceBoundary(view,id)));
     if(reconsider<end){ready.set(id,reconsider);next=Math.min(next,reconsider);}
     managed.add(id);continue;
    }
@@ -8667,10 +8673,10 @@ function runCalendar(start,request,principal,action,completeBy){
    const out=resolveAction(s,q,'world',false,selected,true,undefined,slot.from,s.time,false,false,undefined,undefined,{continuing:true});
    if(out.state===s)throw Error('calendar work rejected: '+out.result.reason);
    s=out.state;finished++;
-   if(s.courtGovernment&&out.result.success&&(validCourtInputs(work)||validDiplomaticInputs(work))){
+   if(out.result.success&&(s.courtGovernment&&(validCourtInputs(work)||validDiplomaticInputs(work))||s.territorialDefence&&validDefenceInputs(work))){
     for(const other of idle){
      if(reserved.has(other)||running.has(other))continue;
-     const at=validDiplomaticInputs(work)?diplomaticNotice(s,work.inputs,other):courtNotice(s,work.inputs,other);
+     const at=validDefenceInputs(work)?defenceNotice(s,work.inputs,other):validDiplomaticInputs(work)?diplomaticNotice(s,work.inputs,other):courtNotice(s,work.inputs,other);
      if(at<end&&at<(ready.get(other)??Infinity))ready.set(other,at);
     }
    }

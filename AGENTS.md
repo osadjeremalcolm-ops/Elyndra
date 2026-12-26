@@ -18,6 +18,12 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Territorial defence
+
+Use [territorial defence](README.md#territorial-defence) wherever enabled. Read the actor's actual local options before discussing recruitment or paid service. Check current authority, civilian surplus, restricted military funds, assembly, occupation and the existing personnel ledger. Keep named characters separate from anonymous companies. Local duty is voluntary and age follows species law. A specialist's proven experience can guide routine work. Spellcasting, spirit commands, manifestations and divine interventions still require their own actions.
+
+A threat can prompt an independent response. A rivalry alone need not raise an army. Keep precise readiness and funding within authorised views. Use the optional defence window for administration and the ordinary compact action result when something changes. Preserve the player's choices.
+
 ## Sovereign diplomacy
 
 Use [sovereign diplomacy](README.md#sovereign-diplomacy) for players and independent actors. Ask the local desk for actual options. A civil extract can introduce a foreign court. A carrier must possess lawful passage and actually travel. Keep negotiations private until the receiving court has the offer. Preserve each government's independent vote, final consent and right to refuse. Use the existing treaty, treasury and military records for effects. A defensive pact leaves coalition service voluntary.

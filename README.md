@@ -23,6 +23,41 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Territorial defence
+
+Enable once through GM registration with `{"territorialDefence":{"version":1}}` in a surveyed campaign using political economy. Each civilian district, including one registered later, can organise defence. No army, budget, war, oath or employment contract appears at registration. A province can exist without an enumerated recruitment pool. Its people retain the ordinary rules and can participate on reaching an eligible district.
+
+### Raising and maintaining a company
+
+Use current local `enterprise` options with the actual district ID. The civil founder keeps its charter. An occupying force blocks access to local recruitment and stores. Authority follows the existing roles, age rules and physical presence. A person authorised to command or appoint may issue orders. A treasury officer controls appropriations. These may be different people.
+
+| Order | Effect |
+| --- | --- |
+| `open-defence`, `close-defence` | Authorise seven days of recruiting and voluntary work, or close the notice early. Existing service and funds retain their own terms. |
+| `fund-defence`, `release-defence` | Transfer an explicit copper amount between the organisation's treasury and its shared military fund. Preserve the treasury reserve. The local release option requires a closed notice. |
+| `raise-company` | Muster at least five volunteers. Confidence, grievances, shortages, public stability, infrastructure and earlier allocations restrict turnout. One copper per recruit and a week of food must be available. The district retains three days of civilian food. |
+| `supply-company` | Move a stated amount of actual surplus food to the home unit, up to fourteen days of provisions. Field units still use depots and convoys. |
+| `drill-company`, `train-guardians` | A commander spends an hour, stamina and rations on training. A daily drill raises training by five up to 60. With training 45, morale 65, five personnel and further funding, infantry can specialise as guardians. The existing battle rules apply their terrain and resistance benefits. |
+| `post-watch` | Post a capable home company for a day within its paid service. Civilian protection depends on active personnel, training, morale and real provisions. |
+| `rally-company`, `tend-company` | Spend provisions to recover morale or care for wounded soldiers through the usual military rules. |
+| `renew-company`, `recall-company` | Pay for a further week of duty where service has continued, or recall an existing reserve with pay and provisions. Returning reservists keep their training. |
+| `stand-down` | Return available home personnel to civilian work in peace and transfer spare rations back within storage limits. Recruits who replace a released cohort begin with basic training. |
+| `assume-command` | A qualified, unassigned officer can take a vacant local command. Existing orders bound to a named commander must remain valid. |
+
+The roster uses the ordinary military unit, command, civilian allocation, custody, casualties, morale and supply records. A person can command only one formation. At the end of peaceful home duty, active soldiers move into reserve. They remain allocated until released. A long interval splits food use at expiry, including continued care for the wounded. Deployments, captivity and active war follow their existing rules. A ratified truce now also closes eligible campaigns through the common peace settlement.
+
+On an ordinary front incident a posted home guard can shelter civilians, spending stores above one day's food. The watch cannot cancel damage to walls, runes, facilities or terrain. It cannot absorb world destruction. Occupation, assembly elsewhere, custody and surrender take precedence. Battlefield practitioners, independent aid, native wards and exceptional fighters retain their own actions and resources.
+
+### Named volunteers and Elyndra's disciplines
+
+An eligible adult may choose one paid hour per day through `watch-defence` or `support-defence`. The first shares the public safety duty slot. The second helps a distressed district stabilise and reduces grievances. Both debit a real copper from military funds and record earned wages. One worker cannot fill both posts or collect again by crossing into a different district. Named actors retain their own bodies, locations, plans, relationships and affiliations.
+
+Specialised help requires actual demonstrated knowledge. Martial pacing, Arcane spell recognition and Runic inscription checks aid the watch. A trained Dimensional observer needs a known local anchor and unstable opening. The far shore stays private. Soul grounding, Living Transmutation triage, Spirit Covenant precautions and Divine Mysticism worship support households. This is practical advice drawn from experience. Any use of power still belongs to its original system.
+
+Independent officers use known dangers, local trust, food, rivalry, current conflict, disclosed native pressure and personality. Deliberation and civilian commitments continue during preparations. A defence warrant creates no war or automatic alliance obligation. The `defence` record shows local opportunities and public protection. Command and treasury details are restricted to appropriate roles. Dialogue remains uncluttered.
+
+The [Soldier in Later Medieval England project](https://www.medievalsoldier.org/) informed the separation of musters, personnel and pay. [English Heritage on medieval garrisons](https://www.english-heritage.org.uk/learn/story-of-england/medieval/siege-warfare/) informed the role of preparation and stored provisions. The numeric thresholds are Elyndra gameplay choices.
+
 ## Sovereign diplomacy
 
 Once the [civil courts](#civil-courts-and-government) exist, the GM can link one direct seat per sovereign with a single additive registration. The keys are existing organisation IDs and the values are province IDs. This example uses two existing sovereigns in a test world.

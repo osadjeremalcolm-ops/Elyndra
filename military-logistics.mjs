@@ -1,7 +1,7 @@
 import {prepareTravel} from './travel-law.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {advanceCivilians} from './civilian-economy.mjs';
-import {advanceCustody} from './military-settlement.mjs';
+import {advanceCustody,returnToReserve,activeSurrender} from './military-settlement.mjs';
 const DAY=86400,MAX=1000000,STOCK=1000000000;
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x&&typeof x==='object'&&!Array.isArray(x),only=(x,ks)=>rec(x)&&Object.keys(x).every(k=>ks.includes(k));
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -22,38 +22,60 @@ export function validateLogistics(s){
  }
 }
 export function dailyNeed(u){return Math.ceil((u.active+u.wounded)/10);}
-export function advanceMilitary(s,n){
- const days=Math.floor(n.time/DAY)-Math.floor(s.time/DAY);
- if(!days)return;
- advanceCivilians(s,n);if(!s.militaryUnits)return;
- // Bounded by changing state rather than elapsed days. After morale and
- // population have reached zero, no more per-day iterations are needed.
- for(const [k,before] of Object.entries(s.militaryUnits)){
-  const u=n.militaryUnits[k];advanceCustody(u,days,n.revision);if(!dailyNeed(before))continue;
-  let remaining=days,need=dailyNeed(u);
-  const fed=Math.min(remaining,Math.floor(u.supplies/need));
-  u.supplies-=fed*need;remaining-=fed;
-  while(remaining>0&&(u.active||u.wounded)){
-   need=dailyNeed(u);const paid=Math.min(need,u.supplies);u.supplies-=paid;
-   if(paid<need){
-    u.morale=Math.max(0,u.morale-10);
-    // Underfed formations lose personnel through desertion and untreated wounds,
-    // preserving the same finite roster. This is not named-actor damage.
-    const gone=Math.min(u.active,Math.max(1,Math.ceil(u.active/100))),lost=Math.min(u.wounded,Math.max(1,Math.ceil(u.wounded/50)));
-    u.active-=gone;u.deserted+=gone;u.wounded-=lost;u.dead+=lost;
-   }
-   remaining--;
+// Only the new home service has an expiry. A field deployment, a live
+// campaign or custody stays with its existing military command.
+function releaseAt(s,k,u){
+ const d=s.territorialDefence?.districts[u.sourceSettlement];
+ if(!d||d.unit!==k||!u.active||u.home!==u.location||u.custody||activeSurrender(s,u)||
+    u.assembly?.until>s.time||ownerAt(s,u.home)&&ownerAt(s,u.home)!==u.org||
+    Object.values(s.militaryCampaigns??{}).some(w=>w.status==='active'&&militaryParticipant(w,u.org)))return Infinity;
+ return d.paidUntil;
+}
+function feed(u,remaining){
+ if(!remaining||!dailyNeed(u))return;
+ let need=dailyNeed(u);
+ const fed=Math.min(remaining,Math.floor(u.supplies/need));
+ u.supplies-=fed*need;remaining-=fed;
+ while(remaining>0&&(u.active||u.wounded)){
+  need=dailyNeed(u);const paid=Math.min(need,u.supplies);u.supplies-=paid;
+  if(paid<need){
+   u.morale=Math.max(0,u.morale-10);
+   // Underfed formations lose personnel through desertion and untreated wounds,
+   // preserving the same finite roster. This is not named-actor damage.
+   const gone=Math.min(u.active,Math.max(1,Math.ceil(u.active/100))),lost=Math.min(u.wounded,Math.max(1,Math.ceil(u.wounded/50)));
+   u.active-=gone;u.deserted+=gone;u.wounded-=lost;u.dead+=lost;
   }
+  remaining--;
+ }
+}
+export function advanceMilitary(s,n){
+ const start=Math.floor(s.time/DAY),days=Math.floor(n.time/DAY)-start;
+ if(days)advanceCivilians(s,n);
+ if(!s.militaryUnits||!days&&!s.territorialDefence)return;
+ for(const [k,before] of Object.entries(s.militaryUnits)){
+  const u=n.militaryUnits[k];
+  if(days)advanceCustody(u,days,n.revision);
+  if(!dailyNeed(before))continue;
+  const expiry=releaseAt(s,k,before);
+  if(expiry<=n.time){
+   // A long skip and its split at the end of service consume identical
+   // rations. Wounded personnel continue to need food while in care.
+   const onDuty=Math.max(0,Math.floor(expiry/DAY)-start);
+   feed(u,onDuty);returnToReserve(u);feed(u,days-onDuty);
+  }else if(days)feed(u,days);
+  else continue;
   u.revision=n.revision;
  }
 }
 export function projectedMilitary(s,seconds){
  if(!s.militaryUnits&&!s.civilianSettlements||!Number.isSafeInteger(s.time+seconds))return s;
- if(Math.floor((s.time+seconds)/DAY)===Math.floor(s.time/DAY))return {...s,time:s.time+seconds};
+ if(Math.floor((s.time+seconds)/DAY)===Math.floor(s.time/DAY)&&
+    !(s.territorialDefence&&s.militaryUnits&&Object.entries(s.militaryUnits).some(([k,u])=>releaseAt(s,k,u)<=s.time+seconds)))
+  return {...s,time:s.time+seconds};
  const n={...s,time:s.time+seconds,revision:s.revision+1,militaryUnits:structuredClone(s.militaryUnits),civilianSettlements:structuredClone(s.civilianSettlements),...(s.civilianSettlements?{goods:{...s.goods,stocks:{...s.goods.stocks,...Object.fromEntries(Object.keys(s.civilianSettlements).map(k=>[k,{...s.goods.stocks[k]}]))}}}:{})};
  advanceMilitary(s,n);return n;
 }
-import {ownerAt} from './military-territory.mjs';
+import {ownerAt,militaryParticipant} from './military-territory.mjs';
 export function depotAccess(s,u,depot){
  return depot?.org===u.org&&depot.location===u.location&&(!ownerAt(s,depot.location)||ownerAt(s,depot.location)===u.org);
 }
