@@ -22,6 +22,7 @@ for(const [id,p] of Object.entries({...profiles,builder})){
 const bodyDefinition=(k,s)=>own(profiles,k)?profiles[k]:own(s?.mortalSpecies,k)?s.mortalSpecies[k]:k==='builder'?builder:undefined;
 const peopleOf=(l,s)=>bodyDefinition(raceOf(l),s)?.people;
 export const allowsPersonalPath=(l,path,s)=>(peopleOf(l,s)?.paths??personalPaths).includes(path);
+export const ancestralGift=(l,s)=>{const gift=peopleOf(l,s)?.gift;return gift?{...gift}:undefined;};
 export const naturalAffinity=(l,path,s)=>peopleOf(l,s)?.affinities?.includes(path)??false;
 export const needsFood=(l,s)=>peopleOf(l,s)?.sustenance!=='self-sustaining';
 export function peopleProfile(id,s){
@@ -140,8 +141,11 @@ export function raceView(l,s){
 // One bounded passive reduction on ordinary kinetic/environment damage only.
 // No mitigation of spiritual/magical harm or backlash, no free healing and
 // no automatic wound cancellation. Positive damage always remains positive.
-export function racialProtection(l,plan,success,s){
- const p=racialProfile(raceOf(l),s),key=success?'onSuccess':'onFailure',x=plan?.[key],rate=p?.[x?.damageKind]??0;
+export function racialProtection(l,plan,success,s,actorId){
+ const p=racialProfile(raceOf(l),s),key=success?'onSuccess':'onFailure',x=plan?.[key];
+ // An Asura's thickened skin endures between invocations of Wrath.
+ const asura=raceOf(l)==='orc'&&x?.damageKind==='kinetic'&&actorId&&s?.ancestralGifts?.[actorId]?.evolved==='Asura';
+ const rate=(p?.[x?.damageKind]??0)+(asura?5:0);
  if(!x||!['kinetic','environment'].includes(x.damageKind)||!Number.isSafeInteger(x.damage)||x.damage<=1||!rate)return {plan};
  const absorbed=Math.min(x.damage-1,Math.floor(x.damage*rate/100));if(!absorbed)return {plan};
  return {plan:{...plan,[key]:{...x,damage:x.damage-absorbed}},report:{race:raceOf(l),absorbed,channel:x.damageKind}};

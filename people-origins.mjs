@@ -9,22 +9,27 @@ const profiles={
    table:'A household’s means and the local market decide whether barley comes plain, fried crisp, or sweetened for guests.',
    arts:'The same crossing song can set a rowing pace or open a comedy in Windholm.'}},
  dwarf:{
+  gift:{name:'Deepstone Brace',effect:'ward',evolution:'Mountain Mantle',route:'study'},
   origin:'Long-lived and resilient, with sight suited to dim spaces. Some Stonecourt families have a highland climbing lineage.',
   ways:{shelter:'An Asterian surveyor might leave one rough face on a dressed lintel, so the next owner can read the grain.',
    arts:'The angle of a workshop chime can mark where the ridge winds were strongest that year.'}},
  halfling:{
+  gift:{name:'Measure by Ear',effect:'insight',evolution:'True Measure',route:'study'},
   origin:'Compact people with a variety of local adaptations, including river-crossing skills in some marsh families.',
   ways:{table:'Orchard Row households can settle a quarrel over measures by baking both shares in the same oven.',
    arts:'Children make the names of apple varieties into counting songs that double as a market calendar.'}},
  goblin:{
+  gift:{name:'Lantern Sense',effect:'insight',evolution:'Night Reader',route:'study'},
   origin:'Compact people with low-light sight. The service passages of Lantern Quay reward both traits, given knowledge of the way.',
   ways:{dress:'Dock teams may sew bright glass inside a cuff so a raised arm doubles as a small signal light.',
    shelter:'Two thresholds at different heights can give a household a route home at either tide.'}},
  dragonkin:{
+  gift:{name:'Tideglass Scales',effect:'ward',evolution:'Stillwater Mantle',route:'study'},
   origin:'Resilient, long-lived mortals. Ancestry conveys no authority over wild dragons.',
   ways:{arts:'A tide reader of the Breakwater Courtyards might cut the storm lines of a whole season into a single shell.',
    shelter:'In Tidehaven, a low inner roof can keep the rain from a neighbour’s chart while leaving the horizon clear.'}},
  elf:{
+  gift:{name:'Rootsong',effect:'resonance',evolution:'High Elf',route:'grove'},
   names:['Fey'],origin:'Long-lived people with a deep sensitivity to living systems. The groves of Elaris offer several competing accounts of their oldest sanctuaries.',
   affinities:['arcane','covenant'],
   ways:{dress:'A silver leaf threaded on live silk turns with the wearer, showing a different face of the cloth at every step.',
@@ -41,6 +46,7 @@ const profiles={
    mysticism:'Distinguish the shrine’s consecration from the life already present at its roots.'},
   horizon:'High Elf. Age and hard-won wisdom can deepen communion into direct influence over nature. A long life alone proves neither.'},
  orc:{
+  gift:{name:'Asura’s Wrath',effect:'might',evolution:'Asura',route:'warband'},
   names:['Ogre'],origin:'Dense frame and resilient hide. The compact with Darijjk during the old war with the elves is remembered as the source of Asura’s Wrath.',
   affinities:['martial','transmutation'],
   ways:{dress:'A hide worn with the scar outside tells a hunting story. Ask who made the kill before praising the wearer.',
@@ -49,6 +55,7 @@ const profiles={
    arts:'An unarmed challenge can recite the history of a warband. Whether the last movement offers peace is a living political argument.'},
   horizon:'Asura. Experience, command of Wrath and leadership of a real following matter. A feud with an elf or membership in a warband is never automatic.'},
  builder:{
+  gift:{name:'Living Inscription',effect:'resonance',evolution:'Walking Archive',route:'study'},
   names:['Construct'],origin:'A self-aware runic body descended from the work of an ancient rune master. Only Runic power can be cultivated. Any discipline can be studied as knowledge.',
   paths:['runic'],affinities:['runic'],sustenance:'self-sustaining',
   ways:{dress:'A visitor’s cut of coat can be explored by rewriting the lines of a shell.',
@@ -57,6 +64,7 @@ const profiles={
    arts:'Researchers can preserve a dancer’s steps as changing geometry. The Glitch is a hostile sect, never an assumption of allegiance.'},
   expressions:{runic:'Translate the sequence that moves a shelf into a safe inscription on a separate plate.'}},
  beastfolk:{
+  gift:{name:'Echo of Form',effect:'might'},
   origin:'Personification transforms a powerful beast into a largely humanoid person. Original gifts and a beast evolution path can coexist with personal disciplines.',
   ways:{dress:'A sleeve can open around a ridge of jade scales. The same tailor might fit a tail slit or leave a mane uncovered.',
    shelter:'A person may keep the sight lines of a former den even in a rented room.',
@@ -71,10 +79,19 @@ const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const phrase=x=>typeof x==='string'&&x.trim().length>0;
 const phrases=x=>Array.isArray(x)&&x.length>0&&x.every(phrase)&&new Set(x).size===x.length;
 const fields=(x,keys)=>record(x)&&Object.entries(x).every(([k,v])=>keys.includes(k)&&phrase(v));
+// Authors choose an effect and a way to earn mastery. Prices, actual
+// evidence, windows and strength stay with the engine.
+function validGift(g){
+ return record(g)&&Object.keys(g).every(k=>['name','effect','evolution','route'].includes(k))&&
+  phrase(g.name)&&g.name.length<=80&&['might','resonance','ward','insight'].includes(g.effect)&&
+  (!Object.hasOwn(g,'route')&&!Object.hasOwn(g,'evolution')||
+   ['grove','warband','study'].includes(g.route)&&phrase(g.evolution)&&g.evolution.length<=80);
+}
 export function validPeople(p){
- if(!record(p)||!phrase(p.origin)||!Object.keys(p).every(k=>['origin','names','paths','affinities','sustenance','ways','horizon','expressions'].includes(k)))return false;
+ if(!record(p)||!phrase(p.origin)||!Object.keys(p).every(k=>['origin','names','paths','affinities','sustenance','ways','horizon','expressions','gift'].includes(k)))return false;
  const paths=p.paths??personalPaths;
- return (!Object.hasOwn(p,'names')||phrases(p.names))&&
+ return (!Object.hasOwn(p,'gift')||validGift(p.gift))&&
+  (!Object.hasOwn(p,'names')||phrases(p.names))&&
   (!Object.hasOwn(p,'paths')||phrases(p.paths)&&p.paths.every(k=>personalPaths.includes(k)))&&
   (!Object.hasOwn(p,'affinities')||phrases(p.affinities)&&p.affinities.every(k=>paths.includes(k)))&&
   (!Object.hasOwn(p,'sustenance')||['food','self-sustaining'].includes(p.sustenance))&&

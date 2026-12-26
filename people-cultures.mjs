@@ -50,6 +50,7 @@ export function cultureContext(s,actorId){
  });
  const active=a.living?.health.hp>0&&!s.lifecycles?.[actorId]?.death;
  return {location:a.location,...(biography?.length?{biography}:{}),accounts:[...subjects.values()],
+  teachable:active?memories.filter(k=>publicAccount(s,k)&&canTell(a,k)):[],
   rehearse:active&&memories.length?available(s,actorId):[]};
 }
 
@@ -98,4 +99,79 @@ export function culturePractice(s,request){
   fact.startsWith('fact-culture-gathering-')?f.text.split(' · ')[0]:s.world.entities[f.entityId].name;
  const context={actorId,description:subject+' · '+cue,seconds,cost:0,uses:1,requiresKnowledge:[fact],successFacts:[]};
  return proposal(s,actorId,'rehearse-gathering-'+s.revision,{location,progress:0,context,physical:{effort}},fact);
+}
+
+// A lesson is one shared routine. The initiator's controller chooses the
+// action. A second player cannot be made a partner by naming them in a task.
+// Only plain cultural accounts can pass, never a method, a private biography,
+// a judgement about a speaker or the contents of the current scene.
+function publicAccount(s,k){
+ const f=s.world?.facts?.[k];
+ return typeof k==='string'&&source(s,k)&&s.world.entities[f.entityId]?.kind!=='person'&&
+  Object.keys(f).every(key=>['entityId','text','kind','discovery','revision'].includes(key));
+}
+const canTell=(a,k)=>a.knowledge.includes(k)&&(!a.agency||a.agency.shareable.includes(k));
+function willing(a,other,teaching){
+ const n=a.agency;
+ if(!n)return true;
+ const p=n.personality,r=n.relationships[other];
+ const disposition=r?r.trust-r.resentment:0;
+ const interest=teaching?p.compassion+p.sociability:p.ambition+p.diligence;
+ return disposition>=-10&&Math.floor(interest/2)+disposition>=35+Math.floor(p.caution/4);
+}
+
+export function validateCultureLesson(s,t){
+ const c=t.context,x=c.culturalLesson,p=t.physical;
+ if(!x||typeof x!=='object'||Object.keys(x).some(k=>!['teacher','student','discipline','fact'].includes(k))||
+    ![x.teacher,x.student].every(id=>typeof id==='string'&&own(s.actors,id)&&s.actors[id].living)||
+    x.teacher===x.student||![x.teacher,x.student].includes(c.actorId)||
+    !publicAccount(s,x.fact)||typeof x.discipline!=='string'||!own(approaches,x.discipline))throw Error('invalid cultural lesson');
+ const [,seconds,effort]=approaches[x.discipline];
+ if(!p?.partner||p.partner.actorId!==(c.actorId===x.teacher?x.student:x.teacher)||
+    !s.actors[p.partner.actorId].agency||s.actors[p.partner.actorId].controller!=='world'||
+    c.seconds!==seconds||p.effort!==effort||p.partner.effort!==effort||own(c,'check')||own(c,'dc')||
+    c.successFacts.length||c.requiresKnowledge.length||own(c,'requirements')||own(c,'requiresCompletion'))
+  throw Error('invalid cultural partners or price');
+}
+
+// Check again at the time of participation. A registered invitation cannot
+// keep an absent, unwilling or incapacitated participant in the room.
+export function cultureLessonBarrier(s,t){
+ const {teacher,student,discipline,fact}=t.context.culturalLesson;
+ for(const id of [teacher,student]){
+  const a=s.actors[id];
+  if(a.location!==t.location||!a.living.health.hp||s.lifecycles?.[id]?.death||a.possession||
+     a.wildlife&&!s.creatureTerritories?.[id])return 'cultural-participant-unavailable';
+ }
+ const from=s.actors[teacher],to=s.actors[student];
+ if(!canTell(from,fact)||!available(s,teacher).includes(discipline)||
+    !willing(from,student,true)||!willing(to,teacher,false))return 'cultural-lesson-unavailable';
+ if(to.knowledge.includes(fact))return 'already-known';
+}
+
+export function cultureLesson(s,request){
+ const {actorId,teacher,student,fact,discipline='ordinary'}=request,location=placeFor(s,actorId);
+ if(Object.keys(request).some(k=>!['actorId','teacher','student','fact','discipline'].includes(k))||
+    typeof discipline!=='string'||!own(approaches,discipline))throw Error('invalid cultural lesson');
+ const [,seconds,effort,cue]=approaches[discipline];
+ const lesson={teacher,student,fact,discipline};
+ const context={actorId,description:'Demonstrate and repeat a local custom. '+cue,seconds,cost:0,uses:1,
+  requiresKnowledge:[],successFacts:[],culturalLesson:lesson};
+ const t={location,progress:0,context,physical:{effort,partner:{actorId:teacher===actorId?student:teacher,effort}}};
+ validateCultureLesson(s,t);
+ const reason=cultureLessonBarrier(s,t);
+ if(reason)throw Error(reason);
+ return proposal(s,actorId,'pass-tradition-'+s.revision,t,fact);
+}
+
+export function applyCultureLesson(s,q){
+ const x=s.targets[q.targetId].context.culturalLesson;
+ s.actors[x.student].knowledge.push(x.fact);
+ for(const actor of [x.student,x.teacher])s.actors[actor].agency?.memory.push({
+  actorId:actor===x.teacher?x.student:x.teacher,revision:s.revision,time:s.time,
+  intent:q.intent,targetId:q.targetId,outcome:actor===x.teacher?'taught-custom':'learned-custom'
+ });
+ // "learned" always refers to the acting person, even when the teacher
+ // initiated the exchange and the recipient is the other participant.
+ return {learned:q.actorId===x.student?[x.fact]:[],culturalLesson:{...x}};
 }

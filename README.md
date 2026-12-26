@@ -30,6 +30,43 @@ The first requires Windholm’s actual Three-Light record and the local ward. Ot
 
 The same proposal functions are available through `cultureEncounter` and `culturePractice` in the engine. No registration, claim of attendance, or new fact is required to use a practice the actor already knows through an existing fighting exercise.
 
+### Passing on a custom
+
+A Windholm player might teach a dockworker how to make three shadows with two hands. Another learner could take the trick home, change the rhythm and start an argument about which lantern goes out first. Track who actually learned the account. Make a new public tradition for a genuine local variation.
+
+Use the prospective teacher or learner as the principal actor and request a proposal through `gm-context`. For example, with a willing visitor present and a knowledgeable teller, use the following selection.
+
+```json
+{"peoples":{"lesson":{"teacher":"teller","student":"visitor","fact":"fact-culture-depth-windholm-performing-arts","discipline":"martial"}}}
+```
+
+Inspect `culture.teachable` first. Follow the registration and attempt steps above, using the initiator’s controller. The other participant must be an independent NPC. Both must still be present and able to participate. NPCs weigh their relationship, caution and interest. NPC teachers also need permission to share that particular account. Ordinary storytelling works without a discipline. To use a specialised demonstration the teacher must actually practise that path.
+
+Both people pay effort over the same interval. Only the pupil learns the account. No technique, control over a partner, cultivation progress, hereditary gift or permission for an NPC to repeat it passes with the story. A later demonstration of real power goes through its own discipline. A mortal can deliberately recall a known custom for 60 seconds and 3 stamina to focus attention for 10 minutes. This is available to humans on the same terms as other people.
+
+### Ancestral gifts and evolution
+
+Read `peoples.people[].ancestry` in the private GM response for the individual’s current options, gift, evidence and remaining requirements. Keep private histories and future possibilities out of narration. Training offers the actor's choices. Combat offers eligible invocations. For an option, submit only its `actorId`, `targetId` and `intent` in the normal request at the quoted revision. Refresh after any intervening action. Each NPC makes its own decision. A prepared combatant may choose to invoke after witnessing a threat. The tactical choice weighs the likely use, time, remaining stamina and disposition against an available strike. It never volunteers a follower, chooses a permanent form or spends someone else's turn.
+
+| Choice | Time | Stamina | Result |
+| --- | ---: | ---: | --- |
+| Invoke | 6 s | 8 | One active gift for 300 s plus 60 s per level of control |
+| Temper | 90 s | 5 | One exercise per invocation, up to three levels. Later exercises require demonstrated experience |
+| Lend | 30 s | 6 | A present adult follower commits their own Wrath to one recognised leader for up to an hour |
+| Withdraw | 1 s | 0 | The follower ends the commitment. Previously spent effort stays spent |
+| Evolve | 600 s | 25 | Choose the earned form permanently. Any supporting pledges to the leader end |
+| Restore | 180 s | 12 | A High Elf can restore one unit of damaged local habitat within its actual maximum |
+
+These prices, percentages and qualifying counts are initial balance settings. Each exercise consumes time and stamina without a skill check. Three levels of control and adulthood are required for any evolution. Further requirements vary.
+
+* **Elves and Fey** can call Rootsong where life already flourishes. A High Elf needs a living habitat, third attainment in one personal path, three distinct kinds of lived experience and knowledge of two communities. A hard-won discovery, a craft qualification, a successful teaching and a native attainment can each matter. Repetition of a single story cannot manufacture breadth. In Elaris a grove keeper might guide roots across a scoured bank. Restoration creates no animals and cannot undo annihilation.
+* **Orcs and Ogres** inherit Asura’s Wrath through the old compact with Darijjk. Asura requires three distinct substantial opponents, third attainment or 60 practice in a fighting skill, and three adult followers under actual authority. Each must independently lend strength and be present with a pledge lasting through the rite. An offer prevents a simultaneous invocation. A challenge between travelling companions cannot furnish a new foe. The larger frame and changing marks of an Asura accompany a permanent increase from 10% to 15% kinetic protection. This history dictates no present allegiance or enmity.
+* **Other traditions** can use a study route requiring two distinct experiences and the same attainment or practice threshold. A Builder's Living Inscription leads to Walking Archive within Runic practice. Beastfolk with a recorded beast origin or retained anatomy can call Echo of Form. Full personification, Beastification and control through a Divine Seed are separate design questions.
+
+The active gift must last through the relevant check or impact. Might improves bodily force by a quarter, or half after evolution. It also assists Strength and Constitution checks. Resonance improves a qualifying personal release by the same fractions across Martial, Arcane, Soul, Runic, Dimensional, Living Transmutation, Spirit Covenant and Divine Mysticism. Native costs, delivery limits, spirit permissions and counterplay still apply. A distant battery, a partner's power or Godhood cannot supply that bonus. Wards absorb 15% or 25% of exposed kinetic damage up to a base of one body's maximum HP. Insight and deliberate recall aid observation, tracking, investigation, perception and recall. Check bonuses are +1 or +2 after evolution. Deliberate recall stays at +1. A separate insight on the same check takes precedence.
+
+An authored `people.gift` can supply a `name` and `effect` of `might`, `resonance`, `ward` or `insight`. For an earned form add both an `evolution` name and a `route` of `grove`, `warband` or `study`. The engine owns costs, timing, progression and evidence. Existing saves need no ancestry assignment or rewrite.
+
 ### Creating a people
 
 Start with the present world’s species entity, place, fact and `mortalSpecies` registration. Keep the original physiological fields. An optional `people` value may look like this.
@@ -60,6 +97,8 @@ Only `origin` is required inside this block. Optional `names` provides other nam
 ### Design references
 
 The campaign bible §§152–153 and the project’s people profiles govern the setting. [UNESCO on living heritage](https://ich.unesco.org/en/faq-01058) informed the distinction between a custom and an individual's participation. [Delicious in Dungeon World Guide](https://yenpress.com/titles/9781975338664-delicious-in-dungeon-world-guide-the-adventurer-s-bible) prompted the use of concrete bodily and everyday differences. [Wuxiaworld on cultivation fiction](https://www.wuxiaworld.com/page/cores-in-chinese-cultivation-novels) informed the distinction between beast origins and attained humanoid form. [Reincarnated as a Sword](https://sevenseasentertainment.com/series/reincarnated-as-a-sword-light-novel/) suggested treating the motives of a conscious constructed being separately from its material. The examples, practices and numbers here are specific to Elyndra.
+
+[UNESCO's account of Compagnonnage](https://ich.unesco.org/en/RL/compagnonnage-network-for-on-the-job-transmission-of-knowledge-and-identities-00441) informed the role of personal demonstration and travel in passing on skills. [Frieren, volume 2](https://shop.viz.com/collections/shop-all/products/frieren-beyond-journey-s-end-vol-2) suggested treating a long life and learning from other people as separate parts of wisdom. [Reincarnated as a Sword, volume 19](https://sevenseasentertainment.com/books/reincarnated-as-a-sword-light-novel-vol-19/) provided a comparison for groups whose interests can diverge within a shared ancestry. Elyndra supplies the places, powers and histories.
 
 ## Local trade and household money
 

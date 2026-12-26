@@ -1932,3 +1932,69 @@ test('A real personal demonstration unlocks an independent paid growth decision'
  assert.equal(art(turn.state).maturity,'mature');assert.equal(turn.state.actors.elder.mana,s.actors.elder.mana-1);
  assert.deepEqual(art(turn.state).demonstrations,{thread:1});
 });
+
+test('an elder of Elaris must practise, teach and choose before Rootsong can restore a living landscape',async()=>{
+ const {mortalBody}=await import('./species.mjs'),{ancestralDevelopment}=await import('./engine.mjs');
+ const {damageHabitatCapacity}=await import('./world-scope.mjs');
+ const s=setup(),b=arcane(),actor=b.actors.elder;
+ actor.living=mortalBody('Lethiel','elf');
+ Object.assign(actor.living.health,{stamina:120,maxStamina:120});
+ Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});
+ actor.agency.personality.compassion=85;
+ const define=(key,kind,extra={})=>{
+  const fact='fact-culture-'+key;
+  b.entities[key]={kind,name:key,summary:'Grove stewardship and the yearly cutting.',links:[]};
+  b.facts[fact]={entityId:key,text:'Customs of '+key,kind:'fact',discovery:'narrative'};
+  actor.knowledge.push(fact);
+  return {kind,fact,resistance:1,...extra};
+ };
+ b.worldScopes={realm:define('realm','realm'),earth:define('earth','world',{parent:'realm'}),
+  grove:define('grove','region',{parent:'earth',locations:['yard']})};
+ define('yard','city');define('willow','species');
+ b.wildSpecies={willow:{fact:'fact-culture-willow',family:'plant'}};
+ b.biospheres={grove:{capacity:100,populations:{willow:20}}};
+ actor.agency.shareable=['fact-culture-yard','fact-culture-grove'];
+ const a=author(s,b);assert.equal(a.result.status,'committed',a.result.detail);
+ let n=a.state;
+ const action=(fields,principal='gm')=>{
+  const q={requestId:'elder-'+n.revision,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,...fields};
+  const o=resolve(n,q,principal);assert.equal(o.result.status,'committed',JSON.stringify(o.result));
+  validate(o.state);n=o.state;assert.equal(resolve(n,q,principal).state,n);
+  return o.result;
+ };
+ const view=()=>ancestralDevelopment(n,'elder');
+ const choose=kind=>{
+  const option=view().options.find(x=>x.kind===kind);
+  assert.ok(option,kind+JSON.stringify(view()));
+  const r=action({actorId:'elder',targetId:option.targetId,intent:'attempt'});
+  assert.equal(r.roll,null);assert.equal(r.staminaDelta,-option.stamina);return r.ancestry;
+ };
+ assert.equal(view().evidence.wisdom,1);
+ assert.equal(view().evolution.checks.experience,false);
+ for(const fact of actor.agency.shareable){
+  const lesson={teacher:'elder',student:'a',discipline:'arcane',fact};
+  const {intent,inputs,attempt}=gmContext(n,'gm','a',{peoples:{lesson}}).peoples.proposal;
+  action({intent,inputs});action(attempt,'player');
+ }
+ assert.equal(view().evidence.wisdom,3);
+ assert.equal(view().evolution.checks.control,false);
+ for(let i=1;i<=3;i++){
+  assert.equal(choose('invoke').effect,'resonance');
+  assert.equal(choose('temper').control,i);
+  assert.ok(!view().options.some(x=>['temper','invoke'].includes(x.kind)));
+  action({actorId:'a',targetId:'wait-480',intent:'wait'},'player');
+ }
+ assert.equal(view().form,undefined);
+ const extinct=structuredClone(n);extinct.biospheres.grove.populations={};
+ assert.equal(ancestralDevelopment(extinct,'elder').evolution.checks.livingHabitat,false);
+ assert.equal(choose('evolve').form,'High Elf');
+ assert.equal(n.actors.elder.living.race,'elf');
+ assert.equal(n.arcane.elder.circle,5);
+ assert.ok(!view().options.some(x=>['evolve','restore'].includes(x.kind)));
+ damageHabitatCapacity(n,'grove',2);validate(n);
+ assert.equal(choose('restore').restored,1);assert.equal(n.biospheres.grove.capacity,99);
+ assert.equal(choose('restore').restored,1);assert.equal(n.biospheres.grove.capacity,100);
+ assert.ok(!view().options.some(x=>x.kind==='restore'));
+ assert.deepEqual(n.biospheres.grove.populations,{willow:20});
+ validate(JSON.parse(JSON.stringify(n)));
+});

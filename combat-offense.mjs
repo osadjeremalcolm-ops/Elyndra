@@ -1,4 +1,5 @@
 // Native offensive output is a pre-action calculation, not a second attack or resource owner.
+import {mightForce,resonantRelease} from './combat-ancestry.mjs';
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
 import {refinedNative,scaleNativeBonus,scaleConcentratedRelease,currentDeliveryLaw,comprehensionContribution} from './native-combat-delivery.mjs';
@@ -46,11 +47,12 @@ export function martialStructureForce(s,a,t){
  if(s.embodiedAscension!==true||c.kind!=='battlefield'||!(['breach','protect'].includes(c.mode)||c.mode==='disrupt'&&c.fatal===true)||c.damageKind!=='kinetic'||!['worldborne','primordial'].includes(u?.application)||!completed?.includes(u.application)||!m.depth?.techniques[u.technique]?.proven)return 1;
  return embodiedCapability(s,a,'martial').force;
 }
-export function nativeBodilyForce(s,a,t,system,reinforcement=null){
+export function nativeBodilyForce(s,a,t,system,reinforcement=null,gift){
  if(system==='martial'&&t.combat.kind==='battlefield')return martialStructureForce(s,a,t);
  const c=t.combat;
  if(!(s.embodiedAscension===true&&['strike','area'].includes(c.kind)&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit))return 1;
- const force=embodiedCapability(s,a,system).force;
+ const body=embodiedCapability(s,a,system).force;
+ const force=c.kind==='strike'&&!c.imbue&&!t.martialUse?.scope?mightForce(gift,body):body;
  // This is an actual local bodily carrier, not a second multiplication
  // of native output. Only the already paid, matching native allocation
  // can supply additional force. Remote, area and weapon owners retain
@@ -58,10 +60,10 @@ export function nativeBodilyForce(s,a,t,system,reinforcement=null){
  const added=c.kind==='strike'&&reinforcement?.prepaid&&reinforcement.system===system&&positive(reinforcement.addedForce)?reinforcement.addedForce:0;
  return Math.min(Number.MAX_SAFE_INTEGER,force+added);
 }
-export function nativeOffense(s,a,t,plans={},reinforcement=null){
+export function nativeOffense(s,a,t,plans={},reinforcement=null,gift){
  const system=offensiveSystem(t),bad={reason:'combat-native-capability'};
  if(!system)return bad;
- let bonus,release=0n;const investment=BigInt(plans.investment??1);
+ let bonus,personalHarmony,release=0n;const investment=BigInt(plans.investment??1);
  if(system==='martial'){
   const m=s.martial?.[a],p=plans.technique,l=s.martialLaws?.[m?.law],u=t.martialUse;
   if(!m?.awake||!l||!positive(p?.cost)||(u?p.technique!==u.technique||!m.depth?.techniques[u.technique]?.proven:p.intent!==t.martialIntentUse.domain||!m.high?.intent))return bad;
@@ -227,6 +229,9 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null){
   const peerStrength=peers.reduce((v,k)=>v+n(Math.min(30,s.covenant[k].open.length)),0n);
   const regulation=100n-50n*n(m.strain)/n(l.maxStrain);
   bonus=energy*(harmony+peerStrength)*regulation/10000n+2n*n(Math.max(0,p.modifier));
+  // A partner can make the pact stronger. The wielder’s own communion
+  // does not multiply that partner’s contribution or the size of a network.
+  if(gift?.effect==='resonance')personalHarmony=energy*(harmony-12n*n(peers.length))*regulation/10000n;
   // A fulfilled, finite harmony routes paid personal CRU through the
   // attained nexus rather than merely the early reserve-flow curve.
   // The measured Grade V one-shot (553) previously failed to penetrate
@@ -287,14 +292,23 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null){
  if(system==='soul'&&refined)bonus*=BigInt(soulAscension(s,s.soulLaws[s.souls[a].law],s.souls[a]));
  if(system==='dimensional'&&refined)bonus*=BigInt(dimensionalAscension(s,s.dimensionalLaws[s.dimensional[a].law],s.dimensional[a]));
  if(system==='transmutation'&&refined)bonus*=BigInt(genesisAscension(s,s.transmutationLaws[s.transmutation[a].law],s.transmutation[a]));
- if(system==='covenant'&&refined)bonus*=BigInt(covenantAscension(s,s.covenantLaws[s.covenant[a].law],s.covenant[a],t.covenantUse.mode==='network'?plans.covenant?.conductingGrade:undefined));
+ if(system==='covenant'&&refined){
+  const flow=BigInt(covenantAscension(s,s.covenantLaws[s.covenant[a].law],s.covenant[a],t.covenantUse.mode==='network'?plans.covenant?.conductingGrade:undefined));
+  bonus*=flow;
+  if(personalHarmony!==undefined)personalHarmony=scaleNativeBonus(personalHarmony,refined)*flow;
+ }
  if(system==='mysticism'&&refined){const source=plans.mysticism?.source??((t.mysticismUse.mode??'blessing')==='blessing'?s.mysticismBlessings?.[a]?.source:a),m=s.mysticism?.[source];bonus*=BigInt(mysticismAscension(s,s.mysticismLaws?.[m?.law],m));}
  if(system==='godhood'&&refined){const source=plans.godhood?.source??a,m=s.divineFirmaments?.[source];bonus*=BigInt(godhoodAscension(s,s.divineFirmamentLaws?.[m?.law],m));}
- if(release)bonus+=scaleConcentratedRelease(release,refined,currentDeliveryLaw(s,a,t,system,plans));
+ if(release){
+  const concentrated=scaleConcentratedRelease(release,refined,currentDeliveryLaw(s,a,t,system,plans));
+  bonus+=concentrated;
+  if(personalHarmony!==undefined)personalHarmony+=concentrated;
+ }
+ const communion=resonantRelease(s,a,t,plans,system,gift,personalHarmony??bonus);
  // Meter the single native release, including when prepared as a counter.
  // Exclude prepaid support, the physical carrier and any later additions.
  // This is local to the preparation. Never store BigInt in an action receipt.
- plans.measureRelease?.(bonus);
+ plans.measureRelease?.(bonus+communion);
  // Prepaid presence reinforces native output, not the permanent carrier.
  const presence=system==='arcane'?plans.arcaneUse?.presence:system==='martial'?plans.technique?.presence:system==='soul'?plans.soulAccess?.presence:system==='runic'?plans.runicUse?.presence:system==='dimensional'?plans.dimensional?.presence:system==='transmutation'?plans.transmutation?.presence:system==='covenant'?plans.covenant?.presence:system==='mysticism'?plans.mysticism?.presence:system==='godhood'?plans.godhood?.presence:null;
  if(refined&&presence)bonus=bonus*BigInt(100+presence.outputPercent)/100n;
@@ -305,7 +319,10 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null){
  // Permanent carrier force and paid native output are additive, not
  // mutually exclusive and not multiplied into one another. The prepared
  // strike charges the corresponding physical exertion separately.
- const total=base*n(nativeBodilyForce(s,a,t,system,reinforcement))+bonus;
+ // Keep the original clamp on the authored carrier. Communion neither
+ // increases the base nor compounds the separate manifestation bonus.
+ bonus+=communion;
+ const total=base*n(nativeBodilyForce(s,a,t,system,reinforcement,gift))+bonus;
  if(total>max||bonus>max)return {reason:'overflow'};
  return {system,bonus:Number(bonus),potentialDamage:Number(total)};
 }
