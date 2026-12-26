@@ -2,13 +2,20 @@
 // Price civic actions from the same revision at which they will be paid.
 import {createHash} from 'node:crypto';
 import {civilisationAtlas} from './civilisation-atlas.mjs';
-import {settlementMemory,settleMemory,validateMemory} from './civilisation-memory.mjs';
+import {settlementMemory,settleMemory,validateMemory,rememberVisit} from './civilisation-memory.mjs';
 import {civicService,settleService,validateService} from './civilisation-service.mjs';
 import {civicHomes,settleHome,validateHomes} from './civilisation-homes.mjs';
 
-const handlers=new Map([['hearth',settleHome],['memory',settleMemory],['service',settleService]]);
+import {territoryContext,settleTerritory,validateTerritories} from './homeland-territories.mjs';
+import {homelandBelonging,settleBelonging,validateBelonging} from './homeland-belonging.mjs';
+import {homelandPractice,settlePractice,validatePractice} from './homeland-practice.mjs';
+import {homelandSites,knowsHomeland} from './homeland-registry.mjs';
+
+const handlers=new Map([['homeland',settleTerritory],['belong',settleBelonging],['workshop',settlePractice],
+ ['hearth',settleHome],['memory',settleMemory],['service',settleService]]);
 const handler=k=>typeof k==='string'&&handlers.get(k.split('-')[0]);
-const reads={hearth:civicHomes,memory:settlementMemory,service:civicService};
+const reads={homeland:territoryContext,belong:homelandBelonging,workshop:homelandPractice,
+ hearth:civicHomes,memory:settlementMemory,service:civicService};
 const target=(revision,{actorId,kind,subject,path})=>'civil-life-'+createHash('sha256')
  .update(JSON.stringify([revision,actorId,kind,subject,path])).digest('hex').slice(0,32);
 export const civicTarget=k=>typeof k==='string'&&k.startsWith('civil-life-');
@@ -42,6 +49,7 @@ export function civicPlan(s,q){
 export function settleCivic(s,o,r){
  const {kind,subject,actorId,targetId,path}=o;
  const x={actorId,targetId,kind,subject,...(path?{path}:{}),at:s.time,...handler(kind)(s,o)};
+ if(kind==='homeland-visit')rememberVisit(s,x);
  if(x.learned?.length){
   r.discovery??={learned:[]};
   r.discovery.learned.push(...x.learned);
@@ -60,10 +68,18 @@ export function validateCivic(s,results){
  validateHomes(s,results);
  validateMemory(s,results);
  validateService(s,results);
+ validateBelonging(s,results);
+ validateTerritories(s,results);
+ validatePractice(s,results);
 }
 export function civicScene(s,id){
- if(!s.civilHomes)return {};
+ const member=s.homelandBelonging?.members[id],a=s.actors[id];
+ const local=a?.knowledge?.some(k=>k.startsWith('fact-culture-homeland-'))?
+  homelandSites(s,a.location).filter(t=>knowsHomeland(s,id,a.location,t.id)):[];
+ if(!s.civilHomes&&!member&&!local.length)return {};
  const {roll,home,tables,options}=civicHomes(s,id),out={};
+ if(member)out.traditions=Object.values(member).map(({name,dissent})=>({name,dissent}));
+ if(local.length)out.familiar=local.map(t=>t.name);
  if(home)out.home=s.world.entities[home.site].name;
  if(roll?.welcomeUntil)out.guidedUntil=roll.welcomeUntil;
  const pending=options.filter(o=>['hearth-visit','hearth-second','hearth-decline'].includes(o.kind));

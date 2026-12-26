@@ -687,6 +687,18 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   }else if(x.kind.startsWith('memory-')){
    rows.push(row('Local history',({'memory-study':'Source studied','memory-tradition':'Disputed account heard',
     'memory-consult':'Copy consulted','memory-deposit':'Copy deposited'})[x.kind]));
+  }else if(x.kind.startsWith('homeland-')){
+   rows.push(row('Homeland',({visit:'Local account learned',offer:'Visiting circle proposed',
+    cancel:'Proposal withdrawn',host:'Visiting circle opened for 30 days',decline:'Proposal declined',
+    endow:'Visiting circle given a permanent home'})[x.kind.slice(9)]));
+  }else if(x.kind.startsWith('belong-')){
+   rows.push(row('Recognition',({ask:'Sponsor sought',cancel:'Request withdrawn',vouch:'Sponsorship offered',
+    retract:'Sponsorship withdrawn',accept:'Membership accepted',decline:'Membership declined',
+    dissent:'Public duties declined',return:'Public duties resumed',leave:'Membership ended'})[x.kind.slice(7)]));
+  }else if(x.kind.startsWith('workshop-')){
+   rows.push(row('Workshop',({'workshop-prepare':'Demonstration prepared','workshop-attend':'Exercise practised',
+    'workshop-pass':'Exercise passed on'})[x.kind]));
+   rows.push(row('Practice',label(x.path)));
   }else rows.push(row('Civic life',({read:'Guest custom learned',sign:'Home registered',move:'Home transferred',
    leave:'Registration ended',host:'Guidance offered',close:'Offer closed',visit:'Local guide accepted',
    propose:'Visiting table proposed',cancel:'Proposal withdrawn',decline:'Proposal declined',

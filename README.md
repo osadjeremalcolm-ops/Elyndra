@@ -54,6 +54,75 @@ For example, a traveller registered in Windholm Ward takes the actual road to St
 
 The [UN census management handbook](https://unstats.un.org/unsd/publication/seriesf/series_f83rev2en.pdf#page=43) informed the separation of physical presence from a usual home. The Metropolitan Museum of Art's accounts of [Old Assyrian merchant communities](https://www.metmuseum.org/essays/the-old-assyrian-period) and [long-distance trade routes](https://www.metmuseum.org/essays/trade-routes-between-europe-and-asia-during-antiquity) informed the treatment of visiting communities, local services and records carried between towns. The guest rolls, customs and costs are original to Elyndra. The numerical values are provisional.
 
+### Homelands and cultural territories
+
+**Phase II.** In Windholm Ward a copyist leaves the fourth space on the Three Fires roll for a craft brought by a stranger. At Stoneridge Crossing children sing the passage mark first. Ask who has to wait on the bank when the last cart is late and the dispute behind the song becomes clear.
+
+Use `peoples.people[].civilisation.atlas.local.homelands` for the current place. A trusted GM can request `{"peoples":{"homelands":true}}` for the wider map under `peoples.homelands`. The map follows actual places, provinces, court forms, delegations, administration and occupation. A district alias points to its settlement. A named neighbourhood has its own voice within a city. A settlement without a proven sovereign can still keep a tradition.
+
+| Where to start | People and institutions to explore |
+| --- | --- |
+| Valedorn | Reedwalk's river Beastfolk and human boat crews and the households of Orchard Row keep different measures of a fair share. Halfling bakers can disagree with both the millers and one another. |
+| Asteria and Glassreach | Dwarf and human workshops at Stonecourt display a failed pane beside a finished one. The Faceted Ledger links a lost Builder reading room with a copy kept beyond the rift. Neither a surviving Builder nor a connection to the Glitch can be inferred from a page. |
+| Dravaryn | Orc, dwarf and human families in Hearthward keep a second roll for households travelling without banners. Memories of Darijjk and an old war take different forms at the pass and at a kitchen table. |
+| Lythria | Goblin, halfling and human port households pass a signal between shifts. Dragonkin observers keep storm charts for the missing, including shells that merchants would rather fill and sell. |
+| Elaris | Elven grove tenders and sanctuary households train stairways into living wood. A new household can choose the final approach. Who has a voice when the orchard itself moves? |
+| Windholm and the frontiers | The Ward and the ford share Three Fires. A second tradition at Stoneridge protects a traveller's right to leave their origin unnamed. Frontier villages and towns can share a measure across political borders while disagreeing over access to stores. |
+
+Use a seat's `tension` as a possible local disagreement. Only the public account can be learned by visiting. A group's connection with a place describes its history. Obtain actual headcounts from the atlas, personal affiliation from a decision and powers from the character's own path. A remembered seat allows historical study. Occupation, a hostile territorial guard or destruction can suspend live participation. A loss of access never deletes an earlier reading.
+
+#### A travelling circle
+
+1. In the existing `civilisation.options`, choose `homeland-visit` for a local tradition. The visitor learns a dated account. They can use the existing `memory-deposit` at a different settlement. A reader of that copy gains its history without joining a local branch.
+2. For recognition, the applicant uses `belong-ask`. A willing member, signed resident or locally attached representative who also knows the tradition can use `belong-vouch`. The applicant independently accepts or declines. A request or sponsorship lasts one day. Either side can withdraw its own offer. A person can belong to several traditions, dissent while remaining a member, return to public duties or leave.
+3. After actual travel, a willing representative admitted at an established seat can make a `homeland-offer` at a different settlement without that tradition. A local hearth keeper decides whether to host it. An offer expires after one day. A circle opens for thirty days and can lapse or return. A temporary branch cannot seed a chain of further branches.
+4. The original host can learn the account and use `homeland-endow` if the two settlements already share the corresponding visiting table. Found it through the ordinary hearth invitation, proposal and second if necessary. The circle can now outlast its founders. The agreement leaves land rights, residence, population, employment, citizenship and political authority with their existing systems.
+
+#### What participants can teach
+
+Use `workshop-prepare` after learning the local custom. An ordinary maker can teach the missing beat. An attained practitioner can prepare a form from any allowed path. Nearby demand and voluntary representation can each add a place. A relevant trade skill can shorten preparation. Each maker gets one setup per rolling day. A station normally lasts twelve hours, capped by the circle's closing time. These durations and effort costs are provisional.
+
+| Source of training | Exercise open to a visitor |
+| --- | --- |
+| Martial | Climb a yielding stair with a level bowl while leaving room for another carrier. |
+| Arcane | Distinguish a moving shadow from the true fill mark on a grain measure. |
+| Soul | Exchange the pauses between a petition and its answer and listen for the shift in blame. |
+| Runic | Read the open exit in a broken, uncharged border. |
+| Dimensional | Fold a route around a missing bridge and trace the return independently. |
+| Living Transmutation | Compare carved grips and the amount a scoop can carry. |
+| Spirit Covenant | Lay out two independent approaches to a meeting place. |
+| Divine Mysticism | Set aside a lamp for a mourner who wishes to take no vow. |
+
+An attendee spends their own time and effort using `workshop-attend`. The exercise becomes a sourced cultural fact. The pupil can later set up a single place with `workshop-pass` at another familiar seat of the same tradition. Attending and passing on an exercise never confer native attainment, a pact, divine authority or a path the body cannot use. A Builder can pass along a street exercise learned from an Arcane practitioner and still be exclusively Runic.
+
+#### Adding a society
+
+Use the existing GM registration with `inputs.culturalHomelands` to anchor a new society to established places and institutions. An anchor is the place itself or a directly linked entity. Use the same ID for all local versions of a tradition. A seat may be a `heartland`, `shared`, `frontier`, `diaspora` or `lost-seat`. The people list accepts existing and registered species and can be empty when origins are unknown. This example assumes the listed place already exists.
+
+```json
+{
+  "culturalHomelands": {
+    "last-sheaf": {
+      "name": "The Last Sheaf",
+      "peoples": ["halfling", "goblin"],
+      "seats": {
+        "valedorn-capital": {
+          "role": "shared",
+          "anchor": "valedorn-capital",
+          "institution": "Millers of the Lower Stream",
+          "custom": "The last sheaf hangs from the mill wheel until every village has sent a hand.",
+          "tension": "Whose hand will the weir keepers count?"
+        }
+      }
+    }
+  }
+}
+```
+
+#### Design references for Phase II
+
+[UNESCO on seasonal pastoral journeys](https://ich.unesco.org/en/RL/transhumance-the-seasonal-droving-of-livestock-01964) informed the distinction between a visiting community and an enduring home. [FAO on the Ifugao terraces](https://www.fao.org/giahs/around-the-world/detail/philippines-ifugao/en) informed the connections between forest, irrigation, settlement and shared work. [UNESCO on Quanzhou](https://www.unesco.org/en/creative-cities/quanzhou?hub=80094) informed the use of overlapping port traditions. The histories, institutions, mechanics and timings here belong to Elyndra.
+
 ## Peoples and cultures
 
 A body, a school and a home answer different questions. A river Beastfolk child brought up by a Stonecourt surveyor might know the ridge signals without being able to climb the path. A Builder who studies the signals can teach their meaning without learning the surveyor’s personal power. People who grow up together can disagree about who deserves credit for keeping the pass open.

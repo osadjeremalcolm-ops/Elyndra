@@ -32,7 +32,7 @@ const work={
 const issues={rounds:'Neighbourhood rounds',damage:'Damaged approaches',provisions:'Thin reserves',
  displacement:'Displaced households',grievances:'Public tensions'};
 
-function need(s,k,c){
+export function need(s,k,c){
  const {need,production}=dailyCivilian(c,s),stock=s.goods?.stocks?.[k]?.[c.food]??0;
  if(c.shortageDays||stock+production<need)return 'provisions';
  if(c.displaced)return 'displacement';
@@ -41,7 +41,7 @@ function need(s,k,c){
  return stock<3*need?'provisions':'rounds';
 }
 
-function present(s,id){
+export function present(s,id){
  const a=s.actors?.[id],h=a?.living?.health;
  return h?.hp>0&&!a.possession&&!a.location.startsWith('absent-')&&!s.lifecycles?.[id]?.death&&
   !s.reincarnations?.[id]&&!s.otherworld?.[id]?.released&&populationAdult(s,id)&&

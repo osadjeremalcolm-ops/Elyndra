@@ -1,3 +1,4 @@
+import {homelandSites} from './homeland-registry.mjs';
 // A GM read over existing registers. A district is one anonymous cohort,
 // a named presence is a person in the scene, and a habitat counts wildlife
 // (including represented animals). Never add the three to get a city total.
@@ -119,6 +120,8 @@ export function civilisationAt(s,location){
  }
  add('local',location,destroyed?[]:[location]);
  const local=result.local;
+ const homelands=homelandSites(s,location);
+ if(homelands.length)local.homelands=homelands;
  local.districts=[];
  local.communities=destroyed?[]:markCommunities(s,location);
  if(j){

@@ -1,6 +1,7 @@
 // A public account is carried by someone who consulted the original.
 // The second village acquires a dated copy, never a new sovereign, a
 // qualification or permission to enter the institution described in it.
+import {homelandFact} from './homeland-registry.mjs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {annihilatedLocation,regionAt,terrainCondition} from './world-scope.mjs';
@@ -84,6 +85,16 @@ function sourceBook(s,place){
  return sources;
 }
 const ledger=()=>({studies:{},copies:{}});
+// A direct reading can be carried in the same manner as other public
+// history. A listener who merely hears a retelling never gains this credit.
+function visit(rows,x,revision){
+ const {actorId:id,location:origin,subject,at}=x,key=homelandFact(origin,subject);
+ const studies=rows.studies[id]??={};
+ if(!own(studies,key))studies[key]={origin,type:'custom',at,revision};
+}
+export function rememberVisit(s,x){
+ visit(s.civilMemory??=ledger(),x,s.revision);
+}
 function describe(s,key,type){
  const f=s.world.facts[key],name=s.world.entities[f.entityId].name;
  return ({opening:'Consult the opening chronicle of ',tradition:'Hear a disputed older account from ',
@@ -178,6 +189,9 @@ export function validateMemory(s,results){
  let found=false;
  for(const r of results){
   const x=r.civic;
+  if(x?.kind==='homeland-visit'){
+   visit(rows,x,r.revision);found=true;continue;
+  }
   if(!x?.kind?.startsWith('memory-'))continue;
   const {actorId:id,location,subject:k,targetId,kind,at}=x,a=s.actors[id];
   if(!a||!own(rates,kind)||!r.success||r.roll!==null||!Number.isSafeInteger(at)||at<r.elapsed||at>s.time||
