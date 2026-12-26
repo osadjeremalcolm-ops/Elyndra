@@ -179,9 +179,18 @@ import {ARENA_FACT} from './starting-world-arenas.mjs';
 // These focused tests isolate a chosen arena/credential/contract from other
 // autonomous opportunities. Dedicated circle tests exercise recruitment.
 const isolateRecruitment=(s,actor)=>{const a=s.actors[actor];a.knowledge=a.knowledge.filter(k=>k!==CIRCLE_CONTEST_FACT);a.agency.shareable=a.agency.shareable.filter(k=>k!==CIRCLE_CONTEST_FACT);};
+// Keep the voluntary drills covered in academy-combat.test out of these
+// two isolated goal fixtures. Their assertion is about the match alone.
+function isolateBout(s,actor){
+ isolateRecruitment(s,actor);
+ const pupil=s.actors[actor];
+ const keep=k=>!/^fact-culture-.*-art$/.test(k);
+ pupil.knowledge=pupil.knowledge.filter(keep);
+ pupil.agency.shareable=pupil.agency.shareable.filter(keep);
+}
 test('supervised academy bouts need independent entry by both students, then use real combat damage and journal each exchange once',()=>{
  let s=start('valedorn');const id='valedorn-opening-bout',m=s.arenaMatches[id],[a,b]=m.participants;
- function turn(actor,kind){s.time=Math.max(3600,s.time,s.actors[actor].agency.routine.nextAt);isolateRecruitment(s,actor);s.actors[actor].agency.goals=[{id:'test-arena',intent:'attempt',targetId:m.actions[actor][kind],motive:'growth',priority:100,repeat:false,done:false}];const q={...req(s,'npc-turn',actor),actorId:actor};const r=resolve(s,q,'world');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);}return r.result;}
+ function turn(actor,kind){s.time=Math.max(3600,s.time,s.actors[actor].agency.routine.nextAt);isolateBout(s,actor);s.actors[actor].agency.goals=[{id:'test-arena',intent:'attempt',targetId:m.actions[actor][kind],motive:'growth',priority:100,repeat:false,done:false}];const q={...req(s,'npc-turn',actor),actorId:actor};const r=resolve(s,q,'world');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);}return r.result;}
  assert.equal(turn(a,'strike').reason,'no-feasible-goal');
  assert.equal(turn(a,'accept').arena.status,'offered');assert.equal(turn(a,'strike').reason,'no-feasible-goal');
  assert.equal(turn(b,'accept').arena.status,'ready');
@@ -194,7 +203,7 @@ test('supervised academy bouts need independent entry by both students, then use
 });
 test('academy bout cancellation and absent faculty prevent combat, while an autonomous participant may withdraw',()=>{
  let s=start('lythria'),m=s.arenaMatches['lythria-opening-bout'],[a,b]=m.participants;s.time=3600;
- const turn=(actor,kind)=>{s.time=Math.max(s.time,s.actors[actor].agency.routine.nextAt);isolateRecruitment(s,actor);s.actors[actor].agency.goals=[{id:'test-arena',intent:'attempt',targetId:m.actions[actor][kind],motive:'growth',priority:100,repeat:false,done:false}];const r=resolve(s,{...req(s,'npc-turn',actor),actorId:actor},'world');s=r.state;validate(s);return r.result;};
+ const turn=(actor,kind)=>{s.time=Math.max(s.time,s.actors[actor].agency.routine.nextAt);isolateBout(s,actor);s.actors[actor].agency.goals=[{id:'test-arena',intent:'attempt',targetId:m.actions[actor][kind],motive:'growth',priority:100,repeat:false,done:false}];const r=resolve(s,{...req(s,'npc-turn',actor),actorId:actor},'world');s=r.state;validate(s);return r.result;};
  s.actors[m.supervisor].location='lythria-capital';assert.equal(turn(a,'accept').reason,'no-feasible-goal');s.actors[m.supervisor].location=m.academy;
  assert.equal(turn(a,'accept').arena.status,'offered');assert.equal(turn(b,'accept').arena.status,'ready');
  s.actors[b].living.health.hp=12;assert.equal(turn(a,'strike').reason,'no-feasible-goal');

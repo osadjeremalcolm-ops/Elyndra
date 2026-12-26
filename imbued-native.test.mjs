@@ -1,3 +1,4 @@
+import {closeTraining} from './close-combat.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture,resolve,validate,inspectFightingDevelopment,inspectCombatComposition} from './engine.mjs';
@@ -569,3 +570,58 @@ for(const system of Object.keys(cases)){
    assert.equal(reserve[resource](probe.state)-reserve[resource](reply.state),amount,resource);
  });
 }
+
+// Bring the fencer into the rollable band of each fixture. The physical
+// gap differs by attainment. The benefit of the same sword training does
+// not. One swing uses one d20 and one practice entry, even on a miss.
+for(const system of Object.keys(cases)){
+ test(system+' applies a sword specialty once, separate from native force and funding',()=>{
+  const {s,choice}=yard(system);
+  s.actors.a.proficiency=system==='martial'?150:system==='transmutation'?60:45;
+  const contact={...choice,imbue:'weapon'};
+  for(const [seed,hit] of [[0,false],[3,true]]){
+   s.rng=seed;
+   const novice=structuredClone(s);
+   novice.checkProfiles.adept.specialties=['unarmed'];
+   const p=inspect(s,contact),other=inspect(novice,contact);
+   assert.ok(p.ready&&other.ready);
+   assert.deepEqual(p.expenditure,other.expenditure);
+   assert.deepEqual(p.imbuement,other.imbuement);
+   const {state,result:r}=release(s,p),plain=release(novice,other).result;
+   assert.equal(r.success,hit);
+   assert.ok(Number.isInteger(r.roll));
+   assert.equal(r.roll,plain.roll);
+   assert.equal(r.dc,plain.dc);
+   assert.equal(r.total-plain.total,s.actors.adept.proficiency);
+   assert.equal(r.combat.fighting.learning.gained,hit?2:1);
+   const restored=JSON.parse(JSON.stringify(state));
+   validate(restored);
+   assert.equal(closeTraining(restored,'adept','swordsmanship').practice,hit?2:1);
+   assert.equal(closeTraining(restored,'adept','unarmed').practice,0);
+   assert.equal(closeTraining(restored,'a','swordsmanship').practice,0);
+   for(const {resource,amount} of p.expenditure)
+    assert.equal(reserve[resource](s)-reserve[resource](state),amount,resource);
+  }
+ });
+}
+
+import {gameplaySceneData} from './engine.mjs';
+for(const system of Object.keys(cases))test(system+' has the same authorised combat quote for a player and a world actor',()=>{
+ const {s,choice}=yard(system),move={...choice,imbue:'weapon'};
+ const expected=inspect(s,move);
+ assert.ok(expected.ready,JSON.stringify(expected));
+ const player=structuredClone(s);
+ delete player.actors.adept.agency;
+ player.actors.adept.controller='visitor';
+ const before=structuredClone(player);
+ const selection={scene:'combat',local:true,compositions:[move]};
+ assert.throws(()=>gameplaySceneData(player,'adept','player',selection),/unauthorized/);
+ const proposed=gameplaySceneData(player,'adept','visitor',selection).compositions;
+ assert.equal(proposed.length,1);
+ const [actual]=proposed;
+ assert.deepEqual(actual.expenditure,expected.expenditure);
+ assert.deepEqual(actual.imbuement,expected.imbuement);
+ assert.equal(actual.seconds,expected.seconds);
+ assert.deepEqual(actual.inputs,expected.inputs);
+ assert.deepEqual(player,before);
+});

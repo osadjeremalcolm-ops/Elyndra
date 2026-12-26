@@ -1,3 +1,5 @@
+import {closeTraining} from './close-combat.mjs';
+import {fightingStyleView} from './fighting-styles.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture,resolve,resolveEncounter,validate,inspectCombatComposition,inspectNpcCombatPreparation} from './engine.mjs';
@@ -556,4 +558,47 @@ test('a Covenant NPC learns a form, requests it and uses it only with a separate
  assert.equal(approved.covenant.a.cru-state.covenant.a.cru,paid);
  assert.deepEqual(state.covenant.spirit,approved.covenant.spirit);
  assert.equal(permit(state),undefined);
+});
+
+test('one contested Covenant contact practices the agreed sword movement once, including a setback',()=>{
+ const scene=structuredClone(trained);
+ scene.actors.foe.proficiency=55;
+ const {s,p}=proposal(scene,choice('weapon','cooperative',{style})),n=grant(s,p);
+ const skill=x=>closeTraining(x,'a','swordsmanship').practice;
+ const move=x=>fightingStyleView(x,'a').fightingStyles.find(v=>v.fact===style.fact).moves.find(v=>v.move===style.move);
+ assert.equal(skill(n),skill(scene));
+ assert.deepEqual(move(n),move(scene));
+ for(const [seed,hit] of [[0,false],[3,true]]){
+  const ready=structuredClone(n);
+  ready.rng=seed;
+  const {state,result:r}=accepted(ready,release(ready,p));
+  assert.equal(r.success,hit);
+  assert.ok(Number.isInteger(r.roll));
+  assert.equal(r.combat.fighting.learning.gained,hit?2:1);
+  const restored=JSON.parse(JSON.stringify(state));
+  validate(restored);
+  assert.equal(skill(restored)-skill(n),hit?2:1);
+  assert.equal(move(restored).practice-move(n).practice,hit?2:1);
+  assert.equal(move(restored).contacts,1);
+  assert.deepEqual(fightingStyleView(restored,'spirit'),{});
+  assert.equal(permit(restored),undefined);
+  assert.equal(restored.covenant.a.cru,n.covenant.a.cru-10);
+  assert.deepEqual(restored.covenant.spirit,n.covenant.spirit);
+ }
+});
+
+import {gameplaySceneData} from './engine.mjs';
+test('a fighting scene can quote a Covenant manoeuvre, but the spirit still decides separately',()=>{
+ const x=choice(),previous=structuredClone(trained),p=inspect(trained,x);
+ // This fixture uses the isolated historical law. Exercise the same
+ // player-scoped planner beneath the current campaign reader.
+ const scene=gameplaySceneData(trained,'a','player',{local:true,scene:'combat',compositions:[x]});
+ const offered=scene.compositions.find(v=>v.targetId===p.targetId);
+ assert.equal(offered?.kind,'proposal');
+ assert.equal(offered.requiresIndependentPermission,true);
+ assert.deepEqual(offered.expenditure,p.expenditure);
+ assert.deepEqual(offered.inputs,p.inputs);
+ assert.deepEqual(trained,previous);
+ const o=accepted(trained,order(trained,'a',offered.targetId,offered.inputs));
+ rejected(o.state,release(o.state,p));
 });

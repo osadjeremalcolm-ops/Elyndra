@@ -1,4 +1,5 @@
 import {personalRadianceRenewal} from './mysticism-middle.mjs';
+import {arenaMemory} from './academy-arena.mjs';
 import {personalPreparation,personalPreparationScore,disclosedChorus} from './npc-fold.mjs';
 import {reactiveGuardian} from './covenant-middle.mjs';
 import {soulWardChannel} from './soul-refinement.mjs';
@@ -73,6 +74,7 @@ export function combatAwareness(s,a){
  const n=s.actors[a].agency,threats=new Map(),history=[],defences=[],experience=n.combatStyle?new Map():null;
  for(let i=n.memory.length-1;i>=0;i--){
   const e=n.memory[i];
+  if(arenaMemory(s,e))continue;
   if(!recent(s,e)){
    // Past committed encounters remain personal experience, not present
    // knowledge of a rival. Sample the latest six contacts of each method

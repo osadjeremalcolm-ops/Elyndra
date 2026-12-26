@@ -12,7 +12,7 @@ import {territoryConsent} from './creature-territory.mjs';
 import {ordinaryDialogue,speechOnly,dialogueDecision,prepareLoanDialogue,applyLoanDialogue,applyHouseholdSupport,prepareExchangeDialogue,applyExchangeDialogue,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
 import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals,preparePartyDialogue,partyWitnesses,partyAgreements,partyAftermath,canWitnessParty} from './adventurer-contracts.mjs';
 import {circleCompetitionGoals} from './academy-circle-contests.mjs';
-import {arenaGoals} from './academy-arena.mjs';
+import {arenaGoals,isArenaTarget} from './academy-arena.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
 import {divineIntents} from './divine-identity.mjs';
 import {estateIntents} from './lifecycle.mjs';
@@ -355,8 +355,15 @@ export function rememberQuarter(before,s,q,c){
 }
 export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false){
  const a=s.actors[actorId],n=a.agency,g=['opportunity','military','voluntary-aid','combat','rehabilitation','livelihood','commerce','civilian','sponsorship','circle-competition','arena-competition','event','native-development','research','rift-survey','frontier-provision','patronage-strategy','estate-continuity','sea-continuity','justice','expedition','social-obligation','recruitment','employment','house-succession','institutional-succession','freight','recognition','institutional-contract','institutional-duty','academic-assessment'].includes(goal.source)?goal:n.goals.find(g=>g.id===goal.id);
- if(!traveling&&achieved(result)&&!g.repeat)g.done=true;
+ const bout=result.arena?.kind==='strike';
+ if(!traveling&&(achieved(result)||bout)&&!g.repeat)g.done=true;
  advanceRoutine(a,g,s.time,traveling);
+ if(bout){
+  // A miss still consumes the agreed attempt. Remember the exercise
+  // without opening a campaign of retaliation against a fellow pupil.
+  remember(s,n,actorId,targetId,intent,result.combat.hit?'arena-hit':'arena-miss');
+  return;
+ }
  const combat=n.combatTactics&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null;
  const contact=combat&&s.embodiedAscension===true?observedStrikeContact(result):null;
  remember(s,n,actorId,targetId,intent,combat??result.social?.outcome??(result.success?'success':'failure'),undefined,undefined,contact);
@@ -463,6 +470,11 @@ export function applyInteraction(s,q,p){
 // An observed assault changes the defender's own disposition, not its decisions.
 export function observePartyDeparture(s,n,leader,targetId){for(const a of partyWitnesses(s,leader))remember(n,n.actors[a].agency,leader,targetId,'move','party-departure');}
 export function observeCombat(s,defender,attacker,targetId,hit,health,guard,projectionContact){
+ if(isArenaTarget(s,targetId)){
+  const pupil=s.actors[defender]?.agency;
+  if(pupil)remember(s,pupil,attacker,targetId,'attempt',hit?'arena-hit-received':'arena-evaded');
+  return;
+ }
  // A recipient who attacks has declined the offer. A third party cannot
  // reject it on the recipient's behalf, and a failed blow still counts.
  if(s.actors[defender]?.combatSurrender?.recipient===attacker)delete s.actors[defender].combatSurrender;

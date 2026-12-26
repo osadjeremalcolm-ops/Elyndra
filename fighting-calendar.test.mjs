@@ -182,3 +182,77 @@ test('losing a practice sword cancels unfinished weapon work without retroactive
  assert.equal(events(trained)[0].check.skill,'swordsmanship');
  assert.ok(move(trained).practice>0);
 });
+
+function distantCourt(){
+ const s=yard();
+ const tutor=s.actors.tutor=structuredClone(s.actors.pupil);
+ tutor.living.name='Instructor';delete tutor.agency.routine;
+ tutor.agency.shareable=[fact];
+ s.world.facts[fact].method.author='tutor';
+ s.actors.pupil.knowledge=[];
+ s.targets.ask={location:s.actors.pupil.location=tutor.location='ferry',progress:0,
+  social:{kind:'request-knowledge',npc:'tutor',topic:fact,seconds:90}};
+ validate(s);
+ return s;
+}
+
+test('a distant pupil can request a lesson and practise later in the same wait',()=>{
+ const s=distantCourt(),whole=wait(s,90+interval+duration);
+ const almost=wait(wait(s,1),88);
+ assert.deepEqual(events(almost),[]);
+ assert.deepEqual(almost.actors.pupil.knowledge,[]);
+ const taught=wait(almost,1);
+ assert.equal(events(taught)[0].social.outcome,'shared');
+ assert.equal(move(taught).proven,false);
+ const split=wait(taught,interval+duration);
+ for(const state of [whole,split]){
+  const [lesson,attempt]=events(state);
+  assert.deepEqual(events(state).map(r=>r.npcAction.intent),['interact','attempt']);
+  assert.equal(lesson.concurrent.startedAt,0);
+  assert.equal(lesson.concurrent.completedAt,90);
+  assert.equal(attempt.concurrent.startedAt,90+interval);
+  assert.equal(attempt.check.method.fact,fact);
+  assert.equal(move(state).proven,attempt.success);
+ }
+ assert.deepEqual(move(split),move(whole));
+ assert.equal(split.rng,whole.rng);
+});
+
+test('the same instructor cannot answer two pupils in one interval',()=>{
+ const s=distantCourt();s.actors.rival=structuredClone(s.actors.pupil);
+ const first=wait(s,90),both=wait(first,90);
+ assert.equal(events(first).length,1);
+ assert.equal(['pupil','rival'].filter(id=>first.actors[id].knowledge.includes(fact)).length,1);
+ assert.deepEqual(events(both).map(x=>x.concurrent.startedAt),[0,90]);
+ assert.deepEqual(events(both).map(x=>x.social.outcome),['shared','shared']);
+ assert.deepEqual(events(wait(s,180)).map(x=>x.concurrent.startedAt),[0,90]);
+});
+
+test('an interrupted request rechecks the instructor’s willingness before any disclosure',()=>{
+ const start=wait(distantCourt(),60);
+ start.actors.tutor.agency.shareable=[];
+ validate(start);
+ const short=wait(start,30);
+ assert.deepEqual(events(short),[]);
+ assert.deepEqual(short.actors.pupil.knowledge,[]);
+ const done=wait(short,60);
+ assert.equal(events(done)[0].social.outcome,'declined');
+ assert.equal(events(done)[0].concurrent.startedAt,60);
+ assert.equal(events(wait(done,interval+duration)).length,1);
+ assert.deepEqual(fightingStyleView(done,'pupil'),{});
+});
+
+test('a single quiet second can begin a distant drill before a longer wait',()=>{
+ const s=yard();
+ s.actors.pupil.location='ferry';
+ const short=wait(s,1);
+ noCredit(short);
+ assert.equal(short.actors.pupil.agency.routine.pending?.startedAt,0);
+ const split=wait(short,duration-1),whole=wait(s,duration);
+ assert.equal(events(split).length,1);
+ assert.equal(events(split)[0].concurrent.startedAt,0);
+ assert.equal(events(split)[0].concurrent.completedAt,duration);
+ assert.deepEqual(move(split),move(whole));
+ assert.equal(split.rng,whole.rng);
+ assert.deepEqual(split.actors.pupil.living.health,whole.actors.pupil.living.health);
+});

@@ -55,7 +55,7 @@ export const stateReaders=Object.freeze({
  inspectGameplay:(s,a,p,selection)=>projection(s,a,p,selection),
  inspectCombat(s,a,p){
   const v=view(s,a,p);
-  return {revision:s.revision,time:s.time,options:v.combatOptions??[],recovery:v.combatRecoveryOptions??[]};
+  return {revision:s.revision,time:s.time,options:v.combatOptions??[],recovery:v.combatRecoveryOptions??[],...(v.combatOpenings?{combatOpenings:v.combatOpenings}:{})};
  },
  inspectContinuity:(s,a,p)=>({revision:s.revision,time:s.time,...continuityOptions(s,a,p)}),
  selectContinuityPerspective(s,a,p,destination){
@@ -154,7 +154,7 @@ export function inspectScene(snapshot,campaignId,principal,actorId,selection){
 export function inspectSceneState(s,principal,actorId,selection){
  const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  if(!own(s.actors,actorId)||s.actors[actorId].agency||s.actors[actorId].controller!==principal)throw Error('unauthorized');
- const data=gameplaySceneData(s,actorId,principal,{local:true,scene:selection?.scene});
+ const data=gameplaySceneData(s,actorId,principal,{local:true,scene:selection?.scene,compositions:selection?.compositions});
  const current=projection(s,actorId,principal,selection,data),local=data.local;
  // Select existing specialised inspectors rather than creating another
  // catalogue. Input-bearing alternatives (such as separate judicial cases)
@@ -182,11 +182,12 @@ export function inspectSceneState(s,principal,actorId,selection){
    .map(x=>({...x,intent:'attempt',name:x.description}));
   const key=x=>JSON.stringify([x.intent,x.targetId,x.inputs??null]);
   const options=new Map(local.options.map(x=>[key(x),x]));
-  for(const x of [...combat,...recovery]){
+  for(const x of [...combat,...recovery,...(data.compositions??[])]){
    const k=key(x),prior=options.get(k);
    options.set(k,prior?{...prior,...x,name:prior.name??x.name}:x);
   }
-  return {...current,options:[...options.values()]};
+  const openings=selection.scene==='combat'&&data.view.combatOpenings;
+  return {...current,options:[...options.values()],...(openings?{combatOpenings:openings}:{})};
  }
  if(selection?.scene==='administration'){
   const {options:civic,institutionalOptions,militaryOptions,judicialOptions,...administration}=data.administration;

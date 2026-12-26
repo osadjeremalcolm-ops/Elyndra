@@ -84,7 +84,7 @@ import {validateAcademicAssessments,assessmentView} from './academy-assessments.
 import {validateCircleContests,prepareCirclePrize,applyCirclePrize,recordCircleFinish,circleContestView} from './academy-circle-contests.mjs';
 import {circleView} from './academy-circles.mjs';
 import {validateSponsoredTraining,prepareSponsoredTraining,sponsoredTrainingUntil,validateSponsorships,prepareSponsorship,applySponsorship,sponsorshipView} from './academy-sponsorship.mjs';
-import {validateArenaMatches,prepareArena,applyArena,arenaView} from './academy-arena.mjs';
+import {validateArenaMatches,prepareArena,applyArena,arenaView,arenaBlocksTraining} from './academy-arena.mjs';
 import {publishedRegisters} from './starting-world-registers.mjs';
 import {applyArchitectureTrauma,architectureWoundView,nativeWound} from './native-trauma.mjs';
 import {strategicAdjustment} from './military-strategy.mjs';
@@ -285,6 +285,7 @@ function exposedInterval(s,a,end,inclusive=false){
    const t=s.targets[g.targetId],c=t?.combat;
    if(g.done||!inside(g.nextAt??s.time)||t?.location!==actor.location||!c||t.context?.uses===0&&!c.repeatable)continue;
    if(g.requiresKnowledge&&!n.knowledge.includes(g.requiresKnowledge))continue;
+   if(!arenaBlocksTraining(s,g.targetId))continue;
    const threatened=b=>b===a||partyAttack(c)&&companions().has(b);
    if(c.opponents?.some(threatened)||c.opponent&&threatened(c.opponent)&&
       (!n.wildlife||c.kind!=='strike'||wildlifeWillStrike(s,id,c.opponent)))return true;
@@ -3846,9 +3847,13 @@ export function inspectCombatComposition(s,actorId,principal,composition){
  validate(s);
  const npc=contextualNpcCombat(s,{actorId,intent:'attempt',inputs:{composition}},principal);
  if(!npc&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
+ return previewComposition(s,actorId,principal,composition);
+}
+function previewComposition(s,actorId,principal,composition,named=false){
  if(validComposition(composition)&&composition.covenantCombat){const x=covenantCombatPlan(s,actorId,composition.covenantCombat);if(!x)return {ready:false,reason:'composition-capability'};const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.targetId,applicationId:x.applicationId,...(x.authorizations?{authorizations:x.authorizations}:{authorizationId:x.authorizationId}),intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),requiresIndependentPermission:true};}
  const x=composeCombat(s,actorId,composition);if(!x)return {ready:false,reason:'composition-capability'};
- return previewComposedAction(s,actorId,principal,composition,x);
+ const p=previewComposedAction(s,actorId,principal,composition,x);
+ return named&&p.ready?{...p,description:x.target.context.description}:p;
 }
 function previewComposedAction(s,actorId,principal,composition,x){
  const planning={...s,targets:{...s.targets,[x.id]:x.target}};
@@ -8736,6 +8741,9 @@ function simpleRoute(p,t){
  return p.travel&&!p.travel.journey&&!p.travel.burden&&!t.travel.rift&&!p.gateTravel&&!p.travel.mount&&!p.travel.relocation&&
   !p.travel.covenantPassage&&!p.travel.sacredTraversal&&!p.screen&&!p.interception&&!p.combat;
 }
+function fightingLesson(s,goal,t){
+ return goal.source==='research'&&t.social?.kind==='request-knowledge'&&s.world?.facts?.[t.social.topic]?.method?.kind==='fighting';
+}
 function calendarWork(s,selected,focus){
  const {q,planned:p,traveling,contextualTarget,creationState,formulaShare,nativeEnrollment}=selected;
  if(creationState||formulaShare||nativeEnrollment||p.trainingMentorship||p.combat||p.exertion.other||!p.action.seconds)return false;
@@ -8764,6 +8772,11 @@ function calendarWork(s,selected,focus){
  // authority, consent, terms and availability again at completion.
  if(p.politics)return p.a.location!==focus.location&&plain('political','opportunity');
  if(q.intent==='practice')return plain('nativePractice','opportunity');
+ // A distant request can finish early enough for later practice. Reserve
+ // the real teacher and let the normal interaction determine the answer.
+ if(q.intent==='interact'&&fightingLesson(s,selected.goal,t))
+  return p.a.location!==focus.location&&plain('social')&&!q.inputs&&p.social&&!p.social.interpreter&&
+   !partyAgreements(s,q.actorId).length&&!partyAgreements(s,t.social.npc).length;
  if(q.intent==='interact')return plain('social')&&t.social?.kind==='greet'&&p.social&&!p.social.interpreter&&
   (!q.inputs||q.inputs.npcDecision===undefined&&['converse','ask','thank','apologise','request-mentorship','offer-friendship','repay-loan'].includes(q.inputs.purpose));
  if(q.intent==='treat')return p.care&&plain('healthCare');
@@ -8808,7 +8821,9 @@ function calendarQuote(s,goal,q,p){
  }
  return hash(['calendar',actor,goal,q.intent,q.targetId,key&&s[trainingOwners[key]]?.[q.actorId],
   {...p,a:undefined,t,...(p.social?{social:relativeSocialPlan(p.social,s)}:{}),...(p.profession?{profession:{...p.profession,p:terms(p.profession.p)}}:{}),
-   ...(p.goods?{goods:{...p.goods,p:terms(p.goods.p)}}:{})}]);
+   ...(p.goods?{goods:{...p.goods,p:terms(p.goods.p)}}:{})},
+  // Only an unchanged teacher and pupil may resume a partial request.
+  ...(fightingLesson(s,goal,t)?[s.actors[t.social.npc]]:[])]);
 }
 function calendarStudy(s,selected,span,carried){
  const {q,goal,planned}=selected;
@@ -8883,7 +8898,7 @@ function runCalendar(start,request,principal,action,completeBy){
      managed.add(id);continue;
     }
     const free=quietPeriod(view,partner,horizon-s.time);
-    if(free.reason||free.seconds<horizon-s.time||carried)continue;
+    if(free.reason||free.seconds<horizon-s.time||carried&&!fightingLesson(s,goal,planned.t))continue;
     reserved.set(partner,until);managed.add(partner);ready.delete(partner);
    }
    managed.add(id);
@@ -8953,7 +8968,7 @@ function runCalendar(start,request,principal,action,completeBy){
  }
  for(const [id,slot] of running){
   const r=s.actors[id].agency.routine;
-  if(!slot.partner&&slot.from<s.time&&r.nextAt<=slot.from)r.pending={startedAt:slot.from,through:s.time,signature:slot.signature};
+  if((!slot.partner||fightingLesson(s,slot.goal,slot.plan.t))&&slot.from<s.time&&r.nextAt<=slot.from)r.pending={startedAt:slot.from,through:s.time,signature:slot.signature};
  }
  const result=s.history[request.requestId].result;
  // A remote event must not disclose its start time through the duration
@@ -8978,12 +8993,21 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  // at the start. Recheck the whole plan, including effort and equipment.
  if(selected.contextualTarget&&goal.source==='research'&&q.targetId.startsWith('fighting-practice-')){
   if(!prior?.agency?.routine||nearby||JSON.stringify(prior)!==JSON.stringify(a))return undefined;
+  const {nextAt,pending}=prior.agency.routine;
+  const signature=calendarQuote(s,goal,q,p);
+  const earliest=pending?.through===before.time&&pending.signature===signature?pending.startedAt:Math.max(before.time,nextAt);
   const start=s.time-p.action.seconds;
-  if(start<Math.max(before.time,prior.agency.routine.nextAt))return null;
+  if(start<earliest&&(!deferred||earliest>=s.time))return null;
   const quiet=quietPeriod(before,actorId,s.time-before.time);
   if(quiet.reason||quiet.boundary)return null;
   const old=selectNpc(before,calendarRequest(before,actorId),'world');
   if(old?.q.targetId!==q.targetId||JSON.stringify(old.planned)!==JSON.stringify(p))return null;
+  // A short, checked interval can start a remote exercise. Defer only
+  // its elapsed time. The next plan must still match at completion.
+  if(start<earliest){
+   deferred.set(actorId,{startedAt:earliest,through:s.time,signature,nextAt});
+   return null;
+  }
   return {parallelStart:start};
  }
  // A public helper shift has no scene participant or interaction with
@@ -9083,7 +9107,10 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  // actor, goal, target, native plan or a gap in observation breaks continuity.
  const routine=a.agency.routine,{pending,...base}=routine;
  const actor={...a,agency:{...a.agency,routine:base}};
- const signature=hash([actor,goal,q.intent,q.targetId,{...plan(p),a:undefined},owned(s),...(other?[other]:[])]);
+ // A brief interval handled by the ordinary scheduler can lead directly
+ // into a longer wait. Preserve the same checked request across both.
+ const signature=fightingLesson(s,goal,p.t)?calendarQuote(s,goal,q,p):
+  hash([actor,goal,q.intent,q.targetId,{...plan(p),a:undefined},owned(s),...(other?[other]:[])]);
  const earliest=!slot&&pending?.through===before.time&&pending.signature===signature?pending.startedAt:availableFrom;
  // Cooperative slots are allocated forward within the elapsed window.
  // Effects still settle on the authoritative current clock, never backdated.
@@ -9662,11 +9689,36 @@ function viewPrepared(s,actorId,principal){
 export function gameplaySceneData(s,actorId,principal,options){
  return gameplaySceneDataPrepared(checkState(s,true),actorId,principal,options);
 }
-function gameplaySceneDataPrepared(s,actorId,principal,{local=false,scene}={}){
+function gameplaySceneDataPrepared(s,actorId,principal,{local=false,scene,compositions}={}){
  if(local&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const data={view:viewPrepared(s,actorId,principal),world:registryView(s,principal,actorId)};
  if(local){
   data.local=inspectLocalActionsPrepared(s,actorId,principal);
+  if(scene==='combat'){
+   // Only try ordinary links on an opening the fighter can already see.
+   // Never enumerate hidden opponents, guess an art, or volunteer a spirit.
+   const offered=new Map();
+   const quote=choice=>{
+    const p=previewComposition(s,actorId,principal,choice,true);
+    if(!p.ready||offered.has(p.targetId))return;
+    const link=p.combination?.mode,kind=p.requiresIndependentPermission?'proposal':link?'combination':'composition';
+    const movement=choice.style&&data.view.fightingStyles?.find(x=>x.fact===choice.style.fact)?.moves.find(x=>x.move===choice.style.move);
+    const name=p.requiresIndependentPermission?'Request spirit cooperation':
+     [link,movement?.name,p.description].filter(Boolean).join(' · ');
+    offered.set(p.targetId,{...p,kind,name});
+   };
+   if(compositions!==undefined){
+    if(!Array.isArray(compositions)||!compositions.every(validComposition))throw Error('invalid combat composition list');
+    for(const choice of compositions)quote(choice);
+   }
+   for(const {opponent,tempo,from,mode} of data.view.combatOpenings??[]){
+    for(const carrier of ['unarmed','weapon']){
+     if(carrier==='weapon'&&!s.goods?.equipment?.[actorId]?.weapon)continue;
+     quote({[carrier]:{opponent,tempo},combination:{from,mode}});
+    }
+   }
+   data.compositions=[...offered.values()];
+  }
   if(scene==='training'){
    data.training=nativeProgressionOptionsPrepared(s,actorId,principal);
    for(const x of practiceQuotes(s,actorId,principal)){

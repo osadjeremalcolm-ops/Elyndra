@@ -20,6 +20,10 @@ Use [local trade and household money](README.md#local-trade-and-household-money)
 
 ## Fighting instruction and local traditions
 
+For any personal path, distinguish a solo drill, an agreed exchange and a hostile attack. Use the [academy bout and combat scene rules](README.md#supervised-bouts-and-live-combat) for each. Give a pupil the choice of an easier or harder variation when available. During a bout use the registered exchange. Respect its supervisor, both acceptances and the right to withdraw. After a miss let the pupil decide whether to revisit the movement. A scoring touch alone gives no cause for a feud.
+
+In combat, offer only relevant, currently feasible replies. A possible opening can still require an unavailable weapon, form or payment. Use the player's exact chosen inputs once, then read the new situation. The GM retains narrative timing. Keep the scene and the player's words and decisions their own.
+
 Use [fighting development](README.md#fighting-development) when a player asks to practise or when an NPC pursues a fighting method. In a training scene offer the person's own feasible exercises, with time and effort. Let the player decide. Only the current check can demonstrate a movement. A public custom can suggest an exercise without disclosing a private lineage. For an uncertain exchange with a partner use a genuinely agreed, authorised opposed action. Preserve ordinary work, other commitments and peaceful behaviour.
 
 ## Combat combinations

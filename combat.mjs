@@ -10,6 +10,7 @@ import {embodiedCapability,embodiedDevelopment,embodiedScale,nativeStructuralRes
 import {architectureCondition,combatNativeFunctionBlocked} from './native-trauma.mjs';
 import {staminaRecovery,naturalRecovery,functionalStaminaCapacity} from './physical-health.mjs';
 import {evolvedAttack} from './biological-evolution.mjs';
+import {arenaForceLimit} from './academy-arena.mjs';
 // Actor-targeted combat uses the engine's contextual action, roll and health owners.
 import {validatePhysical,preparePhysical} from './physical-health.mjs';
 import {offensiveSystem,nativeOffense,nativeBodilyForce,comprehensionContribution} from './combat-offense.mjs';
@@ -893,7 +894,10 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
  if(reinforcement?.until!==undefined&&reinforcement.until-s.time<seconds)return {reason:'combat-reinforcement-expiring'};
  const maximum=body.force+(reinforcement?.addedForce??0);
  const nativeForce=offense?nativeBodilyForce(s,a,t,offense.system,carrier):1;
- const force=unarmed?Math.min(maximum,c.forceCap??maximum):weapon?.bodilyForce??nativeForce;
+ const limit=unarmed&&!s.actors[a].wildlife&&Object.hasOwn(s.actors[a].living.health,'stamina')?
+  arenaForceLimit(s,q.targetId,c):undefined;
+ const forceCap=limit??c.forceCap;
+ const force=unarmed?Math.min(maximum,forceCap??maximum):weapon?.bodilyForce??nativeForce;
  const preparedDamage=unarmed?Number([BigInt(baseDamage)*BigInt(force),BigInt(Number.MAX_SAFE_INTEGER)].reduce((x,y)=>x<y?x:y)):baseDamage;
  const refined=!!offense&&!!refinedNative(s,a,t,offense.system,plans);
  // Deliberately withhold local contact output from an already funded,
@@ -914,7 +918,7 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
  // The same actual bodily force used to deliver this ordinary impact
  // determines its physical expenditure. Native applications keep their
  // independent channel costs; a weapon or creature is not an unarmed blow.
- return {...p,...(controlledOutput?{controlledOutput}:{}),...(nativeConcentration?{nativeConcentration}:{}),...(releasedForce?{releasedForce}:{}),...(reinforcement?{reinforcement}:{}),...((unarmed||nativeForce>1||weapon?.bodilyForce)&&(force>1||c.forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(c.forceCap!==undefined?{controlledForce:{expressed:force,cap:c.forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(focusedControl?{reinforcedControl:focusedControl}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)+focusedControl}:{})};
+ return {...p,...(controlledOutput?{controlledOutput}:{}),...(nativeConcentration?{nativeConcentration}:{}),...(releasedForce?{releasedForce}:{}),...(reinforcement?{reinforcement}:{}),...((unarmed||nativeForce>1||weapon?.bodilyForce)&&(force>1||forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(forceCap!==undefined?{controlledForce:{expressed:force,cap:forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(focusedControl?{reinforcedControl:focusedControl}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)+focusedControl}:{})};
 }
 // One contact and one contest. The body carries only its own force. The
 // paid application contributes only its bonus, replacing its old carrier.

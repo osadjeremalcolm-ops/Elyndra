@@ -30,9 +30,9 @@ export function validLink(t){
  if(t.covenantUse)return !!c.imbue&&owns(c,'followUp')&&!owns(c,'combination')&&!c.repeatable;
  return !owns(c,'followUp')&&combinationReference(c.combination)&&c.repeatable===true;
 }
-function sourceFor(h,a,b){
+function sourceFor(h,a,b,review=false){
  const c=h?.result.combat;
- if(!c?.fighting||c.interrupted||c.fighting.actorId!==a||c.opponent!==b||
+ if(!review&&h?.result?.arena||!c?.fighting||c.interrupted||c.fighting.actorId!==a||c.opponent!==b||
     h.encounterAction?.actorId!==a||c.fighting.targetId!==h.encounterAction.targetId||
     c.targetId!==h.encounterAction.targetId||!c.recovery?.some(x=>x.actorId===a&&x.cause==='exertion'))return;
  if(c.kind==='control'&&c.mode==='feint'&&c.feint)return c;
@@ -64,7 +64,7 @@ function liveSource(s,a,b,now){
  if(!c||h.result.revision!==x.revision||!c.recovery.some(v=>v.actorId===a&&v.until===x.until))return;
  return {c,from:x.revision,until:x.until};
 }
-function interruptedSince(s,a,b,from){
+export function interruptedSince(s,a,b,from){
  if(s.revision===from)return false;
  // A participant's next exchange closes the old opportunity. This also
  // consumes a paid preparation that was stopped before it could land.
@@ -160,7 +160,7 @@ export function validateCombinations(s,links){
   const paid=c.execution?.expenditure?.find(e=>e.owner==='actor'&&e.resource==='stamina')?.amount;
   if(c.execution?.repeatable!==false||c.execution.investment!==1||
      !c.interrupted&&(!Number.isSafeInteger(paid)||paid<v.effort+(v.mode==='finish'?5:2)))throw Error('invalid combination expenditure');
-  const before=sourceFor(required.get(v.from),source,reply?a:b);
+  const before=sourceFor(required.get(v.from),source,reply?a:b,true);
   const until=before?.recovery.find(x=>x.actorId===source)?.until;
   if(!qualifies(before,v.mode,t)||v.startedAt>=until||v.startedAt<until-(before.combination?.recovery??
      (before.feint?3:({quick:2,committed:5,heavy:10})[before.tempo]))||

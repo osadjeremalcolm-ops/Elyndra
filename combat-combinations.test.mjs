@@ -168,3 +168,41 @@ test('a quicker damaging response breaks a committed finish and charges the atte
  validate(state);
  assert.deepEqual(resolveEncounter(state,q,'player'),{state,result});
 });
+
+import {compactScene} from './gm-turn.mjs';
+test('combat scenes offer only ready continuations, with the actual costs and no automatic spending',()=>{
+ const start=yard();arm(start);
+ const first=play(start,strike()),s=first.state,before=structuredClone(s);
+ const press=follow(s.revision,'press'),switching=follow(s.revision,'switch',{weapon:{opponent:'b',tempo:'quick'}});
+ const scene=compactScene(s,'a',{scene:'combat',compositions:[press,press,follow(s.revision,'finish'),strike('secret')]});
+ assert.deepEqual(scene.combatOpenings,openings(s));
+ assert.ok(scene.status.windows.some(x=>x.kind==='combat-openings'));
+ const offered=scene.options.filter(x=>x.kind==='combination');
+ assert.equal(offered.length,2);
+ for(const x of [press,switching]){
+  const p=preview(s,x);
+  const item=offered.find(k=>k.targetId===p.targetId);
+  assert.ok(item?.ready);
+  assert.deepEqual(item.inputs,p.inputs);
+  assert.deepEqual(item.expenditure,p.expenditure);
+  assert.equal(item.seconds,p.seconds);
+ }
+ assert.equal(scene.options.some(x=>x.inputs?.composition?.unarmed?.opponent==='secret'),false);
+ const quiet=compactScene(s,'a',{scene:'dialogue',compositions:[press]});
+ assert.equal(quiet.combatOpenings,undefined);
+ assert.equal(quiet.options.some(x=>x.kind==='combination'),false);
+ assert.deepEqual(s,before);
+ const {intent,targetId,inputs}=offered.find(x=>x.combination.mode==='switch');
+ const answer=act(s,'a',{intent,targetId,inputs});
+ assert.equal(answer.result.combat.combination.mode,'switch');
+ const after=compactScene(answer.state,'a',{scene:'combat',compositions:[switching]});
+ assert.equal(after.options.some(x=>x.targetId===targetId),false);
+ assert.throws(()=>compactScene(s,'a',{scene:'combat',compositions:[{unarmed:{opponent:'b',tempo:'quick',damage:8000}}]}));
+});
+test('an opening never invents a weapon and no unaffordable link can be chosen',()=>{
+ const s=play(yard(),strike()).state;
+ const available=()=>compactScene(s,'a',{scene:'combat'}).options.filter(x=>x.kind==='combination');
+ assert.deepEqual(available().map(x=>x.combination.mode),['press']);
+ s.actors.a.living.health.stamina=1;
+ assert.deepEqual(available(),[]);
+});

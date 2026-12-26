@@ -223,3 +223,47 @@ test('using a riposte spends the same miss as a counter form',()=>{
  assert.ok(preview(after,blow()).ready);
  assert.equal(preview(after,use('return')).ready,false);
 });
+
+test('a missed blow is answered at once or the next exchange closes both forms of reply',()=>{
+ const s=ready('return');s.rng=1;
+ const miss=commit(s,blow('a','heavy'),'b');
+ assert.equal(miss.result.success,false);
+ const riposte={...blow(),combination:{mode:'riposte',from:miss.state.revision}};
+ assert.equal(preview(miss.state,riposte).ready,true);
+ assert.equal(preview(miss.state,use('return')).ready,true);
+ // Choose a plain hit. The other fighter's long recovery alone cannot
+ // convert that already answered miss into another opportunity.
+ const ordinary=commit(miss.state,blow());
+ const n=gm(ordinary.state,{targets:{step:{location:'yard',progress:0,context:{actorId:'a',description:'Regain footing',
+  seconds:2,uses:1,dc:1,cost:0,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover'}}}});
+ const reset=request(n,{actorId:'a',targetId:'step',intent:'attempt'}).state;
+ assert.ok(reset.actors.b.combatRecovery.until>=reset.time+2);
+ assert.equal(preview(reset,blow()).ready,true);
+ assert.equal(preview(reset,riposte).ready,false);
+ assert.equal(preview(reset,use('return')).ready,false);
+});
+
+test('an NPC retains an affordable alternative when its strongest attack cannot be funded',()=>{
+ let s=scene();
+ const fact='fact-harbour',moves=[move('wave','attack','unarmed',3),move('wake','attack'),move('foam','attack')];
+ s=register(s,fact,moves);
+ s=reveal(s,'b',fact);
+ for(const {id} of moves)s=practice(s,id,'b',fact);
+ const npc=s.actors.b;
+ npc.controller='world';
+ npc.agency={combatTactics:true,personality:{ambition:100,diligence:80,caution:5,compassion:5,sociability:30},
+  relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never'};
+ const response=blow('a'),wave=use('wave',response,fact),wake=use('wake',response,fact);
+ // Equivalent forms with identical benefits and effort do not multiply
+ // the number of candidates. A cheaper form still reaches the planner.
+ assert.deepEqual(styleChoices(s,'b',[response]),[response,wave,wake]);
+ assert.equal(inspectCombatComposition(s,'b','gm',wave).ready,true);
+ Object.assign(npc.living.health,{maxStamina:30,stamina:10});
+ assert.equal(inspectCombatComposition(s,'b','gm',wave).ready,false);
+ assert.equal(inspectCombatComposition(s,'b','gm',wake).ready,true);
+ assert.deepEqual(styleChoices(s,'b',[response]),[response,wake]);
+ // Low reserves change willingness, even if both attacks are feasible.
+ Object.assign(npc.living.health,{maxStamina:100,stamina:20});
+ assert.equal(inspectCombatComposition(s,'b','gm',wave).ready,true);
+ assert.deepEqual(styleChoices(s,'b',[response]),[response,wake]);
+});

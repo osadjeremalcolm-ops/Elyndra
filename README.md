@@ -46,7 +46,7 @@ const chosen = options.find(x => x.method?.fact === fact && x.method.move === mo
 
 After the actor chooses, submit the quoted `intent` and `targetId` with the current revision and a fresh request ID. Each check is one attempt. Reinspect after resolution. A settled target cannot be used again. To let an NPC decide, use its usual `npc-turn` or routine. Do not schedule an automatic attack to test a civilian's training.
 
-Every eligible body can attempt footwork, unarmed control of a strike and wrestling balance. Weapon work requires a matching usable equipped weapon. Existing practice at 10, 25 and 60 points opens progressively harder variations of the basic exercise, from working on the weaker side to reversing mid-motion and changing rhythm. The four tasks cost 120, 180, 240 and 300 seconds at DC 12, 15, 18 and 22. An authored style uses its own duration and intensity. All costs use existing effort accounting, including fractional effort on short movements. These difficulty and preference values are provisional. Ordinary warm-ups still need only elapsed time and effort.
+Every eligible body can attempt footwork, unarmed control of a strike and wrestling balance. Weapon work requires a matching usable equipped weapon. Practice at 10, 25 and 60 points changes the usual challenge. A pupil works on the weaker side, reverses mid-motion, then changes rhythm. The four tasks cost 120, 180, 240 and 300 seconds at DC 12, 15, 18 and 22. If the pupil needs a natural roll below 6 or above 15, the school can suggest a harder or easier exercise alongside the usual one. Those bounds guide selection. The difficulty of the same task stays fixed. An authored style retains its own duration and intensity. All costs use existing effort accounting. Ordinary warm-ups still need only elapsed time and effort.
 
 NPCs weigh training against work, duties, injury, rest, personality and what happened in their own encounters. A certain demonstration can prove a movement once. Practice alone cannot supply contested contacts. A scheduled solo session can span waits. The calendar checks qualifications, equipment and action terms again before crediting a completed attempt. Brief remote drills may share elapsed time with unrelated play when the same exercise was feasible throughout the interval.
 
@@ -55,6 +55,33 @@ NPCs weigh training against work, duties, injury, rest, personality and what hap
 A familiar teaching image can inspire a particular exercise. A Valedorn pupil lowers the guard like the full bowl in a river demonstration. A Dravaryn pupil varies the weight of each step. In Windholm, a character who knows the account of the local courts can try the Reed-and-Stone palm exercise or the Vermilion Step turn. These are optional interpretations of recorded traditions. Any pupil who learns the relevant account can try one, regardless of ancestry or discipline. None grants a school's secrets or proves an authored move.
 
 The design draws on [Guadagnoli and Lee on practice difficulty](https://pubmed.ncbi.nlm.nih.gov/15130871/) and [a study of taekwondo practice and competition](https://pmc.ncbi.nlm.nih.gov/articles/PMC5797738/). The numerical thresholds and fantasy exercises are Elyndra design choices.
+
+## Supervised bouts and live combat
+
+In Windholm a pupil who knows the Vermilion Step account can rehearse a turn. Another pupil can study a demonstrated form, try it in a contest and discover that the entry fails against a moving opponent. These experiences have different consequences.
+
+* **Choosing practice.** NPCs compare the expected benefit with current work, injuries, fatigue and rest. A missed entry can motivate a return to fundamentals. A familiar opening remains useful when it leads to a reachable branch. Solo repetitions cannot meet the contact requirement for mastery. A distant instructor can answer a request during a wait and the pupil can use remaining time to practise. A teacher has only one appointment at a time.
+* **At the academy.** Valedorn, Asteria, Dravaryn, Lythria and Elaris use the same supervised contest rules. An invitation alone leaves both pupils free. A live, accepted bout with faculty present reserves both participants until the exchanges finish, the bout expires or someone withdraws. For an ordinary unarmed scoring strike the fighter limits bodily force before exertion, guard and health resolution. A tighter personal limit still holds. Unsafe contact is refused. A miss uses the student's attempt. The arena records actual damage, local standings and personal learning through their existing owners.
+* **After the exchange.** Participants remember a scored contact without treating their partner as an assailant. A miss can inform another lesson. A supervised exchange grants no free counter or continuation outside its rules. A separate attack on the same person still carries real consequences. Older memories and relationships stay intact.
+* **In a fight.** A tired NPC can choose a cheaper proven form when a more elaborate one costs too much. Another exchange involving either fighter closes a stale response. Native reinforcement, style control and finishing moves still require their own capabilities and resources.
+
+The distinction between effective technique and controlled scoring draws on [World Karate Federation kumite rules, article 8](https://www.karate.ch/dokumente/111/wkf-kumite-competition-rules-2026.pdf#page=22). Elyndra retains its own contest structure, limits and standings.
+
+### Reading the current exchange
+
+Use `compactScene` with `scene: 'combat'` for personal openings and ready ordinary follow-ups. If a character is weighing specific techniques, supply their exact compositions to the same read. For example, a fencer can compare a plain cut with delivering a known heat formula through the same blade.
+
+```js
+const scene = compactScene(state, actorId, {
+  scene: 'combat',
+  compositions: [
+    { weapon: { opponent, tempo: 'quick' } },
+    { imbue: 'weapon', arcaneCast: { spell, application: 'heat', opponent, tempo: 'quick', investment: 1 } }
+  ]
+})
+```
+
+The scene returns only ready choices with their original inputs and costs. Use the same composition format as `inspectCombatComposition` for any path. Pass the actual `combination` reference when proposing a linked native move. A Covenant proposal can request independent cooperation. It never speaks for the spirit. Previewing two options spends nothing. Submit the chosen intent, target and inputs once at the current revision. Reinspect after any intervening action. The GM chooses the narrative duration.
 
 ## Combat combinations
 

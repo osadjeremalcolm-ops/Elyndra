@@ -1,5 +1,6 @@
 import {architectureCondition} from './native-trauma.mjs';
 import {arcaneSight,soulSight,soulPerceptionContribution} from './native-combat-delivery.mjs';
+import {arenaMemory} from './academy-arena.mjs';
 // Pursuit is an observation and a later ordinary movement, never a queued
 // attack or a second clock. Memories use the existing actor-owned journal.
 const live=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
@@ -18,7 +19,7 @@ export function knownHostility(s,a,b){
  const memory=s.actors[a]?.agency?.memory??[];
  for(let i=memory.length-1;i>=0;i--){
   const e=memory[i],t=s.targets[e.targetId],c=t?.combat;
-  if(s.time-e.time>90)continue;
+  if(s.time-e.time>90||arenaMemory(s,e))continue;
   if(settledOpponent(s,a,e)===b)return false;
   const outgoing=e.actorId===a&&t?.context?.actorId===a&&c?.kind==='strike'&&c.opponent===b;
   const incoming=e.actorId===b&&t?.context?.actorId===b&&(c?.kind==='strike'&&c.opponent===a||c?.kind==='area'&&c.opponents.includes(a));

@@ -1,3 +1,4 @@
+import {interruptedSince} from './combat-combinations.mjs';
 import {contactSource} from './native-imbuement.mjs';
 // A fighting style is a known authored method. A move's proof and experience
 // come only from this actor's existing drill and combat receipts.
@@ -43,11 +44,13 @@ function line(book,s,a,fact,x){
  if(!book.has(key))book.set(key,{successes:0,setbacks:0,contacts:0,proven:false});
  return book.get(key);
 }
+const styleThresholds=[[10,1],[25,3],[60,6],[150,10]];
+export const nextStylePractice=rank=>styleThresholds[rank]?.[0];
 function degree(e){
  const p=progress(e);
  // Higher control requires evidence under pressure. Rehearsal alone
  // can prove the movement but cannot establish battlefield mastery.
- const rank=[[10,1],[25,3],[60,6],[150,10]].filter(([n,k])=>p.practice>=n&&e.contacts>=k).length;
+ const rank=styleThresholds.filter(([n,k])=>p.practice>=n&&e.contacts>=k).length;
  return {proven:e.proven,practice:p.practice,contacts:e.contacts,rank};
 }
 function evidence(s,h){
@@ -154,9 +157,8 @@ function opening(s,a,b,seconds){
  const recovery=activeRecovery(s,b,seconds);
  if(recovery?.cause!=='exertion')return;
  const h=s.history[recovery.receipt],c=h?.result.combat;
- if(c?.kind!=='strike'||!c.fighting||c.hit!==false||c.opponent!==a||h.encounterAction.actorId!==b||
-   Object.values(s.history).some(v=>v.result.combat?.style?.response===recovery.revision||
-    v.result.combat?.combination?.from===recovery.revision))return;
+ if(h?.result?.arena||c?.kind!=='strike'||!c.fighting||c.hit!==false||c.opponent!==a||h.encounterAction.actorId!==b||
+   interruptedSince(s,a,b,recovery.revision))return;
  return recovery.revision;
 }
 function availableWeapon(s,a,skill,seconds){
@@ -199,14 +201,18 @@ export function stylePreference(actor,v){
  if(!v)return 0;
  const h=actor.living.health,low=h.stamina<=Math.floor(h.maxStamina/4);
  const caution=actor.agency.personality.caution;
- return 3*v.bonus-Math.ceil(v.effort*caution/100)-(low?6:0);
+ // Even the lightest delivery costs two points before style effort.
+ // Under strain a cheap movement can still be worth using. A flat
+ // penalty discarded light forms first and favoured costly commitments.
+ if(h.stamina<2+v.effort)return 0;
+ return 3*v.bonus-Math.ceil(v.effort*caution/100)-(low?v.effort:0);
 }
 export function styleChoices(s,a,options,first=false){
  const known=fightingStyleView(s,a).fightingStyles;
  if(!known)return options;
  const actor=s.actors[a],item=s.goods?.equipment?.[a]?.weapon,weapon=weaponSkill(s,item);
  const all=known.flatMap(({fact,moves})=>moves.filter(x=>x.proven).map(x=>({...x,fact})))
-  .sort((x,y)=>stylePreference(actor,y)-stylePreference(actor,x));
+  .sort((x,y)=>stylePreference(actor,y)-stylePreference(actor,x)||x.effort-y.effort);
  const choices=[];
  for(const option of options){
   const contact=option.imbue?contactSource(option):null;
@@ -221,13 +227,16 @@ export function styleChoices(s,a,options,first=false){
    const source=contact?contact.system:option.martialStrike?'martial':option.genesisCombat?'transmutation':
     base?.technique?'martial':base?.spell?'arcane':base?.nativeApplication?
      (s.targets[base.nativeApplication]?.soulAccess?'soul':'transmutation'):actor.combatReinforcement?.effect.system;
-   const offered=new Set();
+   // The planner checks the full bill, including force, tempo and
+   // combinations. Keep cheaper alternatives until it can do so.
+   const offered=new Map();
    for(const x of all){
     if(!allowed.includes(x.form)||x.system&&x.system!==source||x.skill!==styleSkill&&!(option.stance==='brace'&&x.skill===weapon)||
        x.form==='counter'&&!activeRecovery(s,base.opponent)||stylePreference(actor,x)<=0)continue;
     const key=[x.form,x.system,x.skill].join('/');
-    if(offered.has(key))continue;
-    offered.add(key);choices.push({...option,style:{fact:x.fact,move:x.move}});
+    if((offered.get(key)??Infinity)<=x.effort)continue;
+    offered.set(key,x.effort);
+    choices.push({...option,style:{fact:x.fact,move:x.move}});
    }
   }
   if(first)choices.push(option);

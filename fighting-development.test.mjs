@@ -209,6 +209,11 @@ test('a civilian can learn from being hit after the threat passes, without gaini
  assert.equal(response.result.check.method,undefined);
  assert.ok(closeTraining(response.state,'b','footwork').practice>0);
  assert.deepEqual(fightingStyleView(response.state,'b'),{});
+ const quiet=act(response.state,'a',{intent:'wait',targetId:'wait-120'}).state;
+ const follow=resolveCurrent(quiet,{requestId:'choice',actorId:'b',intent:'npc-turn',targetId:'b',
+  expectedRevision:quiet.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion},'world');
+ assert.equal(follow.result.reason,'no-feasible-goal');
+ assert.equal(follow.state,quiet);
 });
 
 test('a certain demonstration establishes a movement once without repeated free training',()=>{
@@ -224,4 +229,145 @@ test('a certain demonstration establishes a movement once without repeated free 
  assert.equal(next.result.reason,'no-feasible-goal');
  const move=fightingStyleView(later,'b').fightingStyles[0].moves[0];
  assert.ok(move.proven);assert.equal(move.practice,0);
+});
+
+test('a skilled pupil can tackle a harder variant without moving the original mark',()=>{
+ const s=yard();s.actors.b.attribute=34;
+ s.checkProfiles={b:{specialties:['unarmed']}};
+ const before=structuredClone(s);
+ const options=preview(s,'b').filter(v=>v.skill==='unarmed');
+ assert.deepEqual(s,before);
+ assert.deepEqual(options.map(x=>[x.dc,x.seconds,x.effort]),[[12,120,'moderate'],[22,300,'heavy']]);
+ const [base,challenge]=options;
+ assert.notEqual(base.description,challenge.description);
+ const routine=act(s,'b',base);
+ assert.equal(routine.result.roll,null);
+ assert.equal(routine.state.rng,s.rng);
+ assert.equal(closeTraining(routine.state,'b','unarmed').practice,0);
+ const choice=turn(s);
+ assert.equal(choice.result.npcAction.targetId,challenge.targetId);
+ assert.equal(choice.result.dc,22);
+ assert.equal(choice.result.check.modifier,14);
+ assert.ok(Number.isInteger(choice.result.roll));
+ assert.equal(choice.result.elapsed,300);
+ assert.equal(choice.state.actors.b.living.health.stamina,100-challenge.stamina);
+ assert.equal(closeTraining(choice.state,'b','unarmed').practice,choice.result.success?2:1);
+});
+
+test('a proven entrance can lead to new work but cannot feed an automatic cycle',()=>{
+ const s=teach(yard());
+ s.actors.b.attribute=40;
+ const rules=s.world.facts[school].method;
+ rules.limit=10;
+ rules.moves[1].win=['step'];
+ const first=turn(s);
+ assert.equal(first.result.roll,null);
+ const next=turn(first.state);
+ assert.equal(next.result.check.method.move,'turn');
+ assert.deepEqual(next.result.check.method.next,['step']);
+ const later=act(next.state,'a',{intent:'wait',targetId:'wait-120'}).state;
+ assert.ok(preview(later,'b').some(x=>x.method?.after===next.result.check.targetId));
+ const out=resolveCurrent(later,{requestId:'repeat',actorId:'b',intent:'npc-turn',targetId:'b',
+  expectedRevision:later.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion},'world');
+ assert.equal(out.result.reason,'no-feasible-goal');
+ assert.equal(out.state,later);
+ const [entry,turning,remedy]=fightingStyleView(later,'b').fightingStyles[0].moves;
+ assert.ok(entry.proven&&turning.proven);
+ assert.equal(remedy.proven,false);
+ assert.equal(entry.practice,0);
+});
+
+test('two failed attempts can lead a pupil back to the fundamentals without proving a form',()=>{
+ const s=teach(yard()),m=s.world.facts[school].method;
+ m.moves=m.moves.slice(0,1);m.moves[0].win=[];m.moves[0].loss=[];m.limit=1;
+ s.rng=1;
+ const onward=n=>act(n,'a',{intent:'wait',targetId:'wait-120'}).state;
+ const first=turn(s),second=turn(onward(first.state));
+ for(const lesson of [first,second]){
+  assert.equal(lesson.result.success,false);
+  assert.equal(lesson.result.check.method.move,'step');
+ }
+ const third=turn(onward(second.state));
+ assert.equal(third.result.check.method,undefined);
+ assert.equal(third.result.check.skill,'unarmed');
+ const [move]=fightingStyleView(third.state,'b').fightingStyles[0].moves;
+ assert.equal(move.proven,false);
+ assert.equal(move.practice,1);
+ assert.equal(turn(onward(third.state)).result.check.method.move,'step');
+});
+
+test('a voluntary lesson competes with actual duties, prior exertion and injuries',()=>{
+ const s=teach(yard());
+ const b=s.actors.b;
+ b.agency.goals.push({id:'shift',targetId:'stone',intent:'practice',motive:'duty',priority:55,done:false,repeat:false});
+ assert.equal(turn(s).result.check.method.move,'step');
+ for(const change of [
+  a=>{a.living.health.stamina=51;},
+  a=>{a.practiceLoad={at:0,load:50000};},
+  a=>{a.living.health.hp=84;a.living.health.injuries.push({id:'bruise',site:'arm',description:'Bruise'});},
+  a=>{a.agency.goals[0].priority=100;},
+ ]){
+  const copy=structuredClone(s);
+  change(copy.actors.b);
+  assert.ok(preview(copy,'b').some(x=>x.method));
+  const out=turn(copy);
+  assert.equal(out.result.npcAction.targetId,'stone');
+  assert.equal(out.result.check,undefined);
+  assert.equal(fightingStyleView(out.state,'b').fightingStyles[0].moves[0].practice,0);
+ }
+});
+
+test('a blocked grip cannot be bypassed by a harder drill or a familiar school',()=>{
+ const s=teach(yard());
+ s.actors.b.attribute=34;
+ s.actors.b.living.health.injuries.push({id:'hand',site:'hand',description:'Sprain',blocks:['grip']});
+ assert.deepEqual([...new Set(preview(s,'b').map(x=>x.skill))],['footwork']);
+ const out=resolveCurrent(s,{requestId:'blocked',actorId:'b',intent:'npc-turn',targetId:'b',
+  expectedRevision:s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion},'world');
+ assert.equal(out.result.reason,'no-feasible-goal');
+ assert.equal(out.state,s);
+});
+
+test('advancing a slow skill leaves a reachable exercise alongside the new challenge',()=>{
+ let s=yard();
+ s.checkProfiles={a:{attributes:{dexterity:4}}};
+ const unarmed=s=>preview(s).filter(x=>x.skill==='unarmed');
+ const base=unarmed(s)[0];
+ for(let i=0;i<32&&closeTraining(s,'a','unarmed').practice<10;i++){
+  const x=unarmed(s)[0];
+  assert.equal(x.dc,12);
+  s=act(s,'a',x).state;
+ }
+ const [advanced,alternative]=unarmed(s);
+ assert.equal(advanced.dc,15);
+ assert.equal(advanced.seconds,180);
+ assert.equal(alternative.dc,12);
+ assert.equal(alternative.description,base.description);
+ assert.equal(alternative.seconds,base.seconds);
+ const [newChallenge,knownChallenge]=[advanced,alternative].map(x=>act(s,'a',x).result);
+ assert.equal(newChallenge.check.modifier,-1);
+ assert.equal(newChallenge.check.modifier,knownChallenge.check.modifier);
+ assert.equal(newChallenge.dc-knownChallenge.dc,3);
+});
+
+test('the next style rank waits for real contact even when more solo work is possible',()=>{
+ let s=teach(yard());
+ const m=s.world.facts[school].method;
+ m.moves=m.moves.slice(0,1);m.moves[0].win=[];m.moves[0].loss=[];m.limit=1;
+ const status=()=>fightingStyleView(s,'b').fightingStyles[0].moves[0];
+ for(let i=0;i<24&&status().practice<10;i++){
+  const out=turn(s);
+  s=act(out.state,'a',{intent:'wait',targetId:'wait-120'}).state;
+ }
+ const ready=status();
+ assert.ok(ready.practice>=10);
+ assert.equal(ready.proven,true);
+ assert.equal(ready.rank,0);
+ assert.equal(ready.contacts,0);
+ assert.ok(preview(s,'b').some(x=>x.method?.move==='step'));
+ const next=turn(s);
+ assert.equal(next.result.check.skill,'unarmed');
+ assert.equal(next.result.check.method,undefined);
+ s=next.state;
+ assert.deepEqual(status(),ready);
 });
