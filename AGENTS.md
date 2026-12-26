@@ -138,6 +138,10 @@ Follow [Finish the person before the encounter](NARRATIVE_STANDARD.md#finish-the
 
 For an inherited cast, use [earlier lives](README.md#earlier-lives) to distinguish an omitted biography from an established beginner. Check actual title custom, individual instruction, prior actions and skill evidence. For a named opponent use private GM context with `combat:true` and `actorIds`. Read the body, guards, natural move, current costs, proven repertoire and any unavailable responses. A field rank describes a species. Use the individual's embodied power and live combat planner to judge a confrontation. Keep an apprentice's proposed technique an ambition until earned.
 
+## 26 December — Independent beast development
+
+Check the individual’s body, attained form, branch and actual reserves before judging a threat. Read `beastDevelopment` for trials and `combatPreparation.beastOptions` for ready choices. Respect the creature’s motives, wounds and recovery. Solitary beasts can develop without political office. A field rating, title or passage of time grants no stage. Keep private information in GM context.
+
 ## 21 December — Culture in all play
 
 Apply [Culture in daily life and power](NARRATIVE_STANDARD.md#culture-in-daily-life-and-power) in world creation, GM filling and continued play. Cultures shape bodies in public, language, tastes, authority, daily work, beauty, kinship, spiritual life and even the imagination of extraordinary practitioners. Give gods and spirits cultures of their own. Read local and remembered accounts, portray disagreement and preserve the consequences of what people choose. Respect the distinction between what a group teaches, what an individual believes and what has happened. Preserve established worlds and the freedom to author new ones.
