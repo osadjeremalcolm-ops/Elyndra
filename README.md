@@ -2,6 +2,58 @@
 
 Persistent fantasy RPG engine (Node.js 22+, Linux for local transaction locking). Run only relevant named tests, e.g. `node --test engine.test.mjs`, plus the existing small smoke coverage as appropriate. Whole-engine regression is explicitly retired; see [AGENTS.md](AGENTS.md).
 
+## Civilisations and living history
+
+**Phase I covers settlements, civic homes and public memory.** A boat pilot from Highmere can be counted among the people standing in Windholm Ward, keep a home on the river and know very little about the Three Fires. The ward's provision district still has the same number of mouths to feed. Each record answers a different question.
+
+### Reading a place
+
+For a trusted GM read, select `{"peoples":{"actorIds":["another-actor"]}}` and give the principal actor separately. Look under `peoples.people[].civilisation`. A single-person read uses `{"peoples":{}}`. The private atlas is available even for people who cannot take a local action.
+
+| Record | What it measures |
+| --- | --- |
+| `atlas.local.present` | Live named people and beings physically present, by origin, recorded ancestry, careers and path. An individual may follow several paths. The total counts each individual once. |
+| `atlas.local.communities` | Authored settlement links for peoples and subtypes. A link establishes a presence without specifying its size. |
+| `atlas.local.districts` and `cohorts` | Anonymous residents and displaced civilians at provision districts. Allocations remain separate because some may be deployed away from home. |
+| `namedHomes` | Voluntary registrations, absences, newcomers and visitors with a home elsewhere. A traveller can be away from a village while still present in its province. |
+| `jurisdiction` and `institutions` | Lawful sovereign, current administration, control, and organisations anchored by actual sites or offices. A visiting official has no power to relocate a government. |
+| `province`, `polity`, `region`, `world`, `realm` | Totals over the corresponding mapped sites. Jurisdiction and physical geography can overlap. Habitat counts stay ecological. |
+| `history` | Existing birth and displacement records, development and political events at their places of origin where recorded. A past conquest and present control can differ. |
+
+Check `coverage` before quoting a population. A missing district leaves the anonymous count unknown. Even a registered provisioning district can serve just one neighbourhood. Never add the named tally to the anonymous roll, extrapolate a race from an absent field, infer an allegiance from ancestry or reveal the private atlas through dialogue.
+
+### Playing a community
+
+Each choice under `civilisation.options` belongs to one actor and revision. Submit only `actorId`, `intent` and `targetId` with the usual request envelope. Refresh after a commit. An exact retry uses the original request. The ordinary clock, health, stamina, knowledge and NPC permissions apply. No routine skill check or automatic enrolment is involved.
+
+**A civic home.** At a settlement a visitor can read the local guest custom and choose whether to sign the roll. This declares a personal civic connection. It grants no legal citizenship, land, job, bloodline or claim on the treasury. Travel leaves the roll intact. A move needs the new local account and a current welcome from a host at the destination. The first registration survives a move or departure. Leaving a roll withdraws its sponsorships. During occupation, the roll can still be read but new commitments are suspended.
+
+Windholm Ward leaves a place for an unfamiliar craft beside the Three Fires. Stoneridge Crossing has the Ford Table. Highmere, Luminspire, Ironwatch, Tidehaven and Silvergrove have their own ways of receiving newcomers. Other settlements use the local form or an authored public notice containing a plain narrative fact named `fact-hearth-<site>` addressed to that location. Establish custom material before the first reading.
+
+**A visiting table.** A registered local can make a one-day offer to guide one visitor. Fear, resentment, recent violence, physical absence and withdrawal can prevent the meeting. The visitor chooses separately. A guide can introduce an ordinary round or demonstrate a way of working drawn from a path already attained. The guest learns a cultural practice, with the original training requirements still in effect.
+
+For example, a traveller registered in Windholm Ward takes the actual road to Stoneridge Crossing, reads the Ford Table custom and accepts a resident's offer. The traveller may propose a visiting table connecting the two places. The local host can decline or second it. Both need to be present. The proposal lasts a day. A successful second creates one lasting community record for that direction and a teachable public account. Other people can seek it out after the founders leave. Establishing a table never automatically establishes an embassy, treaty or trading route.
+
+**District work.** Ask what the district needs before choosing a shift. Stock, production, displacement, infrastructure, terrain, stability and grievances matter. A volunteer can rehearse a crew or work a shift. A prepared crew helps up to two other workers within seven days. A present guide who can cover the whole shift saves a visitor two minutes of orientation. Limit each person to one shift per day across places and disciplines, and each district to one successful aid shift per day. Aid raises stability by one up to 90. Food, wages, infrastructure repair and military mobilisation remain with their existing owners.
+
+| Practice | Visiting lesson | Useful district work |
+| --- | --- | --- |
+| Ordinary | Walk the local round | Door-to-door checks |
+| Martial | Turn with a load in a narrow lane | Rotate carriers on damaged stairs |
+| Arcane | Check sight lines by lantern shadow | Inspect measuring tables near supplies |
+| Soul | Keep a witness's own account distinct | Separate testimony during disputes |
+| Runic | Read an unfinished border | Mark safe approaches in chalk |
+| Dimensional | Check the return independently | Find routes wide enough for litters |
+| Living Transmutation | Fit a carrying frame | Separate spoiled provisions |
+| Spirit Covenant | Wait for an answering call | Reach scattered households |
+| Divine Mysticism | Separate shelter from worship | Hold an open hearing without vows |
+
+**Living history.** A dated opening, a disputed earlier account and a present office have different authority. A reader may study a public source, travel, and deposit an attributed copy at a second settlement. A second person must consult it to learn it. Ask about the Three Fires accords in Windholm, or compare the opening chronicle with an older oral tradition. A copied belief remains a belief. A copy has its own identity and cannot substitute for a permit, technique, private biography or a formal political dispatch.
+
+### Design references for Phase I
+
+The [UN census management handbook](https://unstats.un.org/unsd/publication/seriesf/series_f83rev2en.pdf#page=43) informed the separation of physical presence from a usual home. The Metropolitan Museum of Art's accounts of [Old Assyrian merchant communities](https://www.metmuseum.org/essays/the-old-assyrian-period) and [long-distance trade routes](https://www.metmuseum.org/essays/trade-routes-between-europe-and-asia-during-antiquity) informed the treatment of visiting communities, local services and records carried between towns. The guest rolls, customs and costs are original to Elyndra. The numerical values are provisional.
+
 ## Peoples and cultures
 
 A body, a school and a home answer different questions. A river Beastfolk child brought up by a Stonecourt surveyor might know the ridge signals without being able to climb the path. A Builder who studies the signals can teach their meaning without learning the surveyor’s personal power. People who grow up together can disagree about who deserves credit for keeping the pass open.

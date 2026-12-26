@@ -677,6 +677,21 @@ export function gameplayActionWindows(r){return actionWindows(r,{mechanicalTimin
 export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.civic&&r.success){
+  const x=r.civic;
+  if(x.kind.startsWith('service-')){
+   rows.push(row('District work',x.kind==='service-prepare'?'Crew prepared':'Rounds completed'));
+   if(x.stability!==x.stabilityBefore)rows.push(row('Stability',x.stabilityBefore+' → '+x.stability));
+   if(x.assisted)rows.push(row('Help','Trained crew'));
+   if(x.guided)rows.push(row('Local guide','Two minutes saved'));
+  }else if(x.kind.startsWith('memory-')){
+   rows.push(row('Local history',({'memory-study':'Source studied','memory-tradition':'Disputed account heard',
+    'memory-consult':'Copy consulted','memory-deposit':'Copy deposited'})[x.kind]));
+  }else rows.push(row('Civic life',({read:'Guest custom learned',sign:'Home registered',move:'Home transferred',
+   leave:'Registration ended',host:'Guidance offered',close:'Offer closed',visit:'Local guide accepted',
+   propose:'Visiting table proposed',cancel:'Proposal withdrawn',decline:'Proposal declined',
+   second:'Visiting table opened',learn:'Visiting custom learned'})[x.kind.slice(7)]));
+ }
  if(r.faith&&r.success){
   const x=r.faith;
   const [area,...act]=x.kind.split('-');

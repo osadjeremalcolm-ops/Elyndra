@@ -1,3 +1,5 @@
+import {civicPlan,civicTarget,settleCivic,validateCivic} from './civilisation.mjs';
+export {civilisationContext} from './civilisation.mjs';
 import {faithPlan,faithTarget,settleFaith,validateFaith} from './faith.mjs';
 import {seedAllows,clearSeedHolds} from './seed-influence.mjs';
 export {faithContext} from './faith.mjs';
@@ -413,7 +415,7 @@ function checkState(s,reading=false){
   if(formWorking(t.context?.manifestation)&&!t.context.uses)formActions++;
  }
  const usedChecks=validateRegistry(s);
- const faithChanges=[],otherworldChanges=[],beastChanges=[],ancestral=[],arts=[],checks=[],pursuits=[],links=[],styleRows=[],rows=historyView(s,arts,checks,reading);
+ const civicChanges=[],faithChanges=[],otherworldChanges=[],beastChanges=[],ancestral=[],arts=[],checks=[],pursuits=[],links=[],styleRows=[],rows=historyView(s,arts,checks,reading);
  let invalidSpan=false;
  for(const id of historyIds(s)){
   const h=s.history[id];
@@ -421,6 +423,7 @@ function checkState(s,reading=false){
   const r=h.result,p=r.gameplaySpan;
   if(Object.hasOwn(r,'ancestry'))ancestral.push(r);
   if(Object.hasOwn(r,'beastRise'))beastChanges.push(r);
+  if(Object.hasOwn(r,'civic'))civicChanges.push(r);
   if(Object.hasOwn(r,'faith')||r.possessedAction?.seed===true)faithChanges.push(r);
   if(Object.hasOwn(r,'otherworld'))otherworldChanges.push(r);
   if(r.pursuit||r.pursuitTransfer)pursuits.push([id,h]);
@@ -458,6 +461,7 @@ function checkState(s,reading=false){
  }
  validateOtherworld(s,otherworldChanges,absent);
  validateFaith(s,faithChanges);
+ validateCivic(s,civicChanges);
  if(absent.size)throw Error('missing dismissed body');
  validateGifts(s,ancestral);
  validateBeastDevelopment(s,beastChanges);
@@ -4652,7 +4656,7 @@ function contextualInstitution(s,q,principal,portable){
  if(q.inputs==null&&t?.estate?.kind===q.intent&&q.targetId.startsWith('testament-')&&
     s.economy?.circulation?.enterprises?.governance?.version===1&&!Object.hasOwn(t,'secret')&&t.location===a.location&&
     (q.intent==='bequeath'?t.estate.owner:t.estate.beneficiary)===q.actorId)return 'estate-continuity';
- if(portable&&faithTarget(q.targetId))return 'research';
+ if(portable&&(civicTarget(q.targetId)||faithTarget(q.targetId)))return 'research';
  if(portable&&q.targetId.startsWith('otherworld-'))return 'research';
  if(portable&&(q.targetId.startsWith('ancestry-')||q.targetId.startsWith('beast-rise-')))return 'native-development';
  if(portable)return portable.context?.check?'research':q.intent==='attempt'?'combat':q.intent==='read'?'research':'native-development';
@@ -4721,7 +4725,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(old?.result.npcAction&&gmAuthorized(s,principal)&&old.fingerprint===fingerprint)return {state:s,result:old.result};
  // A prior transient offer is never itself a standing task. Exact retries
  // above and below still reconcile against the recorded request.
- const faith=faithPlan(s,q),encounter=faith??otherworldPlan(s,q);
+ const civicLife=civicPlan(s,q),faith=faithPlan(s,q),encounter=civicLife??faith??otherworldPlan(s,q);
  let beast=beastPlan(s,q),ancestry=giftPlan(s,q);
  const portable=gmNativePractitioner(s,q.actorId,principal)?encounter?.target??beast?.target??ancestry?.target??npcPortablePreparation(s,q):null;
  const contextual=contextualDialogue(s,q,principal),institutionalDecision=contextualInstitution(s,q,principal,portable),npcComposition=contextualNpcCombat(s,q,principal);
@@ -4729,6 +4733,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(old) return old.fingerprint===fingerprint?{state:s,result:old.result}:reject('conflict');
  if(q.expectedRevision!==s.revision) return reject('revision');
  if(absentBody(s.actors[q.actorId]))return reject('body-absent');
+ if(civicTarget(q.targetId)&&!civicLife)return reject('civic-unavailable');
  if(faithTarget(q.targetId)&&!faith)return reject('faith-unavailable');
  if(q.targetId.startsWith('otherworld-')&&!encounter)return reject('encounter-unavailable');
  if(q.targetId.startsWith('beast-rise-')&&!beast)return reject('beast-unavailable');
@@ -5230,7 +5235,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const result={status:'committed',revision:n.revision,roll,total,dc:action.dc,success,...(trainingEnvironment?{trainingEnvironment}:{}),...(martial?.trainingResistance?{trainingResistance:{...martial.trainingResistance,extraConditioning:success?martial.trainingResistance.extraConditioning:0}}:{}),manaDelta:n.actors[q.actorId].mana-a.mana,...(maxStaminaDelta?{maxStaminaDelta}:{}),...(maxHpDelta?{maxHpDelta}:{}),...(exertion.cost||care?.staminaGain||combat?.staminaGain?{staminaDelta:n.actors[q.actorId].living.health.stamina-a.living.health.stamina}:{}),elapsed:action.seconds,...(parallelStart!==undefined?{concurrent:{startedAt:parallelStart,completedAt:parallelEnd??n.time,worldElapsed:0,...(parallelEnd!==undefined&&parallelEnd!==n.time?{settledAt:n.time}:{})}}:{}),observedProgress:success&&!waiting?(action.sustained?.sessions??1):0,...(action.sustained?{sustained:action.sustained}:{}),...(waiting?{waiting:{seconds:action.seconds,...(action.period?{period:action.period}: {})}}:{}),...(nativeEnrollment?{nativeEnrollment}:{}),...(certain?{resolution:'certain'}:{}),...(development?{development}:{}),...(health?{health}:{}),...(physical?.feat?{embodiedFeat:{...physical.feat,success}}:{}),...(combatResult?{combat:combatResult}:{}),...(exchange&&!combatResult?{nativeExchange:{...exchange,endedAt:n.time,...(interrupted?{interrupted}:{})}}:{}),...(arenaResult?{arena:arenaResult}:{}),...(sponsorshipResult?{sponsorship:sponsorshipResult}:{}),...(interaction?{social:interaction}:{}),...(movement?{movement}:{}),...(departure?{departure}:{}),...(movement&&interception?{interception}:{}),...(withdrawal?{withdrawal:{provider:withdrawal.provider}}:{}),...(transit?{transit}:{}),...(finance?{finance}:{}),...(occupation?{occupation}:{}),...(discovery?{discovery}:{}),...(formulaShare&&success?{formulaShare:{offered:true}}:{}),...(inventory?{inventory}:{}),...(partyReward?{partyReward}:{}),...(partyExpense?{partyExpense}:{}),...(publicService?{publicService}:{}),...(formationEffect?.report?{formation:formationEffect.report}:{}),...(institution?{institution}:{}),...(political?{political}:{}),...(military?{military}:{}),...(legacy?{legacy}:{}),...(death?{death}:{}),...(survivingSoul?{survivingSoul}:{}),...(survivingSpirit?{survivingSpirit}:{}),...(divine?{divine}:{}),...(cultivation?{cultivation}:{}),...(martialConditioning?{martialConditioning}:{}),...(martialMastery?{martialMastery}:{}),...(arcaneCultivation?{arcaneCultivation}:{}),...(spellUse?{spellUse}:{}),...(formulaInsight?{formulaInsight}:{}),...(runicCultivation?{runicCultivation}:{}),...(dimensionalResult?{dimensional:dimensionalResult}:{}),...(transmutationResult?{transmutation:transmutationResult}:{}),...(covenantResult?{covenant:covenantResult}:{}),...(mysticismResult?{mysticism:mysticismResult}:{}),...(godhoodResult?{godhood:godhoodResult}:{}),...(patronageResult?{patronage:patronageResult}:{}),...(divineProtection.report?{patronageEffect:divineProtection.report}:{}),...(runeUse?{runeUse}:{}),...(glyphInsight?{glyphInsight}:{}),...(soulCultivation?{soulCultivation}:{}),...(spiritualInsight?{spiritualInsight}:{}),...(soulUse?{soulUse}:{}),...(techniqueUse?{techniqueUse}:{}),...(goal?{npcAction:{intent:q.intent,targetId:q.targetId}}:{})};
  if(ancestry&&success)result.ancestry=settleGift(n,ancestry.option);
  if(beast)result.beastRise=settleBeast(s,n,beast.option,result);
- if(faith)result.faith=settleFaith(n,faith.option,result);
+ if(civicLife)result.civic=settleCivic(n,civicLife.option,result);
+ else if(faith)result.faith=settleFaith(n,faith.option,result);
  else if(encounter)result.otherworld=settleOtherworld(n,encounter.option,result);
  if(combat?.style&&!interrupted)result.combat.style={...combat.style};
  if(combat?.fighting&&!interrupted){

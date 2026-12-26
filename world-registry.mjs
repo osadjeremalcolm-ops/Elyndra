@@ -1,3 +1,4 @@
+import {civilisationContext} from './civilisation.mjs';
 import {faithContext} from './faith.mjs';
 import {seedProposal} from './seed-proposal.mjs';
 import {otherworldOrigin} from './otherworld-origins.mjs';
@@ -345,7 +346,7 @@ function gmNativeAttainments(s,a,combat=false){
 function peopleContext(s,actorId){
  const actor=s.actors[actorId],l=actor.living,race=raceOf(l),seed=divineSeed(s,actorId);
  const beast=beastAncestry(l,s),origin=otherworldOrigin(s,actorId);
- return {id:actorId,origin:l?.origin,faith:faithContext(s,actorId),...(race?raceView(l,s):{}),
+ return {id:actorId,origin:l?.origin,faith:faithContext(s,actorId),civilisation:civilisationContext(s,actorId),...(race?raceView(l,s):{}),
   ...(origin?{otherworld:{...origin,restored:!!s.otherworld?.[actorId]?.restored,released:!!s.otherworld?.[actorId]?.released}}:{}),
   ...(beast?{beastAncestry:beast}:{}),...(actor.wildlife?{species:actor.wildlife.species,...(biologicalBeast(s,actorId)?{beast:beastDevelopment(s,actorId)}:{})}:{}),
   ...(seed?{divineSeed:seed}:{}),culture:cultureContext(s,actorId),ancestry:ancestralDevelopment(s,actorId)};
