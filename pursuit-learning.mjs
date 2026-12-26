@@ -8,6 +8,9 @@ const uses={martial:'martialUse',arcane:'arcaneUse',soul:'soulAccess',runic:'run
 const systems=Object.keys(uses);
 function stage(s,id,key){
  const p=s[key==='soul'?'souls':key]?.[id];
+ // Arcane enrolment starts at -1. A student without an ignited circle
+ // cannot bank Arcane learning or displace another valid path in a hybrid.
+ if(key==='arcane'&&p?.circle<0)return;
  return p?key==='martial'&&p.mc01?mcRealm(p):p.circle??p.order??p.proofs?.length:undefined;
 }
 // Match actual disciplines, trades and skills, never keywords in the

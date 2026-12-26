@@ -93,16 +93,51 @@ import {EXAM_EDITION,EXAM_FACT} from './starting-world-academics.mjs';
 test('expanded academy has individual faculty and students; academic talent affects actual apprenticeship mastery',()=>{
  let s=start('asteria');assert.equal(s.actors['asteria-student-3'].living.name,'Tessa Vale');assert.equal(s.organisations['asteria-academy'].members['asteria-faculty-2'].role,'assistant');
  const actorId='asteria-student-3';assert.equal(s.actors[actorId].living.development.potential.find(g=>g.disciplines.includes('academic')).profile,'SS');assert.equal(s.targets['asteria-research-apprentice'].profession.development.challenge,40);s.time=3600;s.actors[actorId].agency.goals=[{id:'test-apprentice',intent:'apprentice',targetId:'asteria-research-apprentice',motive:'growth',priority:100,repeat:false,done:false}];const q={...req(s,'npc-turn',actorId),actorId};
- const r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);assert.equal(r.state.actors[actorId].career.scholarship.mastery.research,25);assert.equal(r.result.occupation.coinDelta,-1);
+ const r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);
+ assert.equal(s.economy.masteryCurve,2);
+ assert.deepEqual(r.result.npcAction,{intent:'apprentice',targetId:'asteria-research-apprentice'});
+ assert.deepEqual(r.result.occupation.mastery.research,{before:10,after:16,experience:{earned:1080,used:960,available:120}});
+ const career=r.state.actors[actorId].career.scholarship;
+ assert.equal(career.mastery.research,16);assert.equal(career.masteryExperience.research,120);
+ assert.equal(r.result.occupation.coinDelta,-1);
+ assert.equal(r.state.economy.balances[actorId],s.economy.balances[actorId]-1);
+ assert.equal(r.state.economy.balances['asteria-academy'],s.economy.balances['asteria-academy']+1);
  assert.deepEqual(resolve(r.state,q,'world').result,r.result);
 });
+import {prepareProfession} from './professions.mjs';
 test('real examinations require local enrolment, age, knowledge, mastery and time; marks persist and are only locally published',()=>{
- let s=start('asteria'),actorId='asteria-student-3';
+ let s=start('asteria');
+ const actorId='asteria-student-3',exam='asteria-research-exam',academy='asteria-academy';
  const goal=(intent,targetId)=>({id:'test-academic-goal',intent,targetId,motive:'growth',priority:100,repeat:false,done:false});
  const turn=state=>resolve(state,{...req(state,'npc-turn',actorId),actorId},'world');
- s.time=3600;s.actors[actorId].agency.goals=[goal('qualify','asteria-research-exam')];assert.equal(turn(s).result.reason,'no-feasible-goal');
- s.actors[actorId].agency.goals=[goal('apprentice','asteria-research-apprentice')];const learned=turn(s);assert.equal(learned.result.success,true);s=learned.state;clock(s,86400);s.actors[actorId].agency.goals=[goal('qualify','asteria-research-exam')];
+ const plan=state=>prepareProfession(state,state.actors[actorId],state.targets[exam],{actorId,targetId:exam,intent:'qualify'});
+ const tuition=s.economy.balances[actorId],funds=s.economy.balances[academy];
+ clock(s,3600);s.actors[actorId].agency.goals=[goal('qualify',exam)];
+ assert.equal(plan(s).reason,'professional-capability');
+ // The exam is blocked. With the exam still her only goal, Tessa chooses
+ // paid preparation until she can actually meet the mastery requirement.
+ for(const mastery of [16,21,25]){
+  clock(s,Math.max(s.time,s.actors[actorId].agency.routine.nextAt));
+  const learned=turn(s);
+  assert.equal(learned.result.success,true,JSON.stringify(learned.result));
+  assert.deepEqual(learned.result.npcAction,{intent:'apprentice',targetId:'asteria-research-apprentice'});
+  assert.equal(learned.result.occupation.coinDelta,-1);
+  assert.equal(learned.result.elapsed,3600);
+  assert.equal(learned.result.pursuit,undefined);
+  s=learned.state;validate(s);
+  assert.equal(s.arcane[actorId].circle,-1);
+  assert.equal(s.actors[actorId].career.scholarship.mastery.research,mastery);
+  assert.equal(s.actors[actorId].agency.goals[0].done,false);
+  assert.equal(s.academicAssessments,undefined);
+ }
+ assert.equal(plan(s).reason,'assessment-ineligible');
+ clock(s,s.targets[exam].profession.assessment.opensAt);
+ assert.equal(plan(s).assessment.mastery,25);
  const q={...req(s,'npc-turn',actorId),actorId},r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);s=r.state;
+ assert.deepEqual(r.result.npcAction,{intent:'qualify',targetId:exam});
+ assert.equal(r.result.occupation.coinDelta,-1);
+ assert.equal(s.economy.balances[actorId],tuition-4);assert.equal(s.economy.balances[academy],funds+4);
+ assert.equal(plan(s).reason,'assessment-completed');
  assert.equal(r.result.occupation.assessment.score,25);assert.equal(r.result.occupation.assessment.edition,EXAM_EDITION);assert.equal(r.result.occupation.qualification,'concord-742-research');
  const repeat=structuredClone(s);repeat.time+=3600;repeat.actors[actorId].agency.goals=[goal('qualify','asteria-research-exam')];assert.equal(turn(repeat).result.reason,'no-feasible-goal');assert.deepEqual(resolve(s,q,'world').result,r.result);
  assert.equal(view(s,actorId,'world').academicBoards[0].entries[0].name,'Tessa Vale');assert.equal(view(s,'a','player').academicBoards,undefined);
@@ -338,12 +373,24 @@ test('regional charter assignments require membership and earned professional ca
 });
 test('regional members independently train, qualify and contribute using existing NPC decisions',()=>{
  let s=start(),id='power-winterwatch',actorId=id+'-worker';const before=s.economy.balances[id];
+ const worker=s.economy.balances[actorId],exam=id+'-exam',assignment=id+'-assignment',course=id+'-training';
+ const required=s.targets[exam].profession.minimumMastery.patrol,available=s.targets[course].profession.uses;
  const actions=[];
- for(let i=0;i<12&&s.organisations[id].objectives.charter.progress===0;i++){
-  s.time=Math.max(3600,s.time,s.actors[actorId].agency.routine.nextAt);const q={...req(s,'npc-turn',actorId),actorId},r=resolve(s,q,'world');
-  assert.equal(r.result.status,'committed',JSON.stringify(r.result));actions.push(r.result.npcAction.targetId);s=r.state;validate(s);
+ for(let i=0;i<available+2&&s.organisations[id].objectives.charter.progress===0;i++){
+  clock(s,Math.max(3600,s.time,s.actors[actorId].agency.routine.nextAt));
+  const q={...req(s,'npc-turn',actorId),actorId},r=resolve(s,q,'world');
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+  const prior=s.actors[actorId].career['field-service'],target=r.result.npcAction.targetId;
+  const qualified=prior.qualifications.includes('field-service-competency');
+  assert.equal(target,qualified?assignment:(prior.mastery?.patrol??10)>=required?exam:course);
+  assert.equal(r.result.occupation.coinDelta,target===assignment&&r.result.success?3:0);
+  actions.push(target);s=r.state;validate(s);
  }
- assert.ok(actions.includes(id+'-exam'));assert.ok(actions.includes(id+'-assignment'));assert.equal(s.organisations[id].objectives.charter.progress,1);assert.equal(s.economy.balances[id],before-3);
+ assert.equal(actions.filter(x=>x===course).length,18);
+ assert.equal(actions.filter(x=>x===exam).length,1);
+ assert.equal(actions.at(-1),assignment);
+ assert.equal(s.organisations[id].objectives.charter.progress,1);
+ assert.equal(s.economy.balances[id],before-3);assert.equal(s.economy.balances[actorId],worker+3);
 });
 
 import {marketRoutes} from './starting-world-markets.mjs';
@@ -900,7 +947,14 @@ test('G03 ordinary livelihood: public charter, earned qualification and wages, t
  assert.ok(!(await options()).some(x=>x.targetId===notice));const snap=await provider.read();assert.deepEqual(await executeGameplay(provider,learned.q,'player',{worldTurns:5}),learned.out);assert.deepEqual(await provider.read(),snap);
  assert.ok(inspectInstitutions(await provider.read(),s.campaignId,'player','a').institutionalOptions.some(x=>x.targetId==='join-'+org));
  await act('join','join-'+org);
- for(let i=0;i<12&&!(await options()).some(x=>x.targetId===org+'-exam');i++)await act('apprentice',org+'-training');
+ const training=org+'-training',required=s.targets[org+'-exam'].profession.minimumMastery.accounting;
+ const available=s.targets[training].profession.uses;
+ for(let i=0;(s.actors.a.career?.commerce?.mastery?.accounting??0)<required;i++){
+  assert.ok(i<available,'published training must cover the actual exam standard');
+  if(s.actors.a.mana<s.targets[training].profession.cost)await act('rest','mana-rest-valedorn-capital');
+  await act('apprentice',training);
+ }
+ assert.ok(s.actors.a.career.commerce.mastery.accounting>=required);
  assert.ok((await options()).some(x=>x.targetId===org+'-exam'),'training must lead to real qualification eligibility');
  await act('qualify',org+'-exam');assert.ok(s.actors.a.career.commerce.qualifications.includes('commerce-competency'));
  const wage=await act('work',org+'-assignment');assert.equal(wage.out.success,true);assert.equal(s.economy.balances.a,startCoins+3);assert.ok(s.organisations[org].objectives.charter.progress>0);
@@ -936,9 +990,20 @@ test('G03 academy: earn faculty confidence, secure a real lesson and develop Arc
  assert.ok(!(await projection()).mentorshipOptions?.some(x=>x.targetId===lesson));
  const premature={...req(s,'apprentice',lesson)};assert.equal((await executeGameplay(provider,premature,'player',{worldTurns:0})).status,'rejected');
  const ask={purpose:'request-mentorship',target:lesson,utterance:'Would you consider supervising my research?'};
- for(let i=0;i<9&&((s.actors.a.career?.scholarship?.mastery?.research??0)<20||s.organisations[academy].members.a.standing<4);i++){
-  if((s.actors.a.career?.scholarship?.mastery?.research??0)<20)await act('apprentice','lythria-research-apprentice');
-  else await act('work','lythria-study-duty');
+ // Take a real apprenticeship, then earn further experience and the
+ // tuition for the faculty lesson through paid research duties.
+ await act('apprentice','lythria-research-apprentice');
+ const duty='lythria-study-duty',available=s.targets[duty].profession.uses;
+ const {professionalMasteryCost}=await import('./professions.mjs');
+ for(let i=0;i<available;i++){
+  if(s.actors.a.mana<s.targets[duty].profession.cost)await act('rest','mana-rest-'+academy);
+  const shift=await act('work',duty);
+  const practice=s.history[shift.q.requestId].result.occupation.mastery?.research;
+  if(!shift.out.success||!practice||practice.after<20||s.organisations[academy].members.a.standing<4)continue;
+  // Bank enough experience to demonstrate the next point during the
+  // lesson. A single session no longer guarantees a whole mastery point.
+  const price=professionalMasteryCost(practice.after,s.economy.masteryCurve===2);
+  if(practice.experience.available+practice.experience.earned>=price)break;
  }
  assert.ok(s.actors.a.career.scholarship.mastery.research>=20);assert.ok(s.organisations[academy].members.a.standing>=4);
  const option=(await projection()).mentorshipOptions.find(x=>x.targetId===lesson);assert.equal(option.conversationTarget,'greet-'+mentor);
@@ -1018,13 +1083,19 @@ test('G03 independent rivals: willing students choose supervised competition and
  assert.equal(view(s,'a','player').arenaOptions,undefined);assert.equal(view(s,'a','player').agency,undefined);assert.equal(view(s,'a','player').arenaRanking.length,2);validate(s);
 });
 
-test('world-first opening retains a GM-filled history before any character identity is selected',()=>{
+test('world-first opening retains a GM-filled history before any character identity is selected',async()=>{
  const draft=prepareStartingWorld({campaignId:'world-first-test',seed:489137,worldRegion:'asteria',physicalEndurance:false});
  const s=draft.state;validate(s);assert.equal(s.actors.a.living.name,'Reserved player slot');assert.equal(s.world.entities['person-player'],undefined);assert.ok(Object.keys(s.actors).some(id=>id.startsWith('seeded-')));assert.ok(Object.keys(s.organisations).length>40);assert.ok(s.transmutation['power-grovekeepers-worker']);assert.ok(s.mysticismSites['sacred-site-hearth-chapel']);
  const elder={controller:'world',location:'asteria-capital',mana:100,attribute:25,proficiency:2,knowledge:['fact-world-first-elder'],living:{name:'Soren',origin:'mortal',health:{hp:100,maxHp:100,injuries:[]}},agency:{personality:{ambition:80,diligence:80,caution:50,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
  const inputs={actors:{'world-first-elder':elder},entities:{'person-world-first-elder':{kind:'person',name:'Soren',summary:'An established local cultivator',links:[{kind:'actor',id:'world-first-elder'},{kind:'entity',id:'asteria-capital'}]}},facts:{'fact-world-first-elder':{entityId:'person-world-first-elder',kind:'fact',discovery:'narrative',text:'Soren practised Arcane ignition in earlier life.'}},lifecycles:{'world-first-elder':{ageSeconds:40*31536000}},targets:{'world-first-ignition':{location:'asteria-capital',progress:0,arcane:{law:'foundation-arcane',kind:'ignite',seconds:300,dc:1}}},arcaneEnroll:{'world-first-elder':{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'C'}}},historicalTraining:{'world-first-elder':{fact:'fact-world-first-elder',steps:[{targetId:'world-first-ignition',attempts:4}]}}};
  const request={requestId:'pre-character-elder',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};
- const historical=structuredClone(draft);delete historical.state.embodiedAscension;const old=JSON.stringify(historical);
+ // An older draft must be internally valid. Removing only the embodiment
+ // flag from a modern world would invalidate its existing personal blades.
+ const {fixture}=await import('./engine.mjs');
+ const historical={...draft,state:fixture(s.campaignId)};
+ historical.state.actors.a.living=structuredClone(s.actors.a.living);
+ validate(historical.state);
+ const old=JSON.stringify(historical);
  assert.throws(()=>fillStartingWorld(historical,request),/legacy-embodiment/);
  assert.throws(()=>finishStartingWorld(historical,{playerName:'Mira',region:'asteria'}),/legacy-embodiment/);
  assert.equal(JSON.stringify(historical),old);
@@ -1139,7 +1210,13 @@ test('DA-11 a term may contain separately earned and independently published sub
  const {academicGoals}=await import('./academy-assessments.mjs');
  let s=start('asteria'),a='asteria-student-3';
  const turn=(targetId,intent)=>{s.actors[a].agency.goals=[{id:'term-study',intent,targetId,motive:'growth',priority:100,repeat:false,done:false}];const q={...req(s,'npc-turn',a),actorId:a},r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;};
- s.time=3600;turn('asteria-research-apprentice','apprentice');clock(s,86400);
+ for(const score of [16,21,25]){
+  clock(s,Math.max(3600,s.time,s.actors[a].agency.routine.nextAt));
+  const r=turn('asteria-research-apprentice','apprentice');
+  assert.equal(r.npcAction.targetId,'asteria-research-apprentice');
+  assert.equal(r.occupation.mastery.research.after,score);
+ }
+ clock(s,86400);
  const original=s.targets['asteria-research-exam'];
  for(const track of ['theory','application']){
   const qualification='term-'+track;s.economy.professions.scholarship.qualifications.push(qualification);
@@ -1166,7 +1243,15 @@ test('DA-11 academic sponsorship requires the earned subject result in addition 
  turn(a,'work','valedorn-study-duty');turn(x.issuer,'attempt',x.actions.issue);turn(a,'attempt',x.actions.accept);
  for(let i=0;i<3;i++)turn(a,'work','valedorn-study-duty');
  assertBlockedSponsorship(s,a,x.actions.claim,'sponsorship-milestone');
- turn(a,'apprentice','valedorn-research-apprentice');clock(s,86400*2);const result=turn(a,'qualify','funded-research');assert.ok(result.occupation.assessment.score>=25);
+ for(const score of [24,26]){
+  const r=turn(a,'apprentice','valedorn-research-apprentice');
+  assert.equal(r.npcAction.targetId,'valedorn-research-apprentice');
+  assert.equal(r.occupation.mastery.research.after,score);
+ }
+ clock(s,86400*2);
+ const result=turn(a,'qualify','funded-research');
+ assert.equal(result.occupation.assessment.score,26);
+ assert.ok(result.occupation.assessment.score>=x.academicMilestone.minimumScore);
  assert.equal(view(s,a,'world').sponsorships.find(v=>v.id===id).academicMilestoneMet,true);
  const before=s.economy.balances[a],paid=turn(a,'attempt',x.actions.claim);assert.equal(paid.sponsorship.amount,10);assert.equal(s.economy.balances[a],before+10);assert.ok(paid.sponsorship.academicReceipt);
  assertBlockedSponsorship(s,a,x.actions.claim,'sponsorship-unavailable');
