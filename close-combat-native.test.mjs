@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {emptyWorld} from './world-registry.mjs';
+import {validateMethod} from './authored-methods.mjs';
 import {prepareCombat,applySustainedReinforcement,validateCombat} from './combat.mjs';
 
 // Start at the combat planner's boundary with the native application's
@@ -223,4 +225,117 @@ test('a charged body does not confer sword training or contact amplification on 
   assert.equal(contact.weapon.bodilyForce,undefined);
   assert.equal(contact.weapon.wear,1);
  }
+});
+
+// Isolate contact from lesson resolution. The prior drill supplies practice
+// evidence only. As above, every powered contact needs an actual native plan.
+function riverCut(system,required,{inline=false}={}){
+ const scene=setup(system),{s}=scene,fact='river-cut',move='cut',skill='swordsmanship';
+ const step={id:move,name:'Ripple',skill,role:'student',seconds:10,win:[],loss:[],form:'attack',intensity:1};
+ if(required)step.system=required;
+ s.world=emptyWorld('gm');
+ s.world.facts[fact]={kind:'fact',discovery:'narrative',text:'River Cut',revision:0,
+  method:{kind:'fighting',author:'a',name:'River Cut',limit:1,starts:[move],moves:[step]}};
+ validateMethod(s,s.world.facts[fact]);
+ s.actors.a.knowledge.push(fact);
+ s.history.lesson={result:{status:'committed',success:true,revision:1,elapsed:10,roll:15,total:17,dc:12,
+  check:{actorId:'a',skill,outcome:'win',method:{fact,move}}}};
+ s.revision=1;
+ s.time=10;
+ const t=s.targets.swordsmanship;
+ t.context.requiresKnowledge=[fact];
+ t.combat.style={fact,move};
+ if(inline){
+  const {location,progress,context,combat,...application}=s.targets.stance;
+  Object.assign(t,application);
+  t.combat.reinforcement=true;
+  if(s.covenantPacts)s.covenantPacts.pact.state.permission.target=skill;
+ }
+ validateCombat(s);
+ return scene;
+}
+function cutDenied(s,plans,reason='fighting-style-source'){
+ const before=structuredClone(s);
+ const p=prepareCombat(s,{actorId:'a',targetId:'swordsmanship',intent:'attempt'},s.targets.swordsmanship,2,plans);
+ assert.equal(p.reason,reason);
+ assert.equal(p.style,undefined);
+ assert.deepEqual(s,before);
+}
+function compareCut(s,plans){
+ const control=structuredClone(s),before=structuredClone(s);
+ delete control.targets.swordsmanship.combat.style;
+ const plain=prepare(control,'swordsmanship',structuredClone(plans));
+ const styled=prepare(s,'swordsmanship',plans);
+ assert.equal(styled.style.fact,'river-cut');
+ assert.equal(styled.style.move,'cut');
+ assert.equal(styled.style.skill,'swordsmanship');
+ assert.equal(styled.style.form,'attack');
+ assert.equal(styled.style.weapon,'blade');
+ assert.equal(styled.style.system,s.world.facts['river-cut'].method.moves[0].system);
+ assert.equal(styled.style.practice,2);
+ assert.equal(styled.style.contacts,0);
+ assert.equal(styled.style.rank,0);
+ assert.equal(styled.style.bonus,1);
+ assert.equal(styled.style.effort,1);
+ assert.equal(styled.precision,plain.precision+1);
+ // A learned form changes precision, never the carrier, the base skill or
+ // the native technique's force, funding, duration, charges or wear.
+ for(const field of ['fighting','reinforcement','weapon','bodilyForce','physical','dc']){
+  assert.deepEqual(styled[field],plain[field],field);
+ }
+ assert.deepEqual(s,before);
+ return styled;
+}
+for(const system of Object.keys(sources)){
+ test(system+' supports an ordinary River Cut and a form bound to live reinforcement',()=>{
+  const physical=riverCut(system);
+  assert.equal(compareCut(physical.s).reinforcement,undefined);
+  activate(physical.s,physical.plans);
+  assert.equal(compareCut(physical.s).reinforcement.system,system);
+  physical.revoke();
+  assert.equal(compareCut(physical.s).reinforcement,undefined);
+
+  const {s,plans,revoke}=riverCut(system,system);
+  cutDenied(s);
+  activate(s,plans);
+  const powered=compareCut(s);
+  assert.equal(powered.reinforcement.system,system);
+  assert.equal(powered.reinforcement.prepaid,true);
+  for(const debit of Object.keys(expected[system].cost))assert.equal(powered.reinforcement[debit],0);
+
+  const expires=structuredClone(s);
+  expires.time=s.actors.a.combatReinforcement.until-1;
+  cutDenied(expires);
+  const wrong=structuredClone(s);
+  wrong.world.facts['river-cut'].method.moves[0].system=system==='arcane'?'soul':'arcane';
+  cutDenied(wrong);
+  revoke();
+  cutDenied(s);
+ });
+}
+test('single-use sword enhancements attach to the same learned cut without a second grant',()=>{
+ for(const system of ['martial','arcane','soul','transmutation','covenant']){
+  const {s,plans}=riverCut(system,system,{inline:true});
+  const styled=compareCut(s,plans);
+  assert.equal(styled.reinforcement.system,system);
+  assert.ok(!styled.reinforcement.prepaid);
+  const debit={martial:'vitalCost',arcane:'manaCost',soul:'suCost',transmutation:'gcuCost',covenant:'cruCost'}[system];
+  assert.equal(styled.reinforcement[debit],expected[system].cost[debit]/3);
+  assert.equal(s.actors.a.combatReinforcement,undefined);
+  const wrong=riverCut(system,system==='arcane'?'martial':'arcane',{inline:true});
+  cutDenied(wrong.s,wrong.plans);
+ }
+});
+test('a live enchantment cannot replace the cut lesson or the correct weapon family',()=>{
+ const {s,plans}=riverCut('arcane','arcane');
+ activate(s,plans);
+ const novice=structuredClone(s);
+ delete novice.history.lesson;
+ cutDenied(novice,undefined,'fighting-style-unavailable');
+ const borrowed=structuredClone(s);
+ borrowed.history.lesson.result.check.actorId='b';
+ cutDenied(borrowed,undefined,'fighting-style-unavailable');
+ const wrong=structuredClone(s);
+ wrong.goods.items.blade.name='Spear';
+ cutDenied(wrong,undefined,'fighting-style-carrier');
 });

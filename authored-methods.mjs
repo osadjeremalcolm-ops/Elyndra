@@ -1,4 +1,5 @@
 import {workGrade} from './creation-grades.mjs';
+import {newPhysicalSkills} from './weapon-training.mjs';
 // A method lives on a known world entry. Its plays are actual, individual
 // skill checks. There is no parallel clock, random stream or XP counter.
 import {isDeepStrictEqual} from 'node:util';
@@ -8,6 +9,17 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!own(Object.pr
 const label=x=>typeof x==='string'&&!!x.trim()&&x.length<=80;
 const links=(x,ids)=>Array.isArray(x)&&x.length<=ids.size&&new Set(x).size===x.length&&x.every(k=>ids.has(k));
 const outcomes=['win','loss','tie'];
+const systems=new Set(['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism']);
+const strikes=new Set(['swordsmanship',...Object.keys(newPhysicalSkills)]);
+const bodily=new Set([...strikes,'wrestling','footwork']);
+const formDetails=(m,x)=>m.kind==='fighting'?{form:x.form,intensity:x.intensity,...(x.system?{system:x.system}:{})}:{};
+function fightingMove(x){
+ if(!Number.isInteger(x.intensity)||x.intensity<1||x.intensity>3||
+    own(x,'system')&&!systems.has(x.system)||own(x,'opposition')&&!bodily.has(x.opposition))return false;
+ if(x.form==='control')return x.skill==='wrestling';
+ if(x.form==='evasion')return x.skill==='footwork';
+ return ['attack','counter','defence'].includes(x.form)&&strikes.has(x.skill);
+}
 // Editorial names, fact IDs, role names and move IDs confer no new design.
 function structure(m){
  const roles=new Map(),index=new Map(m.moves.map((x,i)=>[x.id,i]));
@@ -20,18 +32,21 @@ function structure(m){
  }
  return [m.kind,length,list(m.starts),m.moves.map(x=>{
   if(!roles.has(x.role))roles.set(x.role,roles.size);
-  return [roles.get(x.role),x.skill,x.opposition,x.seconds,...outcomes.map(k=>list(x[k]))];
+  return [roles.get(x.role),x.skill,x.opposition,x.seconds,...outcomes.map(k=>list(x[k])),
+   ...(m.kind==='fighting'?[x.form,x.intensity,x.system]:[])];
  })];
 }
 export function validateMethod(s,f){
  const m=f.method;
  if(f.kind!=='fact'||!only(m,['author','name','kind','moves','limit','starts','parent'])||!own(s.actors,m.author)||
-    !label(m.name)||!['game','formation','drill'].includes(m.kind)||!Number.isInteger(m.limit)||m.limit<1||m.limit>100||
+    m.kind==='fighting'&&!id(m.author)||
+    !label(m.name)||!['game','formation','drill','fighting'].includes(m.kind)||!Number.isInteger(m.limit)||m.limit<1||m.limit>100||
     !Array.isArray(m.moves)||!m.moves.length||m.moves.length>48)throw Error('invalid authored method');
  const ids=new Set(m.moves.map(x=>x?.id));
  if(ids.size!==m.moves.length||!links(m.starts,ids)||!m.starts.length)throw Error('invalid opening moves');
  for(const x of m.moves){
-  if(!only(x,['id','name','skill','role','opposition','seconds',...outcomes])||
+  if(!only(x,['id','name','skill','role','opposition','seconds',...outcomes,...(m.kind==='fighting'?['form','intensity','system']:[])])||
+     m.kind==='fighting'&&!fightingMove(x)||
      !id(x.id)||!label(x.name)||!id(x.role)||!id(x.skill)||!Number.isSafeInteger(x.seconds)||x.seconds<1||
      !links(x.win,ids)||!links(x.loss,ids)||(own(x,'opposition')?(!id(x.opposition)||!links(x.tie,ids)):own(x,'tie')))
    throw Error('invalid method move');
@@ -61,13 +76,21 @@ export function draftMethod(s,author,proposal,hash){
  if(existing)return s.actors[author].knowledge.includes(id)&&isDeepStrictEqual(existing.method,method)?{id}:null;
  if(s.actors[author].knowledge.some(k=>s.world.facts[k]?.method&&isDeepStrictEqual(structure(s.world.facts[k].method),shape)))return null;
  const text=[method.name,...method.moves.map(x=>[x.name,x.role,x.skill,x.opposition,x.seconds+'s',
+  ...(method.kind==='fighting'?[x.form,'intensity '+x.intensity,x.system]:[]),
   ...outcomes.filter(k=>x[k]?.length).map(k=>k+' → '+x[k].join(', '))].filter(Boolean).join(' · '))].join('\n');
  return {id,entry:{text,kind:'fact',discovery:'narrative',method}};
+}
+// Older custom checks may have used a different attribute for the same
+// word. A new fighting lesson must use the physical skill on both sides.
+function fightingSide(x){
+ const attribute=newPhysicalSkills[x.skill]??(x.skill==='wrestling'?'strength':'dexterity');
+ return x.effort!=='none'&&(!own(x,'attribute')||x.attribute===attribute);
 }
 export function validateMethodCheck(s,t){
  const c=t.context,m=c.method,rules=s.world.facts[m?.fact]?.method,move=rules?.moves.find(x=>x.id===m.move);
  if(!only(m,['fact','move','after'])||!c.check||!move||!c.requiresKnowledge.includes(m.fact)||
     move.skill!==c.check.skill||move.opposition!==c.check.opponent?.skill||c.seconds<move.seconds||
+    rules.kind==='fighting'&&(t.physical?.effort==='none'||!fightingSide(c.check)||c.check.opponent&&!fightingSide(c.check.opponent))||
     (own(m,'after')?!id(m.after)||s.targets[m.after]?.context?.method?.fact!==m.fact:!rules.starts.includes(m.move)))
   throw Error('invalid method check');
 }
@@ -118,7 +141,7 @@ export function prepareMethod(s,t,history){
 export function methodReceipt(plan,outcome){
  const {fact,move,rule,x,round,after}=plan;
  const next=round===rule.limit?[]:[...x[outcome]];
- return {fact,move,name:rule.name,kind:rule.kind,step:x.name,role:x.role,round,...(after?{after}:{}),next,
+ return {fact,move,name:rule.name,kind:rule.kind,step:x.name,role:x.role,...formDetails(rule,x),round,...(after?{after}:{}),next,
   status:next.length?'active':x[outcome].length?'limit':outcome==='win'?(plan.coordinated?'completed':'incomplete'):outcome==='tie'?'draw':'failed'};
 }
 export function verifyMethodStep(s,t,check,history){
@@ -143,6 +166,7 @@ export function inspectMethod(s,a,fact,after){
  if(!x)return unavailable;
  const choices=m.moves.filter(v=>x.moves.includes(v.id)&&canAct(x.roles,v.role,a)).map(v=>
   ({move:v.id,name:v.name,role:v.role,skill:v.skill,seconds:v.seconds,...(v.opposition?{opposition:v.opposition}:{}),
+   ...formDetails(m,v),
    method:{fact,move:v.id,...(after?{after}:{})}}));
  const trials=Object.values(s.history).map(h=>h.result).filter(r=>r.check?.actorId===a&&r.check.method?.fact===fact);
  return {ready:!!choices.length,...workGrade(s,a,fact),name:m.name,kind:m.kind,round:x.round,choices,

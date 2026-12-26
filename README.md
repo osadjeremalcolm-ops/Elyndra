@@ -23,6 +23,66 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Fighting styles
+
+A personal style is a fighting method recorded in an existing world fact. Two fighters with the same sword skill can have different repertoires, preferred commitments and ways of responding. A market fencing manual, a family lesson, an arcane sabre school and an unaffiliated fighter's original drill use the same rules.
+
+### Create and teach
+
+Through GM registration, give a manual entity a fact with a method like this one. Substitute an existing author. The original manuscript writer can instead include the design without `author` as a method section. The existing craft, materials, ownership, publication and reading rules then apply.
+
+```js
+const method = {
+  kind: 'fighting', author: 'teacher', name: 'Lantern Ferry',
+  starts: ['crossing'], limit: 2,
+  moves: [
+    {id:'crossing', name:'Crossing Light', role:'pupil', seconds:30,
+     skill:'swordsmanship', form:'attack', intensity:2, win:['wake'], loss:[]},
+    {id:'wake', name:'Slip the Wake', role:'pupil', seconds:20,
+     skill:'footwork', form:'evasion', intensity:1, win:[], loss:[]}
+  ]
+};
+```
+
+The actor must actually learn the fact, including an author working through a GM registration. Use the existing method inspection to see the available steps. A timed exercise requires the fact and a matching physical check. An opening step can use the following context. For the next step, supply the previous target ID in `method.after` and follow the actual outcome. Ordinary routine movements remain free of forced rolls.
+
+```js
+const context = {
+  actorId:'pupil', description:'Keep the point in line as the ferry turns',
+  uses:1, seconds:30, cost:1, dc:12, requiresKnowledge:['fact-ferry'], successFacts:[],
+  method:{fact:'fact-ferry',move:'crossing'}, check:{skill:'swordsmanship'}
+};
+```
+
+A personal successful rolled demonstration proves a move. An already certain opposed demonstration or one with DC 10 or higher also suffices. A resisting partner keeps their ordinary practice without learning a secret movement. The weapon carrier and any native funding are checked again at execution. A lesson teaches the movement, conferring no inventory, reserve, pact or initiation.
+
+Use `parent` on a later edition to identify a known preceding fact. Keep the move ID, skill, purpose, intensity, source, opposition and rehearsal time to retain a pupil's own evidence for an unchanged movement. Changed forms need fresh proof. A new pupil can start with a later edition and inherits no one else's experience. Renaming alone does not create a new design.
+
+### Apply in a real exchange
+
+Preview and submit the existing combat composition once. Include one top-level `style` reference together with the ordinary choice. The actor view exposes `fightingStyles` and the personal abilities record names the movements and individual mastery. The choice remains optional.
+
+```js
+{weapon:{opponent:'rival',tempo:'quick'}, style:{fact:'fact-ferry',move:'crossing'}}
+{stance:'evade', style:{fact:'fact-ferry',move:'wake'}}
+```
+
+| Form | Application | Strength and constraint |
+| --- | --- | --- |
+| attack | Unarmed or matching weapon, including eligible direct bodily techniques | Improves precision on one close strike. Ranged, projected and area deliveries do not qualify. |
+| counter | Same carriers as an attack | Two extra points of precision. The actual opponent must have missed this fighter in close combat and still be recovering through the reply. Each opening can be used once. |
+| control | Wrestling | Improves a physical hold, escape, disarm or contested capture. No benefit on a surrender or a magical binding. |
+| defence | Brace, unarmed or with a matching weapon | Improves bounded absorption when a close impact arrives. A weapon must remain usable at impact. |
+| evasion | Evade, with footwork | Raises difficulty against incoming close contact while movement remains available. |
+
+Intensity 1, 2 or 3 adds that much to the move's effect and costs 1, 4 or 9 extra units of effort before the existing bodily exertion calculation. Style rank adds up to four points. For a supernatural form, set `system` to `martial`, `arcane`, `soul`, `runic`, `dimensional`, `transmutation`, `covenant` or `mysticism`. The exact native source must fund the action or remain active through delivery. Mastery can reduce that form's extra effort by its rank to a minimum of one. Native authority, spell strength, duration, wear and reserve costs remain unchanged. The extra defence of a powered guard expires if its original source ends.
+
+The existing practice curve counts successful and failed drills and genuinely contested applications. A new proof starts at rank zero. Ranks 1–4 require 10, 25, 60 and 150 practice with at least 1, 3, 6 and 10 contested applications respectively. Guard preparation alone grants no combat experience. Rank and progress are derived from dated records, including after a reload. These thresholds and intensity costs are initial balance decisions.
+
+NPCs consider variants of their own existing tactical choices, subject to awareness, motive, caution, stamina and feasibility. A player retains control over selection. No campaign rewrite or retrospective mastery is required.
+
+Historical context for teaching several weapons and wrestling together comes from [the Met's Talhoffer manuscript](https://www.metmuseum.org/art/collection/search/32426). The distinction between rehearsal and application also draws on [research on practice and retention](https://www.nature.com/articles/s41598-024-65753-3) and [its limits in sport](https://www.sciencedirect.com/science/article/pii/S1747938X23000301). The numerical rules are Elyndra design choices.
+
 ## Learned fighting
 
 A Windholm mage can learn the sword from a guard, fence with a paid bodily enchantment, recover and cast a formula. The same training is available to a village smith and practitioners of Martial, Arcane, Soul, Runic, Dimensional, Living Transmutation, Spirit Covenant and Divine Mysticism. No enrolment or campaign conversion is required.

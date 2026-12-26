@@ -220,6 +220,8 @@ function civicRecords(v,personal=false){
 function specialisedRecords(v,academies){
  const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
+ add('fighting-styles','Fighting styles',(v.fightingStyles??[]).flatMap(m=>m.moves.map(x=>
+  row(m.name,x.name+' · '+label(x.form)+' · '+(x.proven?['Proven','Practised','Skilled','Expert','Mastered'][x.rank]:'Unproven')))));
  add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,(c.skills??[]).map(label).join(', ')||undefined),...Object.entries(c.skillDegrees??{}).flatMap(([k,d])=>[row(label(k),d.name),...(d.experience?[row('Unapplied skill experience',d.experience.available+' / '+d.experience.capacity,'SXP')]:[])]),...(!c.skillDegrees?Object.entries(c.mastery??{}).map(([k,n])=>row(label(k)+' mastery',n)):[]),...(c.qualifications??[]).map(k=>row('Qualification',label(k))),...(c.specialisations??[]).map(k=>row('Specialisation',label(k)))])]);
  add('skill-legacy','Exceptional skill and cultural legacy',[...(v.skillAttainments??[]).map(x=>row(label(x.skill),'Beyond conventional mastery')),...(v.skillEpithets??[]).map(x=>row(x.title,label(x.skill)+' · '+x.community))]);
  add('reputation','Known reputation',[...(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...(c.distinctions??[]).map(x=>row('Distinction',x.name??x.title??(typeof x==='string'?x:undefined)))]),...(v.audienceReputation??[]).flatMap(x=>[row(x.subject+' · '+x.audienceName,label(x.attitude)+' ('+x.kind+')'),row('Reported standing',x.text)])]);
@@ -264,7 +266,7 @@ const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','na
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
- ['Abilities',['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','martial-techniques','arcane-spells','arcane-principles','runic-glyphs','runic-patterns','skills','skill-legacy','beast-power']],
+ ['Abilities',['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','martial-techniques','arcane-spells','arcane-principles','runic-glyphs','runic-patterns','skills','fighting-styles','skill-legacy','beast-power']],
  ['Possessions',['inventory','equipment','storage','carried-load','runic-artifacts']],
  ['Estate',['domain','treasury']]
 ];
@@ -624,9 +626,15 @@ function exchangeOutcome(x,success){
  const completed=x.established??x.moved??success;
  if(typeof completed==='boolean')return completed?'Succeeded':'Failed';
 }
-function fightingRows({fighting:x}){
- if(!x)return [];
+function styleRows(c){
+ const v=c?.style;
+ return v?[row(v.name,v.technique+' · '+label(v.form)+' '+signed(v.bonus))]:[];
+}
+function fightingRows(c){
+ const x=c.fighting;
+ if(!x)return styleRows(c);
  const rows=x.bonus?[row('Fighting skill',label(x.skill)+' '+signed(x.bonus))]:[];
+ rows.push(...styleRows(c));
  if(x.learning)rows.push(row(label(x.skill)+' practice',signed(x.learning.gained)+' · '+x.learning.practice+(x.learning.next?' / '+x.learning.next:'')));
  return rows;
 }
@@ -811,7 +819,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.inventory?.huntContract)out.push(panel('hunt-contract','Verified hunt completed',[row('Creature',label(r.inventory.huntContract.creature)),row('Guild reward',r.inventory.coinDelta,'coins')]));
  if(r.occupation?.surveyReport)out.push(panel('survey-report','Field report accepted',[row('Survey',label(r.occupation.surveyReport.survey)),row('Sample',label(r.occupation.surveyReport.sample)),row('Wages',r.occupation.coinDelta,'coins'),row('Career progress',r.occupation.cpDelta,'CP'),row('Reputation',r.occupation.reputation)]));
  if(r.occupation?.huntReport)out.push(panel('hunt-report','Hunt assessed',[row('Career progress',r.occupation.cpDelta),row('Reputation',r.occupation.reputation)]));
- if(r.combat?.kind==='guard'){const x=r.combat;out.push(panel('combat-defence','Defensive stance',[row('Outcome',x.established?'Established':'Unsuccessful'),row('Stance',label(x.mode)),row('Expires at',x.until),row('Interception channel',label(x.counter?.against))]));}
+ if(r.combat?.kind==='guard'){const x=r.combat;out.push(panel('combat-defence','Defensive stance',[...styleRows(x),row('Outcome',x.established?'Established':'Unsuccessful'),row('Stance',label(x.mode)),row('Expires at',x.until),row('Interception channel',label(x.counter?.against))]));}
  if(r.combat?.kind==='reposition'){const x=r.combat;out.push(panel('combat-movement','Tactical movement',[row('Outcome',x.moved?'Moved':'Unsuccessful'),row('Destination',x.moved&&x.to?x.to.x+', '+x.to.y:undefined),row('Distance',x.distance,'m'),row('Guard on arrival',x.guard?.established?x.guard.mode:undefined)]));}
  if(r.combat?.kind==='reinforce'){const x=r.combat.reinforcement;out.push(panel('sustained-reinforcement','Active native reinforcement',[row('Result',r.combat.established?'Established':'Failed'),row('Previous reinforcement',r.combat.replaced?label(r.combat.replaced.system)+' released':undefined),...reinforcementRows(x),...reinforcementCosts.filter(([key])=>num(x?.[key])&&x[key]>0).map(([key,name,unit])=>row(name+' spent',x[key],unit)),row('Until',r.combat.until)]));}
  // Geographic releases use the actual world-owner receipt. An empty

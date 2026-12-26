@@ -4,6 +4,12 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Universal combat expansion, Phase II
+
+[Fighting styles](README.md#fighting-styles) extend authored methods, manuscript exchange, contextual drills, close combat and tactical NPC choice. Learned attacks, physical control, active defence, evasion and counterattacks share the existing resolution and resource owners. Each of the eight personal disciplines can support a technique through a matching paid source. Trade-offs arise from equipment, timing, physical effort, source continuity and individual mastery. A pupil carries their own demonstrated movements through authentic revisions.
+
+The proposed next package is Phase III, deeper power-system combat integration. New elemental imbuements and simultaneous spell and weapon combinations remain outside Phase II. Preserve native distinctions and existing campaign histories.
+
 ### 26 December 2026 — Universal combat expansion, Phase I
 
 [Learned fighting](README.md#learned-fighting) connects ordinary training, skill-specific contact, physical control and mobile defence to the shared combat transaction for all eight personal paths and ordinary combatants. Compatible paid body enhancements travel through equipped close weapons. Existing NPC planning, action windows, historical evidence and the native learning owner all use the actual delivery. Existing campaigns read their prior training directly, with no inferred ranks or campaign rewrite.

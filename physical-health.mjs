@@ -261,7 +261,7 @@ export function preparePhysicalExertion(a,t,combat,action,technique,martialLaw){
  // Candidate curve: a tenth of the excess force scales the base effort.
  // Existing mortal actions and all separately funded native/weapon
  // deliveries retain their current expenditure. No refill or rank change.
- const scaled=BigInt(base)*BigInt((combat.bodilyForce??1)+9);
+ const scaled=BigInt(base+(combat.style?.effort??0))*BigInt((combat.bodilyForce??1)+9);
  const required=(scaled+9n)/10n;
  if(required>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
  const cost=Number(required);

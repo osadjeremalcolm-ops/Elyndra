@@ -1220,3 +1220,54 @@ test('an Arcane-only swordswoman pays once for the chosen enchantment, then cast
  assert.ok(cast.result.spellUse.manaDelta<0);
  assert.equal(cast.state.martial.smith,undefined);
 });
+
+test('a learned Arcane sword form needs a real enchantment on each use and pays each source once',()=>{
+ let s=scene(1,true);
+ const a='smith',opponent='warden',fact='fact-forge-sabre',spell='forge-body',weapon={opponent,tempo:'quick'};
+ delete s.actors[a].agency.routine; // Explicit lessons outside the combat fixture's one-second tactical rota.
+ const cut={fact,move:'cut'},guard={fact,move:'guard'};
+ const moves=[['cut','attack'],['guard','defence']].map(([id,form])=>({id,name:'Forge '+id,form,
+  skill:'swordsmanship',system:'arcane',role:'student',seconds:10,intensity:1,win:[],loss:[]}));
+ const method={name:'Tempered glass',kind:'fighting',author:a,starts:['cut','guard'],limit:1,moves};
+ const step=(state,intent,inputs)=>check(resolve(state,{intent,inputs,requestId:'lessons-'+state.revision,
+  campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision},'gm')).state;
+ const drill=style=>({location:'yard',progress:0,context:{actorId:a,seconds:10,description:'Drill the sabre',
+  uses:1,requiresKnowledge:[fact],successFacts:[],dc:10,cost:1,check:{skill:'swordsmanship'},method:style}});
+ s.goods={items:{blade:{kind:'weapon',name:'Iron sabre',functionalProperties:{'weapon-kinetic':4,'durability-max':80,'durability-wear':1}}},
+  stocks:{smith:{blade:1}},recipes:{},equipment:{smith:{weapon:'blade'}}};
+ s=step(s,'gm-register',{entities:{glass:{kind:'manual',name:method.name,summary:'The guild fencing manual',links:[]}},
+  facts:{[fact]:{entityId:'glass',kind:'fact',discovery:'narrative',text:method.name,method}},
+  targets:{lesson:drill(cut),stance:drill(guard)}});
+ s=step(s,'gm-reveal',{actorId:a,facts:[fact]});
+ for(const targetId of ['lesson','stance']){
+  s.actors[a].agency.goals.push({id:targetId,intent:'attempt',targetId,motive:'growth',priority:100,repeat:false,done:false});
+  s.rng=123456789;
+  const o=check(resolve(s,request(s,a,'npc-turn',a),'world'));
+  assert.equal(o.result.check.method.fact,fact);assert.ok(o.result.success);s=o.state;
+ }
+ s.arcane[a].middle.sustained={spell,location:'yard',until:s.time+30};
+ const preview=(state,input)=>inspectCombatComposition(state,a,'gm',input);
+ function use(state,input){
+  const p=preview(state,input);assert.ok(p.ready,JSON.stringify(p));
+  const q=request(state,a,p.intent,p.targetId,p.inputs);
+  const o=check(resolve(state,q,'gm'));
+  assert.deepEqual(o.result.combat.style,p.style);
+  assert.deepEqual(resolve(o.state,q,'gm').result,o.result);return o;
+ }
+ assert.equal(preview(s,{weapon,style:cut}).ready,false);
+ const inline=use(s,{weapon:{...weapon,spell},style:cut});
+ assert.ok(inline.result.spellUse.manaDelta<0);
+ assert.equal(inline.result.combat.style.system,'arcane');
+ assert.equal(inline.result.combat.style.window,undefined);
+ const paid=use(s,{reinforce:{spell,focus:'offense',output:1,seconds:12}});
+ assert.ok(paid.result.combat.established);
+ for(const input of [{style:cut,weapon},{stance:'brace',style:guard}]){
+  const o=use(paid.state,input);
+  assert.equal(o.result.combat.style.window,paid.result.revision);
+  assert.equal(o.state.actors.smith.mana,paid.state.actors.smith.mana);
+  assert.equal(o.state.martial.smith,undefined);
+  const fake=structuredClone(o.state);
+  fake.history['scene-'+paid.state.revision].result.combat.style.window=2;
+  assert.throws(()=>validate(fake),/fighting style/);
+ }
+});
