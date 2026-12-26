@@ -94,28 +94,33 @@ test('new authored worlds persist distinct steep curves in all nine native laws 
  let previous=0,increment=0;
  for(const [i,n] of counts.entries()){
   const required=meridians.map(k=>meridianRefinementBenchmark(m,k,i+7)).sort((a,b)=>a-b).slice(0,n).reduce((s,x)=>s+x,0),delta=required-previous;
-  assert.ok(delta>=increment*1.30,'later marginal refinement must grow at least 30%');
+  // The two steps after the lower chamber ease before the next
+  // steep jump. Compare each new workload with the last increment.
+  const realm=i+7;
+  if(realm===11||realm===12)assert.ok(delta>increment*1.26&&delta<increment*1.28);
+  else assert.ok(delta>=increment*1.30,'unexpected marginal refinement at realm '+realm);
+  if(realm===13)assert.ok(delta>increment*5);
   previous=required;increment=delta;
  }
- assert.ok(previous>438000000);
+ assert.equal(previous,104254417822);
  assert.equal(s.martialTechniques['mc-soul'].benchmark,281250);
  assert.equal(a.masteryGrowth,1.75);assert.equal(r.masteryGrowth,1.82);
  assert.equal(soul.refinementRequirements.length,11);assert.ok(soul.refinementRequirements.at(-1)>100_000_000_000);
- // Each middle stretch compounds the native base. The later workload
- // continues growing even after that extra compounding has levelled off.
- for(const [registry,field,base,first,last] of [
-  ['dimensionalLaws','studyRequirements',1.78,5,10],
-  ['transmutationLaws','studyRequirements',1.8,4,8],
-  ['covenantLaws','studyRequirements',1.85,4,8],
-  ['mysticismLaws','liturgyRequirements',1.85,6,10],
-  ['divineFirmamentLaws','alignmentRequirements',1.95,5,9]
+ // Each path compounds at its own transitions. Between them the
+ // base still rises. The separate Firmament keeps its middle stretch.
+ for(const [registry,field,base,jumps] of [
+  ['dimensionalLaws','studyRequirements',1.78,{5:2.7,6:1.8,8:3.2,10:2.4,13:2.5,16:1.6}],
+  ['transmutationLaws','studyRequirements',1.8,{4:2.6,5:1.7,8:3.4,10:2.1,12:2,14:1.7}],
+  ['covenantLaws','studyRequirements',1.85,{4:2.5,6:3.2,7:1.5,9:3.2,11:3.25,13:2}],
+  ['mysticismLaws','liturgyRequirements',1.85,{6:2.35,8:2.65,9:2,11:1.7,13:2,15:2.2,17:1.3}],
+  ['divineFirmamentLaws','alignmentRequirements',1.95,{5:3.2,6:3.2,7:3.2,8:3.2,9:3.2}]
  ]){
   const v=Object.values(Object.values(s[registry])[0][field]);
   assert.ok(v.at(-1)>10_000_000_000,registry);
   for(let i=1;i<v.length;i++){
    const late=registry==='covenantLaws'&&i>7?1.12:registry==='mysticismLaws'&&i>10?1.09:1;
    const relative=v[i]/v[i-1]/(base*late);
-   assert.ok(i>=first&&i<=last?relative>2&&relative<3.5:Math.abs(relative-1)<0.001,JSON.stringify({registry,i,relative}));
+   assert.ok(Math.abs(relative-(jumps[i]??1))<0.001,JSON.stringify({registry,i,relative}));
   }
  }
 });
@@ -166,7 +171,7 @@ test('deepening an existing meridian remains a paid action and the next layer ca
  const old=s.martial.a,l=s.martialLaws[old.law];s.martial.a={...old,...historicalMC01(s,'a',{realm:9,vital:100})};
  const m=s.martial.a,t=s.targets['mc-chamber-lower'];
  assert.equal(prepareMartial(s,{actorId:'a'},t).reason,'martial-capability');
- assert.deepEqual(view(s,'a','player').martial.nextRefinement,{required:56,current:0,depthPercent:139});
+ assert.deepEqual(view(s,'a','player').martial.nextRefinement,{required:56,current:0,depthPercent:235});
  const ks=m.open.filter(k=>meridians.includes(k)).slice(0,56),k=ks.at(-1);
  for(const key of ks.slice(0,-1))m.depth.refined[key]=meridianPracticeCap(l,m,key);
  m.depth.refined[k]=meridianPracticeCap(l,m,k)-1;validate(s);
@@ -708,7 +713,7 @@ test('independent Firmament alignment uses a real known local source and does no
  assert.deepEqual(second.state.divineEssenceSources,first.state.divineEssenceSources);assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);
 });
 
-test('independent sacred student restores actual mana, completes liturgy and consecrates without a new patron decision',ctx=>{
+test('independent sacred student restores actual mana, completes liturgy and consecrates without a new patron decision',async ctx=>{
  const base=createStartingWorld({campaignId:'independent-sacred-liturgy',playerName:'Mira',region:'valedorn',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
  const id='quiet-sacred-student',site='sacred-site-hearth',d=base.mysticismSites[site],law=d.law,location=d.location;
  const actor={controller:'world',location,mana:0,attribute:100,proficiency:0,knowledge:[d.fact],living:ordinaryHuman('Independent sacred student'),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
@@ -754,10 +759,24 @@ test('independent sacred student restores actual mana, completes liturgy and con
   full.targets[targetId]=target;validate(full);
   const initial=structuredClone(full),plan=prepareMysticism(full,{actorId:id},target);
   assert.equal(plan.reason,undefined);
-  const sessions=Math.ceil(required/plan.gain);
+  // A single native preparation quotes the fresh unit. Price the
+  // uninterrupted course against the pupil's actual practice load,
+  // including fatigue carried through the separate consecration.
+  const {studyQuote}=await import('./practice-recovery.mjs');
+  const paidSessions=(state,unit,required)=>{
+   const quote=studyQuote(state,{actorId:id,intent:'cultivate-mysticism'},{t:target,mysticism:unit});
+   const full=quote(Math.floor(state.actors[id].mana/unit.action.cost));
+   assert.equal(full.stop,'benchmark-ready');
+   assert.equal(full.gain,required);
+   assert.ok(quote(full.sessions-1).gain<required);
+   return full.sessions;
+  };
+  const sessions=paidSessions(full,plan,required);
+  assert.ok(sessions>Math.ceil(required/plan.gain));
   const q={requestId:'full-paid-liturgy',campaignId:full.campaignId,expectedRevision:full.revision,rulesVersion:full.rulesVersion,actorId:id,intent:'cultivate-mysticism',targetId,inputs:{sustainedSessions:sessions+1}};
   const out=resolveWithinTime(full,q,'controlled-sacred',full.time+30*86400,true);
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.equal(out.result.sustained.stop,'benchmark-ready');
   assert.equal(out.result.sustained.sessions,sessions);assert.equal(out.state.time-full.time,sessions*plan.action.seconds);
   assert.equal(out.state.actors[id].mana,full.actors[id].mana-sessions*plan.action.cost);
   assert.equal(out.state.mysticism[id].liturgy[1],required);assert.equal(out.state.mysticism[id].proofs.length,1);
@@ -773,10 +792,11 @@ test('independent sacred student restores actual mana, completes liturgy and con
   const nextRequired=formed.state.mysticismLaws[law].liturgyRequirements[2];
   const nextPlan=prepareMysticism(formed.state,{actorId:id},target);
   assert.equal(nextPlan.reason,undefined);
-  const nextSessions=Math.ceil(nextRequired/nextPlan.gain);
+  const nextSessions=paidSessions(formed.state,nextPlan,nextRequired);
   const nextQ={...q,requestId:'full-next-sacred-liturgy',expectedRevision:formed.state.revision,inputs:{sustainedSessions:nextSessions+1}};
   const next=resolveWithinTime(formed.state,nextQ,'controlled-sacred',formed.state.time+30*86400,true);
   assert.equal(next.result.status,'committed',JSON.stringify(next.result));assert.equal(next.result.success,true);
+  assert.equal(next.result.sustained.stop,'benchmark-ready');
   assert.equal(next.result.sustained.sessions,nextSessions);assert.equal(next.state.time-formed.state.time,nextSessions*nextPlan.action.seconds);
   assert.equal(next.state.actors[id].mana,formed.state.actors[id].mana-nextSessions*nextPlan.action.cost);
   assert.equal(next.state.mysticism[id].liturgy[2],nextRequired);assert.equal(next.state.mysticism[id].proofs.length,2);
