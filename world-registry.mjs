@@ -79,10 +79,13 @@ import {registerLifecycles,deceased,prepareLifecycleBirthdays,completeBirthdays,
 import {populationCanConverse} from './population.mjs';
 import {ancestralDevelopment} from './ancestral-development.mjs';
 import {cultureContext,cultureEncounter,culturePractice,cultureLesson,validateCultureLesson,cultureLessonBarrier,applyCultureLesson} from './people-cultures.mjs';
-import {biologicalBeast} from './biological-evolution.mjs';
+import {patternPracticeRequired} from './runic-refinement.mjs';
+import {embodiedCapability,intrinsicDurability} from './native-durability.mjs';
+import {personalManifestations} from './personal-manifestations.mjs';
+import {biologicalBeast,evolutionView} from './biological-evolution.mjs';
 import {divineSeed,seedProfile,personalPaths} from './people-origins.mjs';
 import {unpersonified,raceOf,naturalCapabilities,peopleProfile,beastAncestry,raceView} from './species.mjs';
-import {registerFamilies} from './families.mjs';
+import {registerFamilies,restrictedTitle} from './families.mjs';
 import {expandHistoricalHousehold} from './contextual-household.mjs';
 import {registerOrganisations} from './organisations.mjs';
 import {registerCircleContests} from './academy-circle-contests.mjs';
@@ -336,8 +339,8 @@ function gmNativeAttainments(s,a,combat=false){
   const repertoire=[];
   if(combat){
    const source=system==='martial'?state.depth?.techniques:system==='arcane'?state.spells:system==='runic'?state.patterns:null,registry=system==='martial'?s.martialTechniques:system==='arcane'?s.arcaneSpells:s.runicPatterns;
-   for(const [id,proof] of Object.entries(source??{}))if(proof?.proven===true&&registry?.[id]&&(!registry[id].knowledge||s.actors[a].knowledge.includes(registry[id].knowledge))&&(!registry[id].manual||s.actors[a].knowledge.includes(registry[id].manual))){
-    const definition=registry[id];repertoire.push({id,name:definition.name,...(definition.applications?{applications:definition.applications}:{}),...(definition.components?{components:definition.components}:{}),...(definition.personalBlade?{personalManifestation:true}:{}),...(definition.bodyForm?{bodyForm:definition.bodyForm}:{}),...(definition.bladeConcept?{concept:definition.bladeConcept}:{}),...(definition.sustained?{sustained:true}:{}),...(proof.bladeDevelopment?{maturity:proof.bladeDevelopment}:{})});
+   for(const [id,proof] of Object.entries(source??{}))if(registry?.[id]&&(system==='runic'?proof>=patternPracticeRequired(s.runicLaws[state.law],registry[id]):proof?.proven===true)&&(!registry[id].knowledge||s.actors[a].knowledge.includes(registry[id].knowledge))&&(!registry[id].manual||s.actors[a].knowledge.includes(registry[id].manual))){
+    const definition=registry[id];repertoire.push({id,name:definition.name,...(system==='runic'?{glyphs:definition.glyphs}:{}),...(definition.applications?{applications:definition.applications}:{}),...(definition.components?{components:definition.components}:{}),...(definition.personalBlade?{personalManifestation:true}:{}),...(definition.bodyForm?{bodyForm:definition.bodyForm}:{}),...(definition.bladeConcept?{concept:definition.bladeConcept}:{}),...(definition.sustained?{sustained:true}:{}),...(proof.bladeDevelopment?{maturity:proof.bladeDevelopment}:{})});
    }
   }
   if(combat){
@@ -435,7 +438,9 @@ export function gmContext(s,principal,actorId,selection={}){
  const facts=Object.entries(s.world.facts).filter(([k,f])=>entities.has(f.entityId)||factIds.has(k)||culturalRecord(k)&&local.has(f.entityId)).map(([id,f])=>({id,...f,knownToPlayer:known.has(id)}));
  const people=actors.map(id=>{
   const a=s.actors[id],n=a.agency;
-  return {id,...(tasks?{...ordinarySkillView(s,id),...(s.checkProfiles?.[id]?{checkProfile:s.checkProfiles[id]}:{})}:{}),name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id,selection.combat===true&&(selection.actorIds??[]).includes(id)),...(selection.combat===true&&(selection.actorIds??[]).includes(id)?{combat:{style:n?.combatStyle,coordinates:a.combatCoordinates,health:a.living?.health,mana:a.mana,...equipmentView(s,id),...inheritanceView(s,id),...(a.living?{naturalCapabilities:naturalCapabilities(a.living,s)}:{})}}:{}),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
+  const selectedCombat=selection.combat===true&&(selection.actorIds??[]).includes(id);
+  const readiness=selectedCombat&&a.living?{cultivationRestricted:restrictedTitle(s,id),attribute:a.attribute,proficiency:a.proficiency,body:embodiedCapability(s,id),guards:intrinsicDurability(s,id),manifestations:personalManifestations(s,id),...evolutionView(s,id)}:{};
+  return {id,...(tasks||selectedCombat?{...ordinarySkillView(s,id),...(s.checkProfiles?.[id]?{checkProfile:s.checkProfiles[id]}:{})}:{}),name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id,selectedCombat),...(selectedCombat?{combat:{...readiness,style:n?.combatStyle,coordinates:a.combatCoordinates,health:a.living?.health,mana:a.mana,...equipmentView(s,id),...inheritanceView(s,id),...(a.living?{naturalCapabilities:naturalCapabilities(a.living,s)}:{})}}:{}),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
  });
  const culture=culturalVoices(s,local,facts,people);
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));

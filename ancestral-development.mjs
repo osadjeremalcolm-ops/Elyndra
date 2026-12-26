@@ -213,7 +213,9 @@ export function validateGifts(s,results){
    if(m){if(m.form!==x.morph)bad();}
    else if(x.morph!==x.species||!Object.values(s.history).some(h=>{
     const b=h.result.beastRise;
-    return h.result.revision<r.revision&&b?.actorId===id&&b.kind==='rise'&&b.band===2&&b.form===x.species;
+    const origin=h.result.world?.beastHistory?.[id];
+    return h.result.revision<r.revision&&(origin?.band>=2&&!origin.form||
+     b?.actorId===id&&b.kind==='rise'&&b.band===2&&b.form===x.species);
    }))bad();
   }
   if(['recede','beastify'].includes(kind)&&(raceOf(s.actors[id].living)!=='beastfolk'||

@@ -62,12 +62,13 @@ export function backgroundView(s,a){
 
 // WG-03 uses the same personal background and career owner for retrospective
 // history. No invented professional recognition, licence, income or membership.
-export function extendNpcBackground(s,a,fact,careerPlans){
+export function extendNpcBackground(s,a,fact,careerPlans,fillGaps=false){
  const actor=s.actors[a],life=s.lifecycles?.[a];
  if(!actor?.agency||!life||!validFact(s,a,fact)||!actor.knowledge.includes(fact)||careerPlans!==undefined&&!rec(careerPlans))throw Error('invalid retrospective background');
  const b=(s.backgrounds??={})[a]??={events:[],careers:{},memberships:{},revision:s.revision};
- if(b.events.some(x=>x.fact===fact))throw Error('duplicate retrospective event');
- b.events.push({fact,ageSeconds:life.ageSeconds});
+ const existingEvent=b.events.some(x=>x.fact===fact);
+ if(existingEvent&&!fillGaps)throw Error('duplicate retrospective event');
+ if(!existingEvent)b.events.push({fact,ageSeconds:life.ageSeconds});
  const changes={};
  for(const [k,v] of Object.entries(careerPlans??{})){
   const d=own(s.economy?.professions,k)?s.economy.professions[k]:null,existing=own(actor.career,k)?actor.career[k]:null,old=existing??{cp:0,skills:[],qualifications:[],reputation:0};
@@ -78,7 +79,8 @@ export function extendNpcBackground(s,a,fact,careerPlans){
   if(v.mastery)old.mastery={...old.mastery,...v.mastery};
   if(v.reputation!==undefined)old.reputation=v.reputation;
   if(!existing)(actor.career??={})[k]=old;
-  b.careers[k]=fact;changes[k]={before,after:old.cp,...(!existing?{began:true}:{})};
+  if(!fillGaps||!own(b.careers,k))b.careers[k]=fact;
+  changes[k]={before,after:old.cp,...(!existing?{began:true}:{})};
  }
  return changes;
 }

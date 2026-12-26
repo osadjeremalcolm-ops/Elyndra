@@ -3,7 +3,10 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {beastBand,beastStages} from './beast-ranks.mjs';
-import {biologicalBeast,biologicalForm,speciesBiologicalForms,personificationEvidence} from './biological-evolution.mjs';
+import {biologicalBeast,biologicalForm,speciesBiologicalForms,personificationEvidence,historicalBeastLineage} from './biological-evolution.mjs';
+import {partyAgreements} from './adventurer-contracts.mjs';
+import {isPersonified,racialAdultYears,YEAR} from './species.mjs';
+import {advanceHealth} from './living-actor.mjs';
 import {activeBeastManifestation} from './beast-utility.mjs';
 import {ancestryEvidence} from './ancestry-evidence.mjs';
 import {feralRush} from './ancestral-gifts.mjs';
@@ -47,6 +50,7 @@ function historyOf(s,id){
  const heard=new Set(),history={renewals:0};
  for(const h of Object.values(s.history)){
   const r=h.result;
+  if(r.world?.beastHistory?.[id])history.established=true;
   if(!r.success||r.status!=='committed'||r.possessedAction)continue;
   if(r.wildlifeMeal?.actor===id)history.provisioned=true;
   if(r.evolvedAbility?.actor===id&&r.evolvedAbility.utility==='manifest')history.manifested=true;
@@ -72,7 +76,7 @@ function standing(s,id,band){
  const trained=experience.disciplines.filter(x=>x.stage>0&&methods[x.path]);
  const channels=trained.filter(x=>band<5&&insight(x.path,x.stage,band+1)).map(x=>x.path);
  const marks={
-  matureLine:last||!forms.length&&(history.provisioned||e.territorial),
+  matureLine:last||!forms.length&&(history.established||history.provisioned||e.territorial),
   ability:e.demonstrated||!!history.breath,
   guardianship:e.territorial||!!history.steward,
   contest:experience.combat>=2,
@@ -84,7 +88,7 @@ function standing(s,id,band){
  // humanoid. A coronation alone never proves sustained stewardship.
  const distinction=experience.combat>=3||history.renewals>=3||marks.manifestation||
   trained.some(x=>x.stage>=Math.ceil(methods[x.path][0]*0.8));
- const embodied=!!e.depth||!forms.length&&(!!history.provisioned||e.territorial||!!history.breath||e.demonstrated);
+ const embodied=!!e.depth||!forms.length&&(!!history.established||!!history.provisioned||e.territorial||!!history.breath||e.demonstrated);
  const evidence=Object.keys(marks).filter(k=>marks[k]);
  const ready=band<5&&embodied&&home&&(!band||marks.matureLine)&&
   evidence.length>=marksNeeded[band+1]&&(band<3||marks.contest||marks.nativeMastery||
@@ -190,6 +194,59 @@ function record(rows,x){
   if(x.branch)g.branch=x.branch;
  }
 }
+const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+function checkBiographies(s,records,revision){
+ if(s.embodiedAscension!==true||!object(records)||!Object.keys(records).length)throw Error('invalid beast history');
+ const seen=new Set();
+ for(const [id,p] of Object.entries(records)){
+  const a=s.actors[id],f=s.world.facts[p?.fact],entity=s.world.entities[f?.entityId];
+  if(!Object.hasOwn(s.actors,id)||!biologicalBeast(s,id)||a.controller!=='world'||!a.agency||!a.living.name?.trim()||
+     !object(p)||Object.keys(p).some(k=>!['fact','band','form','branch'].includes(k))||
+     typeof p.fact!=='string'||seen.has(p.fact)||f?.revision!==revision||f.kind!=='fact'||f.discovery!=='narrative'||
+     !entity?.links.some(l=>l.kind==='actor'&&l.id===id)||!Number.isInteger(p.band)||p.band<1||p.band>=beastStages.length||
+     (p.band>=2?!branches.includes(p.branch):Object.hasOwn(p,'branch'))||
+     (Object.hasOwn(p,'form')&&typeof p.form!=='string'))throw Error('invalid beast biography');
+  seen.add(p.fact);
+ }
+}
+function opening(p,a){
+ return {band:p.band,form:p.form??a.wildlife.species,...(p.branch?{branch:p.branch}:{})};
+}
+// Only the GM can supply an individual's pre-existing history. Never
+// infer attainment from age, title, territory, danger or potential. The
+// narrative fact stays with this actor. No combat, court or trial is logged.
+export function applyBeastHistory(s,records,receipt){
+ checkBiographies(s,records,s.revision);
+ const players=Object.values(s.actors).filter(a=>a.controller==='player');
+ for(const [id,p] of Object.entries(records)){
+  const a=s.actors[id],life=s.lifecycles?.[id],h=a.living.health;
+  const adult=s.wildSpecies[a.wildlife.species].breeding?.minimumAge??racialAdultYears(a.living,s)*YEAR;
+  if(!life||life.ageSeconds<adult||!available(s,id)||isPersonified(a)||h.hp!==h.maxHp||h.injuries.length||
+     s.beastAscents?.[id]||s.biologicalForms?.[id]||s.evolvedAbilities?.[id]||s.creatureBreaths?.[id]||
+     a.combatCoordinates||a.combatGuard?.until>s.time||a.combatRecovery?.until>s.time||a.combatHold?.until>s.time||
+     Object.values(s.actors).some(b=>b.combatHold?.holder===id&&b.combatHold.until>s.time)||
+     partyAgreements(s,id).length||players.some(b=>b.location===a.location||b.knowledge.includes(p.fact))||
+     a.agency.memory.some(m=>m.actorId!==id&&s.actors[m.actorId]?.controller==='player'))
+   throw Error('unavailable historical beast');
+  const {morph,hp}=historicalBeastLineage(s,id,p.form,p.band,receipt,s.revision);
+  const line=new Set();
+  for(let x=morph;x;x=x.prior)line.add(x.form);
+  if(a.living.evidence?.some(e=>e.discipline.startsWith('biology-')&&!line.has(e.discipline.slice(8))))
+   throw Error('conflicting biological history');
+  const before={...s,actors:{...s.actors,[id]:structuredClone(a)}};
+  if(morph){
+   s.biologicalForms={...s.biologicalForms,[id]:morph};
+   a.living=advanceHealth(a.living,h.maxHp+hp,s);
+  }
+  s.beastAscents={...s.beastAscents,[id]:opening(p,a)};
+  const growth=growBeastBody(before,s,id);
+  // Mature capacity already existed. Keep any real expenditure intact.
+  a.living.health.hp+=growth.maxHpDelta;
+  a.living.health.stamina+=growth.maxStaminaDelta;
+  if(!a.knowledge.includes(p.fact))a.knowledge.push(p.fact);
+ }
+ return structuredClone(records);
+}
 export function settleBeast(before,s,o,r){
  const {actorId,kind,targetId}=o;
  const x={actorId,targetId,kind,at:s.time};
@@ -213,6 +270,20 @@ export function validateBeastDevelopment(s,results){
  results.sort((a,b)=>a.revision-b.revision);
  const rows={},bad=()=>{throw Error('invalid beast ascent');};
  for(const r of results){
+  if(Object.hasOwn(r.world??{},'beastHistory')){
+   const records=r.world.beastHistory;
+   if(r.beastRise||r.elapsed!==0)bad();
+   checkBiographies(s,records,r.revision);
+   for(const [id,p] of Object.entries(records)){
+    let morph=s.biologicalForms?.[id];
+    while(morph&&morph.revision>r.revision)morph=morph.prior;
+    if(rows[id]||!r.world.registered.facts.includes(p.fact)||!s.actors[id].knowledge.includes(p.fact)||
+       (p.form?!morph?.historical||morph.form!==p.form||morph.revision!==r.revision:
+        morph||speciesBiologicalForms(s.actors[id].wildlife.species,s).length))bad();
+    rows[id]=opening(p,s.actors[id]);
+   }
+   continue;
+  }
   const x=r.beastRise,{actorId:id,kind,band,route,branch,form,targetId,at}=x??{},t=s.targets[targetId];
   if(!biologicalBeast(s,id)||!t||!Number.isSafeInteger(at)||at>s.time||at<r.elapsed||
      identity(id,r.revision-1,x)!==targetId||t.progress!==Number(r.success))bad();
@@ -249,6 +320,6 @@ export function validateBeastDevelopment(s,results){
       t.context.uses!==0||t.context.seconds!==r.elapsed||r.manaDelta!==0))bad();
  }
  if(!isDeepStrictEqual(rows,s.beastAscents??{}))bad();
- validateSpeech(s,results);
+ validateSpeech(s,results.filter(r=>r.beastRise));
  validateCourts(s,results);
 }

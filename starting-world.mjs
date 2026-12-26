@@ -1,3 +1,4 @@
+import {continentalBeasts,continentalHistories} from './starting-world-lives.mjs';
 import {installEnterprises} from './enterprise-finance.mjs';
 import {installCirculation} from './economic-circulation.mjs';
 import {generatedPlayerLifecycle} from './lifecycle.mjs';
@@ -692,6 +693,11 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
   s=registerSacredOpportunities(s,true);
   s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);
   s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);
+ }
+ if(generatedWorld){
+  const ranges=continentalBeasts(s);
+  if(ranges)s=register(s,ranges,'earlier-ranges');
+  for(const [i,b] of continentalHistories(s,worldSeed,era).entries())s=register(s,b,'earlier-life-'+i);
  }
  s.economy.currencyUnit='copper';
  return {state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo:relief.info,worldFirst,era};
