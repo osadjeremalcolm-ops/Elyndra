@@ -6,6 +6,30 @@ Persistent fantasy RPG engine (Node.js 22+, Linux for local transaction locking)
 
 **Phase I covers settlements, civic homes and public memory.** A boat pilot from Highmere can be counted among the people standing in Windholm Ward, keep a home on the river and know very little about the Three Fires. The ward's provision district still has the same number of mouths to feed. Each record answers a different question.
 
+### Peoples in a district
+
+A district can record the makeup of its existing civilian population. A named ferry pilot with two parents still has a single body and stays outside these figures. Travellers, family membership and local traditions do not establish a resident's ethnicity.
+
+A GM can supply `communityRolls` once for each counted district through the existing registration action. The district below already has 60 residents, five people away from their homes and four serving in a unit.
+
+```json
+{
+  "communityRolls": {
+    "river-district": {
+      "resident": {"human": 32, "beastfolk/river-beastfolk": 18, "elf+human": 10},
+      "displaced": {"dwarf": 5},
+      "allocated": {"elf": 4}
+    }
+  }
+}
+```
+
+Each entry counts people once. The optional slash identifies a registered subtype. A plus marks secondary ancestry, which cannot supply a second set of attributes. Use `?` for unrecorded origins. Each pool must match the existing civilian figures exactly. Registration cannot change the total or replace a prior return.
+
+Use the GM's `peoples.population` survey for district rows and aggregate counts by geographic scope. Primary counts plus unknowns reconcile to the covered living population. Secondary and subtype totals overlap primary counts. Named actors, including people whose physical rules use the historical human default, remain separate. The private `civilisation.atlas.ties` entry distinguishes recorded origin from that fallback. It lists actual household and office links, local cultural seats and possible ancestral connections. A seat grants no knowledge, rank or loyalty.
+
+Relocation carries the sampled group to its destination. Evacuation, resettlement, recruitment and return move existing people between pools. Anonymous growth follows the current resident mix, with deterministic proportional rounding. An unrecorded group remains unrecorded at a counted destination. Random introductions use the resident distribution including mixed backgrounds when known, subject to the requested path. Family births continue to use the parents and ordinary descent rules. No clock or gameplay randomness is spent on a survey.
+
 ### Reading a place
 
 For a trusted GM read, select `{"peoples":{"actorIds":["another-actor"]}}` and give the principal actor separately. Look under `peoples.people[].civilisation`. A single-person read uses `{"peoples":{}}`. The private atlas is available even for people who cannot take a local action.

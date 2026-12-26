@@ -84,6 +84,11 @@ function localLivingMortals(s,location){
 function localMortalDistribution(s,location){
  const distribution={};
  const add=(race,subtype,n)=>{const row=distribution[race]??={};row[subtype??'']=(row[subtype??'']??0)+n;};
+ const counted=residentOrigins(s,location);
+ if(counted.length){
+  for(const {race,subtype,weight} of counted)add(race,subtype,weight);
+  return distribution;
+ }
  for(const l of localLivingMortals(s,location))add(raceOf(l),l.subtype,1);
  for(const [race,p] of Object.entries(s.mortalSpecies??{}))if(own(p.settlements,location))add(race,undefined,p.settlements[location]);
  for(const [subtype,p] of Object.entries(s.mortalSubtypes??{}))if(own(p.settlements,location))add(p.race,subtype,p.settlements[location]);
@@ -161,4 +166,21 @@ export function racialProtection(l,plan,success,s,actorId){
  if(!x||!['kinetic','environment'].includes(x.damageKind)||!Number.isSafeInteger(x.damage)||x.damage<=1||!rate)return {plan};
  const absorbed=Math.min(x.damage-1,Math.floor(x.damage*rate/100));if(!absorbed)return {plan};
  return {plan:{...plan,[key]:{...x,damage:x.damage-absorbed}},report:{race:raceOf(l),absorbed,channel:x.damageKind}};
+}
+
+// Opening weights describe uncounted communities. A counted district
+// replaces those weights for introductions, without reclassifying visitors.
+// Named births always use mortalDescent and never this sample.
+export function residentOrigins(s,location){
+ const c=Object.values(s.civilianSettlements??{}).find(x=>x.location===location);
+ const rows=c?.communities?.resident;
+ if(!rows)return [];
+ const out=[];
+ for(const key of Object.keys(rows).sort()){
+  if(key==='?')continue;
+  const [first,second]=key.split('+'),[race,subtype]=first.split('/');
+  const [other,variant]=second?.split('/')??[];
+  out.push({race,subtype,weight:rows[key],...(other?{mixedHeritage:{race:other,...(variant?{subtype:variant}:{})}}:{})});
+ }
+ return out;
 }

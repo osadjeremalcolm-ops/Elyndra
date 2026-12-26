@@ -1,3 +1,4 @@
+import {communityBreakdown,aggregateCommunity,communityTies} from './community-rolls.mjs';
 import {districtBalance} from './population-cohorts.mjs';
 import {homelandSites} from './homeland-registry.mjs';
 // A GM read over existing registers. A district is one anonymous cohort,
@@ -6,7 +7,7 @@ import {homelandSites} from './homeland-registry.mjs';
 import {jurisdictionAt} from './political-geography.mjs';
 import {ownerAt} from './military-territory.mjs';
 import {regionAt,scopeLeaves,scopeTotals,worldAnnihilated,annihilatedLocation} from './world-scope.mjs';
-import {isPersonified} from './species.mjs';
+import {isPersonified,residentOrigins} from './species.mjs';
 import {personalPaths} from './people-origins.mjs';
 import {nativeAttainments} from './ancestry-evidence.mjs';
 
@@ -105,6 +106,13 @@ function institutions(s,location,j,districts){
 function markCommunities(s,location){
  // Authored settlement weights can establish a community in the absence
  // of an individually simulated resident. They are never census counts.
+ const counted=residentOrigins(s,location);
+ if(counted.length){
+  const unique=new Map();
+  for(const {race,subtype} of counted)
+   unique.set(race+'/'+(subtype??''),{race,...(subtype?{subtype}:{})});
+  return [...unique.values()];
+ }
  const list=[];
  for(const [race,v] of Object.entries(s.mortalSpecies??{}))
   if(v.settlements?.[location]>0)list.push({race});
@@ -147,11 +155,15 @@ export function civilisationAt(s,location){
  // A named standalone divine realm may have no mapped world. Keep it
  // separate from any other unscoped place, including another divine realm.
  if(!realm&&['realm','divine-realm'].includes(e?.kind))add('realm',location,[location]);
- const counted=new Set();
+ const counted=new Set(),partial=Object.values(s.civilianSettlements??{}).some(c=>c.communities);
  for(const [id,c] of Object.entries(s.civilianSettlements??{})){
-  for(const {out,sites} of scopes)if(sites.has(c.location))district(out,c,!counted.has(c.location));
+  const report=communityBreakdown(s,c,partial);
+  for(const {out,sites} of scopes)if(sites.has(c.location)){
+   district(out,c,!counted.has(c.location));
+   if(report)aggregateCommunity(out.coverage,report);
+  }
   counted.add(c.location);
-  if(c.location===location&&!destroyed)local.districts.push({id,name:c.name,founder:c.founder,
+  if(c.location===location&&!destroyed)local.districts.push({id,...(report?{communities:report}:{}),name:c.name,founder:c.founder,
     controller:ownerAt(s,location)??c.founder,resident:c.resident,displaced:c.displaced,allocated:c.allocated,
     ...(c.generations?{balance:districtBalance(c)}:{}),
     ...(c.development?{capacity:c.development.capacity,prosperity:c.development.prosperity}:{})});
@@ -187,5 +199,8 @@ export function civilisationAt(s,location){
 }
 export function civilisationAtlas(s,actorId){
  if(!Object.hasOwn(s.actors,actorId))return;
- return civilisationAt(s,s.actors[actorId].location);
+ const atlas=civilisationAt(s,s.actors[actorId].location);
+ if(atlas&&Object.values(s.civilianSettlements??{}).some(c=>c.communities))
+  atlas.ties=communityTies(s,actorId,atlas);
+ return atlas;
 }

@@ -1,3 +1,4 @@
+import {shiftCommunity,moveCommunity} from './community-rolls.mjs';
 // A district is an anonymous provisioning roll. Newly recorded birth days
 // travel with the household. No age, ancestry or death date is inferred
 // for the opening population, named people, or allocated personnel.
@@ -37,6 +38,7 @@ export function ageCohorts(c,day){
 }
 const band=(g,d)=>g.bands[d]??={resident:0,displaced:0};
 export function civilBirth(c,day,count){
+ shiftCommunity(c,null,'resident',count,day);
  const g=open(c,day);
  band(g,day).resident+=count;
  add(year(g,day),'born',count);
@@ -70,6 +72,7 @@ function moveYoung(c,pool,count,dest,to){
 export function localShift(c,day,count,kind){
  if(!count)return;
  const g=open(c,day),r=year(g,day);
+ shiftCommunity(c,kind==='housed'?'displaced':'resident',kind==='lost'?null:kind==='housed'?'resident':'displaced',count,day);
  add(r,kind,count);
  if(kind==='lost')add(r,'youngLost',moveYoung(c,'resident',count));
  else if(kind==='housed')moveYoung(c,'displaced',count,g,'resident');
@@ -80,6 +83,7 @@ export function transferCohorts(s,from,to,pool,count,founding=false){
  const c=s.civilianSettlements[from],d=s.civilianSettlements[to],day=Math.floor(s.time/DAY);
  if(!c||!d||c===d||!['resident','displaced'].includes(pool)||!valid(count)||!count||count>c[pool])invalid();
  const origin=open(c,day),dest=open(d,day,founding?count:0),a=year(origin,day),b=year(dest,day);
+ moveCommunity(c,d,pool,count,day,founding);
  const young=moveYoung(c,pool,count,dest,pool);
  add(origin.to,to,count);add(dest.from,from,count);
  add(a,'departed',count);add(b,'arrived',count);

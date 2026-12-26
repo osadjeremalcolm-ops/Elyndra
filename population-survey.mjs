@@ -1,3 +1,4 @@
+import {communityBreakdown,aggregateCommunity} from './community-rolls.mjs';
 // The private survey is a view of the existing owners. It creates no roll,
 // inheritance, residency, consent or personal knowledge on load.
 import {generationAtlas} from './generation-lineage.mjs';
@@ -22,6 +23,7 @@ function add(r,b){
  r.arrivals+=b.change.arrived;r.departures+=b.change.departed;r.netChange+=b.change.net;
 }
 export function populationSurvey(s){
+ const partial=Object.values(s.civilianSettlements??{}).some(c=>c.communities);
  const named=generationAtlas(s),districts=[],totals=coverage(),places=new Map(),groups=new Map();
  const at=site=>{
   if(!places.has(site)){
@@ -46,7 +48,9 @@ export function populationSurvey(s){
   if(d&&!b.freeHomes)pressure.push('housing');
   if(c.infrastructure<60||c.stability<60||c.governance?.grievances>=40)pressure.push('instability');
   if(jurisdictionAt(s,c.location)?.occupied)pressure.push('occupation');
-  districts.push({id,site:c.location,name:c.name,...where,...b,pressure,stock,need,production,
+  const communities=communityBreakdown(s,c,partial);
+  if(communities)for(const group of all)aggregateCommunity(group,communities);
+  districts.push({id,...(communities?{communities}:{}),site:c.location,name:c.name,...where,...b,pressure,stock,need,production,
    ...(d?{growthDays:d.growth,birthsOnRecord:d.born}:{}),deathsOnRecord:c.deceased??0});
   for(const group of all)add(group,b);
  }
