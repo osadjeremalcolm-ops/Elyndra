@@ -86,7 +86,7 @@ test('biographical history is single-use, requires an individual fact and cannot
   assert.equal(result.status,'rejected');assert.equal(state,s);
  }
  denied(world,application(world),'player');
- for(const update of [{band:6},{branch:'charge'},{form:'abyssal-leviathan'},{form:'ancient-grovekeeper'},{damage:2000}]){
+ for(const update of [{band:9},{branch:'charge'},{form:'abyssal-leviathan'},{form:'ancient-grovekeeper'},{damage:2000}]){
   denied(world,application(world,{[leviathan]:{...past[leviathan],...update}}));
  }
  for(const id of ['wildlife-dravaryn','spirit-veilshade','valedorn-ruler']){

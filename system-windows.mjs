@@ -155,8 +155,12 @@ export function statusWindows(v){
    row('Depth relative to foundation',v.martial.nextRefinement.depthPercent,'%')]:[]),row('Assessed potential',typeof v.martial.potential==='string'?v.martial.potential:undefined)],[]));
  if(v.martial?.mc01?.apex?.field?.until>v.time&&v.martial.mc01.apex.field.location===v.location)out.push(panel('martial-domain','Martial Domain',[row('Remaining',v.martial.mc01.apex.field.until-v.time,'s')]));
  if(v.beastPower)out.push(panel('beast-power','Beast power',[row('Current stage',v.beastPower.stage),row('Attainment',v.beastPower.attainment),row('Branch',v.beastPower.branch),row('Power assessment',v.beastPower.powerRank),row('Threat assessment',v.beastPower.threat?.rank),row('Assessment basis',v.beastPower.threat?.assessment),row('Native ability',v.beastPower.ability?.name),row('Mana cost',v.beastPower.ability?.cost),row('Recovery until',v.beastPower.ability?.readyAt)]));
+ if(v.beastPower?.techniques?.length)out.push(panel('beast-techniques','Beast techniques',v.beastPower.techniques.map(p=>{
+  const cost=p.expenditure.blocked?'insufficient stamina':p.expenditure.stamina?p.expenditure.stamina+' stamina':p.expenditure.mana+' mana';
+  return row(p.name,p.damage+' '+p.channel+' · '+p.reach+' m · '+cost+' · '+p.seconds+'s · '+p.recovery+'s recovery'+(p.practice?' · practice '+p.practice.practice:''));
+ })));
  if(v.beastPower?.nature){const n=v.beastPower.nature;out.push(panel('creature-nature',n.existence,[row('Manifestation anchor',n.anchor),...Object.entries(n.resistances).map(([k,v])=>row(k+' resistance',v,'%')),...Object.entries(n.vulnerabilities).map(([k,v])=>row(k+' vulnerability',v,'%'))]));}
- if(v.beastPower?.utilities?.length)out.push(panel('beast-utilities','Natural utility powers',v.beastPower.utilities.map(p=>row(p.name,p.kind==='rest'?p.hp+' HP':p.kind==='guard'?'30s '+p.mode:p.kind==='move'?p.seconds+'s flight':p.kind==='manifest'?p.duration+'s primordial release':'Scent discovery'))));
+ if(v.beastPower?.utilities?.length)out.push(panel('beast-utilities','Natural utility powers',v.beastPower.utilities.map(p=>row(p.name,p.kind==='rest'?p.hp+' HP':p.kind==='guard'?'30s '+p.mode:p.kind==='reposition'?p.distance+' m withdrawal':p.kind==='move'?p.seconds+'s flight':p.kind==='manifest'?p.duration+'s primordial release':'Scent discovery'))));
  if(v.beastPower?.manifestation){const m=v.beastPower.manifestation;out.push(panel('beast-manifestation',m.name,[row('Active until',m.until),row('Natural '+m.channel+' damage bonus',m.attackBonus),row('Magical resistance',m.resistance,'%'),row('Environmental resistance',m.environment,'%')]));}
  if(v.beastPower?.heritage){const h=v.beastPower.heritage;out.push(panel('beast-heritage',h.bloodline+' bloodline',[row('Constitution',h.constitution),row('Biological aptitude',h.aptitude),row('Capability trial bonus',h.talent),row('Inherited power',h.ability.name),row('Damage',h.ability.damage),row('Mana cost',h.ability.cost),row('Recovery until',h.ability.readyAt),...Object.entries(h.resistances).map(([k,n])=>row(k+' resistance',n,'%'))]));}
  if(v.covenant?.spiritEvolution){const e=v.covenant.spiritEvolution;out.push(panel('spirit-evolution',e.name??e.lineage,[row('Lineage',e.lineage),row('Attained form',e.name),row('Appearance',e.appearance),row('Assessed potential',e.potential),row('Bloodline',e.heritage?.bloodline),row('Constitution',e.heritage?.constitution),row('Added resonance capacity',e.reserveBonus,'CRU'),...Object.entries(e.resistance??{}).map(([k,n])=>row(k+' resistance',n,'%')),...e.abilities.map(a=>row(a.name,a.damage+' '+a.channel+' · '+a.cru+' CRU')),...(e.senses??[]).map(a=>row(a.name,'Environmental perception · '+a.cru+' CRU · '+a.seconds+'s')),...(e.work??[]).map(a=>row(a.name,'Route clearance · '+a.cru+' CRU · '+a.seconds+'s')),...(e.wards??[]).map(a=>row(a.name,a.capacity+' '+a.channel+' protection · '+a.cru+' CRU')),...(e.refinements??[]).map(a=>row(a.name,label(a.property)+' ceiling '+a.ceiling+' · '+a.cru+' CRU · '+a.seconds+'s')),...(e.restorations??[]).map(a=>row(a.name,[a.hp?a.hp+' HP':null,a.stamina?a.stamina+' stamina':null,a.surface?'Surface wounds':null,a.cru+' CRU'].filter(Boolean).join(' · ')))]));}
@@ -275,7 +279,7 @@ const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','na
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
- ['Abilities',['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','martial-techniques','arcane-spells','arcane-principles','runic-glyphs','runic-patterns','skills','fighting-styles','skill-legacy','beast-power']],
+ ['Abilities',['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','martial-techniques','arcane-spells','arcane-principles','runic-glyphs','runic-patterns','skills','fighting-styles','skill-legacy','beast-power','beast-techniques','beast-utilities','beast-manifestation']],
  ['Possessions',['inventory','equipment','storage','carried-load','runic-artifacts']],
  ['Estate',['domain','treasury']]
 ];
@@ -775,7 +779,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.combat?.anchorAim)rows.push(row('Anchor opening',label(r.combat.anchorAim.path)));
  if(r.beastRise){
   const x=r.beastRise;
-  if(x.kind==='prove')rows.push(row(beastStages[x.band]+' · '+label(x.route),r.success?'Proven':'Unproven'));
+  if(x.kind==='prove'||x.kind==='attune')rows.push(row(beastStages[x.band]+' · '+label(x.route),r.success?'Proven':'Unproven'));
   if(x.kind==='rise')rows.push(row('Beast attainment',beastStages[x.band]),row('Branch',x.branch));
   if(x.kind==='court-crown')rows.push(row('Wild kingdom',x.confirmed?'Recognised':'Support lapsed'));
   else if(x.kind.startsWith('court-'))rows.push(row('Wild court',label(x.kind.slice(6))));

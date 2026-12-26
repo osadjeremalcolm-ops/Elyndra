@@ -153,10 +153,15 @@ function intrinsicProfiles(s,a){
  const best=(a,b)=>b.resistance>a.resistance?b:a;
  const profile=(system,resistance)=>({system,resistance:Math.floor(resistance*architectureCondition(s,a,system)/100)});
  const body=embodiedCapability(s,a);
+ // Worldheart can bear external pressure, Starborne can also resist
+ // spiritual intrusion. Neither stacks with a stronger personal defence.
+ const rank=beastBand(s,a),active=rank>=6&&(!isPersonified(s.actors[a])||beastified(s,a));
+ const hide=active?Math.max(0,beastScale(s,a)-1):0;
+ const shelter=hide&&beastBranch(s,a)==='shelter';
  return {
   kinetic:best(best(profile('martial',martialStructure(s,a)),profile('transmutation',genesisStructure(s,a,'kinetic'))),{system:body.system,resistance:body.resistance}),
-  magical:[profile('arcane',arcaneStructure(s,a)),profile('transmutation',genesisStructure(s,a,'magical')),profile('dimensional',spatialStructure(s,a)),profile('mysticism',sacredStructure(s,a,'magical')),profile('godhood',divineStructure(s,a,'magical'))].reduce(best),
-  spiritual:[profile('soul',soulStructure(s,a)),profile('covenant',covenantStructure(s,a)),profile('mysticism',sacredStructure(s,a,'spiritual')),profile('godhood',divineStructure(s,a,'spiritual'))].reduce(best)
+  magical:[profile('beast',hide*(shelter?3:2)),profile('arcane',arcaneStructure(s,a)),profile('transmutation',genesisStructure(s,a,'magical')),profile('dimensional',spatialStructure(s,a)),profile('mysticism',sacredStructure(s,a,'magical')),profile('godhood',divineStructure(s,a,'magical'))].reduce(best),
+  spiritual:[profile('beast',rank>=7?hide*(shelter?2:1):0),profile('soul',soulStructure(s,a)),profile('covenant',covenantStructure(s,a)),profile('mysticism',sacredStructure(s,a,'spiritual')),profile('godhood',divineStructure(s,a,'spiritual'))].reduce(best)
  };
 }
 // Each active reinforcement is derived from the same native anatomy which
@@ -261,7 +266,7 @@ export function embodiedEnabled(s,a){
 // A biological attainment competes for the same body as a personal path.
 // Neither an advertised hazard rating nor a morph by itself awards a band.
 // The full attained scale sets capacity. Current shape only limits expression.
-const beastScales=[1,4,36,384,3584,32768];
+const beastScales=[1,4,36,384,3584,32768,45056,56320,69632];
 export function beastScale(s,a){
  if(s.embodiedAscension!==true||!s.beastAscents?.[a])return 1;
  if(!s.biologicalForms?.[a]?.form&&s.beastAscents[a].form!==s.actors[a]?.wildlife?.species)return 1;
@@ -325,7 +330,7 @@ export function embodiedScale(s,a,system,depth){
 }
 export function embodiedEndurance(s,a,system,depth){
  const scale=embodiedScale(s,a,system,depth);
- if(system==='beast')return 10*(scale-1)*[1,1,2,4,8,12][depth];
+ if(system==='beast')return 10*(scale-1)*[1,1,2,4,8,12,15,18,21][depth];
  // More efficient supernatural physiology extends endurance beyond the
  // rising force cost. Other disciplines keep their native curve for now.
  const efficiency=Math.floor(Math.sqrt(system==='martial'?martialAscensionMultiplier(s,s.martial?.[a]):system==='arcane'?arcaneAscension(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a]):system==='soul'?soulAscension(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a]):system==='dimensional'?dimensionalAscension(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a]):system==='transmutation'?genesisAscension(s,s.transmutationLaws?.[s.transmutation?.[a]?.law],s.transmutation?.[a]):system==='covenant'?covenantAscension(s,s.covenantLaws?.[s.covenant?.[a]?.law],s.covenant?.[a]):system==='mysticism'?mysticismAscension(s,s.mysticismLaws?.[s.mysticism?.[a]?.law],s.mysticism?.[a]):system==='godhood'?godhoodAscension(s,s.divineFirmamentLaws?.[s.divineFirmaments?.[a]?.law],s.divineFirmaments?.[a]):1));

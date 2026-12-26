@@ -1577,6 +1577,14 @@ Start with what actually changes on release and why someone in the scene would c
 
 For a new NPC, put supported native `manifestations` or open `personalArts` in that person's `historicalAttainment` alongside the fact and native training. Each open entry names its `discipline` and uses the same design with responses described below. Historical `maturity` and `mastered` response IDs can establish earlier practice. For later development use `npcDevelopment` with the existing elapsed anchor and a new fact. Use `from` with the personal foundation ID when advancing an existing design. The history creates no live uses, demonstrations, active guard or consent. A funded activation or growth trial still goes through ordinary play.
 
+### Beast techniques and higher attainments
+
+Instinct, Awakened, Elder, Sovereign, Mythic and Primordial keep their existing order. Worldheart, Starborne and Empyrean extend that path. A solitary Elder can establish its readiness by trials at home. From Primordial onward, two, three and then four distinct personal trials precede the two demonstrations and a deliberate rise. Use `beastDevelopment(state,id)` for available actions, bodily requirements and costs. A failed attempt still consumes time and resources. Recovery into new capacity takes separate action. No creature changes stage when a save opens.
+
+Read `evolutionView(state,id).beastPower` for the animal’s attained repertoire and `inspectNpcCombatPreparation(state,id,'gm').beastOptions` for actions available here and now. Submit the returned intent and target ID through the usual authenticated turn. An opponent must be known locally. Anatomy, form, injury, reach, expenditure and recovery govern delivery. A natural release shares recovery with other natural actions and a breath technique respects the territorial breath clock. Contested use builds practice in that particular motion. A creature can choose a short strike, projection or branch technique, guard, withdraw or use an available species power.
+
+At Worldheart the body also resists magical impact. Starborne adds spiritual resistance. Empyrean reaches 69,632 unassisted physical force. The SSS field scale stays capped and personal disciplines retain their own defences, resources and timing. Evaluate actual combat actions and circumstances to judge a matchup.
+
 ### Earlier lives
 
 For a person whose original record lacks ordinary skills or an entire prior discipline, first read the biography, existing practice, family custom and named GM combat context. An office establishes responsibilities. Check which personal training the individual actually undertook. A title restriction can coexist with excellent professional judgement. Retain existing rolls, including rolls that happen to match a common starting value.

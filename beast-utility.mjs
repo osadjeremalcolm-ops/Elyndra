@@ -1,8 +1,45 @@
 // Native utility powers reuse existing action planners and the shared natural
 // recovery receipt. No timed ecology, second health owner or status engine.
+import {beastScale,beastBranch} from './native-durability.mjs';
+import {beastBand} from './beast-ranks.mjs';
+import {isPersonified} from './species.mjs';
+import {beastified} from './ancestral-gifts.mjs';
+import {createHash} from 'node:crypto';
 import {supernaturalUtilities} from './supernatural-creatures.mjs';
 import {combatAwareness} from './npc-combat.mjs';
 import {speciesDefinitionOwner,speciesDefinitionKey,heritageDefinition} from './beast-heritage.mjs';
+import {biologicalForm,innateBeastAbility} from './biological-evolution.mjs';
+// An attained body can use its own anatomy away from its home. These are
+// minimum stages, never an inference that a given species has ascended.
+// Each technique still resolves as ordinary guard, displacement or care.
+const anatomy={};
+for(const [part,guard,renew,hp] of [
+ ['heartwood','Heartwood Anchor','Cambium Renewal',32],
+ ['carapace','Shell Lock','Knit Carapace',24],
+ ['scales','Interlock Scales','Seal Scales',28],
+ ['antlers','Antler Catch','Velvet Renewal',20],
+ ['torso','Gather Haunches','Mend Sinew',18],
+ ['trunk','Bark Brace','Bark Renewal',24]
+]){
+ anatomy['anchor-'+part]={band:1,name:guard,kind:'guard',part,cost:6,seconds:4,recovery:35,mode:'brace'};
+ anatomy['renew-'+part]={band:1,name:renew,kind:'rest',part,cost:8,seconds:20,recovery:80,hp};
+}
+for(const [part,name,distance] of [
+ ['wings','Banking Dive',12],['fins','Undertow Turn',9],['legs','Bounding Retreat',6],
+ ['roots','Rootvault',3],['tail','Tail Spring',4]
+]){
+ anatomy['slip-'+part]={band:1,name,kind:'reposition',part,cost:4,seconds:4,recovery:20,distance};
+ anatomy['feint-'+part]={band:2,branch:'pursuit',name:name+' Feint',kind:'guard',part,cost:5,seconds:2,recovery:25,mode:'evade'};
+}
+for(const [part,name,channel] of [
+ ['breath-organ','Furnace Heart','magical'],['fins','Trench Resonance','magical'],
+ ['branches','Chorus of the Grove','spiritual'],['antlers','Crown of Thorns','magical'],
+ ['wings','Tempest Pinions','magical'],['jaws','Rime Echo','magical'],
+ ['eyes','Glassfire Trance','magical'],['scales','Shard Halo','magical'],
+ ['claws','Saltwake','magical'],['tail','Venom Surge','kinetic']
+]){
+ anatomy['surge-'+part]={band:2,name,kind:'manifest',part,channel,cost:12,seconds:5,recovery:5,duration:75,attackBonus:14,resistance:15};
+}
 const catalog={
  ...supernaturalUtilities,
  'ashglass-hide':{species:'species-ashglass-basilisk',name:'Ashglass Hide',kind:'guard',part:'scales',cost:5,seconds:5,recovery:45,mode:'brace'},
@@ -41,14 +78,15 @@ export function validSpeciesManifestations(species,d,s){
   speciesDefinitionKey(key,species)&&!own(catalog,key)&&!own(d.heritages,key)&&!own(d.evolutionForms,key)&&!own(d.potentialGroups,key)&&only(p,['species','kind','name','part','proof','form','heritage','cost','seconds','recovery','duration','channel','attackBonus','resistance','environment'])&&p.species===species&&p.kind==='manifest'&&typeof p.name==='string'&&p.name.trim().length>0&&p.name.length<=160&&typeof p.part==='string'&&/^[a-zA-Z0-9_-]{1,70}$/.test(p.part)&&typeof p.proof==='string'&&/^[a-zA-Z0-9_-]{1,70}$/.test(p.proof)&&(!own(p,'form')||own(d.evolutionForms,p.form))&&(!own(p,'heritage')||heritageDefinition(p.heritage,s)?.species===species)&&['kinetic','magical','spiritual'].includes(p.channel)&&int(p.cost,1,1000000)&&int(p.seconds,1,3600)&&int(p.recovery,1,86400)&&int(p.duration,p.recovery+1,86400)&&int(p.attackBonus,1,1000000)&&int(p.resistance,0,90)&&(!own(p,'environment')||int(p.environment,0,90)));
 }
 export function utilitySpec(k,s){
- const generated=s?.wildSpecies?.[speciesDefinitionOwner(k)]?.manifestations,p=own(catalog,k)?catalog[k]:own(generated,k)?generated[k]:undefined;
+ const generated=s?.wildSpecies?.[speciesDefinitionOwner(k)]?.manifestations,p=own(catalog,k)?catalog[k]:own(anatomy,k)?anatomy[k]:own(generated,k)?generated[k]:undefined;
  return p?structuredClone(p):undefined;
 }
 export const repeatableBeastManifestation=(t,s)=>utilitySpec(t.beastUtility?.key,s)?.kind==='manifest';
 const samePart=(a,p)=>Array.isArray(a)&&a.length===1&&a[0]===p.part;
-const matching=(s,a,p)=>!!p&&s.actors[a]?.wildlife?.species===p.species&&s.actors[a]?.living?.origin==='wildlife'&&s.actors[a].wildlife.anatomy.includes(p.part)&&(!p.heritage||s.actors[a].wildlife.heritage===p.heritage);
+const matching=(s,a,p)=>!!p&&!!s.actors[a]?.wildlife&&(p.band||s.actors[a].wildlife.species===p.species)&&s.actors[a]?.living?.origin==='wildlife'&&s.actors[a].wildlife.anatomy.includes(p.part)&&(!p.heritage||s.actors[a].wildlife.heritage===p.heritage);
 // Actual attained lineage, not potential or a sibling branch, grants access.
 function attained(s,a,p,revision=s.revision){
+ if(p.band)return beastScale(s,a)>1&&beastBand(s,a)>=p.band&&(!p.branch||beastBranch(s,a)===p.branch);
  if(p.proof&&!s.actors[a]?.living?.evidence?.some(e=>e.kind==='demonstrate'&&e.law==='guided-practice-v1'&&e.discipline==='biology-'+p.species&&e.capability===p.proof&&e.revision<=revision&&s.targets[e.targetId]?.nativeChallenge?.capability===p.proof))return false;
  if(!p.form)return true;
  for(let f=s.biologicalForms?.[a];f;f=f.prior)if(f.form===p.form&&f.revision<=revision)return true;
@@ -68,6 +106,8 @@ export function validateBeastUtility(s,t){
   if(!c||!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'])||c.actorId!==a||c.cost!==p.cost||c.seconds!==p.seconds||c.dc!==1||c.requiresKnowledge.length||c.uses>1)throw Error('invalid beast utility context');
   if(p.kind==='guard'){
    if(!only(t,[...base,'context','combat'])||!only(b,['kind','mode','requires','repeatable'])||b.kind!=='guard'||b.mode!==p.mode||b.repeatable!==true||!samePart(b.requires,p)||c.uses!==1||c.successFacts.length)throw Error('invalid beast utility guard');
+  }else if(p.kind==='reposition'){
+   if(!only(t,[...base,'context','combat'])||!only(b,['kind','from','to','requires','repeatable'])||b.kind!=='reposition'||b.repeatable!==true||!samePart(b.requires,p)||c.uses!==1||c.successFacts.length||Math.abs(b.to.x-b.from.x)+Math.abs(b.to.y-b.from.y)!==p.distance)throw Error('invalid beast displacement');
   }else if(p.kind==='manifest'){
    if(!only(t,[...base,'context'])||c.uses!==1||c.successFacts.length)throw Error('invalid beast manifestation');
   }else if(!only(t,[...base,'context'])||c.successFacts.length!==1||c.successFacts[0]!==p.fact||s.world?.facts[p.fact]?.discovery!=='resolved'||!s.worldScopes?.[s.world.facts[p.fact].entityId]?.locations?.includes(t.location))throw Error('invalid beast utility sense');
@@ -85,7 +125,7 @@ export function manifestationReceipt(s,a,receipt){
 }
 export function activeBeastManifestation(s,a){
  const m=manifestationReceipt(s,a,s.evolvedAbilities?.[a]?.manifestationReceipt),actor=s.actors[a];
- return m&&s.time<m.until&&actor.living.health.hp&&!s.lifecycles?.[a]?.death&&!actor.living.health.injuries.some(i=>i.blocks?.includes(m.part))&&attained(s,a,m)?m:null;
+ return m&&s.time<m.until&&actor.living.health.hp&&!s.lifecycles?.[a]?.death&&!actor.living.health.injuries.some(i=>i.blocks?.includes(m.part))&&attained(s,a,m)&&(!m.band||!isPersonified(actor)||beastified(s,a))?effectivePower(s,a,m):null;
 }
 function encounterVisitors(s,actorId,location){
  const a=s.actors[actorId],attacked=new Set(a.agency.memory.filter(m=>['attacked-hit','attacked-miss'].includes(m.outcome)).map(m=>m.actorId));
@@ -94,8 +134,14 @@ function encounterVisitors(s,actorId,location){
 export function prepareBeastUtility(s,q,t){
  const z=t.beastUtility;if(!z)return null;const p=utilitySpec(z.key,s),a=s.actors[q.actorId];
  if(!p||z.actor!==q.actorId||!matching(s,q.actorId,p))return {reason:'beast-utility-owner'};
- if(!attained(s,q.actorId,p))return {reason:'biological-capability'};
+ if(!attained(s,q.actorId,p)||p.band&&isPersonified(a)&&!beastified(s,q.actorId,p.seconds))return {reason:'biological-capability'};
  if(!a.living.health.hp||s.lifecycles?.[q.actorId]?.death||a.living.health.injuries.some(i=>i.blocks?.includes(p.part)))return {reason:'physical-capability'};
+ if(p.kind==='rest'&&a.living.health.injuries.some(i=>i.blocks?.includes('recovery')))return {reason:'physical-capability'};
+ if(p.kind==='reposition'){
+  const v=displacement(s,q.actorId,p);
+  if(!v||v.from.x!==t.combat.from.x||v.from.y!==t.combat.from.y||v.to.x!==t.combat.to.x||v.to.y!==t.combat.to.y)return {reason:'beast-displacement-unavailable'};
+ }
+ if(p.band&&p.kind==='manifest'&&!delivers(s,q.actorId,p))return {reason:'biological-capability'};
  if((s.evolvedAbilities?.[q.actorId]?.readyAt??0)>s.time)return {reason:'natural-recovery'};
  if(s.time>Number.MAX_SAFE_INTEGER-p.seconds-p.recovery)return {reason:'overflow'};
  const intent=p.kind==='rest'?'rest':p.kind==='move'?'move':'attempt';
@@ -117,11 +163,11 @@ export function prepareBeastUtility(s,q,t){
  // Guarding must be relevant to an active encounter, not an idle loop.
  if(p.kind==='guard'){
   const visitors=encounterVisitors(s,q.actorId,a.location),observed=combatAwareness(s,q.actorId).threats;
-  if(!observed.size&&!visitors.some(id=>a.wildlife.aggressive||a.agency.memory.some(m=>m.actorId===id&&['attacked-hit','attacked-miss'].includes(m.outcome))))return {reason:'beast-guard-unneeded'};
+  if(!observed.size&&(p.band||!visitors.some(id=>a.wildlife.aggressive||a.agency.memory.some(m=>m.actorId===id&&['attacked-hit','attacked-miss'].includes(m.outcome)))))return {reason:'beast-guard-unneeded'};
  }
  return null;
 }
-export function utilityOutcome(p,r){if(r?.success!==true)return false;if(p.kind==='rest')return r.health?.hpDelta>0;if(p.kind==='guard')return r.combat?.kind==='guard'&&r.combat.established===true;if(p.kind==='move')return r.movement?.from===p.from&&r.movement?.to===p.to;if(p.kind==='manifest')return true;return r.discovery?.learned?.includes(p.fact)===true;}
+export function utilityOutcome(p,r){if(r?.success!==true)return false;if(p.kind==='reposition')return r.combat?.kind==='reposition'&&r.combat.moved===true;if(p.kind==='rest')return r.health?.hpDelta>0;if(p.kind==='guard')return r.combat?.kind==='guard'&&r.combat.established===true;if(p.kind==='move')return r.movement?.from===p.from&&r.movement?.to===p.to;if(p.kind==='manifest')return true;return r.discovery?.learned?.includes(p.fact)===true;}
 export function utilityReceipt(s,a,key,r){
  const p=utilitySpec(key,s),t=s.targets[r?.npcAction?.targetId];return !!p&&matching(s,a,p)&&attained(s,a,p,r?.revision)&&t?.beastUtility?.actor===a&&t.beastUtility.key===key&&utilityOutcome(p,r);
 }
@@ -142,8 +188,13 @@ export function beastSenseSignal(s,a,listener){
  return latest?.topic??null;
 }
 export function utilityView(s,a){
- const keys=[...new Set(Object.values(s.targets).filter(t=>t.beastUtility?.actor===a).map(t=>t.beastUtility.key))];
- return keys.filter(key=>{const p=utilitySpec(key,s);return matching(s,a,p)&&attained(s,a,p);}).map(key=>({key,...utilitySpec(key,s),readyAt:s.evolvedAbilities?.[a]?.readyAt??0}));
+ const local=beastUtilityChoices(s,a,true),actions=new Map(local.map(x=>[x.target.beastUtility.key,x]));
+ // Retain authored options in other habitats (e.g. the return flight).
+ const keys=new Set([...Object.values(s.targets).filter(t=>t.beastUtility?.actor===a&&!anatomy[t.beastUtility.key]).map(t=>t.beastUtility.key),...actions.keys()]);
+ return [...keys].flatMap(key=>{
+  const p=utilitySpec(key,s),action=actions.get(key);
+  return matching(s,a,p)&&attained(s,a,p)?[{key,...effectivePower(s,a,p),...(action?{targetId:action.targetId,intent:action.intent}:{}),readyAt:s.evolvedAbilities?.[a]?.readyAt??0}]:[];
+ });
 }
 export function installBeastUtility(b,actor,prefix,place){
  const a=b.actors[actor];
@@ -160,4 +211,71 @@ export function installBeastUtility(b,actor,prefix,place){
   if(p.kind==='manifest')continue;
   a.agency.goals.push({id:'utility-'+key,intent,targetId:id,motive:p.kind==='sense'?'growth':'survival',priority,repeat,done:false,cooldown:p.recovery});
  }
+}
+
+export function beastCareTarget(s,t){
+ const z=t?.beastUtility,p=z&&utilitySpec(z.key,s);
+ return p?.kind==='rest'&&t.healthCare?{...t,healthCare:{...t.healthCare,hp:effectivePower(s,z.actor,p).hp}}:t;
+}
+function delivers(s,id,p){
+ const breath=s.targets[s.creatureTerritories?.[id]?.breath]?.combat;
+ const natural=biologicalForm(s.biologicalForms?.[id]?.form,s)?.ability??innateBeastAbility(s.actors[id].wildlife.species,s);
+ return natural?.channel===p.channel&&natural.part===p.part||breath?.damageKind===p.channel&&breath.requires?.includes(p.part);
+}
+// Move away from a local, observed threat. The combat planner still owns
+// movement, travel time, exertion, control and threshold interception.
+function displacement(s,id,p){
+ const a=s.actors[id],pos=a.combatCoordinates;
+ if(!pos||pos.location!==a.location)return null;
+ const opponent=[...combatAwareness(s,id).threats.keys()].map(k=>s.actors[k]).find(b=>b?.location===a.location&&b.living?.health.hp&&b.combatCoordinates);
+ if(!opponent)return null;
+ const from={x:pos.x,y:pos.y},to={...from},dx=from.x-opponent.combatCoordinates.x,dy=from.y-opponent.combatCoordinates.y;
+ if(Math.abs(dx)>=Math.abs(dy))to.x+=(dx>=0?1:-1)*p.distance;
+ else to.y+=(dy>=0?1:-1)*p.distance;
+ return Math.abs(to.x)<=1000000&&Math.abs(to.y)<=1000000?{from,to}:null;
+}
+const intentOf=p=>p.kind==='rest'?'rest':p.kind==='move'?'move':'attempt';
+export function beastUtilityChoices(s,id,gm=false){
+ const a=s.actors[id],out=[],known=new Set();
+ if(!a?.wildlife||!a.agency||!gm&&beastScale(s,id)===1)return out;
+ const slot=p=>p.kind==='guard'?p.mode:p.kind;
+ for(const [targetId,target] of Object.entries(s.targets)){
+  if(target.beastUtility?.actor!==id||target.location!==a.location||own(anatomy,target.beastUtility.key))continue;
+  const p=utilitySpec(target.beastUtility.key,s);
+  if(!p||!attained(s,id,p))continue;
+  known.add(slot(p));
+  if(gm)out.push({targetId,target:structuredClone(target),name:p.name,intent:intentOf(p),priority:89});
+ }
+ if(beastScale(s,id)===1||!Object.values(s.worldScopes??{}).some(r=>r.kind==='region'&&r.locations.includes(a.location)))return out;
+ for(const [key,p] of Object.entries(anatomy)){
+  if(known.has(slot(p))||!matching(s,id,p)||!attained(s,id,p)||p.kind==='manifest'&&!delivers(s,id,p))continue;
+  const motion=p.kind==='reposition'?displacement(s,id,p):null;
+  if(p.kind==='reposition'&&!motion)continue;
+  const targetId='beast-skill-'+createHash('sha256').update(JSON.stringify([id,a.location,key,motion])).digest('hex').slice(0,32);
+  const target={location:a.location,progress:0,beastUtility:{actor:id,key}},intent=intentOf(p);
+  if(p.kind==='rest')target.healthCare={kind:'rest',hp:p.hp,cost:p.cost,seconds:p.seconds,uses:1000,requires:[p.part]};
+  else{
+   target.context={actorId:id,description:p.name,dc:1,cost:p.cost,seconds:p.seconds,uses:1,requiresKnowledge:[],successFacts:[]};
+   if(p.kind==='guard')target.combat={kind:'guard',mode:p.mode,requires:[p.part],repeatable:true};
+   if(motion)target.combat={kind:'reposition',...motion,requires:[p.part],repeatable:true};
+  }
+  const old=s.targets[targetId];
+  if(old&&(old.beastUtility?.actor!==id||old.beastUtility.key!==key||old.location!==a.location))continue;
+  known.add(slot(p));
+  const choice={targetId,target:old?structuredClone(old):target,name:p.name,intent,priority:p.kind==='rest'?94:motion?96:p.mode==='evade'?90:89};
+  // A manifestation is an independent decision. Retreat only once wounded.
+  const h=a.living.health;
+  // A raised maximum after evolution is not itself a wound. Do not spend
+  // the creature's reserves topping off superficial damage after practice.
+  const urgent=p.kind!=='rest'||h.hp<h.maxHp/2&&h.maxHp-h.hp>=Math.min(h.maxHp/4,effectivePower(s,id,p).hp/2);
+  const affordable=p.kind==='rest'||!Object.hasOwn(h,'stamina')?a.mana>=p.cost:h.stamina>=p.cost;
+  if(gm||p.kind!=='manifest'&&affordable&&urgent&&(!motion||h.hp<=h.maxHp/3)&&!prepareBeastUtility(s,{actorId:id,intent},choice.target))out.push(choice);
+ }
+ return out;
+}
+function effectivePower(s,id,p){
+ const scale=beastScale(s,id);
+ if(p.kind==='rest')return {...p,hp:Math.floor(p.hp*scale*(beastBranch(s,id)==='shelter'?120:100)/100)};
+ if(p.kind==='manifest')return {...p,attackBonus:p.attackBonus*scale};
+ return p;
 }

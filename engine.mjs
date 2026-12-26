@@ -97,7 +97,9 @@ import {validateInstincts,prepareInstinct,applyInstinct,instinctView,wildlifeDef
 import {validateCreatureTerritories,prepareCreatureTerritory,applyCreatureTerritory,creatureTerritoryView} from './creature-territory.mjs';
 import {fieldGuideView} from './wildlife-field-guide.mjs';
 import {beastTalent} from './beast-heritage.mjs';
-import {validateEvolution,prepareEvolution,applyEvolution,evolutionView,applyEvolvedAbility,evolvedProtection,naturalEncounterAttacks} from './biological-evolution.mjs';
+import {beastMethods,methodTarget} from './beast-techniques.mjs';
+import {beastCareTarget,beastUtilityChoices} from './beast-utility.mjs';
+import {biologicalBeast,validateEvolution,prepareEvolution,applyEvolution,evolutionView,applyEvolvedAbility,evolvedProtection,naturalEncounterAttacks} from './biological-evolution.mjs';
 import {feralRush} from './ancestral-gifts.mjs';
 import {isPersonified,unpersonified,ancestralGift,racialProtection,validateMortalSpecies,racialAdultYears,allowsPersonalPath} from './species.mjs';
 import {validateAcademicAssessments,assessmentView} from './academy-assessments.mjs';
@@ -4488,8 +4490,34 @@ function npcWorkshopDesign(q){
 // The exact same portable native preparations and breathing actions
 // available to the player and autonomous planner can be chosen by the GM.
 // A preview carries no new target or success into the persistent state.
+// Deliberate choices and independent defence use the same prices and
+// target IDs. Only an already disclosed local opponent can be selected.
+function beastStrikes(s,a,defenceOnly=false){
+ const actor=s.actors[a];
+ if(!actor?.agency||!biologicalBeast(s,a)||!actor.living.health.hp||actor.possession)return [];
+ const methods=beastMethods(s,a);
+ if(!methods.length)return [];
+ const opponents=new Set(wildlifeDefenceOpponents(s,a)),out=[];
+ if(!defenceOnly)for(const [id,b] of Object.entries(s.actors)){
+  if(b.location===actor.location&&disclosedCombatOpponent(s,a,id))opponents.add(id);
+ }
+ for(const id of opponents)for(const method of methods){
+  const target=methodTarget(s,a,id,method);
+  const targetId='beast-strike-'+hash(target).slice(0,32);
+  const old=s.targets[targetId];
+  if(old){
+   const prior={...old,progress:0,context:{...old.context,uses:1}};
+   if(hash(prior)!==hash(target))continue;
+  }
+  out.push({targetId,target:old??target,intent:'attempt',method:method.key,name:method.ability.name,opponent:id});
+ }
+ return out;
+}
 function npcPortablePreparation(s,q){
  if(q.inputs!=null)return null;
+ if(q.intent==='attempt'&&q.targetId.startsWith('beast-strike-'))return beastStrikes(s,q.actorId).find(x=>x.targetId===q.targetId)?.target??null;
+ if(q.targetId.startsWith('beast-skill-')||s.targets[q.targetId]?.beastUtility?.actor===q.actorId)
+  return beastUtilityChoices(s,q.actorId,true).find(x=>x.targetId===q.targetId&&x.intent===q.intent)?.target??null;
  if(q.intent==='attempt'&&q.targetId.startsWith('fighting-practice-')&&!s.targets[q.targetId])
   return practiceOptions(s,q.actorId,hash).find(x=>x.targetId===q.targetId)?.target??null;
  if(q.intent==='read'&&q.targetId.startsWith('read-')){
@@ -4512,7 +4540,7 @@ function npcPortablePreparation(s,q){
 // Composed contacts still require their original composition inputs.
 function registeredNpcCombatAction(s,a,targetId){
  const t=s.targets[targetId],actor=s.actors[a],c=t?.combat,x=t?.context;
- if(!c||!x||x.actorId!==a||t.location!==actor.location||Object.hasOwn(t,'secret')||t.opportunity||targetId.startsWith('composed-combat-')||!x.uses&&!c.repeatable||x.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return false;
+ if(!c||!x||x.actorId!==a||t.location!==actor.location||Object.hasOwn(t,'secret')||t.opportunity||targetId.startsWith('composed-combat-')||targetId.startsWith('beast-strike-')||!x.uses&&!c.repeatable||x.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return false;
  if(targetId.startsWith('covenant-combat-'))return (t.covenantUse?.mode==='network'?s.covenantNetworks?.[t.covenantUse.network]?.owner===a:s.covenantPacts?.[t.covenantUse?.pact]?.initiator===a)&&s.targets[targetId+'-prepare']?.progress>0;
  return true;
 }
@@ -4591,6 +4619,14 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
  // including advanced network/manifestation actions without a freeform
  // composition. Native planners still decide whether each is feasible.
  const combatOptions=combatCatalogue(s,actorId,targetId=>registeredNpcCombatAction(s,actorId,targetId)?planAction(s,{actorId,targetId,intent:'attempt'},principal):{reason:'unauthorized'}).filter(x=>registeredNpcCombatAction(s,actorId,x.targetId));
+ const beastOptions=[];
+ for(const x of [...beastStrikes(s,actorId),...(actor.wildlife?beastUtilityChoices(s,actorId,true):[])]){
+  const {targetId,intent,target,method,name,opponent}=x;
+  const planning=s.targets[targetId]?s:{...s,targets:{...s.targets,[targetId]:target}};
+  const p=planAction(planning,{actorId,targetId,intent},principal);
+  if(!p.reason)beastOptions.push({targetId,intent,name:name??target.context?.description??target.beastUtility.key,
+   ...(method?{method,opponent}:{}),seconds:p.action.seconds,expenditure:combatExpenditure(p)});
+ }
  const travelOptions=Object.entries(s.targets).flatMap(([targetId,t])=>{
   if(!registeredNpcTravel(s,actorId,targetId))return [];
   const p=planAction(s,{actorId,targetId,intent:'move'},principal);
@@ -4606,7 +4642,7 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
  if(combatHold||combatSurrenderOffers)controlResponses(s,actorId,principal,contact,combatOptions);
  const tactics=inspectTactics(s,actorId);
  const practice=practiceQuotes(s,actorId,principal);
- return {revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...(practice.length?{fightingPractice:practice}:{}),...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
+ return {revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...(beastOptions.length?{beastOptions}:{}),...(practice.length?{fightingPractice:practice}:{}),...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
 }
 // The private GM brief distinguishes an undeveloped biography from the
 // temporary absence of a paid form. An empty record is not a rank veto.
@@ -6377,7 +6413,7 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
  if(gateTravel&&prepareGateTravel(s,q.actorId,t,travel.action.seconds)?.reason)return fail('dimensional-gate-access');
  if(travel&&!spatialTravelAllowed(s,q.actorId,a.location,travel.to,dimensional))return fail('dimensional-access');
  if(!socialIntent&&t.social||!careIntent&&!socialIntent&&(t.healthCare||!challengeIntent&&t.nativeChallenge&&!t.nativePractice))return fail('unsupported');
- const care=careIntent?prepareCare(s,a,t,q,principal):null;
+ const care=careIntent?prepareCare(s,a,beastCareTarget(s,t),q,principal):null;
  if(care?.reason)return fail(care.reason);
  const social=socialIntent?prepareInteraction(s,a,t,q):null;
  if(social?.reason)return fail(social.reason);
@@ -8190,6 +8226,14 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  // answered using the very same species laws and action planner. Existing
  // authored encounter goals retain priority and no new target is stored until commit.
  if(a.wildlife){
+  for(const {targetId,target,intent} of beastStrikes(s,q.actorId,true)){
+   if(!s.targets[targetId])growth.targets[targetId]=target;
+   growth.choices.push({id:targetId,source:'combat',targetId,intent,motive:'survival',priority:96,repeat:true,done:false});
+  }
+  for(const {targetId,target,intent,priority} of beastUtilityChoices(s,q.actorId)){
+   if(!s.targets[targetId])growth.targets[targetId]=target;
+   growth.choices.push({id:targetId,source:'combat',targetId,intent,motive:'survival',priority,repeat:true,done:false});
+  }
   const opponents=wildlifeDefenceOpponents(s,q.actorId);
   for(const opponent of opponents)for(const target of naturalEncounterAttacks(s,q.actorId,opponent)){
    if(targetEntries(s).some(([id,t])=>!id.startsWith('composed-combat-')&&t.location===a.location&&t.context?.actorId===q.actorId&&t.combat?.opponent===opponent&&t.combat.naturalForm===target.combat.naturalForm))continue;
