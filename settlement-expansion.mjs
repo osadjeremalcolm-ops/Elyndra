@@ -1,3 +1,4 @@
+import {transferCohorts} from './population-cohorts.mjs';
 import {estateLedger} from './estate-charters.mjs';
 // Atomic settlement introduction, with finite assets transferred from an
 // existing exchange. Neither geography nor opening wealth is invented by trade.
@@ -91,6 +92,7 @@ export function expandSettlement(s,p,register){
  if(charter){
   registerGeography(s,{version:1,extend:{[charter.province]:[place]}});
   const town=s.civilianSettlements[charter.origin];
+  transferCohorts(s,charter.origin,cohort,'resident',charter.population,true);
   town.resident-=charter.population;town.population-=charter.population;town.revision=s.revision;
  }
  // Use the same generator and native registration, not a duplicate actor store.

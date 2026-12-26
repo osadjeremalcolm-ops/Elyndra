@@ -2,6 +2,434 @@
 
 Persistent fantasy RPG engine (Node.js 22+, Linux for local transaction locking). Run only relevant named tests, e.g. `node --test engine.test.mjs`, plus the existing small smoke coverage as appropriate. Whole-engine regression is explicitly retired; see [AGENTS.md](AGENTS.md).
 
+## Civilisations and living history
+
+**Phase I covers settlements, civic homes and public memory.** A boat pilot from Highmere can be counted among the people standing in Windholm Ward, keep a home on the river and know very little about the Three Fires. The ward's provision district still has the same number of mouths to feed. Each record answers a different question.
+
+### Peoples in a district
+
+A district can record the makeup of its existing civilian population. A named ferry pilot with two parents still has a single body and stays outside these figures. Travellers, family membership and local traditions do not establish a resident's ethnicity.
+
+A GM can supply `communityRolls` once for each counted district through the existing registration action. The district below already has 60 residents, five people away from their homes and four serving in a unit.
+
+```json
+{
+  "communityRolls": {
+    "river-district": {
+      "resident": {"human": 32, "beastfolk/river-beastfolk": 18, "elf+human": 10},
+      "displaced": {"dwarf": 5},
+      "allocated": {"elf": 4}
+    }
+  }
+}
+```
+
+Each entry counts people once. The optional slash identifies a registered subtype. A plus marks secondary ancestry, which cannot supply a second set of attributes. Use `?` for unrecorded origins. Each pool must match the existing civilian figures exactly. Registration cannot change the total or replace a prior return.
+
+Use the GM's `peoples.population` survey for district rows and aggregate counts by geographic scope. Primary counts plus unknowns reconcile to the covered living population. Secondary and subtype totals overlap primary counts. Named actors, including people whose physical rules use the historical human default, remain separate. The private `civilisation.atlas.ties` entry distinguishes recorded origin from that fallback. It lists actual household and office links, local cultural seats and possible ancestral connections. A seat grants no knowledge, rank or loyalty.
+
+Relocation carries the sampled group to its destination. Evacuation, resettlement, recruitment and return move existing people between pools. Anonymous growth follows the current resident mix, with deterministic proportional rounding. An unrecorded group remains unrecorded at a counted destination. Random introductions use the resident distribution including mixed backgrounds when known, subject to the requested path. Family births continue to use the parents and ordinary descent rules. No clock or gameplay randomness is spent on a survey.
+
+### Reading a place
+
+For a trusted GM read, select `{"peoples":{"actorIds":["another-actor"]}}` and give the principal actor separately. Look under `peoples.people[].civilisation`. A single-person read uses `{"peoples":{}}`. The private atlas is available even for people who cannot take a local action.
+
+| Record | What it measures |
+| --- | --- |
+| `atlas.local.present` | Live named people and beings physically present, by origin, recorded ancestry, careers and path. An individual may follow several paths. The total counts each individual once. |
+| `atlas.local.communities` | Authored settlement links for peoples and subtypes. A link establishes a presence without specifying its size. |
+| `atlas.local.districts` and `cohorts` | Anonymous residents and displaced civilians at provision districts. Allocations remain separate because some may be deployed away from home. |
+| `namedHomes` | Voluntary registrations, absences, newcomers and visitors with a home elsewhere. A traveller can be away from a village while still present in its province. |
+| `jurisdiction` and `institutions` | Lawful sovereign, current administration, control, and organisations anchored by actual sites or offices. A visiting official has no power to relocate a government. |
+| `province`, `polity`, `region`, `world`, `realm` | Totals over the corresponding mapped sites. Jurisdiction and physical geography can overlap. Habitat counts stay ecological. |
+| `history` | Existing birth and displacement records, development and political events at their places of origin where recorded. A past conquest and present control can differ. |
+
+Check `coverage` before quoting a population. A missing district leaves the anonymous count unknown. Even a registered provisioning district can serve just one neighbourhood. Never add the named tally to the anonymous roll, extrapolate a race from an absent field, infer an allegiance from ancestry or reveal the private atlas through dialogue.
+
+### Playing a community
+
+Each choice under `civilisation.options` belongs to one actor and revision. Submit only `actorId`, `intent` and `targetId` with the usual request envelope. Refresh after a commit. An exact retry uses the original request. The ordinary clock, health, stamina, knowledge and NPC permissions apply. No routine skill check or automatic enrolment is involved.
+
+**A civic home.** At a settlement a visitor can read the local guest custom and choose whether to sign the roll. This declares a personal civic connection. It grants no legal citizenship, land, job, bloodline or claim on the treasury. Travel leaves the roll intact. A move needs the new local account and a current welcome from a host at the destination. The first registration survives a move or departure. Leaving a roll withdraws its sponsorships. During occupation, the roll can still be read but new commitments are suspended.
+
+Windholm Ward leaves a place for an unfamiliar craft beside the Three Fires. Stoneridge Crossing has the Ford Table. Highmere, Luminspire, Ironwatch, Tidehaven and Silvergrove have their own ways of receiving newcomers. Other settlements use the local form or an authored public notice containing a plain narrative fact named `fact-hearth-<site>` addressed to that location. Establish custom material before the first reading.
+
+**A visiting table.** A registered local can make a one-day offer to guide one visitor. Fear, resentment, recent violence, physical absence and withdrawal can prevent the meeting. The visitor chooses separately. A guide can introduce an ordinary round or demonstrate a way of working drawn from a path already attained. The guest learns a cultural practice, with the original training requirements still in effect.
+
+For example, a traveller registered in Windholm Ward takes the actual road to Stoneridge Crossing, reads the Ford Table custom and accepts a resident's offer. The traveller may propose a visiting table connecting the two places. The local host can decline or second it. Both need to be present. The proposal lasts a day. A successful second creates one lasting community record for that direction and a teachable public account. Other people can seek it out after the founders leave. Establishing a table never automatically establishes an embassy, treaty or trading route.
+
+**District work.** Ask what the district needs before choosing a shift. Stock, production, displacement, infrastructure, terrain, stability and grievances matter. A volunteer can rehearse a crew or work a shift. A prepared crew helps up to two other workers within seven days. A present guide who can cover the whole shift saves a visitor two minutes of orientation. Limit each person to one shift per day across places and disciplines, and each district to one successful aid shift per day. Aid raises stability by one up to 90. Food, wages, infrastructure repair and military mobilisation remain with their existing owners.
+
+| Practice | Visiting lesson | Useful district work |
+| --- | --- | --- |
+| Ordinary | Walk the local round | Door-to-door checks |
+| Martial | Turn with a load in a narrow lane | Rotate carriers on damaged stairs |
+| Arcane | Check sight lines by lantern shadow | Inspect measuring tables near supplies |
+| Soul | Keep a witness's own account distinct | Separate testimony during disputes |
+| Runic | Read an unfinished border | Mark safe approaches in chalk |
+| Dimensional | Check the return independently | Find routes wide enough for litters |
+| Living Transmutation | Fit a carrying frame | Separate spoiled provisions |
+| Spirit Covenant | Wait for an answering call | Reach scattered households |
+| Divine Mysticism | Separate shelter from worship | Hold an open hearing without vows |
+
+**Living history.** A dated opening, a disputed earlier account and a present office have different authority. A reader may study a public source, travel, and deposit an attributed copy at a second settlement. A second person must consult it to learn it. Ask about the Three Fires accords in Windholm, or compare the opening chronicle with an older oral tradition. A copied belief remains a belief. A copy has its own identity and cannot substitute for a permit, technique, private biography or a formal political dispatch.
+
+### Design references for Phase I
+
+The [UN census management handbook](https://unstats.un.org/unsd/publication/seriesf/series_f83rev2en.pdf#page=43) informed the separation of physical presence from a usual home. The Metropolitan Museum of Art's accounts of [Old Assyrian merchant communities](https://www.metmuseum.org/essays/the-old-assyrian-period) and [long-distance trade routes](https://www.metmuseum.org/essays/trade-routes-between-europe-and-asia-during-antiquity) informed the treatment of visiting communities, local services and records carried between towns. The guest rolls, customs and costs are original to Elyndra. The numerical values are provisional.
+
+### Homelands and cultural territories
+
+**Phase II.** In Windholm Ward a copyist leaves the fourth space on the Three Fires roll for a craft brought by a stranger. At Stoneridge Crossing children sing the passage mark first. Ask who has to wait on the bank when the last cart is late and the dispute behind the song becomes clear.
+
+Use `peoples.people[].civilisation.atlas.local.homelands` for the current place. A trusted GM can request `{"peoples":{"homelands":true}}` for the wider map under `peoples.homelands`. The map follows actual places, provinces, court forms, delegations, administration and occupation. A district alias points to its settlement. A named neighbourhood has its own voice within a city. A settlement without a proven sovereign can still keep a tradition.
+
+| Where to start | People and institutions to explore |
+| --- | --- |
+| Valedorn | Reedwalk's river Beastfolk and human boat crews and the households of Orchard Row keep different measures of a fair share. Halfling bakers can disagree with both the millers and one another. |
+| Asteria and Glassreach | Dwarf and human workshops at Stonecourt display a failed pane beside a finished one. The Faceted Ledger links a lost Builder reading room with a copy kept beyond the rift. Neither a surviving Builder nor a connection to the Glitch can be inferred from a page. |
+| Dravaryn | Orc, dwarf and human families in Hearthward keep a second roll for households travelling without banners. Memories of Darijjk and an old war take different forms at the pass and at a kitchen table. |
+| Lythria | Goblin, halfling and human port households pass a signal between shifts. Dragonkin observers keep storm charts for the missing, including shells that merchants would rather fill and sell. |
+| Elaris | Elven grove tenders and sanctuary households train stairways into living wood. A new household can choose the final approach. Who has a voice when the orchard itself moves? |
+| Windholm and the frontiers | The Ward and the ford share Three Fires. A second tradition at Stoneridge protects a traveller's right to leave their origin unnamed. Frontier villages and towns can share a measure across political borders while disagreeing over access to stores. |
+
+Use a seat's `tension` as a possible local disagreement. Only the public account can be learned by visiting. A group's connection with a place describes its history. Obtain actual headcounts from the atlas, personal affiliation from a decision and powers from the character's own path. A remembered seat allows historical study. Occupation, a hostile territorial guard or destruction can suspend live participation. A loss of access never deletes an earlier reading.
+
+#### A travelling circle
+
+1. In the existing `civilisation.options`, choose `homeland-visit` for a local tradition. The visitor learns a dated account. They can use the existing `memory-deposit` at a different settlement. A reader of that copy gains its history without joining a local branch.
+2. For recognition, the applicant uses `belong-ask`. A willing member, signed resident or locally attached representative who also knows the tradition can use `belong-vouch`. The applicant independently accepts or declines. A request or sponsorship lasts one day. Either side can withdraw its own offer. A person can belong to several traditions, dissent while remaining a member, return to public duties or leave.
+3. After actual travel, a willing representative admitted at an established seat can make a `homeland-offer` at a different settlement without that tradition. A local hearth keeper decides whether to host it. An offer expires after one day. A circle opens for thirty days and can lapse or return. A temporary branch cannot seed a chain of further branches.
+4. The original host can learn the account and use `homeland-endow` if the two settlements already share the corresponding visiting table. Found it through the ordinary hearth invitation, proposal and second if necessary. The circle can now outlast its founders. The agreement leaves land rights, residence, population, employment, citizenship and political authority with their existing systems.
+
+#### What participants can teach
+
+Use `workshop-prepare` after learning the local custom. An ordinary maker can teach the missing beat. An attained practitioner can prepare a form from any allowed path. Nearby demand and voluntary representation can each add a place. A relevant trade skill can shorten preparation. Each maker gets one setup per rolling day. A station normally lasts twelve hours, capped by the circle's closing time. These durations and effort costs are provisional.
+
+| Source of training | Exercise open to a visitor |
+| --- | --- |
+| Martial | Climb a yielding stair with a level bowl while leaving room for another carrier. |
+| Arcane | Distinguish a moving shadow from the true fill mark on a grain measure. |
+| Soul | Exchange the pauses between a petition and its answer and listen for the shift in blame. |
+| Runic | Read the open exit in a broken, uncharged border. |
+| Dimensional | Fold a route around a missing bridge and trace the return independently. |
+| Living Transmutation | Compare carved grips and the amount a scoop can carry. |
+| Spirit Covenant | Lay out two independent approaches to a meeting place. |
+| Divine Mysticism | Set aside a lamp for a mourner who wishes to take no vow. |
+
+An attendee spends their own time and effort using `workshop-attend`. The exercise becomes a sourced cultural fact. The pupil can later set up a single place with `workshop-pass` at another familiar seat of the same tradition. Attending and passing on an exercise never confer native attainment, a pact, divine authority or a path the body cannot use. A Builder can pass along a street exercise learned from an Arcane practitioner and still be exclusively Runic.
+
+#### Adding a society
+
+Use the existing GM registration with `inputs.culturalHomelands` to anchor a new society to established places and institutions. An anchor is the place itself or a directly linked entity. Use the same ID for all local versions of a tradition. A seat may be a `heartland`, `shared`, `frontier`, `diaspora` or `lost-seat`. The people list accepts existing and registered species and can be empty when origins are unknown. This example assumes the listed place already exists.
+
+```json
+{
+  "culturalHomelands": {
+    "last-sheaf": {
+      "name": "The Last Sheaf",
+      "peoples": ["halfling", "goblin"],
+      "seats": {
+        "valedorn-capital": {
+          "role": "shared",
+          "anchor": "valedorn-capital",
+          "institution": "Millers of the Lower Stream",
+          "custom": "The last sheaf hangs from the mill wheel until every village has sent a hand.",
+          "tension": "Whose hand will the weir keepers count?"
+        }
+      }
+    }
+  }
+}
+```
+
+#### Design references for Phase II
+
+[UNESCO on seasonal pastoral journeys](https://ich.unesco.org/en/RL/transhumance-the-seasonal-droving-of-livestock-01964) informed the distinction between a visiting community and an enduring home. [FAO on the Ifugao terraces](https://www.fao.org/giahs/around-the-world/detail/philippines-ifugao/en) informed the connections between forest, irrigation, settlement and shared work. [UNESCO on Quanzhou](https://www.unesco.org/en/creative-cities/quanzhou?hub=80094) informed the use of overlapping port traditions. The histories, institutions, mechanics and timings here belong to Elyndra.
+
+### Nations, civilisations and dynastic history
+
+**Phase III.** Ask who keeps a road open in Windholm Ward and a reader may start with the Three Fires accords. At Stoneridge Crossing the first question is who gets the last cart across. A regent can hear disputes about shared stores. That office gives the regent no right to open a family's private teaching.
+
+#### Seeing the country from different places
+
+The trusted GM request `{"peoples":{"nations":true}}` returns `peoples.nations`. Request the full survey when a country, house or transfer matters. An ordinary conversation needs only the participant's local `civilisation` record.
+
+| Private record | How to use it |
+| --- | --- |
+| `polities` | Follow each recognised sovereign through its provinces, court forms, delegations and occupied sites. Compare administrative authority with the institutions actually present. A realm settlement can have its own government. A crossing or commercial contact alone gives a kingdom no jurisdiction over it. |
+| `present`, `cohorts`, `livelihoods` | Read named individuals and civilian registers separately. Check provisions, displacement, infrastructure and grievances before describing conditions. |
+| `teaching` and `present.paths` | A school may offer a path that nobody in the street practises. A passing master may have no local school. Check access, attainment, family restrictions and current resources with the original owners. |
+| `traditions`, `peoples`, `legacy` | Find shared practices, competing local interests and references to real archival material. Preserve the status of a belief or rumour. |
+| `lines` | Compare current officeholders, families, candidate standing, vacancies, nominations, treaties based on marriage and completed transfers. `reigns` leaves unknown dates open. A death can end a term before the next holder takes office. |
+| `lines[].chronicles` and `sources` | Read earlier accounts alongside their origin, period and disagreements. Historical figures recorded only in a chronicle do not become living actors. |
+
+A household can value its own record more than an official account. In Valedorn, ask who paid for the ferry pilot's seat at the lists. In Asteria a workshop family can name the hands behind a royal exhibition. Dravaryn's provisioners and officers have different memories of the same column. In Lythria the cost of carrying cargo inland matters to the ending of a port pageant. In Elaris a grove hearing can leave room for an absent voice.
+
+#### A transfer of office
+
+Use `civilisation.succession` for a present decision maker. Submit its `actorId`, `targetId` and political `intent` with the normal request envelope. Refresh after every decision. Existing authored opportunities retain their location, disclosure, eligibility and price. For a hereditary body without a route, the engine can offer a nomination at a documented seat to a qualified head who knows the institution. A council without a succession law gains no dynasty.
+
+1. `nominate-successor` records the incumbent's choice. The holder keeps authority. The incumbent can cancel a pending nomination.
+2. The named individual can answer with `accept-succession` or `reject-succession`. An autonomous NPC weighs ambition, caution and their relationship with the incumbent against competing goals. A nomination cannot answer itself. Preserve an explicitly chosen response.
+3. Acceptance transfers the existing institutional role and records both holders, the role, the time and any vacancy. A declined nomination leaves the office unchanged. Follow seniority only where the house actually uses it. Equal claims can leave an office vacant.
+4. Public news uses the existing annals and their delivery rules. A capital clerk can report that the office changed without publishing private identities. Uninformed characters have no new knowledge until they receive an account.
+
+#### Reading and carrying history
+
+Use the usual actor-bound `civilisation.options` attempts. All have time and effort costs. No ordinary study action needs a skill roll.
+
+- `nation-country` reads a local account. Travel and study a second place under the same sovereign to compare the two with `nation-compare`.
+- `nation-law` reads the seat's public succession rule. `nation-lineage` compares that rule with an already learned court custom or a directly studied public family source. At Windholm the Three Fires record can be studied through `memory-study`.
+- `nation-transition` traces an actual handover after personal receipt of the local annal. `nation-chronicle` follows a deposited history. A rival tradition remains a belief. It cannot establish ancestry, create an office or enter the register as a verified fact.
+- `archive-edit` prepares a draft from a directly studied factual document. The editor may withdraw it. A second reader who studied the same source independently has seven days to check the transcription at the original desk. The two people decide separately.
+- `archive-read` consults a checked edition. A checker or subsequent reader can travel and lodge one copy per receiving desk using `archive-carry`. Hearing the words through a lesson gives no right to certify or carry a copy. An occupied or inaccessible desk can suspend work without deleting its old records.
+
+| Preparation | What the edition preserves |
+| --- | --- |
+| Ordinary clerk | The offices named in each passage |
+| Martial | Changes of command and missing steps in a guard drill |
+| Arcane | Which titles and names line up on translucent leaves |
+| Soul | Witness testimony distinguished from later narration |
+| Runic | Seal impressions, with gaps where seals are missing |
+| Dimensional | The order of travel across a folded route |
+| Living Transmutation | Distinct lines of descent, adoption and service |
+| Spirit Covenant | The difference between an offer and an answer |
+| Divine Mysticism | The difference between a dedication and an act of government |
+
+Native preparation requires an attained, permitted path. The public exercise is unpowered. Reading it confers no new discipline, cultivation progress, divine mandate or political standing. The seven-day review period, effort costs and default timings remain provisional.
+
+#### Adding earlier dynasties
+
+Use `gm-register` with `inputs.dynasticChronicles`. Anchor each entry to an existing country or institution and a connected place. Optional `house` must serve the named body. The period is a historical label. `after` orders connected accounts even when exact years are unknown. A disputed tradition uses `disputes` to identify the earlier account. A reader needs that source first. Entries can describe a foundation, reign, interregnum, compact or tradition. Only a reign can name a historical holder.
+
+The following example is fictional and has no effect unless registered.
+
+```json
+{
+  "dynasticChronicles": {
+    "mill-roll": {
+      "org": "valedorn",
+      "house": "valedorn-royal-house",
+      "site": "valedorn-capital",
+      "period": "Years of the swollen ford",
+      "kind": "reign",
+      "holder": "The Ferry Queen",
+      "title": "The mill roll",
+      "account": "The queen paid the pilots in toll shares."
+    },
+    "winter-oars": {
+      "org": "valedorn",
+      "site": "valedorn-capital",
+      "period": "Years of the swollen ford",
+      "kind": "tradition",
+      "disputes": "mill-roll",
+      "title": "The pilots’ winter song",
+      "account": "The pilots say they received a bench at court in place of the toll shares."
+    }
+  }
+}
+```
+
+#### Design references for Phase III
+
+[UNESCO on the Annals of the Choson Dynasty](https://www.unesco.org/en/memory-world/annals-choson-dynasty) informed the organisation of histories by reign. [UK Parliament on the Act of Settlement](https://www.parliament.uk/about/living-heritage/evolutionofparliament/parliamentaryauthority/revolution/overview/actofsettlement/) informed the separation of descent from the law governing an office. [The Metropolitan Museum of Art on Benin court plaques](https://www.metmuseum.org/art/collection/search/310752) informed the use of craft and display to preserve political memory. Elyndra's own laws, calendars, institutions and personal paths determine the results in play.
+
+### Historical wars, fallen empires and ancient legacies
+
+**Phase IV.** A Windholm copyist lays three bowls on the steps and gives a pupil enough silver to mend one joint. Which household lost its water first? At Stoneridge Crossing a reader of the same imperial tradition starts with a different problem. How does the mason get a replacement stone out to the middle pier? A traveller who studies both can compare them. The evidence for what the First Empire actually built still lies at its sites.
+
+#### Choosing the right record
+
+Ask for `{"peoples":{"legacies":true}}` through the trusted GM context when the older world matters. The response in `peoples.legacies` is private. An ordinary scene only recalls the local titles the participant has studied and marks uncertain accounts as beliefs. Leave investigations, testimony and decisions to the people involved.
+
+| Private view | What it establishes |
+| --- | --- |
+| `civilisations` | The First Empire, Astral Civilization, Iron Kings, Serpent Dynasty and First Dragons each have a question, local accounts and links to surviving evidence where it exists. The builders of the Rootbound Vault remain unidentified. A teaching site can be far outside an ancient power's reach. |
+| Origins, transitions and remnants | Follow existing era archives, successor accounts, physical remnants and guarded surveys. Preserve any uncertainty over attribution or dates. |
+| `wars.claims` and `wars.preparedness` | Check whether a claim expired, a warning was sent or a reserve was raised. A planned campaign has no battle history. |
+| `wars.campaigns` and `wars.annals` | Trace actual sides, fronts, changes of control, receipts of displacement, dated declarations and settlements where recorded. A current district roll describes people today. It cannot establish past war deaths. |
+| `wars.earlier` and `wars.memorials` | Compare the hill feuds before the Three Fires accords with later teaching and protection arrangements. Follow registered conflicts, proposed interpretations and completed local memorials through their original sources. |
+
+Use `peoples.people[].civilisation` for the individual. Select an offered `actorId`, `intent` and `targetId` and make one normal request. Refresh the options after a change. Civic work spends the quoted time and available effort without an extra skill roll. The separate `expeditions` list uses the actual archaeology checks.
+
+#### From a local account to a public memorial
+
+1. A visitor can take `legacy-read` at an open venue or `legacy-account` for a GM-authored source. A reader who has visited two places can take `legacy-compare` there for two established accounts of the same legacy. A disputed version remains a belief. It can be preserved in a memorial alongside a conflicting account.
+2. For Windholm, study `fact-windholm-three-fires` and `fact-era-polity-authority-lineage` through the existing public history desk. For a registered conflict, consult two original accounts. For recent events, use personally known notices delivered locally, including a declaration and its later truce. An existing frontier reserve may be paired with its corresponding declaration.
+3. One person uses `remembrance-pair`. A different reader with independent access to both sources can use `remembrance-second` within three days. The first reader can withdraw. Matching observations of displaced or deceased civilians preserve a dated register with no assumed cause.
+4. Others can hear the inscription locally using `remembrance-hear`. The listener learns that inscription alone. Disputed inscriptions remain disputed. No proposal settles a claim, changes allegiance or awards authority.
+
+#### Evidence, investigation and reuse
+
+Anyone eligible at the five original digs can survey, record and interpret under the original rules. A careful survey takes longer. A risky one retains its particular injury hazard. Entrance, anatomy, inscription, language, travel, recovery and deposit still use their existing owners. Each additional investigator has their own attempts. The whole expedition shares the same finite stock. A local lesson cannot open a chamber.
+
+At the source, `inquiry-study` records a paid observation of an established reading, inscription, survey or interpretation. An earlier local account saves three minutes orienting a field study of a related ruin. A two-place comparison saves six instead. The original discovery check is unchanged. Source type, scholarship and attained practice affect the quote. The investigator must still have access for the full duration.
+
+| Method | What the researcher examines |
+| --- | --- |
+| Ordinary | Dates and gaps in the chain of custody |
+| Martial | Movement, loads and breaks in formation |
+| Arcane | How changing light alters what is visible |
+| Soul | Attributed testimony and additions by later speakers |
+| Runic | Missing strokes and incomplete circuits |
+| Dimensional | Extent, scale and missing spans |
+| Living Transmutation | Wear, seams and replacement materials |
+| Spirit Covenant | Undertakings, responses and unanswered requests |
+| Divine Mysticism | Observances and the dedications they preserve |
+
+A person may offer a study for a day with `inquiry-offer`, or withdraw it. Another willing investigator with a study of the same source can use `inquiry-check` to replicate a method or compare different ones. Both have to be present. A hybrid cannot check their own work. A study grants no technique, spirit assent or divine endorsement. Godhood remains separate.
+
+Either researcher may take checked work to a district and use `steward-offer`. A different resident on that civic roll can accept with `steward-adopt` or decline within one day. A trial responds to the local need for provisions, resettlement, repairs, testimony or household rounds. It saves five minutes on each of up to three matching service or preparation shifts over fourteen days. Coverage must include the full original quote. A changed need suspends the saving. The same source can fund only one trial there. Daily limits, service effects, wages and physical stocks retain their existing rules. The costs and durations are provisional balance settings.
+
+#### Adding a past without rewriting the present
+
+The following illustrative `gm-register` input adds an extinct polity and competing accounts of a conflict to a world with the listed venues. These examples are absent from Ren's save. Use established organisations or recognised historic powers for the sides. Optional successors link to current organisations. Registration creates no troops, territory, citizenship, personal knowledge or backdated turns.
+
+```json
+{
+  "legacyRecords": {
+    "legacies": {
+      "reed-empire": {
+        "name": "The Reed Empire",
+        "period": "Before the banks divided",
+        "successors": ["valedorn"],
+        "accounts": [
+          {"site":"valedorn-capital","title":"The western toll","text":"A toll board lists the ferrymen who maintained the western landing."}
+        ]
+      }
+    },
+    "wars": {
+      "war-of-the-fords": {
+        "name": "The War of the Fords",
+        "period": "The last Reed winter",
+        "sides": ["reed-empire","first-empire"],
+        "accounts": [
+          {"site":"valedorn-capital","title":"The gate","text":"The fort ledger dates the closing of the gate to frostfall."},
+          {"site":"aurevane-estate","title":"The crossing","text":"Families from the ford remember a much earlier closing.","belief":true}
+        ]
+      }
+    }
+  }
+}
+```
+
+#### Design references for Phase IV
+
+The [National Park Service guide to archaeological context](https://www.nps.gov/articles/000/what-is-archeological-context.htm) informed the distinction between where an object was found and what a later reader infers. [Imperial War Museums on researching memorials](https://wmr.iwm.org.uk/help/research) informed the use of local sources and incomplete registers. [ICCROM on shared conservation decisions](https://www.iccrom.org/sites/default/files/2018-05/sharing_conservation_decisions_2018_web.pdf#page=61) informed the role of residents in deciding how to use surviving practices. Elyndra's own campaign bible, historical records and physical sites supply the setting.
+
+### Population growth, migration and generational change
+
+**Phase V.** A family may ask to leave Windholm Ward after a poor season. Someone at Stoneridge Crossing must have room for them. An invitation can lapse while the host is still on the road. Even after the journey, a household that lost its home may still need shelter. Use these consequences when the people and their circumstances enter play. No census action is required for everyday conversation.
+
+#### Reading the population
+
+Use the trusted GM selection `{"peoples":{"population":true}}` for a private survey. Read `peoples.population` when comparing places or checking a family line. Ordinary play uses the relevant participant's `peoples.people[].civilisation` and the existing compact scene. Fresh options supply an actor, intent and target for one paid action.
+
+| View | Interpretation |
+| --- | --- |
+| `totals` and `scopes` | Compare registered districts, current named presence and declared civic homes separately. Provinces, sovereign territories, regions, worlds and realms can overlap. Never add them together. A place without a roll has unknown coverage. |
+| `districts` | Check housing places, food, displacement, occupation, instability, recorded changes by civil year, directions of movement and age groups still receiving support. A household arriving in one district leaves another. |
+| `named` | Follow actual lifecycles, ancestry, caregiving, wards, children, known arrivals, personal paths and attributed stories. Named ages and adulthood use the existing clocks and racial profiles. Typical lifespan reflects attained vitality and makes no appointment with death. |
+| `migration` | Look for an eligible road, space at the destination, pending requests and the latest completed passage per corridor. The signed petitions and action history preserve the individual decisions. |
+
+**Counting change.** A roll contains residents, displaced people and outstanding allocations. Some allocated people can be deployed or lost and still carried on their unit's books. Check the military register for their status. Never combine anonymous rolls, named visitors, civic registrations or ecosystem counts into a single population estimate.
+
+The first new demographic event opens a district history with its existing balance. Previous totals for births and recorded deaths remain intact. From then on, the opening balance plus births and arrivals, less recorded civilian losses and departures, must equal the current roll. Becoming displaced, returning home and leaving the support period change classifications without creating people. The books use elapsed 365-day years. In a local story use that place's calendar.
+
+**Growing up.** The established 180 qualifying days, real food, three-day reserve, housing, stability and control still govern growth. Each new anonymous cohort keeps its original birth day through relocation, displacement, rehousing and chartered settlement. A group takes a proportional whole-person share of supported residents. Remainders are assigned by the largest outstanding shares. Newly recorded dependants count for housing and food immediately. They stay out of the recruitment pool and the base for further births during a provisional 18-year support period. District production remains the household economy's aggregate yield. No age is assigned to previously unclassified residents. Named people's biology, consent, advancement, professions and family decisions retain their own rules.
+
+#### A household journey
+
+1. A host on the destination's civic roll uses `migration-invite` if the district has room and supplies. A prepared welcome desk can save five minutes once per route for that plan. The host must travel to the source in person.
+2. Another registered resident at the origin can lodge a voluntary `migration-petition` for up to four anonymous people, giving displaced households priority. Neither step moves anyone. The host or sponsor can withdraw support under the local rules.
+3. A separate treasury officer uses `migration-hear` to consult the petition. An officer can decline. Only the officer who heard the petition can authorise `migration-dispatch`. NPCs weigh the request alongside other responsibilities on their own turns.
+4. The existing travel and civilian systems check the route, inspection time, authority, border permissions, housing and supplies. The journey spends actual time and provisions. The officer stays at the desk. Only a successful passage can open a migration-triggered event. The invitation lasts seven days. After a passage both districts observe a provisional thirty-day interval before another voluntary move through this process.
+
+These invitations use open, ordinary public walking roads within a world. Foreign invitations also require treasury authority at the destination and a suitable active treaty on the road. Authored programmes keep their corridors. Crossing a rift or changing realms still requires the appropriate existing travel mechanic. A named traveller can choose a home through the separate guest roll. Neither migration nor a guest roll grants citizenship.
+
+#### Meeting the newcomers
+
+A local volunteer can use `welcome-prepare` for seven days of arrival guidance. Another person can consult the posted directions through `welcome-consult`. A displaced group keeps its status until separately housed. An eligible officer other than the preparer can use the arrangements once through `welcome-rehouse`. The usual resettlement order still determines the number housed, consumes grain and protects reserves. A method changes organisation time. It casts no spell and confers no training credit.
+
+| Preparation | Practical arrangement | Minutes saved on rehousing |
+| --- | --- | ---: |
+| Ordinary | Match the household's half of a door tag to the lodging desk | 5 |
+| Martial | Leave a turning lane for paired litter bearers | 9 |
+| Arcane | Check the visibility of lodging marks in low light | 7 |
+| Soul | Give people a way to answer a public call privately | 8 |
+| Runic | Set a chalk guide apart from active seals | 12 |
+| Dimensional | Show overlapping floors on a folded plan | 11 |
+| Living Transmutation | Fit sleeping quarters to varied bodies | 10 |
+| Spirit Covenant | Provide a second reply cord for a willing companion | 6 |
+| Divine Mysticism | Offer shelter without a religious vow | 5 |
+
+Only attained and individually permitted methods appear. A hybrid can choose an approach. The same worker and desk limits apply across methods. Godhood remains separate.
+
+#### What one generation tells the next
+
+A child may remember a crossing differently from the parent who walked it. A reader can ask an older parent, caregiver, former teacher or local elder about an account they actually know. Use `generation-ask`, then allow the other participant to decline or use `generation-tell`. Ordinary speech and all eight trained forms are available according to the teller's abilities. The listener may refuse or use `generation-hear`. Either side can withdraw its own outstanding request or offer. Each response window lasts three days.
+
+The listener gains an attributed retelling. The source remains unlearned until independently consulted. After visiting the original desk, `generation-compare` can connect the two versions. A later telling by that reader saves three minutes and keeps the chain of speakers. A disputed account keeps its uncertainty. No invitation determines Ren's reply.
+
+#### Design references for Phase V
+
+[US Census Bureau on demographic change](https://www2.census.gov/programs-surveys/international-programs/events/stiph/components-of-demographic-change.pdf#page=1) informed population accounting. [ONS on cohort projections](https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationprojections/methodologies/methodologyusedtoproducethenationalpopulationprojections/pdf#page=2) informed tracking successive age groups through movement. [UNHCR's glossary](https://www.unhcr.org/glossary/) informed the distinction between moving and finding a lasting home. The numbers above are game balance choices. The places, family relationships, powers and available roads come from Elyndra.
+
+### Living-world integration, historical consequences and balance
+
+#### The two hands of Windholm
+
+Suppose a parent tells a child why the copying desk leaves a doubtful reading open. The child hears the parent's version. A visit to the desk and a comparison with the original give that listener a practical way to check a shelter roll. If the listener later chooses to prepare a route, that experience can help a few more people keep their homes. Another worker has to bring their own experience. The parent can refuse to tell the story and the child can refuse to listen.
+
+This example describes possible play. Installing these rules leaves the conversation, personal histories, clock, people and settlement rolls where they are.
+
+#### Finding what changed
+
+Use the trusted GM context selection `{"peoples":{"history":"local"}}` for the current actor's location or `{"peoples":{"history":true}}` to follow events across the world and its registered realms. The answers under `peoples.history` come from existing records.
+
+- `earlier` keeps accounts such as the First Empire, old conflicts and dynastic histories in their own periods. Surviving sites and places that hold readings can be different.
+- `events` orders actual changes by revision. One handover can carry an official notice, succession and several dated arrivals. The local view keeps the original place and the date the news arrived. A household movement links both ends of the road. A military or terrain shock can leave displaced residents even if the attacker failed.
+- `districts` shows the current roll, changes in the anonymous population, local trials and remaining shelter. Named births and deaths stay separate. A damaged ward today cannot establish the death toll of an earlier war.
+
+Ordinary turns skip this survey. `civicLife.remembered` can recall up to three local accounts that the individual already knows. A checked telling still belongs to its teller. Private notes and official totals stay out of other people's recollections. Let a scene draw on information that has reached those present.
+
+#### How a community prepares
+
+At a populated district under its founding authority, find `recovery-prepare` in the participant's existing `civilisation.options`. Submit the quoted target as an ordinary `attempt`. The actor must be free to work, on site and able to finish within the civil day. Daily service and shelter work share a shift. A hybrid uses a single method. Guarded sites, occupation, destroyed ground or missing infrastructure block preparation. A volunteer can still help through other available relief channels under their own rules.
+
+| Practice | What the crew rehearses | Best fit | Minutes | Stamina | Base places |
+| --- | --- | --- | ---: | ---: | ---: |
+| Ordinary | Paired doorways | Neighbourhood rounds | 55 | 7 | 7 |
+| Martial | Changing litter bearers on stairs | Damage | 40 | 10 | 8 |
+| Arcane | Reading ration marks in ward glare | Provisions | 45 | 6 | 7 |
+| Soul | Private roll calls | Grievances | 48 | 5 | 7 |
+| Runic | Access around broken seals | Damage | 51 | 8 | 8 |
+| Dimensional | Detours around closed thresholds | Displacement | 44 | 8 | 8 |
+| Living Transmutation | Separating stores for different bodies | Provisions | 49 | 7 | 8 |
+| Spirit Covenant | Finding another entrance with willing companions | Displacement | 42 | 6 | 6 |
+| Divine Mysticism | A refuge signal across shrines | Grievances | 52 | 4 | 7 |
+
+The native forms require actual attainment and permission to use that path. These exercises use trained observation and physical work. They spend time and tracked stamina, require no skill roll, confer no advancement and invoke no supernatural power or divine assent. Godhood remains separate.
+
+A match to the current district need adds two places. A worker who can draw on an earlier lesson adds one quarter of their own adjusted places, rounded down. The most recent matching source counts once.
+
+- A workshop pupil can carry an exercise across borders when it fits the need. Knowing its name or having hosted the table is insufficient.
+- A reader can use a checked edition where they read it, using the edition's method. A researcher can use their own peer-checked field method at the site.
+- A listener who also studied a factual source can use their comparison in its place of origin. A disputed tradition remains a belief.
+
+The first shift opens seven days of coverage. Up to three different workers can contribute once each, with no extension for late arrivals. Each contributes ten percentage points of coverage. On a front the watch spends its own supplies first. Shelter can then prevent up to the covered share of residual displacement, limited by the remaining places. Small fractions carry into the next incident in that term. Used places stay spent. The same rule covers regional and world damage where the ground and some infrastructure survive.
+
+For example, with 34 exposed residents and two contributors, six can stay housed on the first incident if six places remain. The other 28 become displaced. Damage, political grievances, lost provisions, military casualties and deaths retain their own outcomes. Existing displaced families still need actual aid, travel or rehousing. All durations, percentages, effort values and crew limits are provisional balance choices.
+
+#### Independent responses
+
+NPCs may answer a visiting table proposal, sponsor someone they know, check a proposed memorial or consider a trial. Actual hardship, a trial or a trusted volunteer already at work can prompt a response. Local ties, available evidence, trust, resentment, energy and other commitments matter. A treasury officer can prioritise rehousing over a volunteer shift. Only the action the planner selects is charged. Inspecting a place or advancing the date grants no shifts and answers no invitations.
+
+#### Design references for Phase VI
+
+[UNESCO on living heritage](https://ich.unesco.org/en/safeguarding-00012) informed the distinction between keeping a record and passing on a practice people can use. [UNDRR on the Sendai Framework](https://www.undrr.org/implementing-sendai-framework/what-sendai-framework) informed the separation between community preparation, public authority and response after damage. Elyndra supplies the histories, native laws and game values.
+
 ## Peoples and cultures
 
 A body, a school and a home answer different questions. A river Beastfolk child brought up by a Stonecourt surveyor might know the ridge signals without being able to climb the path. A Builder who studies the signals can teach their meaning without learning the surveyor’s personal power. People who grow up together can disagree about who deserves credit for keeping the pass open.

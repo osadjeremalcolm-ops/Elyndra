@@ -677,6 +677,74 @@ export function gameplayActionWindows(r){return actionWindows(r,{mechanicalTimin
 export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.civic&&r.success){
+  const x=r.civic;
+  if(x.kind==='recovery-prepare'){
+   rows.push(row('Shelter routes',x.capacity+' places prepared'));
+   if(x.lesson)rows.push(row('Drawing on',({workshop:'A practised exercise',archive:'A checked edition',
+    inquiry:'A peer review',story:'A story compared with its source'})[x.lesson.kind]));
+  }else if(x.kind.startsWith('service-')){
+   rows.push(row('District work',x.kind==='service-prepare'?'Crew prepared':'Rounds completed'));
+   if(x.stability!==x.stabilityBefore)rows.push(row('Stability',x.stabilityBefore+' → '+x.stability));
+   if(x.assisted)rows.push(row('Help','Trained crew'));
+   if(x.legacy)rows.push(row('Local practice','Five minutes saved'));
+   if(x.guided)rows.push(row('Local guide','Two minutes saved'));
+  }else if(x.kind.startsWith('memory-')){
+   rows.push(row('Local history',({'memory-study':'Source studied','memory-tradition':'Disputed account heard',
+    'memory-consult':'Copy consulted','memory-deposit':'Copy deposited'})[x.kind]));
+  }else if(x.kind.startsWith('welcome-')){
+   rows.push(row('Arrivals',({prepare:'Reception arranged',consult:'Local directions learned',
+    rehouse:'Residents rehoused'})[x.kind.slice(8)]));
+   if(x.resettled)rows.push(row('Settled',x.resettled));
+   if(x.provisionsConsumed)rows.push(row('Provisions used',x.provisionsConsumed));
+  }else if(x.kind.startsWith('migration-')){
+   rows.push(row('Migration',({invite:'Room offered',petition:'Household petition lodged',hear:'Petition heard',
+    decline:'Petition declined',withdraw:'Invitation withdrawn',dispatch:'Household journey completed'})[x.kind.slice(10)]));
+   if(x.transfer){
+    rows.push(row('People moved',x.transfer.relocated));
+    rows.push(row('Provisions used',x.transfer.provisionsConsumed));
+   }
+  }else if(x.kind.startsWith('generation-')){
+   rows.push(row('Living memory',({ask:'Story requested',tell:'Account offered',hear:'Account heard',
+    decline:'Request declined',withdraw:'Account withdrawn',cancel:'Request withdrawn',
+    refuse:'Invitation declined',compare:'Account compared with its source'})[x.kind.slice(11)]));
+  }else if(x.kind.startsWith('legacy-')){
+   rows.push(row(x.belief?'Disputed tradition':x.kind==='legacy-compare'?'Sources compared':'Local record',x.title));
+  }else if(x.kind.startsWith('remembrance-')){
+   rows.push(row('War memory',({pair:'Memorial proposed',second:'Memorial witnessed',
+    withdraw:'Proposal withdrawn',hear:'Account heard'})[x.kind.slice(12)]));
+  }else if(x.kind.startsWith('inquiry-')){
+   rows.push(row('Field notes',({study:'Study recorded',offer:'Review invited',check:'Independent review completed',
+    withdraw:'Review withdrawn'})[x.kind.slice(8)]));
+   rows.push(row('Method',label(x.path)));
+  }else if(x.kind.startsWith('steward-')){
+   rows.push(row('Local practice',({offer:'Trial proposed',adopt:'Three shifts over fourteen days',
+    withdraw:'Trial withdrawn',decline:'Trial declined'})[x.kind.slice(8)]));
+  }else if(x.kind.startsWith('nation-')){
+   rows.push(row('National history',({country:'Local account studied',lineage:'House sources compared',law:'Succession law studied',
+    chronicle:x.belief?'Disputed account heard':'Chronicle studied',transition:'Handover traced',
+    compare:'Regional accounts compared'})[x.kind.slice(7)]));
+  }else if(x.kind.startsWith('archive-')){
+   rows.push(row('Archive',({edit:'Draft lodged',check:'Transcription checked',withdraw:'Draft withdrawn',
+    read:'Edition consulted',carry:'Copy delivered'})[x.kind.slice(8)]));
+   if(x.form)rows.push(row('Practice',label(x.form)));
+  }else if(x.kind.startsWith('homeland-')){
+   rows.push(row('Homeland',({visit:'Local account learned',offer:'Visiting circle proposed',
+    cancel:'Proposal withdrawn',host:'Visiting circle opened for 30 days',decline:'Proposal declined',
+    endow:'Visiting circle given a permanent home'})[x.kind.slice(9)]));
+  }else if(x.kind.startsWith('belong-')){
+   rows.push(row('Recognition',({ask:'Sponsor sought',cancel:'Request withdrawn',vouch:'Sponsorship offered',
+    retract:'Sponsorship withdrawn',accept:'Membership accepted',decline:'Membership declined',
+    dissent:'Public duties declined',return:'Public duties resumed',leave:'Membership ended'})[x.kind.slice(7)]));
+  }else if(x.kind.startsWith('workshop-')){
+   rows.push(row('Workshop',({'workshop-prepare':'Demonstration prepared','workshop-attend':'Exercise practised',
+    'workshop-pass':'Exercise passed on'})[x.kind]));
+   rows.push(row('Practice',label(x.path)));
+  }else rows.push(row('Civic life',({read:'Guest custom learned',sign:'Home registered',move:'Home transferred',
+   leave:'Registration ended',host:'Guidance offered',close:'Offer closed',visit:'Local guide accepted',
+   propose:'Visiting table proposed',cancel:'Proposal withdrawn',decline:'Proposal declined',
+   second:'Visiting table opened',learn:'Visiting custom learned'})[x.kind.slice(7)]));
+ }
  if(r.faith&&r.success){
   const x=r.faith;
   const [area,...act]=x.kind.split('-');
@@ -1017,6 +1085,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.evolution)out.push(panel('evolution',r.evolution.name,[row('Previous form',r.evolution.previousForm),row('Maximum health',signed(r.evolution.maxHpDelta),'HP'),row('Natural attack bonus',r.evolution.naturalAttackBonus)]));
  if(r.military?.settlement&&r.military.governance){const x=r.military;out.push(panel('civic-update','Settlement administration',[row('Settlement',label(x.settlement)),row('Action',label(x.kind)),row('Coins transferred',x.coinsTransferred,'coins'),row('Coins spent',x.coinsSpent,'coins'),row('Service',label(x.service)),row('Wage',x.wage,'coins'),row('Material consumed',x.consumed),row('Confidence',x.governance.confidence),row('Grievances',x.governance.grievances)]));}
  if(r.military&&!r.military.settlement){const x=r.military;out.push(panel('military-update','Military dispatch',[row('Order',label(x.kind)),
+   ...(x.civilian?.shelter?.sheltered?[row('Sheltered',x.civilian.shelter.sheltered),row('Displaced',x.civilian.displaced)]:[]),
    ...(x.civilian?.defence?[row('Civilian damage prevented',x.civilian.defence.prevented),row('Guard provisions spent',x.civilian.defence.suppliesSpent)]:[]),
    row('Campaign',label(x.campaign)),row('Unit',label(x.unit)),row('Status',label(x.status)),row('Joined campaign',label(x.joined)),row('Observed opposing formations',x.intelligence?.formations),row('Observed native effects',x.intelligence?.nativeSignals),row('Assessed supernatural pressure',label(x.intelligence?.nativeThreat)),row('Attributed opposing institution',label(x.intelligence?.nativeOpponent)),row('Recruited',x.recruited),row('Treasury spent',x.coinsSpent,'coins'),row('Military budget remaining',x.militaryFunds,'coins'),row('Supplies transferred',x.transferred),row('Supplies consumed',x.suppliesSpent),row('Active personnel',x.active),row('Morale',x.morale),row('Remaining supplies',x.supplies),row('Location',label(x.location)),row('Wounded recovered',x.recovered),row('Engagement',typeof x.victory==='boolean'?(x.victory?'Victory':'Unsuccessful'):undefined),row('Formation routed',x.routed===true?'Yes':undefined)]));}
  if(r.cultivationCustom==='restricted')out.push(panel('house-custom','House custom',[row('Personal cultivation','Restricted while titled')]));

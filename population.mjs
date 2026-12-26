@@ -1,5 +1,5 @@
 import {birthPlanAllowed} from './families.mjs';
-import {mortalBody,racialProfile,raceOf,racialAdultYears,validSubtype,validMixedHeritage,mortalDescent,localMortalWeights,localMortalSubtypeWeights,allowsPersonalPath} from './species.mjs';
+import {residentOrigins,mortalBody,racialProfile,raceOf,racialAdultYears,validSubtype,validMixedHeritage,mortalDescent,localMortalWeights,localMortalSubtypeWeights,allowsPersonalPath} from './species.mjs';
 // GM-authorised population generation uses existing registration and inheritance.
 import {ordinaryHuman} from './living-actor.mjs';
 import {mortalDisciplines,nativePool} from './world-inheritance.mjs';
@@ -157,13 +157,24 @@ export function populationInputs(s,p){
  if(local?!local.length:!eligible(race))throw Error('population discipline unavailable to this body');
  for(let i=0;i<p.count;i++){
   if(local){let roll=drawPopulation(s,local.reduce((n,[,w])=>n+w,0));for(const [key,w] of local){if(roll<w){race=key;break;}roll-=w;}const variants=Object.entries(localMortalSubtypeWeights(s,p.location,race)).sort(([a],[b])=>a<b?-1:a>b?1:0);let variant=variants.length===1?0:drawPopulation(s,variants.reduce((n,[,w])=>n+w,0));for(const [key,w] of variants){if(variant<w){subtype=key||undefined;break;}variant-=w;}}
+  if(local){
+   mixedHeritage=undefined;
+   const origins=residentOrigins(s,p.location).filter(row=>row.race===race&&row.subtype===subtype);
+   if(origins.length){
+    let ticket=origins.length===1?0:drawPopulation(s,origins.reduce((n,x)=>n+x.weight,0));
+    for(const x of origins){
+     if(ticket<x.weight){mixedHeritage=x.mixedHeritage;break;}
+     ticket-=x.weight;
+    }
+   }
+  }
   const a='resident-'+s.revision+'-'+(i+1),entity='person-'+a,bio='fact-'+a+'-biography';
   if(own(s.actors,a))throw Error('population identity collision');
   const surname=p.birth?s.world.entities[p.birth.house].name.replace(/^House /,''):undefined,familyRoll=p.birth?undefined:nameRoll(s,16);
   const name=formatPopulationName(nameRoll(s,20),familyRoll,surname),years=p.birth?0:adultFor({race},s)/YEAR+drawPopulation(s,Math.max(1,Math.min(53,racialProfile(race,s).typicalLifespan-racialAdultYears({race},s)))),story=p.birth?name+' has been recorded as a newborn member of '+s.world.entities[p.birth.house].name+'.':name+' is a resident of '+s.world.entities[p.location].name+'.'+(careers.size?' Pursues local '+[...careers].join(' and ')+' opportunities.':'')+(p.nativeTraining?' Seeks instruction in an established local native tradition.':'');
   b.entities[entity]={kind:'person',name,summary:story,links:[{kind:'actor',id:a},{kind:'entity',id:p.location}]};
   b.facts[bio]={entityId:entity,text:story,kind:'fact',discovery:'narrative'};
-  b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+drawPopulation(s,41),attribute:p.birth?10:10+drawPopulation(s,13),proficiency:0,knowledge:[...new Set([bio,...(s.mortalSpecies?.[race]?.fact?[s.mortalSpecies[race].fact]:[]),...(p.knownFacts??[])])],living:race==='human'&&p.race===undefined&&!mixedHeritage?ordinaryHuman(name):mortalBody(name,race,subtype,mixedHeritage,s),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+drawPopulation(s,61)])),relationships:{},goals:structuredClone(goals),...(p.livelihood?{livelihood:structuredClone(p.livelihood)}:{}),memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
+  b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+drawPopulation(s,41),attribute:p.birth?10:10+drawPopulation(s,13),proficiency:0,knowledge:[...new Set([bio,...(s.mortalSpecies?.[race]?.fact?[s.mortalSpecies[race].fact]:[]),...(p.knownFacts??[])])],living:race==='human'&&p.race===undefined&&!subtype&&!mixedHeritage?ordinaryHuman(name):mortalBody(name,race,subtype,mixedHeritage,s),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+drawPopulation(s,61)])),relationships:{},goals:structuredClone(goals),...(p.livelihood?{livelihood:structuredClone(p.livelihood)}:{}),memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
   if(!p.birth)addPersonalOutlook(b,a,s.rng);
   // Preserve the fresh-campaign endurance choice for subsequent residents
   // and recorded births; no retrofit to existing actors.

@@ -4,6 +4,34 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Mixed communities and older characters
+
+[District community rolls](README.md#peoples-in-a-district) follow displacement, resettlement, voluntary migration, recruitment, return, founding and population changes. Resident introductions respect local ancestry, subtypes and native discipline eligibility. The atlas provides household and institutional ties for existing and future people without assigning a lineage from a place name. The campaign’s individual people, cultures and population choices stay in its private chronicle.
+
+### 26 December 2026 — Civilisations, world population and living history, Phase VI
+
+[Living-world integration, historical consequences and balance](README.md#living-world-integration-historical-consequences-and-balance) links local practice and learned history to independent civic decisions, shelter work and the displacement that follows military or terrain damage. Ordinary workers and all eight personal paths share the same finite coverage and daily volunteer limits. The GM can trace a change across settlements while each participant recalls only their own evidence. Activation needs no rewrite of a running campaign. This completes the six implementation phases on the expansion branch.
+
+### 26 December 2026 — Civilisations, world population and living history, Phase V
+
+[Population growth, migration and generational change](README.md#population-growth-migration-and-generational-change) connects the existing growth calendar and military turnout to age groups that travel with anonymous households. Voluntary passages require a real host, travel, an independent petition, authority and supplies. Named people keep their individual ages, relationships and decisions. Ordinary participants and practitioners of all eight paths can prepare reception, respond to displacement and pass down attributed local history. Loading an older campaign leaves its population, clock and scene intact.
+
+### 26 December 2026 — Civilisations, world population and living history, Phase IV
+
+[Historical wars, fallen empires and ancient legacies](README.md#historical-wars-fallen-empires-and-ancient-legacies) connects Elyndra’s five ancient traditions and surviving evidence to local readings, recorded wars, competing accounts, memorials and civilian registers. Ordinary investigators and practitioners of all eight personal systems can pursue fieldwork and independent review. Residents can adapt checked work for existing district service. Opening a campaign preserves the current calendar, knowledge, artefacts, rulers and scene.
+
+### 26 December 2026 — Civilisations, world population and living history, Phase III
+
+[Nations, civilisations and dynastic history](README.md#nations-civilisations-and-dynastic-history) connects national surveys, local accounts, recorded family rules and earlier chronicles with institutional nomination, independent response, dated office transfers and delivered annals. Readers can compare regional versions and prepare, check and carry historical editions through ordinary work or any of the eight permitted personal paths. Existing campaigns retain their borders, rulers, scene and calendar on load.
+
+### 26 December 2026 — Civilisations, world population and living history, Phase II
+
+[Homelands and cultural territories](README.md#homelands-and-cultural-territories) connects the existing peoples and their local institutions to current governments, shared settlements, lost seats and travelling communities. Public accounts can travel independently of membership. Recognition, dissent and hosting require individual actions. Ordinary makers and all eight personal paths can leave a practical exercise for another visitor. New societies can be registered against actual places. Established borders, populations and earlier campaigns remain intact.
+
+### 26 December 2026 — Civilisations, world population and living history, Phase I
+
+[Settlements, civic homes and public memory](README.md#civilisations-and-living-history) connects actual named presence, separate district counts, recorded communities, political and physical geography, independent registration and migration, visiting associations, local service and the circulation of public accounts. Ordinary participants and all eight attained paths can contribute. Legacy campaigns need no conversion. The first phase establishes how communities form and keep records. It leaves new sovereign homelands, dynastic histories and historical wars to explicit world development.
+
 ### 26 December 2026 — Races, peoples and cultures, Phase VI
 
 [Living religion and divine seeds](README.md#living-religion-and-divine-seeds) connects local festivals, all eight paths of service, mortal ascension, private petitions, witnessed appearances, allied sanctuaries and directed rifts. Accepted seeds grant domain gifts, private contact, power-dependent consent and resistance, individual judgements and deliberate severance. Existing campaigns acquire these opportunities on demand without a migration.
