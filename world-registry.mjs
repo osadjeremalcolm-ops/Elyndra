@@ -1,3 +1,7 @@
+import {otherworldOrigin} from './otherworld-origins.mjs';
+import {otherworldArrival} from './otherworld-arrival.mjs';
+import {otherworldEncounters} from './otherworld-exchanges.mjs';
+import {otherworldDecision} from './otherworld-society.mjs';
 import {beastDevelopment} from './beast-advancement.mjs';
 import {registerGeopolitics} from './geopolitics.mjs';
 import {registerConquest} from './conquest.mjs';
@@ -338,8 +342,9 @@ function gmNativeAttainments(s,a,combat=false){
 // recorded knowledge. A GM query cannot assign either one to a listener.
 function peopleContext(s,actorId){
  const actor=s.actors[actorId],l=actor.living,race=raceOf(l),seed=divineSeed(s,actorId);
- const beast=beastAncestry(l,s);
+ const beast=beastAncestry(l,s),origin=otherworldOrigin(s,actorId);
  return {id:actorId,origin:l?.origin,...(race?raceView(l,s):{}),
+  ...(origin?{otherworld:{...origin,restored:!!s.otherworld?.[actorId]?.restored,released:!!s.otherworld?.[actorId]?.released}}:{}),
   ...(beast?{beastAncestry:beast}:{}),...(actor.wildlife?{species:actor.wildlife.species,...(biologicalBeast(s,actorId)?{beast:beastDevelopment(s,actorId)}:{})}:{}),
   ...(seed?{divineSeed:seed}:{}),culture:cultureContext(s,actorId),ancestry:ancestralDevelopment(s,actorId)};
 }
@@ -347,18 +352,21 @@ export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
  if(only(selection,['peoples'])&&own(selection,'peoples')){
   const x=selection.peoples;
-  if(!only(x,['actorIds','tradition','rehearsal','lesson'])||!list(x.actorIds??[],k=>id(k)&&own(s.actors,k))||
-     (x.actorIds??[]).length>20||['tradition','rehearsal','lesson'].filter(k=>own(x,k)).length>1||
+  if(!only(x,['actorIds','tradition','rehearsal','lesson','arrival'])||!list(x.actorIds??[],k=>id(k)&&own(s.actors,k))||
+     (x.actorIds??[]).length>20||['tradition','rehearsal','lesson','arrival'].filter(k=>own(x,k)).length>1||
      own(x,'rehearsal')&&!only(x.rehearsal,['fact','discipline'])||
      own(x,'lesson')&&!only(x.lesson,['teacher','student','fact','discipline']))throw Error('invalid peoples selection');
   const people=[...new Set([actorId,...(x.actorIds??[])])].map(k=>peopleContext(s,k));
   const profiles=Object.fromEntries([...new Set(people.flatMap(p=>[p.race?.id,p.race?.mixedHeritage?.race]).filter(Boolean))]
    .map(k=>[k,peopleProfile(k,s)]));
-  const proposal=own(x,'lesson')?cultureLesson(s,{...x.lesson,actorId}):
+  const encounters=otherworldEncounters(s,actorId);
+  for(const p of people)if(p.otherworld&&p.id!==actorId)p.otherworld.decision=otherworldDecision(s,p.id,actorId);
+  const proposal=own(x,'arrival')?otherworldArrival(s,{...x.arrival,actorId}):
+   own(x,'lesson')?cultureLesson(s,{...x.lesson,actorId}):
    own(x,'tradition')?cultureEncounter(s,{actorId,tradition:x.tradition}):
    own(x,'rehearsal')?culturePractice(s,{...x.rehearsal,actorId}):undefined;
   return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,
-   location:s.actors[actorId].location,peoples:{people,profiles,demigod:seedProfile(),...(proposal?{proposal}:{})}});
+   location:s.actors[actorId].location,peoples:{people,profiles,demigod:seedProfile(),...(encounters.length?{encounters}:{}),...(proposal?{proposal}:{})}});
  }
  if(only(selection,['recall'])&&own(selection,'recall')){
   const x=selection.recall;

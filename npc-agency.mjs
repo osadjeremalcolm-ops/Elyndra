@@ -1,3 +1,4 @@
+import {otherworldAccord} from './otherworld-society.mjs';
 import {speakingBeast,willingBeast} from './beast-speech.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
@@ -401,6 +402,7 @@ export function prepareInteraction(s,a,t,q){
  if(consent&&p.knowledge&&!a.knowledge.includes(p.knowledge))return {reason:'care-unknown'};
  if(consent&&p.credential&&!hasCredential(a,p.credential))return {reason:'professional-capability'};
  const npcId=consent?p.patient:p.npc,npc=s.actors[npcId];
+ if(s.otherworld?.[npcId]?.released||p.interpreter&&s.otherworld?.[p.interpreter.actor]?.released)return {reason:'access'};
  if(npc?.possession&&!speechOnly(t,q))return {reason:'body-controlled'};
  if(!consent){const provision=prepareDirectChildSupport(s,q,t);if(provision)return provision;}
  if(!npc?.agency)return {reason:'unsupported'};
@@ -449,7 +451,7 @@ export function prepareInteraction(s,a,t,q){
   if(prior)return {reason:'expedition-already-decided'};
   outcome=(q.inputs?.npcDecision??(disposition>=25+Math.floor(n.personality.caution/4)&&n.personality.ambition+n.personality.diligence>=110))&&npc.career?.adventuring?.skills.includes('fieldcraft')&&npc.living.health.hp>=Math.ceil(npc.living.health.maxHp/2)&&s.economy.balances[p.npc]>=r.feeShare?'accepted':'declined';
  }
- else if(p.kind==='greet')outcome=willingBeast(s,npcId,q.actorId)&&disposition+impression+n.personality.sociability>=25?'welcomed':'reserved';
+ else if(p.kind==='greet')outcome=willingBeast(s,npcId,q.actorId)&&(disposition+impression+n.personality.sociability>=25||speakingBeast(s,npcId)&&otherworldAccord(s,npcId,q.actorId))?'welcomed':'reserved';
  else if(territoryConsent(s,q,npcId)){outcome=territoryConsent(s,q,npcId).allowed?'shared':'declined';if(outcome==='shared')topic=p.topic;}
  else {outcome=willingSpeaker(s,npcId,q.actorId)&&n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)?'shared':'declined';if(outcome==='shared')topic=p.topic;}
  return {npcId,outcome,topic,...(contextualExpedition?{dialogue:{speaker:q.actorId,npc:npcId,utterance:q.inputs.utterance,purpose:q.inputs.purpose}}:{}),...(!consent&&p.kind==='expedition-agreement'?{expedition:true}:{}),window:consent?p.consentWindow:0,action:{cost:0,seconds,dc:0}};

@@ -1,3 +1,4 @@
+import {otherworldAccord} from './otherworld-society.mjs';
 import {handleableBeast,speakingBeast,willingBeast} from './beast-speech.mjs';
 import {unpersonified} from './species.mjs';
 import {targetEntries} from './validation-targets.mjs';
@@ -255,6 +256,7 @@ function unreportedServices(s,worker,beneficiary){
 export function dialogueDecision(s,q,npcId,disposition){
  const p=q.inputs,npc=s.actors[npcId],n=npc.agency,person=n.personality,mem=n.memory.filter(m=>m.actorId===q.actorId),career=Object.keys(npc.career??{});
  const agreed=mem.some(m=>m.intent==='interact'&&m.outcome==='accepted');
+ const truce=otherworldAccord(s,npcId,q.actorId);
  const familiar=agreed||mem.some(m=>['welcomed','shared','acknowledged','accepted-apology'].includes(m.outcome));
  let outcome,reply,topic,delta,completedServices;
  // Ordinary wildlife has no authored speech. Registered intelligent
@@ -275,7 +277,7 @@ export function dialogueDecision(s,q,npcId,disposition){
   if(p.npcDecision??(last>previous&&person.compassion>=40&&disposition>=-40)){outcome='accepted-apology';reply='I hear your apology. What happens next matters more.';if(last>previous)delta={trust:2,resentment:-2};}
   else{outcome='declined';reply='I have nothing more to say about that.';}
  }else{
-  outcome=(p.npcDecision??(willingBeast(s,npcId,q.actorId)&&disposition+person.sociability>=25))?'welcomed':'reserved';
+  outcome=(p.npcDecision??(willingBeast(s,npcId,q.actorId)&&(truce||disposition+person.sociability>=25)))?'welcomed':'reserved';
   if(outcome==='welcomed'&&p.purpose==='converse'&&agreed)completedServices=unreportedServices(s,npcId,q.actorId);
   if(outcome==='reserved')reply='I would rather keep to myself.';
   else if(completedServices?.length){
@@ -288,6 +290,7 @@ export function dialogueDecision(s,q,npcId,disposition){
    reply=person.compassion>=55?'Come, '+child+'. Tell me how you have been.':'What is on your mind, '+child+'?';
   }
   else if(sharedParentage(s,npcId,q.actorId))reply=person.sociability>=55?'I am glad to see you. How have you been?':'I am listening.';
+  else if(truce)reply=s.otherworld[npcId].restorer===q.actorId?'You held your end. I remember.':'I gave you my word. Speak.';
   else if(familiar)reply=person.sociability>=55?'Good to see you again. What is on your mind?':'We have met before. What brings you here?';
   else if(career.includes('scholarship'))reply='Good day. What subject brings you here?';
   else if(career.includes('commerce'))reply='Good day. Are you here on business?';
@@ -304,13 +307,19 @@ export function dialogueDecision(s,q,npcId,disposition){
 export function contextualConversations(s,a,known=disclosedPeople(s,a)){
  const actor=s.actors[a];if(!actor?.living?.health.hp||actor.agency||!s.world)return [];
  const authored=new Set(targetEntries(s).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity).map(([,t])=>t.social.npc));
- return [...known.keys()].sort().flatMap(npcId=>{
+ // Recognising the individual whose anchor one investigated makes a
+ // conversation possible. It does not disclose a personal name.
+ const contacts=new Set(known.keys());
+ for(const [id,x] of Object.entries(s.otherworld??{})){
+  if(x.discoveries?.[a]&&(!s.actors[id]?.wildlife||speakingBeast(s,id)))contacts.add(id);
+ }
+ return [...contacts].sort().flatMap(npcId=>{
   const npc=s.actors[npcId];
-  if(npcId===a||authored.has(npcId)||!npc?.agency||!npc.living?.health.hp||npc.location!==actor.location||!populationCanConverse(s,npcId))return [];
+  if(npcId===a||s.otherworld?.[npcId]?.released||authored.has(npcId)||!npc?.agency||!npc.living?.health.hp||npc.location!==actor.location||!populationCanConverse(s,npcId))return [];
   const targetId='contextual-greet-'+createHash('sha256').update(JSON.stringify([a,npcId])).digest('hex').slice(0,32);
   const existing=s.targets[targetId];
   if(existing&&(existing.social?.npc!==npcId||existing.social.kind!=='greet'||existing.secret||existing.opportunity))return [];
-  return [{targetId,npcId,name:known.get(npcId),target:existing??{location:npc.location,progress:0,social:{npc:npcId,kind:'greet',seconds:10}}}];
+  return [{targetId,npcId,name:disclosedName(s,a,npcId,known),target:existing??{location:npc.location,progress:0,social:{npc:npcId,kind:'greet',seconds:10}}}];
  });
 }
 export function socialObligations(s,a){return [...loans(s,a),...promises(s,a)];}
@@ -318,15 +327,15 @@ export function dialogueView(s,a){
  const known=disclosedPeople(s,a),nameOf=id=>disclosedName(s,a,id,known);
  const recent=socialHistory(s).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome,...(h.result.social.support?.partyExpense&&[h.result.social.support.from,h.result.social.support.to].includes(a)?{partyExpense:{amount:h.result.social.support.amount,from:h.result.social.support.from,to:h.result.social.support.to}}:{})}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
  for(const d of recent)if(d.completedServices)d.completedServices=structuredClone(d.completedServices);
- const local=targetEntries(s).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].agency&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a&&populationCanConverse(s,t.social.npc)).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:nameOf(t.social.npc)}));
+ const local=targetEntries(s).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].agency&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a&&!s.otherworld?.[t.social.npc]?.released&&populationCanConverse(s,t.social.npc)).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:nameOf(t.social.npc)}));
  local.push(...contextualConversations(s,a,known).map(({targetId,npcId,name})=>({targetId,npcId,name})));
- const interpreters=targetEntries(s).filter(([,t])=>!t.secret&&t.social?.interpreter&&t.location===s.actors[a].location&&s.actors[a].knowledge.includes(t.social.interpreter.notice)&&[t.social.npc,t.social.interpreter.actor].every(id=>id!==a&&s.actors[id]?.location===t.location&&s.actors[id]?.living.health.hp)).map(([targetId,t])=>({targetId,intent:'interact',speaker:nameOf(t.social.npc),interpreter:nameOf(t.social.interpreter.actor),seconds:t.social.seconds}));
+ const interpreters=targetEntries(s).filter(([,t])=>!t.secret&&t.social?.interpreter&&t.location===s.actors[a].location&&s.actors[a].knowledge.includes(t.social.interpreter.notice)&&[t.social.npc,t.social.interpreter.actor].every(id=>id!==a&&!s.otherworld?.[id]?.released&&s.actors[id]?.location===t.location&&s.actors[id]?.living.health.hp)).map(([targetId,t])=>({targetId,intent:'interact',speaker:nameOf(t.social.npc),interpreter:nameOf(t.social.interpreter.actor),seconds:t.social.seconds}));
  const expeditions=localExpeditionOptions(s,a),party=partyView(s,a),expenses=partyExpenseOptions(s,a);
  const obligations=socialObligations(s,a).map(x=>{
   const from=x.promisor??x.lender,to=x.beneficiary??x.borrower;
   return {...x,counterpartyName:nameOf(from===a?to:from)};
  });
  // A conversation opportunity is not a prediction of private willingness.
- const invitations=ordinaryPartyPerson(s,a)&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(ordinaryPartyPerson(s,x.npcId)||unpersonified(s.actors[x.npcId]))).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=handleableBeast(s,x.npcId)&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
+ const invitations=ordinaryPartyPerson(s,a)&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(ordinaryPartyPerson(s,x.npcId)||handleableBeast(s,x.npcId))).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=handleableBeast(s,x.npcId)&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
  return {...(interpreters.length?{interpreterOptions:interpreters}:{}),...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(invitations.length?{partyInvitations:invitations}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(expenses.length?{partyExpenses:expenses}:{}),...(obligations.length?{socialObligations:obligations}:{})};
 }

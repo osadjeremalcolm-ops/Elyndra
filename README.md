@@ -137,6 +137,86 @@ A supported crown extends across wilderness in the same region. Loss of support 
 
 **Design references.** [Wolf territorial signals](https://home.nps.gov/articles/life-of-a-wolf.htm), [individual addressing in elephants](https://www.nature.com/articles/s41559-024-02430-8) and [collective departures in African wild dogs](https://pmc.ncbi.nlm.nih.gov/articles/PMC5597819/) informed warnings, recognition and the difference between calling and receiving an answer. [Fantasy evolution fiction](https://sevenseasentertainment.com/books/reincarnated-as-a-dragon-hatchling-manga-vol-9/) informed the idea of a consequential branch choice. The powers, names, thresholds and political rules are Elyndra design choices.
 
+### Supernatural peoples and encounters
+
+An Oathgrave sentry keeps turning towards an empty post. A traveller might notice that the movements repeat even when the armour changes direction. The visitor can ask what would end the watch. Another might wait for the oath-sigil to falter and strike. The sentry can refuse relief, particularly when someone still depends on it.
+
+**Portray the individual.** Use the private `gm-context` selection `{"peoples":{"actorIds":["revenant-oathgrave"]}}` with the actual visitor. Read the subject’s `otherworld` entry for its origin, society, customs, individual loyalties, ability and present decision. Read `peoples.encounters` for local signs and available actions. A society can contain rival interests. Use real relationships and obligations before assuming anyone belongs to a house, temple, choir, brood or court. An angel can disagree with its temple. A demon can give shelter to a stranger. A devil can insist on the right to walk away.
+
+| People | What keeps this example here | Example of a willing ally’s protection |
+| --- | --- | --- |
+| Djinn | A knot of wind trapped between rift exits | Still Air softens impact and exposure |
+| Ifrit | A travelling fire from the kilns of Dravaryn | A hearth protects against exposure and, with enough reserve, spells |
+| Angels | An unanswered petition carried by a bell-feather | Last Petition gives stronger spiritual protection to wounded guests |
+| Devils | An unfinished obligation with a counterseal | Countersign holds off magic while a minute remains on the agreement |
+| Demons | Sensation gathered through a second palate | Borrowed Hide works while the donor is strong |
+| Ghosts | A missing name on a ferry roll | Empty Ferry lets blows pass through an unguarded guest |
+| Undead | An order still binding an oath-sigil | Oathshield resists blows and hostile wills |
+| Transformed monsters | A knot in an unfinished change of tissue | A carapace closes more tightly around a wound |
+| Elementals | A vent around a mantle’s core | Ash protects against magic and exposure |
+| Spirits | A local presence with its own nature | Answering Current guards against spiritual contact |
+
+**Play through the existing resolver.** Submit the chosen option’s `actorId`, `intent` and `targetId` once at the quoted revision. Refresh after every action. Read `otherworldEncounters(state, actorId)` for the same private offers. Players control their own actions. Use the GM principal for the independent decisions of NPCs. No check is required simply to observe a visible pattern or have a conversation.
+
+* **Investigate.** A local sign offers `trace`. Mundane observation takes two minutes and one stamina. An attained discipline can supply its own method. Record a resolved fact for that observer, who can now recognise the anchor and its need. Companions still have to learn for themselves. An existing nature or legend may already be known. The discovery records what this individual is doing here.
+* **Negotiate.** A willing counterpart can grant a personal one-hour truce after a minute’s exchange. Membership, kinship, past violence, fear and regard can change the answer. Either side can withdraw in six seconds. The agreement blocks direct attacks between the two, including area targets. It grants no handling, mount, exclusive territory, divine authority or Covenant rights.
+* **Live with the consequences.** A willing visitor can spend two minutes learning an offered local custom, which joins their actual cultural accounts. The host can spend 15 seconds, one stamina and six mana on `shelter` for ten minutes or the remaining truce, whichever is shorter. Both must remain together for protection. Use the strongest applicable resistance once.
+* **Restore.** With consent and a truce lasting through treatment, a visitor may spend eight minutes, six stamina and four mana to stabilise a failing manifestation. Its special vulnerability subsides, it can answer in words and it stops attacking merely because of its original aggression. Earlier injuries and grievances remain. Healing, resurrection, spirit evolution and Personification still have separate rules.
+* **Release.** A willing ghost, revenant or transformed creature without conflicting duties may leave in five minutes at a cost of four stamina and three mana. Preserve the individual’s history. End its local presence, truce and protection, and remove one occupied census place. No death, trophy, bounty or captive results. A living independent spirit cannot be dismissed by a stranger.
+* **Fight.** Ordinary combat remains available without first studying a creature. Outside a truce, an observer can spend 12 seconds, two stamina and one mana to `expose` a personal opening for five minutes. Use a real strike during that window. The matching delivery can improve aim by up to three while keeping the existing damage, reach, guards, reactions and resource charges. Other people and other targets keep their own difficulty.
+
+| Attained path | Evidence to look for | A favourable use of the opening |
+| --- | --- | --- |
+| Martial | The weight behind a repeated movement | Contact with the body |
+| Arcane | The source of a magical pulse | A focused cast |
+| Soul | An impulse distinct from its vessel | A direct projection |
+| Runic | The first stroke to reform | A portable inscription |
+| Dimensional | A fixed point seen from two directions | A distant strike |
+| Living Transmutation | A seam that knits first | Contact with an injured target |
+| Spirit Covenant | The pause between call and reply | A technique using actual permission |
+| Divine Mysticism | A sacred cadence that survives interruption | Manifestation, incarnation or theophany |
+
+Personal stage and familiarity influence investigation time. A creature's related paths grant neither rank nor free techniques. A hybrid uses the selected method alone. An observer without a stamina reserve pays the quoted exertion from mana. Costs, durations and resistance values are provisional balance settings.
+
+**Create a new presence.** Use `peoples.arrival` or `otherworldArrival(state, request)`. For example, a GM with a traveller at a real location can preview the following invitation into the world.
+
+```json
+{
+  "peoples": {
+    "arrival": {
+      "id": "sirrel",
+      "name": "Sirrel",
+      "kind": "angel",
+      "loyalty": "The pilots who sheltered her at Highmere.",
+      "profile": {
+        "name": "Pilots of Dusk",
+        "custom": "Pilots float a bell on a reed raft before accepting an appeal.",
+        "ability": "Silent Knell",
+        "channel": "magical",
+        "paths": ["dimensional", "mysticism"]
+      },
+      "power": {"damage": 36, "cost": 10, "recovery": 50},
+      "potential": "bellward",
+      "growth": {
+        "groups": {"bellward": ["chime"]},
+        "forms": {
+          "chime": {
+            "name": "Hollow Bell",
+            "proofs": ["hear-overtones"],
+            "hp": 12, "attack": 2, "minimumHp": 40, "cost": 7, "seconds": 600,
+            "ability": {"name": "Shattering Peal", "damage": 38, "channel": "spiritual", "cost": 9, "recovery": 45}
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+Only the returned `intent` and `inputs` belong in the GM registration request. The separate `approach` and `departure` use ordinary travel. A second arrival may use the returned `species` and its own `potential`, personality, ally and loyalties. Further forms refer to their `parent` by local key. Existing proof, anatomy, health, census and natural attack rules govern the result. These are templates for encounters in Elyndra. Loading an older chronicle creates no new sites or residents.
+
+**Design references.** [Encyclopaedia Iranica on jinn](https://www.iranicaonline.org/articles/genie/) informed the range of possible habitats. The Met’s accounts of [the dead and obligations to ancestors](https://www.metmuseum.org/-/media/files/learn/for-educators/publications-for-educators/art-of-the-ancient-near-east.pdf#page=46) and [protective as well as dangerous powers](https://www.metmuseum.org/essays/mesopotamian-deities) informed the difference between origin and allegiance. [Kodansha’s supernatural mystery series In/Spectre](https://kodansha.us/book/inspectre/) informed the focus on investigation and negotiation. The societies, individuals and game effects are original to Elyndra.
+
 ### Creating a people
 
 Start with the present world’s species entity, place, fact and `mortalSpecies` registration. Keep the original physiological fields. An optional `people` value may look like this.

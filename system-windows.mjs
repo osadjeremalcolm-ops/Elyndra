@@ -677,6 +677,19 @@ export function gameplayActionWindows(r){return actionWindows(r,{mechanicalTimin
 export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.otherworld&&r.success){
+  const x=r.otherworld;
+  if(x.kind==='trace')rows.push(row('Anchor',label(x.anchor)),row('Sustained by',x.need));
+  if(x.kind==='bargain')rows.push(row('Personal truce','Agreed'));
+  if(x.kind==='withdraw')rows.push(row('Personal truce','Ended'));
+  if(x.kind==='expose')rows.push(row('Opening',label(x.path)));
+  if(x.kind==='listen')rows.push(row('Local custom','Learned'));
+  if(x.kind==='restore')rows.push(row('Anchor','Stabilised'));
+  if(x.kind==='release')rows.push(row('Presence','Freely departed'));
+  if(x.gift)rows.push(row('Shelter',x.gift));
+  if(x.until)rows.push(row('Duration',x.until-x.at,'s'));
+ }
+ if(r.combat?.anchorAim)rows.push(row('Anchor opening',label(r.combat.anchorAim.path)));
  if(r.beastRise){
   const x=r.beastRise;
   if(x.kind==='prove')rows.push(row(beastStages[x.band]+' · '+label(x.route),r.success?'Proven':'Unproven'));

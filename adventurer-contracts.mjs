@@ -1,4 +1,4 @@
-import {handleableBeast,willingBeast} from './beast-speech.mjs';
+import {handleableBeast,speakingBeast,willingBeast} from './beast-speech.mjs';
 import {isPersonified,unpersonified} from './species.mjs';
 import {partyHistory} from './campaign-history.mjs';
 import {targetEntries} from './validation-targets.mjs';
@@ -143,10 +143,10 @@ export function expeditionWithdrawalWilling(s,agreementId){
  const a=s.actors[p.npc],leader=s.actors[p.leader],r=a.agency.relationships[p.leader],h=a.living.health;
  return a.location===leader.location&&h.hp>0&&leader.living.health.hp>0&&(h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20);
 }
-const activePerson=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
+const activePerson=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.otherworld?.[a]?.released&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
 const naturalSpirit=(s,a)=>!!s.spirits?.[a]?.lineage&&!s.spirits[a].artifact;
 // A free spirit is an independent party member, not a beast or a host.
-export function ordinaryPartyPerson(s,a){return activePerson(s,a)&&(s.actors[a].wildlife&&!handleableBeast(s,a)||!s.actors[a].wildlife&&(s.actors[a].living.origin==='mortal'||naturalSpirit(s,a)));}
+export function ordinaryPartyPerson(s,a){return activePerson(s,a)&&(s.actors[a].wildlife&&speakingBeast(s,a)&&!handleableBeast(s,a)||!s.actors[a].wildlife&&(s.actors[a].living.origin==='mortal'||naturalSpirit(s,a)));}
 function willingFieldwork(s,a,leader){
  const x=s.actors[a],n=x.agency,r=n.relationships[leader],h=x.living.health;
  return activePerson(s,a)&&h.hp*2>=h.maxHp&&(r?.trust??0)-(r?.resentment??0)>=-20&&n.personality.ambition+n.personality.diligence>=100&&x.career?.adventuring?.skills.includes('fieldcraft');

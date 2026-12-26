@@ -1,3 +1,4 @@
+import {validOtherworldSpecies} from './otherworld-origins.mjs';
 import {isPersonified} from './species.mjs';
 import {validatePressure,advancePressure} from './ecological-pressure.mjs';
 import {validBeastHeritage,validSpeciesHeritages} from './beast-heritage.mjs';
@@ -102,7 +103,7 @@ export function reservedWildlife(s,regions,include){
  const result=new Map(regions.map(k=>[k,{}]));
  for(const [id,a] of Object.entries(s.actors??{})){
   const w=a.wildlife,cohort=w&&result.get(w.region);
-  if(cohort&&!s.lifecycles?.[id]?.death&&(!include||include(a)))cohort[w.species]=(cohort[w.species]??0)+1;
+  if(cohort&&!s.otherworld?.[id]?.released&&!s.lifecycles?.[id]?.death&&(!include||include(a)))cohort[w.species]=(cohort[w.species]??0)+1;
  }
  return result;
 }
@@ -115,7 +116,7 @@ export function validateWorldScopes(s){
  for(const k of ['worldScopes','biospheres','wildSpecies'])if(own(s,k)&&!rec(s[k]))throw Error('invalid world scope registry');
  const scopes=s.worldScopes??{},bios=s.biospheres??{},species=s.wildSpecies??{},locations=new Set();
  if(!hasWorldScopeCapacity(s))throw Error('world scope capacity');
- for(const [k,x] of Object.entries(species))if(!id(k)||!only(x,['fact','family','fieldProfile','naturalAbility','provisionPrey','heritages','manifestations','evolutionForms','potentialGroups','mount','breeding'])||own(x,'provisionPrey')&&(!id(x.provisionPrey)||x.provisionPrey===k||!own(species,x.provisionPrey))||own(x,'mount')&&(!only(x.mount,['part','minimumHp','secondsPercent','manaCost','cargoKg'])||!id(x.mount.part)||!Number.isSafeInteger(x.mount.minimumHp)||x.mount.minimumHp<1||!Number.isSafeInteger(x.mount.secondsPercent)||x.mount.secondsPercent<25||x.mount.secondsPercent>100||!Number.isSafeInteger(x.mount.manaCost)||x.mount.manaCost<1||own(x.mount,'cargoKg')&&(!Number.isSafeInteger(x.mount.cargoKg)||x.mount.cargoKg<1)||['plant','frontier-producer'].includes(x.family))||own(x,'breeding')&&(!only(x.breeding,['nursery','minimumAge','gestation','recovery'])||!id(x.breeding.nursery)||!Object.values(scopes).some(r=>r.kind==='region'&&r.locations.includes(x.breeding.nursery))||!int(x.breeding.minimumAge,1,1000000000000)||!int(x.breeding.gestation,1,1000000000000)||!int(x.breeding.recovery,1,1000000000000)||['plant','frontier-producer','undead','elemental','spirit-beast'].includes(x.family))||!validSpeciesNaturalAbility(k,x)||!validSpeciesHeritages(k,x)||!validSpeciesEvolution(k,x)||Object.values(x.heritages??{}).some(h=>h.aptitude&&!validBiologicalPotential({species:k,potential:h.aptitude},s))||!validSpeciesManifestations(k,x,s)||own(x,'fieldProfile')&&!validFieldProfile(x.fieldProfile)||!id(x.family)||s.world?.facts[x.fact]?.entityId!==k||s.world.facts[x.fact].kind!=='fact'||s.world.entities[k]?.kind!=='species')throw Error('invalid wild species');
+ for(const [k,x] of Object.entries(species))if(!id(k)||!only(x,['fact','family','fieldProfile','naturalAbility','provisionPrey','heritages','manifestations','evolutionForms','potentialGroups','mount','breeding','otherworld'])||!validOtherworldSpecies(k,x)||own(x,'provisionPrey')&&(!id(x.provisionPrey)||x.provisionPrey===k||!own(species,x.provisionPrey))||own(x,'mount')&&(!only(x.mount,['part','minimumHp','secondsPercent','manaCost','cargoKg'])||!id(x.mount.part)||!Number.isSafeInteger(x.mount.minimumHp)||x.mount.minimumHp<1||!Number.isSafeInteger(x.mount.secondsPercent)||x.mount.secondsPercent<25||x.mount.secondsPercent>100||!Number.isSafeInteger(x.mount.manaCost)||x.mount.manaCost<1||own(x.mount,'cargoKg')&&(!Number.isSafeInteger(x.mount.cargoKg)||x.mount.cargoKg<1)||['plant','frontier-producer'].includes(x.family))||own(x,'breeding')&&(!only(x.breeding,['nursery','minimumAge','gestation','recovery'])||!id(x.breeding.nursery)||!Object.values(scopes).some(r=>r.kind==='region'&&r.locations.includes(x.breeding.nursery))||!int(x.breeding.minimumAge,1,1000000000000)||!int(x.breeding.gestation,1,1000000000000)||!int(x.breeding.recovery,1,1000000000000)||['plant','frontier-producer','undead','elemental','spirit-beast'].includes(x.family))||!validSpeciesNaturalAbility(k,x)||!validSpeciesHeritages(k,x)||!validSpeciesEvolution(k,x)||Object.values(x.heritages??{}).some(h=>h.aptitude&&!validBiologicalPotential({species:k,potential:h.aptitude},s))||!validSpeciesManifestations(k,x,s)||own(x,'fieldProfile')&&!validFieldProfile(x.fieldProfile)||!id(x.family)||s.world?.facts[x.fact]?.entityId!==k||s.world.facts[x.fact].kind!=='fact'||s.world.entities[k]?.kind!=='species')throw Error('invalid wild species');
  for(const [k,x] of Object.entries(scopes)){
  if(!id(k)||!only(x,['kind','parent','locations','fact','resistance','realmProfile','terrainIntegrity','annihilated'])||own(x,'annihilated')&&(x.kind!=='world'||x.annihilated!==true)||own(x,'terrainIntegrity')&&(x.kind!=='region'||!int(x.terrainIntegrity,0,99))||!own(sizes,x.kind)||s.world?.entities[k]?.kind!==x.kind||s.world?.facts[x.fact]?.entityId!==k||s.world.facts[x.fact].kind!=='fact'||!int(x.resistance,0,12))throw Error('invalid world scope');
  if(own(x,'realmProfile')&&(x.kind!=='realm'||!validRealmProfile(x.realmProfile)))throw Error('invalid cosmological realm profile');
@@ -129,7 +130,7 @@ export function validateWorldScopes(s){
  // A travelling Beastfolk retains one reservation in their home census.
  // Scope contact uses the current location. Visiting another place does
  // not found a breeding population there or move a territory with them.
- const reserved={};for(const [a,x] of Object.entries(s.actors??{})){if(!own(x,'wildlife'))continue;const w=x.wildlife;if(!only(w,['species','region','anatomy','aggressive','potential','instinct','meal','heritage'])||own(w,'potential')&&!validBiologicalPotential(w,s)||own(w,'heritage')&&!validBeastHeritage(w,s)||!own(species,w.species)||!own(bios,w.region)||!scopes[w.region]?.locations?.includes(x.location)&&!(s.embodiedAscension===true&&isPersonified(x))||!Array.isArray(w.anatomy)||!w.anatomy.length||w.anatomy.some(k=>!id(k))||new Set(w.anatomy).size!==w.anatomy.length||species[w.species]?.naturalAbility&&!w.anatomy.includes(species[w.species].naturalAbility.part)||Object.values(species[w.species]?.evolutionForms??{}).some(f=>!w.anatomy.includes(f.ability.part))||typeof w.aggressive!=='boolean'||!x.living||!x.agency||!own(s.lifecycles,a))throw Error('invalid individual wildlife');if(!s.lifecycles[a].death){const k=w.region+'|'+w.species;reserved[k]=(reserved[k]??0)+1;if(reserved[k]>(bios[w.region].populations[w.species]??0))throw Error('wildlife exceeds population');}}
+ const reserved={};for(const [a,x] of Object.entries(s.actors??{})){if(!own(x,'wildlife'))continue;const w=x.wildlife;if(!only(w,['species','region','anatomy','aggressive','potential','instinct','meal','heritage'])||own(w,'potential')&&!validBiologicalPotential(w,s)||own(w,'heritage')&&!validBeastHeritage(w,s)||!own(species,w.species)||!own(bios,w.region)||!scopes[w.region]?.locations?.includes(x.location)&&!s.otherworld?.[a]?.released&&!(s.embodiedAscension===true&&isPersonified(x))||!Array.isArray(w.anatomy)||!w.anatomy.length||w.anatomy.some(k=>!id(k))||new Set(w.anatomy).size!==w.anatomy.length||species[w.species]?.naturalAbility&&!w.anatomy.includes(species[w.species].naturalAbility.part)||Object.values(species[w.species]?.evolutionForms??{}).some(f=>!w.anatomy.includes(f.ability.part))||typeof w.aggressive!=='boolean'||!x.living||!x.agency||!own(s.lifecycles,a))throw Error('invalid individual wildlife');if(!s.lifecycles[a].death&&!s.otherworld?.[a]?.released){const k=w.region+'|'+w.species;reserved[k]=(reserved[k]??0)+1;if(reserved[k]>(bios[w.region].populations[w.species]??0))throw Error('wildlife exceeds population');}}
  for(const [k,x] of Object.entries(scopes))if(x.annihilated){const leaves=scopeLeaves(s,k);if(!leaves.length||leaves.some(j=>{const b=bios[j];return terrainCondition(s,j)!==0||b.capacity!==Object.values(b.populations).reduce((n,v)=>n+v,0)||Object.entries(b.populations).some(([i,n])=>n!==(reserved[j+'|'+i]??0));}))throw Error('invalid annihilated world');}
 }
 // Add a newly authored place to an existing habitat, not a new region,
@@ -248,10 +249,15 @@ export function applyWildlifeRelocation(s,a,p){
 // Individually embodied wildlife is a subset, not an additional population.
 export function untrackedPopulation(s,region,species){
  const count=s.biospheres?.[region]?.populations[species]??0;
- const reserved=Object.entries(s.actors??{}).filter(([id,a])=>a.wildlife?.region===region&&a.wildlife.species===species&&!s.lifecycles?.[id]?.death).length;
+ const reserved=Object.entries(s.actors??{}).filter(([id,a])=>a.wildlife?.region===region&&a.wildlife.species===species&&!s.otherworld?.[id]?.released&&!s.lifecycles?.[id]?.death).length;
  return Math.max(0,count-reserved);
 }
 export function removeWildDeath(s,a){
+ if(!s.otherworld?.[a]?.released)removeWildDeparture(s,a);
+}
+// Leaving a manifestation and dying both remove a single census place.
+// Only the life-cycle owner can record a death or make a carcass available.
+export function removeWildDeparture(s,a){
  const w=s.actors[a]?.wildlife;if(!w)return;
  const b=s.biospheres[w.region],p=b.populations,n=p[w.species]??0;if(n>1)p[w.species]=n-1;else delete p[w.species];if(worldAnnihilated(s,w.region)){const floor=Object.values(p).reduce((sum,v)=>sum+v,0);if(b.capacity>floor){b.habitatMaximum=habitatMaximum(b);b.capacity=floor;}}
 }
@@ -261,7 +267,7 @@ export function reconcileWildScope(s,e,targetId){
  if(!e||!['unmake-biosphere','reconstruct-species'].includes(e.kind)||e.kind==='unmake-biosphere'&&e.contacts)return;
  const leaves=new Set(e.regions??scopeLeaves(s,e.scope));
  for(const [id,a] of Object.entries(s.actors)){
-  const w=a.wildlife;if(!w||s.lifecycles[id].death||!leaves.has(w.region))continue;
+  const w=a.wildlife;if(!w||s.otherworld?.[id]?.released||s.lifecycles[id].death||!leaves.has(w.region))continue;
   if(e.kind==='reconstruct-species'&&w.species===e.from&&!isPersonified(a))w.species=e.to;
   if(e.kind==='unmake-biosphere'){a.living.health.hp=0;delete a.combatGuard;delete a.combatRecovery;s.lifecycles[id].death={time:s.time,revision:s.revision,targetId};}
  }

@@ -1,3 +1,4 @@
+import {applyOtherworldAim} from './otherworld-contact.mjs';
 import {unpersonified} from './species.mjs';
 import {giftThroughContact,mightForce} from './combat-ancestry.mjs';
 import {validLink,linked,prepareCombination} from './combat-combinations.mjs';
@@ -46,7 +47,7 @@ import {covenantBodyScale,innateCovenant} from './covenant-refinement.mjs';
 import {covenantSilenceResistance} from './covenant-identity.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
-const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
+const live=(s,a)=>!!s.actors[a]?.living&&!s.otherworld?.[a]?.released&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
 const modes=['evade','brace','counter'],WINDOW=30;
 // A dedicated paid circuit retains its finite stored interception longer
 // through its actual stabilising glyphs. Ordinary counters remain brief.
@@ -728,6 +729,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){
  }
  const p=prepareDelivery(s,q,t,seconds,plans,link);
  if(!p||p.reason)return p;
+ applyOtherworldAim(s,q.actorId,t,seconds,p,plans);
  if(link){
   if(!p.fighting||!p.tempo)return {reason:'combat-combination-carrier'};
   p.combination=link;

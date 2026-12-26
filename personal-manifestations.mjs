@@ -273,7 +273,7 @@ function readGrowth(s,index,h,used){
 // A manifestation can be borne by another mind. The tie concerns the
 // manifested art alone. It never grants the controller of either actor.
 const aspectOf=x=>x?.kind==='embody'||x?.kind==='summon';
-export const absentSite=location=>typeof location==='string'&&/^absent-personal-[0-9a-f]{32}$/.test(location);
+export const absentSite=location=>typeof location==='string'&&/^absent-(?:personal|echo)-[0-9a-f]{32}$/.test(location);
 export const absentBody=a=>absentSite(a?.location);
 export const hiddenSite=id=>'absent-'+id;
 const liveArt=v=>v&&!v.sacrificedFor&&!v.dismissed&&!v.retiredBy&&!v.passedOn&&!v.suppressed&&!v.usurped;

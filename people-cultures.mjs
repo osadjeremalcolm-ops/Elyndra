@@ -52,7 +52,7 @@ export function cultureContext(s,actorId){
   return f?.kind==='fact'&&a.knowledge.includes(e.fact)&&entity?.kind==='person'&&
     entity.links.some(l=>l.kind==='actor'&&l.id===actorId)?[e.fact]:[];
  });
- const active=a.living?.health.hp>0&&!s.lifecycles?.[actorId]?.death;
+ const active=a.living?.health.hp>0&&!s.lifecycles?.[actorId]?.death&&!s.otherworld?.[actorId]?.released;
  return {location:a.location,...(biography?.length?{biography}:{}),accounts:[...subjects.values()],
   teachable:active&&(!unpersonified(a)||speakingBeast(s,actorId))?memories.filter(k=>publicAccount(s,k)&&canTell(a,k)):[],
   rehearse:active&&memories.length?available(s,actorId):[]};
@@ -189,7 +189,7 @@ export function cultureLessonBarrier(s,t){
  const {teacher,student,discipline,fact}=t.context.culturalLesson;
  for(const id of [teacher,student]){
   const a=s.actors[id];
-  if(a.location!==t.location||!a.living.health.hp||s.lifecycles?.[id]?.death||a.possession||
+  if(a.location!==t.location||!a.living.health.hp||s.lifecycles?.[id]?.death||s.otherworld?.[id]?.released||a.possession||
      feralRush(s,id)||unpersonified(a)&&!speakingBeast(s,id))return 'cultural-participant-unavailable';
  }
  const from=s.actors[teacher],to=s.actors[student];

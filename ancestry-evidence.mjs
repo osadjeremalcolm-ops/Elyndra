@@ -40,6 +40,7 @@ export function followersOf(s,id){
  return [...people].sort();
 }
 
+export {attainments as nativeAttainments};
 function attainments(s,id){
  const earned=[];
  for(const path of personalPaths){
