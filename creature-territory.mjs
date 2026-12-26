@@ -1,3 +1,4 @@
+import {isPersonified} from './species.mjs';
 // Independent creature jurisdiction. Permission is a personal, expiring
 // social result, not ownership, taming, or possession of a public fact.
 import {scopeContains} from './world-scope.mjs';
@@ -67,7 +68,7 @@ export function territorialCombatRecipients(s,t){
 export function prepareCreatureTerritory(s,q,t){
  if(t.context?.sharedSurvey&&!territorySurveyAllowed(s,q.actorId,q.targetId,t.context.seconds))return {reason:'creature-permission'};
  const p=s.creatureTerritories?.[q.actorId];if(!p||!['strike','area'].includes(t.combat?.kind))return null;
- if(t.location!==p.location)return {reason:'creature-territory'};
+ if(t.location!==p.location)return isPersonified(s.actors[q.actorId])?null:{reason:'creature-territory'};
  for(const who of territorialCombatRecipients(s,t)){
   if(hostile(s,q.actorId,who))continue;
   if(passageActive(s,q.actorId,who))return {reason:'creature-safe-conduct'};

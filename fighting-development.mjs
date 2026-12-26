@@ -1,3 +1,4 @@
+import {unpersonified} from './species.mjs';
 // A drill is a proposal for the existing physical check owner. No private
 // training meter, fixed build, made-up opponent or new source of rank.
 import {inspectMethod} from './authored-methods.mjs';
@@ -28,7 +29,7 @@ const practiceId='fighting-practice-';
 const lessonDC=[0,12,15,18];
 const readiness=(s,id)=>{
  const a=s.actors[id],h=a?.living?.health;
- return s.embodiedAscension===true&&h?.hp>0&&h.stamina>0&&!a.wildlife&&!a.possession&&!s.spirits?.[id]?.artifact&&
+ return s.embodiedAscension===true&&h?.hp>0&&h.stamina>0&&!unpersonified(a)&&!a.possession&&!s.spirits?.[id]?.artifact&&
   !activeRecovery(s,id)&&!activeControl(s,id)&&!activeSurrender(s,id)&&!surrenderOffers(s,id).length&&!s.lifecycles?.[id]?.death&&
   !inSupervisedBout(s,id);
 };

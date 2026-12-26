@@ -1,7 +1,7 @@
 import {socialHistory} from './campaign-history.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
-import {racialAdultYears} from './species.mjs';
+import {racialAdultYears,unpersonified} from './species.mjs';
 import {heritageDefinition} from './beast-heritage.mjs';
 // Genealogy is independent of institutional membership. Only explicit hereditary
 // law definitions may transmit traits to newly introduced descendants.
@@ -123,7 +123,7 @@ function managedBirthReceipts(s,a,k){
 }
 export function managedBreedingReady(s,parent,partner,law){
  const a=s.actors[parent],b=s.actors[partner],l=s.lifecycles?.[parent],m=s.lifecycles?.[partner];
- if(parent===partner||!a?.wildlife||!b?.wildlife||!l||!m||l.death||m.death||!s.kinship?.[parent]||!s.kinship?.[partner]||a.wildlife.species!==b.wildlife.species||a.wildlife.region!==b.wildlife.region||a.location!==law.nursery||b.location!==law.nursery||l.ageSeconds+s.time-l.registeredAt<law.minimumAge||m.ageSeconds+s.time-m.registeredAt<law.minimumAge||a.living.health.hp*4<a.living.health.maxHp*3||b.living.health.hp*4<b.living.health.maxHp*3||ancestry(s,parent,partner)||ancestry(s,partner,parent)||s.kinship[parent].parents.some(p=>s.kinship[partner].parents.includes(p)))return false;
+ if(parent===partner||!unpersonified(a)||!unpersonified(b)||!l||!m||l.death||m.death||!s.kinship?.[parent]||!s.kinship?.[partner]||a.wildlife.species!==b.wildlife.species||a.wildlife.region!==b.wildlife.region||a.location!==law.nursery||b.location!==law.nursery||l.ageSeconds+s.time-l.registeredAt<law.minimumAge||m.ageSeconds+s.time-m.registeredAt<law.minimumAge||a.living.health.hp*4<a.living.health.maxHp*3||b.living.health.hp*4<b.living.health.maxHp*3||ancestry(s,parent,partner)||ancestry(s,partner,parent)||s.kinship[parent].parents.some(p=>s.kinship[partner].parents.includes(p)))return false;
  return !Object.entries(s.kinship).some(([id,k])=>k.breedingConsents&&k.parents.some(p=>p===parent||p===partner)&&s.lifecycles?.[id]&&s.time-s.lifecycles[id].registeredAt<law.recovery);
 }
 // Same campaign RNG and rejection sampling as mortal hereditary transmission.

@@ -1,3 +1,4 @@
+import {isPersonified,unpersonified} from './species.mjs';
 import {sanctuaryResistance} from './transmutation-infrastructure.mjs';
 import {genesisGift,genesisAuthorityResistance} from './transmutation-identity.mjs';
 import {prepareMetamorphicUse} from './transmutation-advanced.mjs';
@@ -58,7 +59,11 @@ export function prepareApexTransmutation(s,q,t,l,m,plan,spend,ready,consume){
  if(k==='release-life-dominion')return s.lifeDominions?.[p.subject]?.owner===a?{...plan,release:p.subject,action:{...plan.action,dc:0}}:bad;
  if(k==='reconstruct-species'){
  if(!gate(14)||x.kind!=='region'&&(genesisGift(s,a,l,m,'architecture')!==3||r<(x.kind==='realm'?17:16)||!claim(s,a,p.subject))||!known(s,a,s.wildSpecies[p.from].fact)||!known(s,a,s.wildSpecies[p.to].fact)||!tot.species[p.from])return bad;
- const item=consume(l.substrate,x.kind==='realm'?32:x.kind==='world'?24:16);return !item?{reason:'substrate'}:spend(x.kind==='realm'?80:x.kind==='world'?64:48,10,14,extra(x.kind==='realm'?44:x.kind==='world'?32:24,{consume:item,scopeEffect:{kind:k,scope:p.subject,from:p.from,to:p.to,affected:tot.species[p.from]},proof:r===13?'species':null}));}
+ // A population operation cannot replace an individual's chosen body.
+ const held=reservedWildlife(s,leaves,isPersonified);
+ const affected=tot.species[p.from]-leaves.reduce((n,j)=>n+(held.get(j)[p.from]??0),0);
+ if(affected<=0)return bad;
+ const item=consume(l.substrate,x.kind==='realm'?32:x.kind==='world'?24:16);return !item?{reason:'substrate'}:spend(x.kind==='realm'?80:x.kind==='world'?64:48,10,14,extra(x.kind==='realm'?44:x.kind==='world'?32:24,{consume:item,scopeEffect:{kind:k,scope:p.subject,from:p.from,to:p.to,affected},proof:r===13?'species':null}));}
  if(k==='assert-life-dominion'){
  if(!gate(15)||r<level[x.kind]||x.kind!=='region'&&r<15||s.lifeDominions?.[p.subject]?.owner===a||r===14&&x.kind!=='region')return bad;
  return spend(40,8,10,extra(20,{claim:p.subject,displace:c.conflicts.filter(j=>scopeLeaves(s,j).every(k=>leaves.includes(k))),proof:r===14?'dominion':null}));}
@@ -74,7 +79,7 @@ export function prepareApexTransmutation(s,q,t,l,m,plan,spend,ready,consume){
  // Embodied unmaking targets actual habitat and living bodies, not merely
  // the wildlife census. A barren city or surviving people on a previously
  // unmade world remain valid targets; legacy ecology-only rules stay intact.
- const inhabited=s.embodiedAscension===true&&(tot.capacity>0||Object.entries(s.actors).some(([id,actor])=>id!==a&&!actor.wildlife&&live(s,id)&&!s.reincarnations?.[id]&&scopeContains(s,p.subject,actor.location))||Object.values(s.civilianSettlements??{}).some(c=>c.resident>0&&scopeContains(s,p.subject,c.location))||militaryPresentInScope(s,p.subject));
+ const inhabited=s.embodiedAscension===true&&(tot.capacity>0||Object.entries(s.actors).some(([id,actor])=>id!==a&&!unpersonified(actor)&&live(s,id)&&!s.reincarnations?.[id]&&scopeContains(s,p.subject,actor.location))||Object.values(s.civilianSettlements??{}).some(c=>c.resident>0&&scopeContains(s,p.subject,c.location))||militaryPresentInScope(s,p.subject));
  if(!tot.population&&!inhabited)return bad;
  const ward=sanctuaryResistance(s,a,p.subject,p.seconds);
  // A completed same-discipline sanctuary can preserve its own region
@@ -92,8 +97,16 @@ export function applyApexTransmutation(s,a,m,p){
  // proxy. Ancestor totals remain derived from the authoritative ecology.
  if(e){const protectedSet=new Set(e.protectedRegions??[]),leaves=scopeLeaves(s,e.scope).filter(j=>!protectedSet.has(j)&&!worldAnnihilated(s,j)),before=scopeTotals(s,e.scope);
  const reserved=e.kind==='unmake-biosphere'&&s.embodiedAscension===true?reservedWildlife(s,leaves):null;
+ const retained=e.kind==='reconstruct-species'?reservedWildlife(s,leaves,isPersonified):null;
+ if(retained)e.affected=0;
  for(const j of leaves){const b=s.biospheres[j],v=b.populations;
- if(e.kind==='reconstruct-species'){if(v[e.from]){v[e.to]=(v[e.to]??0)+v[e.from];delete v[e.from];}}
+ if(e.kind==='reconstruct-species'){
+  const keep=retained.get(j)[e.from]??0,changed=(v[e.from]??0)-keep;
+  if(changed>0){
+   v[e.to]=(v[e.to]??0)+changed;e.affected+=changed;
+   if(keep)v[e.from]=keep;else delete v[e.from];
+  }
+ }
  else if(e.kind==='restore-habitat'){e.restored=restoreHabitat(b,e.amount);}
  else if(e.kind==='unmake-biosphere'){if(s.embodiedAscension===true)collapseHabitat(b,reserved.get(j));else b.populations={};}
  else {const support=habitatSupportCapacity(s,j);restoreHabitat(b,Math.max(0,support-b.capacity));const gap=Math.max(0,Math.min(b.capacity,support)-Object.values(v).reduce((n,x)=>n+x,0));if(gap)v[e.species]=(v[e.species]??0)+gap;}}

@@ -24,3 +24,49 @@ test('warning refusal, expiry, revocation and end of recognition do not refund c
 test('registry refuses seeded income, shrine and events; tampered balances or award totals reject',()=>{const s=built();assert.throws(()=>registerPatronage(s,{patronages:{other:{organisation:'church',dp:1000}}}),/registration/);assert.throws(()=>registerPatronage(s,{patronageShrines:{another:{patron:g,materials:{stone:1},labour:60,status:'built'}}}),/registration/);validatePatronage(JSON.parse(JSON.stringify(s)));s.divinities.god.dp++;assert.throws(()=>validatePatronage(s),/account/);s.divinities.god.dp--;s.patronages.god.spent=0;s.divinities.god.dp+=500;assert.throws(()=>validatePatronage(s),/expenditure/);});
 test('achievement registration cannot backdate completed feats and only appropriate action intent earns credit',()=>{const s=recognised();s.targets.past={progress:1,context:{actorId:a,uses:0}};assert.throws(()=>registerPatronage(s,{patronageAchievements:{past:{actor:a,shares:{god:100}}}}),/registration/);assert.equal(awardPatronage(s,{targetId:'feat',actorId:a,intent:'practice'},{success:true}),undefined);assert.deepEqual(awardPatronage(s,{targetId:'feat',actorId:a,intent:'attempt'},{success:true}),{god:500});});
 test('only knowledgeable institutional officers see pending recognition offers',()=>{const s=setup();act(s,offer,g);assert.deepEqual(patronageView(s,b).patronageOffers,[{patron:g,organisation:'church'}]);assert.equal(patronageView(s,a).patronageOffers,undefined);act(s,recognise,b);assert.equal(patronageView(s,b).patronageOffers,undefined);});
+
+function seeds(){
+ const s=built();
+ s.actors[a].living.origin='mortal';
+ s.divineFirmaments.god.proofs=Array.from({length:9},(_,i)=>'proof-'+i);
+ s.divineFirmaments.god.deu=100000;
+ tick(s,DAY*200);
+ s.targets.sow=t('offer-seed',g,'heaven',{site:'shrine',recipient:a});
+ for(const verb of ['accept','decline','revoke'])s.targets[verb+'Seed']=t(verb+'-seed',g,verb==='revoke'?'heaven':'village',{offer:'sow'});
+ return s;
+}
+test('only the patron can fund a seed, only the recipient can accept it, and a seed is not a race',async()=>{
+ const {divineSeed}=await import('./people-origins.mjs');
+ const s=seeds(),{sow,acceptSeed,revokeSeed}=s.targets,dp=s.divinities.god.dp,deu=s.divineFirmaments.god.deu;
+ assert.equal(divineSeed(s,a),undefined);
+ assert.ok(p(s,acceptSeed,a).reason);
+ const proof=s.divineFirmaments.god.proofs.pop();
+ assert.ok(p(s,sow,g).reason);
+ s.divineFirmaments.god.proofs.push(proof);
+ act(s,sow,g);
+ assert.equal(dp-s.divinities.god.dp,1500);
+ assert.equal(deu-s.divineFirmaments.god.deu,50000);
+ assert.ok(p(s,sow,g).reason);
+ assert.ok(p(s,acceptSeed,b).reason);
+ assert.equal(patronageView(s,b).divineSeeds,undefined);
+ assert.equal(patronageView(s,a).divineSeeds[0].status,'offered');
+ assert.equal(divineSeed(s,a),undefined);
+ act(s,acceptSeed,a);
+ assert.ok(p(s,acceptSeed,a).reason);
+ tick(s,DAY*10);
+ assert.equal(divineSeed(s,a).patron,g);
+ assert.equal(s.actors[a].living.origin,'mortal');
+ assert.equal(s.mysticism,undefined);
+ const clone=structuredClone(s);clone.targets.second=structuredClone(sow);clone.divineSeeds.second='accepted';
+ assert.throws(()=>validatePatronage(clone),/competing/);
+ act(s,revokeSeed,g);
+ assert.equal(divineSeed(s,a),undefined);
+ assert.ok(p(s,acceptSeed,a).reason);
+});
+test('a beast can refuse a seed and ending patronage closes an outstanding offer',()=>{
+ const s=seeds();s.actors[a].living.origin='wildlife';
+ act(s,s.targets.sow,g);act(s,s.targets.declineSeed,a);
+ assert.equal(s.divineSeeds.sow,'declined');assert.ok(p(s,s.targets.acceptSeed,a).reason);
+ const u=seeds();act(u,u.targets.sow,g);act(u,end,g);
+ assert.equal(u.divineSeeds.sow,'revoked');
+});

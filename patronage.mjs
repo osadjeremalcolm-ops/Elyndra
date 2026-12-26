@@ -1,5 +1,5 @@
 import {targetEntries,targetValues} from './validation-targets.mjs';
-import {patronageKinds} from './patronage-kinds.mjs';
+import {seedKinds,patronageKinds} from './patronage-kinds.mjs';
 import {legacyInvestmentIncome,legacyHallPrice} from './patronage-refinement.mjs';
 // DP accounting is attached to existing divine identities; never an alternative DEU balance.
 import {divineWorldKinds,registerDivineWorlds,validateDivineWorlds,divineWorldSpending,validDivineWorldTarget,prepareDivineWorld,applyDivineWorld,endDivineWorldOffers,divineWorldView} from './divine-worlds.mjs';
@@ -56,14 +56,14 @@ function validAchievement(s,k,p,opening=false){
 export function registerPatronage(s,inputs){for(const [a,p] of Object.entries(inputs.patronages??{})){const d=s.patronages??={};if(!id(a)||own(d,a)||!own(s.divinities,a)||!only(p,['organisation','location','fact','family','refinement','strategy'])||own(p,'strategy')&&p.strategy!==true||own(p,'refinement')&&p.refinement!==true)throw Error('invalid patronage registration');d[a]={...structuredClone(p),status:'unrecognised',opening:s.divinities[a].dp,passive:0,events:0,spent:0,day:Math.floor(s.time/DAY)};}
  for(const [k,p] of Object.entries(inputs.patronageShrines??{})){const d=s.patronageShrines??={};if(!id(k)||own(d,k)||!only(p,['patron','materials','labour']))throw Error('invalid shrine registration');d[k]={...structuredClone(p),status:'unfunded'};}
  for(const [k,p] of Object.entries(inputs.patronageAchievements??{})){const d=s.patronageAchievements??={};if(!id(k)||own(d,k)||!validAchievement(s,k,p,true)||s.targets[k]?.progress!==0)throw Error('invalid achievement registration');d[k]=structuredClone(p);}registerInvestments(s,inputs);registerKingdomServices(s,inputs);registerSea(s,inputs);registerDivinePolitics(s,inputs);registerDivineWorlds(s,inputs);}
-export function validatePatronage(s){for(const k of ['patronages','patronageShrines','patronageFaith','patronageAchievements','patronageAwards','patronageWarnings','patronageBlessings','patronageInvestments'])if(own(s,k)&&!rec(s[k]))throw Error('invalid patronage registry');
+export function validatePatronage(s){for(const k of ['patronages','patronageShrines','patronageFaith','patronageAchievements','patronageAwards','patronageWarnings','patronageBlessings','patronageInvestments','divineSeeds'])if(own(s,k)&&!rec(s[k]))throw Error('invalid patronage registry');
  for(const [a,p] of Object.entries(s.patronages??{})){const d=s.divinities?.[a];if(!d||!only(p,['organisation','location','fact','family','status','opening','passive','events','spent','day','refinement','strategy'])||own(p,'strategy')&&p.strategy!==true||own(p,'refinement')&&p.refinement!==true||!own(s.organisations,p.organisation)||!id(p.location)||s.world?.facts?.[p.fact]?.entityId!==p.organisation||s.world.facts[p.fact].kind!=='fact'||own(p,'family')&&(!d.mortal||!s.kinship?.[d.mortal]?.houses.includes(p.family)||s.families?.[p.family]?.organisation!==p.organisation)||!['unrecognised','offered','recognised','ended'].includes(p.status)||![p.opening,p.passive,p.events,p.spent].every(v=>int(v))||room(p)<0||p.spent>p.opening+p.passive+p.events||d.dp!==p.opening+p.passive+p.events-p.spent||p.day!==Math.floor(s.time/DAY))throw Error('invalid patronage account');}
  for(const [a,p] of Object.entries(s.patronageFaith??{}))if(!s.actors[a]?.living||own(s.divinities,a)||!acct(s,p))throw Error('invalid patronage faith');
  for(const [k,z] of Object.entries(s.patronageShrines??{})){const v=s.mysticismSites?.[k],p=acct(s,z?.patron);if(!p||v?.patron!==z.patron||!only(z,['patron','materials','labour','status','builder'])||!own(s.goods?.stocks,p.organisation)||!rec(z.materials)||!Object.keys(z.materials).length||!Object.entries(z.materials).every(([i,n])=>own(s.goods.items,i)&&int(n,1,1000000))||!int(z.labour,60,86400)||!['unfunded','funded','built'].includes(z.status)||(z.status==='built'?(!s.actors[z.builder]?.living||z.builder===z.patron):own(z,'builder')))throw Error('invalid patronage shrine');}
  const sums={};for(const [k,p] of Object.entries(s.patronageAchievements??{})){const t=s.targets[k],award=s.patronageAwards?.[k];if(!validAchievement(s,k,p))throw Error('invalid patronage achievement');if(own(s.patronageAwards,k)){if(!only(award,['revision','credits'])||!int(award.revision,1,s.revision)||!rec(award.credits)||!Object.entries(award.credits).every(([a,n])=>own(p.shares,a)&&int(n,0,p.shares[a])))throw Error('invalid patronage award');for(const [a,n] of Object.entries(award.credits))sums[a]=(sums[a]??0)+n;}}
  if(Object.keys(s.patronageAwards??{}).some(k=>!own(s.patronageAchievements,k))||Object.entries(s.patronages??{}).some(([a,p])=>p.events!==(sums[a]??0)))throw Error('invalid patronage award totals');
  for(const [k,w] of Object.entries(s.patronageWarnings??{})){const p=s.targets[k]?.patronage;if(!messageOffer(p?.kind)||!only(w,['status','until'])||!['offered','received','declined','revoked'].includes(w.status)||!int(w.until,1,MAX)||w.until-s.time>300)throw Error('invalid patronage warning');}
- validateBlessings(s);validateInvestments(s);validateKingdomServices(s);validateSea(s);validateDivinePolitics(s);validateDivineWorlds(s);for(const [a,p] of Object.entries(s.patronages??{})){const spent=500*Object.values(s.patronageShrines??{}).filter(z=>z.patron===a&&z.status!=='unfunded').length+Object.keys(s.patronageWarnings??{}).filter(k=>s.targets[k].patronage.patron===a).reduce((n,k)=>n+messageCost(s.targets[k].patronage),0)+Object.keys(s.patronageBlessings??{}).filter(k=>blessOffer(s,k).patron===a).reduce((n,k)=>n+blessingCosts[blessOffer(s,k).effect][0],0)+Object.values(s.patronageInvestments??{}).filter(z=>z.patron===a&&z.status!=='unfunded').reduce((n,z)=>n+investmentCosts[z.kind][0],0)+kingdomSpending(s,a)+seaSpending(s,a)+divineWorldSpending(s,a);if(p.spent!==spent)throw Error('invalid patronage expenditure totals');}
+ validateSeeds(s);validateBlessings(s);validateInvestments(s);validateKingdomServices(s);validateSea(s);validateDivinePolitics(s);validateDivineWorlds(s);for(const [a,p] of Object.entries(s.patronages??{})){const spent=500*Object.values(s.patronageShrines??{}).filter(z=>z.patron===a&&z.status!=='unfunded').length+Object.keys(s.patronageWarnings??{}).filter(k=>s.targets[k].patronage.patron===a).reduce((n,k)=>n+messageCost(s.targets[k].patronage),0)+Object.keys(s.patronageBlessings??{}).filter(k=>blessOffer(s,k).patron===a).reduce((n,k)=>n+blessingCosts[blessOffer(s,k).effect][0],0)+Object.values(s.patronageInvestments??{}).filter(z=>z.patron===a&&z.status!=='unfunded').reduce((n,z)=>n+investmentCosts[z.kind][0],0)+seedSpending(s,a)+kingdomSpending(s,a)+seaSpending(s,a)+divineWorldSpending(s,a);if(p.spent!==spent)throw Error('invalid patronage expenditure totals');}
  for(const t of targetValues(s))if(own(t,'patronage'))validatePatronageTarget(s,t);}
 export function validatePatronageTarget(s,t){const p=t.patronage,d=acct(s,p?.patron),fields=ks=>only(p,['kind','patron','seconds',...ks]);if(!d||!only(t,['location','progress','patronage','secret','opportunity'])||!patronageKinds.includes(p.kind)||!int(p.seconds,1,86400))throw Error('invalid patronage target');let ok;
  if(divineWorldKinds.includes(p.kind))ok=validDivineWorldTarget(s,t,p,fields);
@@ -74,6 +74,13 @@ export function validatePatronageTarget(s,t){const p=t.patronage,d=acct(s,p?.pat
  else if(investmentKinds.includes(p.kind)){const z=investment(s,p.investment);ok=fields(['investment'])&&z?.patron===p.patron&&(p.kind==='fund-investment'||t.location===s.mysticismSites[z.site].location&&p.seconds===z.labour);}
  else if(messageOffer(p.kind))ok=fields(['site','recipient','fact'])&&site(s,p.site)?.patron===p.patron&&s.actors[p.recipient]?.living&&p.recipient!==p.patron&&s.world.facts[p.fact]?.kind==='fact';
  else if(['receive-warning','decline-warning','revoke-warning','receive-dream','decline-dream','revoke-dream'].includes(p.kind)){const w=s.targets[p.offer]?.patronage;ok=fields(['offer'])&&messageOffer(w?.kind)&&p.kind.split('-')[1]===w.kind.split('-')[1]&&w.patron===p.patron&&(p.kind.startsWith('revoke-')||t.location===s.mysticismSites[w.site].location);}
+ else if(p.kind==='offer-seed')ok=fields(['site','recipient'])&&id(p.recipient)&&
+  ['mortal','wildlife'].includes(s.actors[p.recipient]?.living?.origin)&&site(s,p.site)?.patron===p.patron;
+ else if(seedKinds.includes(p.kind)){
+  const x=s.targets[p.offer]?.patronage;
+  ok=fields(['offer'])&&id(p.offer)&&x?.kind==='offer-seed'&&x.patron===p.patron&&
+   (p.kind==='revoke-seed'||t.location===s.mysticismSites[x.site]?.location);
+ }
  else if(p.kind==='offer-blessing')ok=fields(['site','recipient','mission','effect'])&&validBlessingOffer(s,p);
  else if(blessingKinds.includes(p.kind)){const w=blessOffer(s,p.offer);ok=fields(['offer'])&&w?.kind==='offer-blessing'&&w.patron===p.patron&&(p.kind==='revoke-blessing'||t.location===s.mysticismSites[w.site].location);}
  else ok=fields([])&&(!['recognise-patronage','profess-faith'].includes(p.kind)||t.location===d.location);if(!ok)throw Error('invalid patronage action');}
@@ -84,6 +91,7 @@ export function preparePatronage(s,q,t){const p=t.patronage,a=q.actorId,g=p?.pat
  if(seaKinds.includes(k))return prepareSea(s,q,t,plan,pay);
  if(kingdomKinds.includes(k))return prepareKingdomAction(s,q,t,plan,pay);
  if(investmentKinds.includes(k))return prepareInvestment(s,q,plan,pay);
+ if(seedKinds.includes(k))return prepareSeed(s,q,plan,pay);
  if(blessingKinds.includes(k))return prepareBlessing(s,q,t,plan,pay);
  if(k==='offer-patronage')return a===g&&['unrecognised','ended'].includes(d.status)?plan:bad;
  if(k==='recognise-patronage')return a!==g&&d.status==='offered'&&live(s,g)&&officer(s,a,d.organisation,'appoint')?plan:bad;
@@ -103,7 +111,13 @@ export function applyPatronage(s,q,plan,success=true){const {p,dp,deu}=plan,a=q.
  if(divinePoliticsKinds.includes(k))return {kind:k,dpSpent:dp,deuSpent:deu,...applyDivinePolitics(s,q,plan)};
  if(seaKinds.includes(k))return {kind:k,dpSpent:dp,deuSpent:deu,...applySea(s,q,plan)};
  if(kingdomKinds.includes(k))return {kind:k,dpSpent:dp,deuSpent:deu,...applyKingdomAction(s,q,plan,success)};
- if(investmentKinds.includes(k))applyInvestment(s,q,p);else if(blessingKinds.includes(k))applyBlessing(s,q,p);else if(k==='offer-patronage')d.status='offered';else if(k==='recognise-patronage')d.status='recognised';else if(k==='end-patronage'){d.status='ended';endKingdomServices(s,g);endSeaOffers(s,g);endDivinePoliticalOffers(s,g);endDivineWorldOffers(s,g);for(const [id,w] of Object.entries(s.patronageWarnings??{}))if(s.targets[id].patronage.patron===g&&w.status==='offered')w.status='revoked';for(const [id,b] of Object.entries(s.patronageBlessings??{}))if(blessOffer(s,id).patron===g&&['offered','accepted'].includes(b.status))b.status='revoked';}else if(k==='profess-faith')(s.patronageFaith??={})[a]=g;else if(k==='renounce-faith')delete s.patronageFaith[a];else if(k==='fund-shrine')site(s,p.site).status='funded';else if(k==='build-shrine'){const z=site(s,p.site),stock=s.goods.stocks[d.organisation];for(const [i,n] of Object.entries(z.materials)){stock[i]-=n;if(!stock[i])delete stock[i];}z.status='built';z.builder=a;}else if(messageOffer(k))(s.patronageWarnings??={})[q.targetId]={status:'offered',until:s.time+300};else {s.patronageWarnings[p.offer].status=k.startsWith('receive-')?'received':k.startsWith('decline-')?'declined':'revoked';if(k.startsWith('receive-'))s.actors[a].knowledge.push(s.targets[p.offer].patronage.fact);}
+ if(seedKinds.includes(k)){
+  const offer=k==='offer-seed'?q.targetId:p.offer;
+  const status=({'offer-seed':'offered','accept-seed':'accepted','decline-seed':'declined','revoke-seed':'revoked'})[k];
+  (s.divineSeeds??={})[offer]=status;
+  return {kind:k,dpSpent:dp,deuSpent:deu,offer,status};
+ }
+ if(investmentKinds.includes(k))applyInvestment(s,q,p);else if(blessingKinds.includes(k))applyBlessing(s,q,p);else if(k==='offer-patronage')d.status='offered';else if(k==='recognise-patronage')d.status='recognised';else if(k==='end-patronage'){d.status='ended';endSeeds(s,g);endKingdomServices(s,g);endSeaOffers(s,g);endDivinePoliticalOffers(s,g);endDivineWorldOffers(s,g);for(const [id,w] of Object.entries(s.patronageWarnings??{}))if(s.targets[id].patronage.patron===g&&w.status==='offered')w.status='revoked';for(const [id,b] of Object.entries(s.patronageBlessings??{}))if(blessOffer(s,id).patron===g&&['offered','accepted'].includes(b.status))b.status='revoked';}else if(k==='profess-faith')(s.patronageFaith??={})[a]=g;else if(k==='renounce-faith')delete s.patronageFaith[a];else if(k==='fund-shrine')site(s,p.site).status='funded';else if(k==='build-shrine'){const z=site(s,p.site),stock=s.goods.stocks[d.organisation];for(const [i,n] of Object.entries(z.materials)){stock[i]-=n;if(!stock[i])delete stock[i];}z.status='built';z.builder=a;}else if(messageOffer(k))(s.patronageWarnings??={})[q.targetId]={status:'offered',until:s.time+300};else {s.patronageWarnings[p.offer].status=k.startsWith('receive-')?'received':k.startsWith('decline-')?'declined':'revoked';if(k.startsWith('receive-'))s.actors[a].knowledge.push(s.targets[p.offer].patronage.fact);}
  return {kind:k,dpSpent:dp,deuSpent:deu,...(k.startsWith('receive-')?{learned:s.targets[p.offer].patronage.fact}:{})};}
 export function awardPatronage(s,q,result){const p=s.patronageAchievements?.[q.targetId];if(!p||p.actor!==q.actorId||!result.success||q.intent!==achievementIntent(s.targets[q.targetId])||own(s.patronageAwards,q.targetId)||q.intent==='craft'&&(!result.inventory?.creation||result.inventory.creation.quality<p.minimumQuality))return;const credits={};for(const [a,n] of Object.entries(p.shares))if(active(s,a)&&(lineage(s,q.actorId,a)||believer(s,q.actorId,a)))credits[a]=credit(s,a,'events',n);(s.patronageAwards??={})[q.targetId]={revision:s.revision,credits};return {...credits};}
 // Optional independent stewardship of an existing patron's institutions.
@@ -233,7 +247,7 @@ export function patronageGoals(s,a){
  }
  return out;
 }
-export function patronageView(s,a){const p=acct(s,a),warnings=Object.entries(s.patronageWarnings??{}).flatMap(([id,w])=>{const t=s.targets[id].patronage;return t.recipient===a&&waiting(s,id,0)?[{id,patron:t.patron,site:t.site,until:w.until,...(t.kind==='offer-dream'?{kind:'dream'}:{})}]:[];});const offers=Object.entries(s.patronages??{}).filter(([god,d])=>d.status==='offered'&&live(s,god)&&known(s,a,d.fact)&&officer(s,a,d.organisation,'appoint')).map(([god,d])=>({patron:god,organisation:d.organisation}));const blessings=blessingView(s,a);return {...divineWorldView(s,a),...divinePoliticsView(s,a),...seaView(s,a),...kingdomServiceView(s,a),...(blessings.length?{patronageBlessings:blessings}:{}),...(offers.length?{patronageOffers:offers}:{}),...(p?{patronage:{organisation:p.organisation,status:p.status,opening:p.opening,passive:p.passive,events:p.events,spent:p.spent,rate:incomeRate(s,a),investments:Object.entries(s.patronageInvestments??{}).filter(([,z])=>z.patron===a).map(([id,z])=>({id,kind:z.kind,status:z.status})),shrines:Object.entries(s.patronageShrines??{}).filter(([,z])=>z.patron===a).map(([id,z])=>({id,status:z.status}))}}:{}),...(own(s.patronageFaith,a)?{faith:s.patronageFaith[a]}:{}),...(warnings.length?{patronageWarnings:warnings}:{})};}
+export function patronageView(s,a){const p=acct(s,a),warnings=Object.entries(s.patronageWarnings??{}).flatMap(([id,w])=>{const t=s.targets[id].patronage;return t.recipient===a&&waiting(s,id,0)?[{id,patron:t.patron,site:t.site,until:w.until,...(t.kind==='offer-dream'?{kind:'dream'}:{})}]:[];});const offers=Object.entries(s.patronages??{}).filter(([god,d])=>d.status==='offered'&&live(s,god)&&known(s,a,d.fact)&&officer(s,a,d.organisation,'appoint')).map(([god,d])=>({patron:god,organisation:d.organisation}));const blessings=blessingView(s,a);return {...seedView(s,a),...divineWorldView(s,a),...divinePoliticsView(s,a),...seaView(s,a),...kingdomServiceView(s,a),...(blessings.length?{patronageBlessings:blessings}:{}),...(offers.length?{patronageOffers:offers}:{}),...(p?{patronage:{organisation:p.organisation,status:p.status,opening:p.opening,passive:p.passive,events:p.events,spent:p.spent,rate:incomeRate(s,a),investments:Object.entries(s.patronageInvestments??{}).filter(([,z])=>z.patron===a).map(([id,z])=>({id,kind:z.kind,status:z.status})),shrines:Object.entries(s.patronageShrines??{}).filter(([,z])=>z.patron===a).map(([id,z])=>({id,status:z.status}))}}:{}),...(own(s.patronageFaith,a)?{faith:s.patronageFaith[a]}:{}),...(warnings.length?{patronageWarnings:warnings}:{})};}
 
 // Scoped prospective blessings: one accepted grant per named contextual feat.
 const blessingCosts=Object.freeze({fate:[100,500,3,3],fortune:[300,2000,6,5],aegis:[250,1500,0,4],'greater-fortune':[1500,50000,12,9],'sovereign-aegis':[6000,1000000,0,12]});
@@ -275,3 +289,48 @@ function prepareInvestment(s,q,plan,pay){const p=plan.p,z=investment(s,p.investm
  if(p.kind==='fund-investment'){const c=investmentCosts[z.kind];return a===g&&z.status==='unfunded'&&rank(s,g)>=c[2]?pay(c[0],c[1]):bad;}
  const stock=s.goods.stocks[d.organisation];return a!==g&&z.status==='funded'&&officer(s,a,d.organisation,'treasury')&&Object.entries(z.materials).every(([i,n])=>(stock[i]??0)>=n)&&s.actors[a].mana>=2?{...plan,action:{...plan.action,cost:2}}:bad;}
 function applyInvestment(s,q,p){const z=investment(s,p.investment);if(p.kind==='fund-investment'){z.status='funded';return;}const stock=s.goods.stocks[acct(s,p.patron).organisation];for(const [i,n] of Object.entries(z.materials)){stock[i]-=n;if(!stock[i])delete stock[i];}z.status='built';z.builder=q.actorId;if(z.kind==='vein'){const x=s.divineEssenceSources[z.source];z.baseCapacity=x.capacity;x.capacity+=z.increase;}}
+
+// A seed is an enduring personal offer, using the existing high blessing
+// price and proof requirement. Both sides must choose it. Ordinary automatic
+// acceptance of a short-lived blessing must never commit a bearer to a seed.
+function validateSeeds(s){
+ const bound=new Set();
+ for(const [key,status] of Object.entries(s.divineSeeds??{})){
+  const p=s.targets[key]?.patronage;
+  if(!id(key)||p?.kind!=='offer-seed'||!['offered','declined','accepted','revoked'].includes(status)||
+     ['offered','accepted'].includes(status)&&acct(s,p.patron)?.status!=='recognised')throw Error('invalid divine seed');
+  if(status==='accepted'){
+   if(bound.has(p.recipient))throw Error('competing divine seeds');
+   bound.add(p.recipient);
+  }
+ }
+}
+function seedSpending(s,g){
+ return Object.keys(s.divineSeeds??{}).filter(k=>s.targets[k].patronage.patron===g).length*blessingCosts['greater-fortune'][0];
+}
+function endSeeds(s,g){
+ for(const [id,status] of Object.entries(s.divineSeeds??{}))
+  if(s.targets[id].patronage.patron===g&&['offered','accepted'].includes(status))s.divineSeeds[id]='revoked';
+}
+function prepareSeed(s,q,plan,pay){
+ const {p}=plan,g=p.patron,a=q.actorId,offering=p.kind==='offer-seed',key=offering?q.targetId:p.offer;
+ const x=s.targets[key].patronage,status=s.divineSeeds?.[key],bad={reason:'patronage-capability'};
+ if(!active(s,g))return bad;
+ if(p.kind==='revoke-seed')return a===g&&['accepted','offered'].includes(status)?plan:bad;
+ if(!offering&&(status!=='offered'||a!==x.recipient))return bad;
+ if(p.kind==='decline-seed')return plan;
+ const v=s.mysticismSites[x.site];
+ if(!survivingSite(s,x.site)||site(s,x.site).status!=='built'||!known(s,g,v.fact)||!known(s,x.recipient,v.fact)||
+    !eligible(s,x.recipient,g)||Object.entries(s.divineSeeds??{}).some(([k,v])=>v==='accepted'&&s.targets[k].patronage.recipient===x.recipient))return bad;
+ if(!offering)return plan;
+ const [dp,deu,,required]=blessingCosts['greater-fortune'];
+ return a===g&&status===undefined&&rank(s,g)>=required?pay(dp,deu):bad;
+}
+function seedView(s,a){
+ const seeds=[];
+ for(const [offer,status] of Object.entries(s.divineSeeds??{})){
+  const {recipient,patron,site}=s.targets[offer].patronage;
+  if(recipient===a||patron===a)seeds.push({offer,recipient,patron,site,status});
+ }
+ return seeds.length?{divineSeeds:seeds}:{};
+}

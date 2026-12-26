@@ -2,6 +2,134 @@
 
 Persistent fantasy RPG engine (Node.js 22+, Linux for local transaction locking). Run only relevant named tests, e.g. `node --test engine.test.mjs`, plus the existing small smoke coverage as appropriate. Whole-engine regression is explicitly retired; see [AGENTS.md](AGENTS.md).
 
+## Peoples and cultures
+
+A body, a school and a home answer different questions. A river Beastfolk child brought up by a Stonecourt surveyor might know the ridge signals without being able to climb the path. A Builder who studies the signals can teach their meaning without learning the surveyor’s personal power. People who grow up together can disagree about who deserves credit for keeping the pass open.
+
+### At the table
+
+Ask for `gm-context` with `selection: {"peoples":{"actorIds":["other-actor"]}}` and the principal actor’s ID. The trusted response groups the two people, their distinct body profiles, actual ancestry and mixed expressions, known cultural accounts, personal biographies, current location and available approaches to rehearsal. An empty `peoples` object focuses on the principal actor. Optional `beastAncestry` and `divineSeed` refer to registered sources. The demigod profile describes an overlay, never evidence of a bond. The baseline species rules cover older mortals whose body defaults to human. Wildlife, divine beings and spirits retain their own identities and progression.
+
+Use a profile’s ways as possible local examples. Use knowledge and established biography to decide what this person actually remembers. A person’s appearance cannot identify their religion, character, loyalty, craft, intentions, clan or upbringing. An account in a library is not necessarily true. Knowing an account gives nobody permission to tell another character’s private story.
+
+To arrange a performance in a suitable place, set the principal actor to someone present and use one of these selections.
+
+```json
+{"peoples":{"tradition":"three-lights"}}
+```
+
+```json
+{"peoples":{"tradition":{"name":"The Ninth Ferry","text":"Everyone on the bank holds a lamp below the knee until the ferryman counts the missing boat.","seconds":150}}}
+```
+
+The first requires Windholm’s actual Three-Light record and the local ward. Other examples include `ferry`, `graft`, `mantle`, `stacks`, `tracks` and `witness`. Choose a relevant encounter or make a new one. Publishing a public account does not place a particular troupe in a town, establish that an NPC attends, or decide how the audience responds.
+
+1. Read `peoples.proposal`. Nothing has happened yet. Submit only its `intent` and `inputs` in an ordinary authorised GM registration with a fresh request ID.
+2. A willing visitor can take the returned `attempt` at the current revision with their own actor ID and a new request ID. The existing public notice action spends time once and teaches only that visitor. No check, cultivation reward or permanent permission to teach follows. Local GM context lists available gatherings.
+3. For a known account, use `{"peoples":{"rehearsal":{"fact":"fact-culture-depth-windholm-performing-arts","discipline":"martial"}}}`. Register and attempt only on the actor’s choice. Ordinary rehearsal is open without enrolment. Each enrolled path has a distinct way to practise the account with real time and physical effort. It is an unpowered exercise. Use the native action for an actual technique. A witnessed movement in a hunt, orchard dance or reed crossing can also inspire a voluntary fighting drill with its normal costs and checks.
+
+The same proposal functions are available through `cultureEncounter` and `culturePractice` in the engine. No registration, claim of attendance, or new fact is required to use a practice the actor already knows through an existing fighting exercise.
+
+### Passing on a custom
+
+A Windholm player might teach a dockworker how to make three shadows with two hands. Another learner could take the trick home, change the rhythm and start an argument about which lantern goes out first. Track who actually learned the account. Make a new public tradition for a genuine local variation.
+
+Use the prospective teacher or learner as the principal actor and request a proposal through `gm-context`. For example, with a willing visitor present and a knowledgeable teller, use the following selection.
+
+```json
+{"peoples":{"lesson":{"teacher":"teller","student":"visitor","fact":"fact-culture-depth-windholm-performing-arts","discipline":"martial"}}}
+```
+
+Inspect `culture.teachable` first. Follow the registration and attempt steps above, using the initiator’s controller. The other participant must be an independent NPC. Both must still be present and able to participate. NPCs weigh their relationship, caution and interest. NPC teachers also need permission to share that particular account. Ordinary storytelling works without a discipline. To use a specialised demonstration the teacher must actually practise that path.
+
+Both people pay effort over the same interval. Only the pupil learns the account. No technique, control over a partner, cultivation progress, hereditary gift or permission for an NPC to repeat it passes with the story. A later demonstration of real power goes through its own discipline. A mortal can deliberately recall a known custom for 60 seconds and 3 stamina to focus attention for 10 minutes. This is available to humans on the same terms as other people.
+
+### Ancestral gifts and evolution
+
+Read `peoples.people[].ancestry` in the private GM response for the individual’s current options, gift, evidence and remaining requirements. Keep private histories and future possibilities out of narration. Training offers the actor's choices. Combat offers eligible invocations. For an option, submit only its `actorId`, `targetId` and `intent` in the normal request at the quoted revision. Refresh after any intervening action. Each NPC makes its own decision. A prepared combatant may choose to invoke after witnessing a threat. The tactical choice weighs the likely use, time, remaining stamina and disposition against an available strike. It never volunteers a follower, chooses a permanent form or spends someone else's turn.
+
+| Choice | Time | Stamina | Result |
+| --- | ---: | ---: | --- |
+| Invoke | 6 s | 8 | One active gift for 300 s plus 60 s per level of control |
+| Temper | 90 s | 5 | One exercise per invocation, up to three levels. Later exercises require demonstrated experience |
+| Lend | 30 s | 6 | A present adult follower commits their own Wrath to one recognised leader for up to an hour |
+| Withdraw | 1 s | 0 | The follower ends the commitment. Previously spent effort stays spent |
+| Evolve | 600 s | 25 | Choose the earned form permanently. Any supporting pledges to the leader end |
+| Restore | 180 s | 12 | A High Elf can restore one unit of damaged local habitat within its actual maximum |
+
+These prices, percentages and qualifying counts are initial balance settings. Each exercise consumes time and stamina without a skill check. Three levels of control and adulthood are required for any evolution. Further requirements vary.
+
+* **Elves and Fey** can call Rootsong where life already flourishes. A High Elf needs a living habitat, third attainment in one personal path, three distinct kinds of lived experience and knowledge of two communities. A hard-won discovery, a craft qualification, a successful teaching and a native attainment can each matter. Repetition of a single story cannot manufacture breadth. In Elaris a grove keeper might guide roots across a scoured bank. Restoration creates no animals and cannot undo annihilation.
+* **Orcs and Ogres** inherit Asura’s Wrath through the old compact with Darijjk. Asura requires three distinct substantial opponents, third attainment or 60 practice in a fighting skill, and three adult followers under actual authority. Each must independently lend strength and be present with a pledge lasting through the rite. An offer prevents a simultaneous invocation. A challenge between travelling companions cannot furnish a new foe. The larger frame and changing marks of an Asura accompany a permanent increase from 10% to 15% kinetic protection. This history dictates no present allegiance or enmity.
+* **Other traditions** can use a study route requiring two distinct experiences and the same attainment or practice threshold. A Builder's Living Inscription leads to Walking Archive within Runic practice. For Echo of Form see [Personification and Beastification](#personification-and-beastification). Control through a Divine Seed remains separate.
+
+The active gift must last through the relevant check or impact. Might improves bodily force by a quarter, or half after evolution. It also assists Strength and Constitution checks. Resonance improves a qualifying personal release by the same fractions across Martial, Arcane, Soul, Runic, Dimensional, Living Transmutation, Spirit Covenant and Divine Mysticism. Native costs, delivery limits, spirit permissions and counterplay still apply. A distant battery, a partner's power or Godhood cannot supply that bonus. Wards absorb 15% or 25% of exposed kinetic damage up to a base of one body's maximum HP. Insight and deliberate recall aid observation, tracking, investigation, perception and recall. Check bonuses are +1 or +2 after evolution. Deliberate recall stays at +1. A separate insight on the same check takes precedence.
+
+An authored `people.gift` can supply a `name` and `effect` of `might`, `resonance`, `ward` or `insight`. For an earned form add both an `evolution` name and a `route` of `grove`, `warband` or `study`. The engine owns costs, timing, progression and evidence. Existing saves need no ancestry assignment or rewrite.
+
+### Personification and Beastification
+
+A Reedwalk swimmer can steady her breathing to a familiar festival beat without having lived as an animal. A Frostmaw that earns a humanlike body still remembers its pack. Keep these histories distinct. A trip to Highmere gives neither traveller a profession, a title, an invitation to stay or knowledge of a custom.
+
+Use the individual’s private `peoples.people[].ancestry` record. The GM chooses for an independent NPC in keeping with its motives. A trainer, party leader or player controlling a different person cannot make this decision. Use the same fresh `actorId`, `targetId` and `intent` procedure as other gifts. Time and effort settle once. No action runs at load time.
+
+**Becoming Beastfolk** requires a living biological creature with an earned morph in the existing evolution tree. The creature must also have established territorial authority or have successfully demonstrated a natural ability or utility. A filed species description, an aptitude for a future morph and a large health pool are insufficient. Wait for the end of any beast manifestation and the relevant ability and breath recovery. Spirits, elementals and undead retain their separate rules.
+
+* Read `ancestry.beast` for the actual species, current morph, eligibility, depth of evolution, anatomy and evidence of independent capability. The choice becomes available as `personify` for 900 seconds and 24 stamina. A creature can keep its present shape indefinitely.
+* The same individual keeps their controller, health, injuries, resources, knowledge, relationships, life history, hereditary abilities, home census place and biological tree. Their origin stays wildlife and their current race becomes Beastfolk. Future biological proofs still have to be earned. Existing Beastfolk with a registered origin or retained anatomy can train already. A subtype alone creates no past lives, wild abilities or claims on a population.
+* Existing personal training remains valid. Choosing Personification opens new enrolments in all eight personal disciplines. A teacher, local introduction, actual tuition, native proof, spirit permission or other requirement still applies where the discipline demands it. Godhood is separate.
+* A personified companion can travel independently. Friendship can continue. Old handling and riding privileges expire. Hunting equipment, bounties and carcass gathering cannot treat a person as quarry. Territorial rights stay at home. An Elderwood guardian travelling to the capital cannot take the sanctuary with them.
+* In ordinary Beastfolk shape, original physical strikes and ordinary morph attack bonuses are halved and physical or environmental resistance from that lineage falls to a third. Magical and spiritual abilities keep their costs, anatomy requirements and recovery. A humanlike posture gives no second racial defence or health pool.
+
+**Beastification** temporarily restores the body's own physical expression. A new user can lose precision without the engine choosing a victim or speaking on their behalf. The same rules apply to PCs and NPCs.
+
+| Choice | Cost | Consequence |
+| --- | --- | --- |
+| `beastify` | 6 s, 12 stamina | Restore the original physical expression and gain Might for 300 s plus 60 s per level of control |
+| `temper` | 90 s, 5 stamina | Practise a single level of control per activation. Actual experience or advancement in either path supports later exercises |
+| `recede` | 6 s, no stamina | End the form early without a refund or automatic progress |
+
+The initial feral rush lasts 90, 45, 15 or 0 seconds at control levels 0 to 3. During the rush the actor is easier to hit, cannot direct precise techniques, train a native path or participate in a cultural lesson, and can still speak, withdraw, move, wait or try a simple physical response. Existing recovery exposure takes precedence. Deliberately recalling a familiar custom before changing consumes the active recall and halves the rush, rounded up. Only a rhythm the person actually knows can serve as a narrative cue.
+
+At full control, the physical gain rises from a quarter to half. A qualifying personal release also gains one eighth of its own paid native component, with a minimum of one unit for a positive release. The carrier and the release are priced separately. The increased output cannot draw on a borrowed rune, another person’s rite, a spirit's independent contribution or Godhood. Expiry at impact gives no bonus. These are provisional balance values.
+
+**Examples in Elyndra.** A student from Reedwalk might use the remembered intervals between sash bells to keep their balance. A survivor in Dravaryn can learn control through the Rimefang branch without holding land. Ithral can keep watch over Elderwood, attain Heartwood Warden, choose Personification and still pursue Ancient Grovekeeper. Those are possible choices. Leave the local people free to refuse, adapt the ritual or invent another way of living.
+
+### Creating a people
+
+Start with the present world’s species entity, place, fact and `mortalSpecies` registration. Keep the original physiological fields. An optional `people` value may look like this.
+
+```json
+{
+  "origin": "Islanders born with a second, transparent lid. Their dry-land settlements remember the old flood line in different ways.",
+  "affinities": ["dimensional", "soul"],
+  "ways": {
+    "dress": "A dry cuff can carry a harbour chart inside its lining.",
+    "shelter": "Stone houses have a second door above the quay.",
+    "table": "Ferry families serve the last dumpling in a separate bowl for the pilot still on duty.",
+    "arts": "A choir can sing the same route home from either bank."
+  },
+  "expressions": {"dimensional": "Reconstruct the distance between two moorings from their echoes."},
+  "horizon": "Some lineages remember routes that sank before the first chart."
+}
+```
+
+Only `origin` is required inside this block. Optional `names` provides other names for this people. The eight personal paths default to open. Use `paths` only for an actual limit of the body. Both `affinities` and `expressions` must refer to accessible disciplines. Expressions are examples for teaching or description. Horizons are possible developments that require separate evidence. Neither grants a technique, transformation, talent, memory or rank. The profile cannot attach executable code. Inspect one by ID with `peopleProfile(id,state)`.
+
+* Human adaptability leaves every path open. Elf and Fey refer to one profile, as do Orc and Ogre. Elves have Arcane and Spirit Covenant affinities. Orcs have Martial and Living Transmutation affinities. Existing mortal peoples keep their original physiological numbers and anatomical routes. Custom peoples use the same path validation, regional weighting, settlement and subtype rules.
+* The Builder is a conscious runic construct with `paths:["runic"]` and `sustenance:"self-sustaining"`. It may take ordinary professions, learn weapon skills and study other people's traditions. Meals provide no ordinary stamina. Dependents who need food still count, and family obligations endure. The provisional body uses adulthood at 18, typical life of 350, starting age limit 600, 110 base HP and 5% kinetic and 10% environmental protection. A pre-existing custom species with the same key retains its definition.
+* A Beastfolk subtype may identify a registered `wildSpecies` key in `beastOrigin`. Give it the anatomical functions that survive personification. An existing subtype needs no invented beast history. A mixed descendant can express an inherited function. They receive neither a second health pool nor someone else’s evolutionary achievements.
+* Affinity changes the training load per second of relevant native preparation from eight recovery seconds to seven. This is a provisional calibration. Actual payment, elapsed time, native conditions, aptitude, proof, limits, recovery and progress already earned keep their owners. This works for single, sustained and autonomous training. It cannot stack with itself or cross into Godhood. A secondary anatomical expression does not duplicate either parent's affinity.
+* A Divine Seed is independent of ancestry. Use `patronage` targets with `kind:"offer-seed"`, patron, registered shrine site, recipient and seconds. Use `accept-seed`, `decline-seed` and `revoke-seed` with the same patron, offer target ID and seconds. A recognised living patron must meet the existing greater-fortune proof and resource requirement, know the site and pay once. The eligible living recipient must know the built shrine and explicitly accept there. Ordinary faith, temporary blessings and routine NPC aid cannot accept the bond. Only one accepted seed can be held. It assists Divine Mysticism practice where already accessible and never enrols anyone. Revocation or ending patronage removes support. No automatic possession, backlash, extra divine ability or Godhood progression is implemented by this first phase.
+
+### Design references
+
+The campaign bible §§152–153 and the project’s people profiles govern the setting. [UNESCO on living heritage](https://ich.unesco.org/en/faq-01058) informed the distinction between a custom and an individual's participation. [Delicious in Dungeon World Guide](https://yenpress.com/titles/9781975338664-delicious-in-dungeon-world-guide-the-adventurer-s-bible) prompted the use of concrete bodily and everyday differences. [Wuxiaworld on cultivation fiction](https://www.wuxiaworld.com/page/cores-in-chinese-cultivation-novels) informed the distinction between beast origins and attained humanoid form. [Reincarnated as a Sword](https://sevenseasentertainment.com/series/reincarnated-as-a-sword-light-novel/) suggested treating the motives of a conscious constructed being separately from its material. The examples, practices and numbers here are specific to Elyndra.
+
+[UNESCO's account of Compagnonnage](https://ich.unesco.org/en/RL/compagnonnage-network-for-on-the-job-transmission-of-knowledge-and-identities-00441) informed the role of personal demonstration and travel in passing on skills. [Frieren, volume 2](https://shop.viz.com/collections/shop-all/products/frieren-beyond-journey-s-end-vol-2) suggested treating a long life and learning from other people as separate parts of wisdom. [Reincarnated as a Sword, volume 19](https://sevenseasentertainment.com/books/reincarnated-as-a-sword-light-novel-vol-19/) provided a comparison for groups whose interests can diverge within a shared ancestry. Elyndra supplies the places, powers and histories.
+
+The [National Park Service on wolf communication](https://home.nps.gov/yell/learn/nature/wolf.htm) informed the distinction between an animal's social relationships and a traveller’s ability to interpret signals. [Reincarnated as a Dragon Hatchling, volume 2](https://sevenseasentertainment.com/books/reincarnated-as-a-dragon-hatchling-light-novel-vol-2/) inspired the separation of physical change from acceptance into a community. The biological trees, personal disciplines, named places and transformations here follow Elyndra's setting and project profiles.
+
 ## Local trade and household money
 
 New copper worlds enable this policy when character creation finishes. To enrol an established campaign once, use an authenticated `gm-register` with the following inputs. Omit `supplyOrders` if no matching trade route exists yet. The example uses IDs for an existing public counter, supplier and simple recipe.

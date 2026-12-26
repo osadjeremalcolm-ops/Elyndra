@@ -123,7 +123,7 @@ const systems=[
 ];
 export function statusWindows(v){
  const out=[],h=v.living?.health;
- if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Gender',v.living.gender),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',anatomyName(v.living.race?.mixedHeritage?.expression)),row('Location',v.locationName??label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Birthday',v.lifecycle?.birthDate?`${v.lifecycle.birthDate.day} ${v.lifecycle.birthDate.month}, ${v.lifecycle.birthDate.year} (${v.lifecycle.birthDate.era})`:undefined),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length),...(v.genesisImplant?[row('Cultivated reserve',label(v.genesisImplant.organ)),row('Reserve condition',label(v.genesisImplant.status))]:[])],[meter('Health',h?.hp,h?.maxHp,'HP')]));
+ if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Evolved form',v.ancestralForm),row('Gift control',v.giftControl),row('Gender',v.living.gender),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',anatomyName(v.living.race?.mixedHeritage?.expression)),row('Location',v.locationName??label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Birthday',v.lifecycle?.birthDate?`${v.lifecycle.birthDate.day} ${v.lifecycle.birthDate.month}, ${v.lifecycle.birthDate.year} (${v.lifecycle.birthDate.era})`:undefined),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length),...(v.genesisImplant?[row('Cultivated reserve',label(v.genesisImplant.organ)),row('Reserve condition',label(v.genesisImplant.status))]:[])],[meter('Health',h?.hp,h?.maxHp,'HP')]));
  // Full HP does not imply a healed injury. Report only the current
  // bearer's recorded site and limitations, never the source target ID.
  if(h?.injuries?.length)out.push(panel('injuries','Current injuries',h.injuries.map(x=>
@@ -133,13 +133,16 @@ export function statusWindows(v){
  if(v.combatOpenings?.length)out.push(panel('combat-openings','Openings',v.combatOpenings.map(x=>
   row(label(x.mode),label(x.opponent)+' · '+label(x.tempo)+' · '+x.remaining+'s'))));
  const hold=v.combatHold,surrender=v.combatSurrender,offers=v.combatSurrenderOffers??[],recovery=v.combatRecovery;
- if(hold||surrender||offers.length||recovery||v.bodyControl)out.push(panel('combat-condition','Physical condition',[
+ if(hold||surrender||offers.length||recovery||v.bodyControl||v.giftActive||v.pledgeRemaining)out.push(panel('combat-condition','Physical condition',[
+  ...(v.feralRemaining?[row('Feral rush',v.feralRemaining,'s')]:[]),
+  ...(v.giftActive?[row(v.giftActive.name,v.giftActive.remaining,'s')]:[]),
+  ...(v.pledgeRemaining?[row('Strength lent',v.pledgeRemaining,'s')]:[]),
   ...(v.bodyControl?[row('Bodily control',v.bodyControl.name),row('Control remaining',v.bodyControl.remaining,'s')]:[]),
   ...(hold?[row('Restraint',hold.phase==='bound'?(hold.role==='holder'?'Maintaining an intent binding':'Bound by manifested intent'):hold.role==='holder'?'Holding an opponent':hold.phase==='captured'?'Captured':hold.phase==='pinned'?'Pinned':'Grappled'),row('Custody',hold.acceptedSurrender?'Surrender accepted':undefined),row('Hold remaining',Math.max(0,hold.until-v.time),'s')]:[]),
   ...(surrender?[row('Surrender','Yielded'),row('Surrender remaining',Math.max(0,surrender.until-v.time),'s')]:[]),
   ...offers.flatMap(x=>[row('Surrender offered by',label(x.opponent)),row('Response remaining',Math.max(0,x.until-v.time),'s')]),
   ...(recovery?[row('Recovery',recovery.cause==='stagger'?'Staggered':'Recovering from exertion'),row('Recovery remaining',recovery.remaining,'s')]:[])
- ],[],{tone:v.bodyControl||hold?.role==='held'||recovery?.cause==='stagger'?'warning':'neutral'}));
+ ],[],{tone:v.feralRemaining||v.bodyControl||hold?.role==='held'||recovery?.cause==='stagger'?'warning':'neutral'}));
  if(v.manifestedResistance?.length)out.push(panel('manifested-resistance','Manifested structural reinforcement',v.manifestedResistance.flatMap(x=>[row('Foundation',label(x.foundation)),row(label(x.channel)+' resistance',x.resistance),row('Native reinforcement',x.percent!==undefined?'+'+x.percent+'%':undefined),row('Allocation',x.allocation?label(x.allocation.focus):undefined)])));
  if(v.combatReinforcement){const x=v.combatReinforcement;out.push(panel('sustained-reinforcement','Active native reinforcement',[...reinforcementRows(x),row('Remaining',num(v.time)?Math.max(0,x.until-v.time):undefined,'s'),row('Until',x.until)]));}
  for(const [key,title,field,rankLabel,meters,rows] of systems){
@@ -670,6 +673,17 @@ export function gameplayActionWindows(r){return actionWindows(r,{mechanicalTimin
 export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.ancestry){
+  const x=r.ancestry;
+  if(x.kind==='personify')rows.push(row('Personification','Beastfolk'));
+  if(x.kind==='recede')rows.push(row('Beastification','Released'));
+  if(x.feralUntil>x.at)rows.push(row(x.grounded?'Feral rush · familiar rhythm':'Feral rush',x.feralUntil-x.at,'s'));
+  if(x.until)rows.push(row(x.kind==='remember'?'Practised recall':x.kind==='beastify'?'Beastification':label(x.effect),x.until-x.at,'s'));
+  if(x.form)rows.push(row('Evolved form',x.form));
+  if(x.control)rows.push(row('Gift control',x.control+' / 3'));
+  if(x.kind==='restore')rows.push(row('Habitat restored',x.restored));
+  if(x.kind==='lend'||x.kind==='withdraw')rows.push(row('Pledge',x.kind==='lend'?'Strength lent':'Withdrawn'));
+ }
  if(r.personalExpression){
   const x=r.personalExpression;
   rows.push(row('Personal manifestation',x.name),row('Application',x.application),row('Surrendered',x.replaced));

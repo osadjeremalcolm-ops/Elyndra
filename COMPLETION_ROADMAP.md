@@ -4,6 +4,18 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Races, peoples and cultures, Phase III
+
+[Personification and Beastification](README.md#personification-and-beastification) connect earned beast morphs, personal cultivation, temporary physical recovery, cultural memory, independent travel and changing social permissions. The person keeps one biological history and may enter any of the eight personal paths. This phase leaves the broader creature taxonomy, apex progression redesign and divine control for separate development.
+
+### 26 December 2026 — Races, peoples and cultures, Phase II
+
+[Personal transmission](README.md#passing-on-a-custom) and [earned gifts](README.md#ancestral-gifts-and-evolution) connect known accounts, teaching, distinct personal achievements, paid invocations, combat decisions and permanent forms to the existing eight disciplines. Elaris grove restoration changes the local biosphere. Asura depends on witnessed combat, actual leadership and revocable contributions. Permanent Beastfolk transitions and divine control remain separate work.
+
+### 26 December 2026 — Races, peoples and cultures, Phase I
+
+[Peoples and cultures](README.md#peoples-and-cultures) connects extensible mortal profiles to character creation, generation, health, household provisioning, individual cultural knowledge, local rehearsal and training across all eight personal disciplines. Builders and Divine Seeds have distinct access and consent rules. Earlier campaigns read these rules without rebuilding the population. High Elf evolution, Wrath and Asura leadership, transitions into and out of beast form, and deeper divine control and resistance are beyond this foundation.
+
 ### 26 December 2026 — Universal combat expansion, Phase VI
 
 This completes the six implementation phases on the development branch. [Supervised bouts and live combat](README.md#supervised-bouts-and-live-combat) connect school exercises, routine schedules, controlled contact, independent replies and personal training across all eight paths. A contested attempt can teach the relevant skill. The existing combat transaction still owns the payment, actual contact, defences and damage. Opening previews and voluntary Covenant proposals remain separate decisions. No campaign migration, retroactive award or shared release is required for the dedicated runtime.

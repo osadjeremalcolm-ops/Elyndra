@@ -1,3 +1,4 @@
+import {isPersonified} from './species.mjs';
 import {validatePressure,advancePressure} from './ecological-pressure.mjs';
 import {validBeastHeritage,validSpeciesHeritages} from './beast-heritage.mjs';
 import {validSpeciesManifestations} from './beast-utility.mjs';
@@ -97,7 +98,14 @@ export function damageHabitatCapacity(s,region,percent){
 export function collapseHabitat(b,reserved={}){const floor=Object.values(reserved).reduce((n,x)=>n+x,0);if(b.capacity>floor){b.habitatMaximum=habitatMaximum(b);b.capacity=floor;}b.populations={...reserved};delete b.shortages;}
 // Preserve the already counted individuals until the common contact owner
 // determines whether each actually dies. No duplicate population or new pool.
-export function reservedWildlife(s,regions){const result=new Map(regions.map(k=>[k,{}]));for(const [id,a] of Object.entries(s.actors??{})){const w=a.wildlife,cohort=w&&result.get(w.region);if(cohort&&!s.lifecycles?.[id]?.death)cohort[w.species]=(cohort[w.species]??0)+1;}return result;}
+export function reservedWildlife(s,regions,include){
+ const result=new Map(regions.map(k=>[k,{}]));
+ for(const [id,a] of Object.entries(s.actors??{})){
+  const w=a.wildlife,cohort=w&&result.get(w.region);
+  if(cohort&&!s.lifecycles?.[id]?.death&&(!include||include(a)))cohort[w.species]=(cohort[w.species]??0)+1;
+ }
+ return result;
+}
 export function finishWildUnmaking(s,e){if(!e?.contacts||e.kind!=='unmake-biosphere'&&!e.annihilated)return;for(const k of e.regions){const b=s.biospheres[k],floor=Object.values(b.populations).reduce((n,x)=>n+x,0);if(b.capacity>floor){b.habitatMaximum=habitatMaximum(b);b.capacity=floor;}}
  const after=scopeTotals(s,e.scope);e.populationAfter=after.population;e.affected=e.populationBefore-after.population;if(own(e,'habitatCapacityBefore'))e.habitatCapacityAfter=after.capacity;
 }
@@ -118,7 +126,10 @@ export function validateWorldScopes(s){
  for(const [k,b] of Object.entries(bios)){if(scopes[k]?.kind!=='region'||!only(b,['capacity','habitatMaximum','populations','reproduction','diet','pressure','shortages','abstract'])||own(b,'abstract')&&(b.abstract!==true||['diet','reproduction','pressure','shortages'].some(k=>own(b,k)))||!int(b.capacity,own(b,'habitatMaximum')?0:1,1000000000000)||own(b,'habitatMaximum')&&!int(b.habitatMaximum,b.capacity+1,1000000000000)||!rec(b.populations)||Object.entries(b.populations).some(([i,n])=>!own(species,i)||!int(n,1,b.capacity))||Object.values(b.populations).reduce((n,x)=>n+x,0)>b.capacity||b.reproduction!==undefined&&(!rec(b.reproduction)||Object.entries(b.reproduction).some(([i,n])=>!own(species,i)||!int(n,1,1000))))throw Error('invalid biosphere');
  if(b.diet!==undefined&&(!rec(b.diet)||Object.entries(b.diet).some(([predator,d])=>!own(species,predator)||!only(d,['prey','daily'])||!own(species,d.prey)||predator===d.prey||!int(d.daily,1,100))))throw Error('invalid ecological diet');}
  validatePressure(s);
- const reserved={};for(const [a,x] of Object.entries(s.actors??{})){if(!own(x,'wildlife'))continue;const w=x.wildlife;if(!only(w,['species','region','anatomy','aggressive','potential','instinct','meal','heritage'])||own(w,'potential')&&!validBiologicalPotential(w,s)||own(w,'heritage')&&!validBeastHeritage(w,s)||!own(species,w.species)||!own(bios,w.region)||!scopes[w.region]?.locations?.includes(x.location)||!Array.isArray(w.anatomy)||!w.anatomy.length||w.anatomy.some(k=>!id(k))||new Set(w.anatomy).size!==w.anatomy.length||species[w.species]?.naturalAbility&&!w.anatomy.includes(species[w.species].naturalAbility.part)||Object.values(species[w.species]?.evolutionForms??{}).some(f=>!w.anatomy.includes(f.ability.part))||typeof w.aggressive!=='boolean'||!x.living||!x.agency||!own(s.lifecycles,a))throw Error('invalid individual wildlife');if(!s.lifecycles[a].death){const k=w.region+'|'+w.species;reserved[k]=(reserved[k]??0)+1;if(reserved[k]>(bios[w.region].populations[w.species]??0))throw Error('wildlife exceeds population');}}
+ // A travelling Beastfolk retains one reservation in their home census.
+ // Scope contact uses the current location. Visiting another place does
+ // not found a breeding population there or move a territory with them.
+ const reserved={};for(const [a,x] of Object.entries(s.actors??{})){if(!own(x,'wildlife'))continue;const w=x.wildlife;if(!only(w,['species','region','anatomy','aggressive','potential','instinct','meal','heritage'])||own(w,'potential')&&!validBiologicalPotential(w,s)||own(w,'heritage')&&!validBeastHeritage(w,s)||!own(species,w.species)||!own(bios,w.region)||!scopes[w.region]?.locations?.includes(x.location)&&!(s.embodiedAscension===true&&isPersonified(x))||!Array.isArray(w.anatomy)||!w.anatomy.length||w.anatomy.some(k=>!id(k))||new Set(w.anatomy).size!==w.anatomy.length||species[w.species]?.naturalAbility&&!w.anatomy.includes(species[w.species].naturalAbility.part)||Object.values(species[w.species]?.evolutionForms??{}).some(f=>!w.anatomy.includes(f.ability.part))||typeof w.aggressive!=='boolean'||!x.living||!x.agency||!own(s.lifecycles,a))throw Error('invalid individual wildlife');if(!s.lifecycles[a].death){const k=w.region+'|'+w.species;reserved[k]=(reserved[k]??0)+1;if(reserved[k]>(bios[w.region].populations[w.species]??0))throw Error('wildlife exceeds population');}}
  for(const [k,x] of Object.entries(scopes))if(x.annihilated){const leaves=scopeLeaves(s,k);if(!leaves.length||leaves.some(j=>{const b=bios[j];return terrainCondition(s,j)!==0||b.capacity!==Object.values(b.populations).reduce((n,v)=>n+v,0)||Object.entries(b.populations).some(([i,n])=>n!==(reserved[j+'|'+i]??0));}))throw Error('invalid annihilated world');}
 }
 // Add a newly authored place to an existing habitat, not a new region,
@@ -251,7 +262,7 @@ export function reconcileWildScope(s,e,targetId){
  const leaves=new Set(e.regions??scopeLeaves(s,e.scope));
  for(const [id,a] of Object.entries(s.actors)){
   const w=a.wildlife;if(!w||s.lifecycles[id].death||!leaves.has(w.region))continue;
-  if(e.kind==='reconstruct-species'&&w.species===e.from)w.species=e.to;
+  if(e.kind==='reconstruct-species'&&w.species===e.from&&!isPersonified(a))w.species=e.to;
   if(e.kind==='unmake-biosphere'){a.living.health.hp=0;delete a.combatGuard;delete a.combatRecovery;s.lifecycles[id].death={time:s.time,revision:s.revision,targetId};}
  }
 }

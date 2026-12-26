@@ -1,3 +1,4 @@
+import {isPersonified} from './species.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {territorialCombatRecipients} from './creature-territory.mjs';
 // Opt-in animal survival policy. Uses shared time, health, population and
@@ -71,7 +72,7 @@ export function prepareInstinct(s,q,t){
  if(!p)return null;
  // Home feeding and refuge opportunities do not move with the animal.
  if(x.wildlife.region!==regionAt(s,p.range))return z?{reason:'wildlife-away-from-refuge'}:null;
- if(p.warningSeconds)for(const who of recipients){
+ if(p.warningSeconds&&(t.location===p.range||!isPersonified(x)))for(const who of recipients){
   if(provoked(s,a,who)||defence.includes(who))continue;
   const at=recentArrival(s,who,t.location);
   if(t.location!==p.range||at<0||s.time-at<p.warningSeconds)return {reason:'wildlife-warning-period'};

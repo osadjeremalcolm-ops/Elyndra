@@ -1,3 +1,4 @@
+import {isPersonified,unpersonified} from './species.mjs';
 import {partyHistory} from './campaign-history.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
@@ -38,13 +39,13 @@ export function recordHuntContribution(s,q,t,result){
    ['cover',cover,c.opponent,q.actorId,support?.absorbed],
    ['opening',opening,q.actorId,c.opponent,c.damage]
   ]){
-   if(!provider||!Number.isSafeInteger(amount)||amount<=0||!s.actors[creature]?.wildlife?.aggressive)continue;
+   if(!provider||!Number.isSafeInteger(amount)||amount<=0||isPersonified(s.actors[creature])||!s.actors[creature]?.wildlife?.aggressive)continue;
    const agreements=partyAgreements(s,provider).filter(p=>p.rewardShare>0&&[p.leader,p.companion].includes(beneficiary)&&provider!==beneficiary&&together(s,p)&&s.actors[provider].location===t.location&&s.actors[creature].location===t.location).map(p=>p.id);
    if(agreements.length)evidence.push({kind,actor:provider,beneficiary,creature,target:q.targetId,agreements});
   }
   if(evidence.length)result.huntSupport=evidence;
  }
- if(result.success!==true||c?.kind!=='strike'||c.hit!==true||!Number.isSafeInteger(c.damage)||c.damage<=0||!animal?.wildlife?.aggressive||t.context?.actorId!==q.actorId||t.combat?.opponent!==c.opponent)return;
+ if(result.success!==true||c?.kind!=='strike'||c.hit!==true||!Number.isSafeInteger(c.damage)||c.damage<=0||isPersonified(animal)||!animal?.wildlife?.aggressive||t.context?.actorId!==q.actorId||t.combat?.opponent!==c.opponent)return;
  const agreements=partyAgreements(s,q.actorId).filter(p=>p.rewardShare>0&&together(s,p)&&s.actors[q.actorId].location===t.location&&animal.location===t.location).map(p=>p.id);
  if(agreements.length)result.huntContribution={actor:q.actorId,target:q.targetId,creature:c.opponent,agreements};
 }
@@ -66,7 +67,7 @@ function huntSupportEvidence(s,receipt,p,actor,creature,death){
 // companion's fatal strike and actual damage or consumed support.
 export function cooperativeHunt(s,leader,creature){
  const death=s.lifecycles?.[creature]?.death,t=s.targets[death?.targetId],killer=t?.context?.actorId;
- if(!death||!killer||killer===leader||t.combat?.kind!=='strike'||t.combat.opponent!==creature||t.combat.fatal!==true)return;
+ if(isPersonified(s.actors[creature])||!death||!killer||killer===leader||t.combat?.kind!=='strike'||t.combat.opponent!==creature||t.combat.fatal!==true)return;
  const p=partyAgreements(s,leader).find(p=>p.leader===leader&&p.companion===killer&&p.rewardShare>0&&p.revision<death.revision);
  if(!p)return;
  const entries=Object.entries(s.history??{});
@@ -78,7 +79,7 @@ export function prepareHuntContract(s,q,t){
  const h=t.goods.huntContract;if(!h)return null;
  const a=s.actors[q.actorId],death=s.lifecycles[h.actor]?.death,strike=s.targets[death?.targetId];
  if(!member(s,q.actorId)||!has(a,h.qualification))return {reason:'hunt-license'};
- if(!death||strike?.combat?.opponent!==h.actor||strike.combat.fatal!==true||s.targets[h.trophy].goods.uses!==0)return {reason:'hunt-evidence'};
+ if(isPersonified(s.actors[h.actor])||!death||strike?.combat?.opponent!==h.actor||strike.combat.fatal!==true||s.targets[h.trophy].goods.uses!==0)return {reason:'hunt-evidence'};
  let cooperative;
  if(strike.context?.actorId!==q.actorId){
   cooperative=cooperativeHunt(s,q.actorId,h.actor);
@@ -144,7 +145,7 @@ export function expeditionWithdrawalWilling(s,agreementId){
 const activePerson=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
 const naturalSpirit=(s,a)=>!!s.spirits?.[a]?.lineage&&!s.spirits[a].artifact;
 // A free spirit is an independent party member, not a beast or a host.
-export function ordinaryPartyPerson(s,a){return activePerson(s,a)&&!s.actors[a].wildlife&&(s.actors[a].living.origin==='mortal'||naturalSpirit(s,a));}
+export function ordinaryPartyPerson(s,a){return activePerson(s,a)&&(isPersonified(s.actors[a])||!s.actors[a].wildlife&&(s.actors[a].living.origin==='mortal'||naturalSpirit(s,a)));}
 function willingFieldwork(s,a,leader){
  const x=s.actors[a],n=x.agency,r=n.relationships[leader],h=x.living.health;
  return activePerson(s,a)&&h.hp*2>=h.maxHp&&(r?.trust??0)-(r?.resentment??0)>=-20&&n.personality.ambition+n.personality.diligence>=100&&x.career?.adventuring?.skills.includes('fieldcraft');
@@ -202,6 +203,7 @@ export function validateHunterCounter(s,t){
 }
 export function prepareHunterCounter(s,q,t){
  const key=t.combat.hunterKit;if(key===undefined)return null;
+ if(isPersonified(s.actors[t.combat.opponent]))return {reason:'hunter-kit-unavailable'};
  const kit=hunterKits[key],a=s.actors[q.actorId];
  if(!member(s,q.actorId)||!has(a,kit.qualification))return {reason:'hunt-license'};
  if(!(s.goods.stocks[q.actorId]?.[key]>0))return {reason:'hunter-kit-unavailable'};
@@ -255,15 +257,20 @@ export function partyAgreements(s,a){
   }
   else if(p.kind==='left'){const entry=partyEntry(s,p.id);if(entry?.leader===p.leader&&entry.companion===p.companion&&h.result.revision>entry.revision&&[p.leader,p.companion].includes(p.by))ended.add(p.id);}
  }
- return active.filter(p=>!ended.has(p.id)&&activePerson(s,p.leader)&&activePerson(s,p.companion));
+ // The companionship and its history survive personification. Prior
+ // permission for handling, riding or managed breeding does not.
+ return active.filter(p=>!ended.has(p.id)&&activePerson(s,p.leader)&&activePerson(s,p.companion)).map(p=>{
+  if(!p.beastBond||!isPersonified(s.actors[p.companion]))return p;
+  const {beastBond,...agreement}=p;return agreement;
+ });
 }
 function partyWithdrawalWilling(s,p){
  const a=s.actors[p.companion],r=a.agency.relationships[p.leader],h=a.living.health;
- return !p.beastBond&&h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20||!!a.wildlife&&((r?.trust??0)-(r?.resentment??0)<20||(r?.fear??0)>40);
+ return !p.beastBond&&h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20||unpersonified(a)&&((r?.trust??0)-(r?.resentment??0)<20||(r?.fear??0)>40);
 }
 export function partyActive(s,id){
  const p=partyEntry(s,id);
- return p&&partyAgreements(s,p.leader).some(x=>x.id===id)?p:undefined;
+ return p&&partyAgreements(s,p.leader).find(x=>x.id===id);
 }
 export function partyCanSupport(s,id){
  const p=partyActive(s,id);
@@ -331,12 +338,12 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  if(p.purpose==='leave-party'){
   const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.companion===npcId&&x.targetId===q.targetId);
   if(!x)return {reason:'party-agreement'};
-  return reply('withdrawn',a===npcId||b.wildlife?undefined:'Then our travelling agreement ends.',{...x,kind:'left',by:a});
+  return reply('withdrawn',a===npcId||unpersonified(b)?undefined:'Then our travelling agreement ends.',{...x,kind:'left',by:a});
  }
- if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||!ordinaryPartyPerson(s,a)||!b.wildlife&&!ordinaryPartyPerson(s,npcId)||s.actors[a].location!==b.location)return {reason:'party-capability'};
- if(p.purpose==='bond-beast'&&(!b.wildlife||!s.actors[a].career?.['beast-training']?.skills.includes('handling')))return {reason:'beast-bond-capability'};
- const existing=partyAgreements(s,npcId),prior=p.purpose==='bond-beast'&&b.wildlife&&existing.length===1&&existing[0].leader===a&&existing[0].companion===npcId&&!existing[0].beastBond?existing[0]:null;
- if(partyAgreements(s,a).some(x=>x.companion===a)||existing.length&&!prior)return reply('declined',b.wildlife?undefined:'I already have a travelling commitment.');
+ if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||!ordinaryPartyPerson(s,a)||!unpersonified(b)&&!ordinaryPartyPerson(s,npcId)||s.actors[a].location!==b.location)return {reason:'party-capability'};
+ if(p.purpose==='bond-beast'&&(!unpersonified(b)||!s.actors[a].career?.['beast-training']?.skills.includes('handling')))return {reason:'beast-bond-capability'};
+ const existing=partyAgreements(s,npcId),prior=p.purpose==='bond-beast'&&unpersonified(b)&&existing.length===1&&existing[0].leader===a&&existing[0].companion===npcId&&!existing[0].beastBond?existing[0]:null;
+ if(partyAgreements(s,a).some(x=>x.companion===a)||existing.length&&!prior)return reply('declined',unpersonified(b)?undefined:'I already have a travelling commitment.');
  const terms={rewardShare:p.rewardShare??0,expenseShare:p.expenseShare??0};
  const active=partyAgreements(s,a).filter(x=>x.leader===a);
  if(['rewardShare','expenseShare'].some(k=>active.reduce((sum,x)=>sum+(x[k]??0),0)+terms[k]>100))return {reason:'party-terms'};
@@ -344,7 +351,7 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const n=b.agency,person=n.personality,h=b.living.health;
  // A familiar beast can voluntarily accompany a person within its existing
  // habitat. This is nonverbal cooperation, not ownership or a native bond.
- if(b.wildlife){
+ if(unpersonified(b)){
   if(p.npcDecision!==undefined)return {reason:'unsupported'};
   if(terms.rewardShare||terms.expenseShare)return {reason:'party-terms'};
   const r=n.relationships[a];
@@ -416,7 +423,7 @@ function partyGoals(s,a,allowTravel){
   // A paid, successful local coaching session can invite one independent
   // native trial. The normal planner still checks anatomy, proof, cost and
   // health; a cue does not award evidence or compel an attempt.
-  if(actor.wildlife&&partyCanSupport(s,p.id)&&together(s,p)&&n.personality.ambition+n.personality.diligence>=70){
+  if(unpersonified(actor)&&partyCanSupport(s,p.id)&&together(s,p)&&n.personality.ambition+n.personality.diligence>=70){
    const cue=Object.values(s.history??{}).findLast(h=>{
     const r=h.result,x=r?.occupation?.beastTraining;
     return r?.success===true&&r.revision>p.revision&&x?.actor===a&&x.trainer===p.leader&&x.trial&&s.targets[x.trial]?.location===actor.location;
@@ -454,7 +461,7 @@ const trainedInterpreter=a=>a?.career?.['beast-training']?.skills.includes('hand
 // by the independently willing companion. No new mount state or currency.
 function mountCapability(s,rider,bond){
  const b=s.actors[bond.companion],a=s.actors[rider],p=s.wildSpecies?.[b?.wildlife?.species]?.mount;
- if(!p||b.possession||!partyCanSupport(s,bond.id)||!together(s,bond)||!trainedInterpreter(a)||!b.wildlife.anatomy.includes(p.part)||b.living.health.hp<p.minimumHp||b.living.health.injuries.some(i=>i.blocks?.includes(p.part))||a.living.health.injuries.some(i=>i.blocks?.includes('grip')||i.blocks?.includes('walk'))||b.mana<p.manaCost)return {reason:'mount-capability'};
+ if(!p||isPersonified(b)||b.possession||!partyCanSupport(s,bond.id)||!together(s,bond)||!trainedInterpreter(a)||!b.wildlife.anatomy.includes(p.part)||b.living.health.hp<p.minimumHp||b.living.health.injuries.some(i=>i.blocks?.includes(p.part))||a.living.health.injuries.some(i=>i.blocks?.includes('grip')||i.blocks?.includes('walk'))||b.mana<p.manaCost)return {reason:'mount-capability'};
  return p;
 }
 function mountFeasibility(s,rider,bond,routeId){
@@ -472,7 +479,7 @@ function mountFeasibility(s,rider,bond,routeId){
 // independently selected existing NPC action.
 export function prepareBondedRelocation(s,q,t){
  const a=s.actors[q.actorId],r=t.travel;
- if(!a?.wildlife||!r||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||r.rift||r.natural?.length)return {reason:'wildlife-region'};
+ if(!unpersonified(a)||!r||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||r.rift||r.natural?.length)return {reason:'wildlife-region'};
  const bond=partyAgreements(s,q.actorId).find(p=>p.companion===q.actorId&&p.beastBond&&partyCanSupport(s,p.id)&&trainedInterpreter(s.actors[p.leader])&&s.actors[p.leader].location===r.to&&a.agency.memory.some(m=>m.actorId===p.leader&&m.targetId===q.targetId&&m.outcome==='party-departure'&&m.revision>p.revision));
  if(!bond)return {reason:'wildlife-region'};
  return wildlifeRelocation(s,q.actorId,r.to);

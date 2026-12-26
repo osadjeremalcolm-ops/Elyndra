@@ -1,6 +1,8 @@
 // Stamina, charge and native strain still belong to their own systems.
 // Store the outstanding work on one practitioner. Changing teachers,
 // exercises or disciplines does not make another fresh body or mind.
+import {divineSeed} from './people-origins.mjs';
+import {naturalAffinity} from './species.mjs';
 import {isNativePreparation,nativePreparationSeconds} from './native-development.mjs';
 import {consumePursuit,pursuitBonus} from './pursuit-learning.mjs';
 
@@ -74,7 +76,10 @@ export function studyQuote(s,q,plan,at=s.time){
  const effort=nativePreparationSeconds(key,law,{...p,seconds:0});
  if(!effort)return;
  const load=practiceLoad(s.actors[q.actorId],at);
- const step=8*effort*(native.intensiveCultivation?2:1);
+ // A natural affinity spreads fatigue over more work, without
+ // discounting a single native cost, changing talent or skipping proof.
+ const affinity=naturalAffinity(s.actors[q.actorId].living,key,s)||key==='mysticism'&&divineSeed(s,q.actorId);
+ const step=(affinity?7:8)*effort*(native.intensiveCultivation?2:1);
  const room=native.sustainedRemaining??native.preparationRemaining;
  // Finite support and one-off insight have already reserved exact gains.
  const remaining=room??unit;

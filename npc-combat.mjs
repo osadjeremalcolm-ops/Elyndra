@@ -1,3 +1,4 @@
+import {unpersonified} from './species.mjs';
 import {personalRadianceRenewal} from './mysticism-middle.mjs';
 import {arenaMemory} from './academy-arena.mjs';
 import {personalPreparation,personalPreparationScore,disclosedChorus} from './npc-fold.mjs';
@@ -111,7 +112,7 @@ export function combatAwareness(s,a){
  // actor can establish a local engagement. A completed one-shot mission
  // does not. No incoming channel or preparation is invented, and no
  // actor is required to continue: retreat, surrender and expiry still work.
- if(s.embodiedAscension===true&&!s.actors[a].wildlife&&n.personality.ambition>n.personality.caution){
+ if(s.embodiedAscension===true&&!unpersonified(s.actors[a])&&n.personality.ambition>n.personality.caution){
   const seen=new Set();
   for(const e of history){
    const id=e.opponent;if(seen.has(id))continue;seen.add(id);
