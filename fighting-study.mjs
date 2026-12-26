@@ -1,3 +1,4 @@
+import {unpersonified} from './species.mjs';
 // Acquisition proposes ordinary actions. Only the existing interaction and
 // reading owners can reveal a method. Neither one demonstrates a movement.
 import {targetEntries} from './validation-targets.mjs';
@@ -6,7 +7,7 @@ import {marketPrice} from './goods.mjs';
 
 export function fightingStudy(s,id,localTargets){
  const actor=s.actors[id],n=actor?.agency,choices=[],targets={};
- if(!s.embodiedAscension||!s.world||!n||actor.wildlife||!actor.living?.health.hp)return {choices,targets};
+ if(!s.embodiedAscension||!s.world||!n||unpersonified(actor)||!actor.living?.health.hp)return {choices,targets};
  const known=new Set(actor.knowledge),reserved=new Set(n.goals.filter(g=>!g.done).map(g=>g.targetId));
  const traits=n.personality;
  function propose(targetId,intent,weight,target){
@@ -40,7 +41,7 @@ export function fightingStudy(s,id,localTargets){
   // A public lesson request advertises the subject. The pupil cannot
   // inspect the speaker's knowledge, share policy or eventual decision.
   const teacher=s.actors[p.npc],r=n.relationships[p.npc];
-  if(!teacher?.living?.health.hp||teacher.location!==actor.location||teacher.wildlife||
+  if(!teacher?.living?.health.hp||teacher.location!==actor.location||unpersonified(teacher)||
      s.lifecycles?.[p.npc]?.death||r&&r.resentment-r.trust>20)continue;
   if(n.memory.some(e=>{
    if(e.actorId!==id||e.intent!=='interact'||e.outcome!=='declined')return false;

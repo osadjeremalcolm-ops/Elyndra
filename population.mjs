@@ -1,5 +1,5 @@
 import {birthPlanAllowed} from './families.mjs';
-import {mortalBody,racialProfile,raceOf,racialAdultYears,validSubtype,validMixedHeritage,mortalDescent,localMortalWeights,localMortalSubtypeWeights} from './species.mjs';
+import {mortalBody,racialProfile,raceOf,racialAdultYears,validSubtype,validMixedHeritage,mortalDescent,localMortalWeights,localMortalSubtypeWeights,allowsPersonalPath} from './species.mjs';
 // GM-authorised population generation uses existing registration and inheritance.
 import {ordinaryHuman} from './living-actor.mjs';
 import {mortalDisciplines,nativePool} from './world-inheritance.mjs';
@@ -152,7 +152,9 @@ export function populationInputs(s,p){
  }
  if(subtype!==undefined&&!validSubtype(race,subtype,s)||mixedHeritage!==undefined&&!validMixedHeritage(race,subtype,mixedHeritage,s))throw Error('invalid racial subtype or mixed heritage');
  const b={entities:{},facts:{},actors:{},targets:{},accounts:[],stocks:{},lifecycles:{},kinship:{}},records={};
- const local=race==='random'?Object.entries(localMortalWeights(s,p.location)).sort(([a],[b])=>a<b?-1:a>b?1:0):null;
+ const eligible=key=>!p.discipline||allowsPersonalPath({race:key},p.discipline,s);
+ const local=race==='random'?Object.entries(localMortalWeights(s,p.location)).filter(([key])=>eligible(key)).sort(([a],[b])=>a<b?-1:a>b?1:0):null;
+ if(local?!local.length:!eligible(race))throw Error('population discipline unavailable to this body');
  for(let i=0;i<p.count;i++){
   if(local){let roll=drawPopulation(s,local.reduce((n,[,w])=>n+w,0));for(const [key,w] of local){if(roll<w){race=key;break;}roll-=w;}const variants=Object.entries(localMortalSubtypeWeights(s,p.location,race)).sort(([a],[b])=>a<b?-1:a>b?1:0);let variant=variants.length===1?0:drawPopulation(s,variants.reduce((n,[,w])=>n+w,0));for(const [key,w] of variants){if(variant<w){subtype=key||undefined;break;}variant-=w;}}
   const a='resident-'+s.revision+'-'+(i+1),entity='person-'+a,bio='fact-'+a+'-biography';

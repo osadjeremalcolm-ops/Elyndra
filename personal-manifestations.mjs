@@ -273,7 +273,7 @@ function readGrowth(s,index,h,used){
 // A manifestation can be borne by another mind. The tie concerns the
 // manifested art alone. It never grants the controller of either actor.
 const aspectOf=x=>x?.kind==='embody'||x?.kind==='summon';
-export const absentSite=location=>typeof location==='string'&&/^absent-personal-[0-9a-f]{32}$/.test(location);
+export const absentSite=location=>typeof location==='string'&&/^absent-(?:personal|echo)-[0-9a-f]{32}$/.test(location);
 export const absentBody=a=>absentSite(a?.location);
 export const hiddenSite=id=>'absent-'+id;
 const liveArt=v=>v&&!v.sacrificedFor&&!v.dismissed&&!v.retiredBy&&!v.passedOn&&!v.suppressed&&!v.usurped;
@@ -369,7 +369,7 @@ function readControl(s,index,h,active,ended){
        x.kind==='channel'&&x.takeover&&r.success===false))throw Error('invalid possession start');
   active.set(p.body,{offer:p.offer,director:p.director,until:p.until,revision:p.revision});
  }
- if(has(r,'possessedAction')){
+ if(has(r,'possessedAction')&&order?.seed!==true){
   const target=r.npcAction?.targetId,exchange=r.combat?.exchange;
   let hold=active.get(order?.body);
   // The first entry of a two-contact exchange can end the hold.
@@ -390,7 +390,7 @@ function readControl(s,index,h,active,ended){
 function checkHolds(s,active){
  const participants=new Set();
  for(const [body,a] of Object.entries(s.actors)){
-  if(!has(a,'possession'))continue;
+  if(!has(a,'possession')||s.targets[a.possession?.offer]?.patronage?.kind==='offer-seed')continue;
   const p=active.get(body);
   if(!p||participants.has(body)||participants.has(p.director)||holdBroken(s,body,p)||
      JSON.stringify(canonical(a.possession))!==JSON.stringify(canonical(p)))throw Error('invalid possession');

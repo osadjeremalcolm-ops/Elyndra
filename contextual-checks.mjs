@@ -1,3 +1,4 @@
+import {giftCheck} from './ancestral-gifts.mjs';
 import {checkHistory} from './campaign-history.mjs';
 import {prepareMethod,methodReceipt,methodHistory,verifyMethodStep,legacyLessonSources} from './authored-methods.mjs';
 // Ordinary, finite GM-authored actions share the main action transaction.
@@ -116,7 +117,7 @@ export function validateRoutine(s,t){
  const c=t.context,p=t.physical;
  if(!routineTask(t)||!only(t,['location','progress','context','physical'])||
     !only(p,['effort','requires','natural','partner'])||
-    !only(c,['actorId','description','seconds','cost','uses','requiresKnowledge','requiresCompletion','requirements','successFacts'])||
+    !only(c,['actorId','description','seconds','cost','uses','requiresKnowledge','requiresCompletion','requirements','successFacts','culturalLesson'])||
     !s.actors[c.actorId]?.living||c.cost!==0||c.successFacts.length||t.progress+c.uses!==1)
   throw Error('invalid routine task');
  if(own(p,'partner'))validatePartner(s,c.actorId,p.partner);
@@ -161,7 +162,7 @@ export function resistanceView(h,actor){
   roll:x.roll,total:x.total,opposed:true,outcome,band:r.check.band,...(x.staminaDelta?{staminaDelta:x.staminaDelta}:{}),...(x.learning?{learning:{...x.learning}}:{})};
 }
 
-function participant(s,actor,x,location){
+function participant(s,actor,x,location,seconds=0){
  const a=s.actors[actor],h=a.living.health,p=s.checkProfiles?.[actor],skill=x.skill;
  if(a.location!==location||deceased(s,actor)||!h.hp)return {reason:'check-unavailable'};
  const attribute=attributeOf(x);
@@ -176,6 +177,8 @@ function participant(s,actor,x,location){
  if(mastery||specialty)parts[mastery>=specialty?'mastery':'specialty']=Math.max(mastery,specialty);
  if(practice)parts.practice=practice;
  if(x.insight)parts.insight=1;
+ const gift=giftCheck(s,actor,skill,attribute,seconds);
+ if(gift&&!x.insight)parts.ancestry=gift;
  const activeTraits=(p?.traits??[]).filter(k=>traits[k].includes(skill));
  for(const k of activeTraits)parts[k]=disadvantages.includes(k)?-1:1;
  const martial=s.martial?.[actor],law=s.martialLaws?.[martial?.law];
@@ -251,13 +254,13 @@ export function skillContext(s,actor,selection){
 
 export function prepareCheck(s,t){
  const c=t.context,x=c.check;
- const actor=participant(s,c.actorId,x,t.location);
+ const actor=participant(s,c.actorId,x,t.location,c.seconds);
  if(actor.reason)return actor;
  if(actor.score<(c.minimumAttribute??0))return {reason:'capability'};
  const method=c.method?prepareMethod(s,t):null;
  if(method?.reason)return method;
  if(!x.opponent)return {actor,...(method?{method}:{})};
- const opponent=participant(s,x.opponent.actorId,x.opponent,t.location);
+ const opponent=participant(s,x.opponent.actorId,x.opponent,t.location,c.seconds);
  if(opponent.reason)return {reason:'opponent-unavailable'};
  return {actor,opponent,...(method?{method}:{})};
 }

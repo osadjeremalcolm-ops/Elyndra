@@ -1,3 +1,4 @@
+import {needsFood} from './species.mjs';
 import {finishedGradeView,knownAppraisals} from './creation-grades.mjs';
 import {workAssessment} from './authored-methods.mjs';
 import {manuscriptLayout} from './material-creation.mjs';
@@ -37,6 +38,7 @@ function consumableCare(s,key){
 }
 export function contextualConsumption(s,a,key,intent){
  const actor=s.actors[a],care=consumableCare(s,key),targetId=(intent==='eat'?'eat-':'use-')+key;
+ if(intent==='eat'&&!needsFood(actor?.living,s))return null;
  if(!actor?.living?.health.hp||!care||care.kind!==intent||targetId.length>80||own(s.targets,targetId)||!(s.goods.stocks[a]?.[key]>0))return null;
  return {targetId,target:{location:actor.location,progress:0,portableItem:true,healthCare:care}};
 }

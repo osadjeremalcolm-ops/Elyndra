@@ -1,3 +1,4 @@
+import {unpersonified} from './species.mjs';
 import {targetEntries} from './validation-targets.mjs';
 // Group support and local positioning are separate, actor-owned contextual actions.
 import {nativeEvasion} from './native-combat-delivery.mjs';
@@ -12,7 +13,7 @@ const other=(s,a,b)=>typeof b==='string'&&b!==a&&own(s.actors,b)&&!!s.actors[b].
 // Accepted fieldwork is the existing source of cooperation. Never infer
 // permanent allegiance or compel an independent companion to fight.
 function expeditionCoverActive(s,a,leader,agreement){
- if(agreement.startsWith('party:')){const p=partyCanSupport(s,agreement.slice(6));return p?.companion===a&&p.leader===leader&&(!s.actors[a].wildlife||p.beastBond===true)&&local(s,a,leader);}
+ if(agreement.startsWith('party:')){const p=partyCanSupport(s,agreement.slice(6));return p?.companion===a&&p.leader===leader&&(!unpersonified(s.actors[a])||p.beastBond===true)&&local(s,a,leader);}
  const p=s.targets[agreement]?.social;
  return p?.kind==='expedition-agreement'&&p.npc===a&&p.leader===leader&&local(s,a,leader)&&s.targets[p.report]?.profession?.uses>0&&expeditionDecision(s,agreement)?.outcome==='accepted';
 }
@@ -43,10 +44,10 @@ export function expeditionCoverTargets(s,a){
  const out=[];
  for(const p of partyAgreements(s,a)){
   const agreement='party:'+p.id;
-  if(p.companion!==a||actor.wildlife&&!p.beastBond||!expeditionCoverActive(s,a,p.leader,agreement))continue;
+  if(p.companion!==a||unpersonified(actor)&&!p.beastBond||!expeditionCoverActive(s,a,p.leader,agreement))continue;
   for(const against of partyChannels(s,a,p.leader,p.revision))out.push({location:actor.location,progress:0,context:{actorId:a,description:'Cover a travelling companion against an observed attack.',dc:1,cost:1,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'team',mode:'cover',ally:p.leader,against,agreement,requires:['movement'],repeatable:true}});
  }
- if(actor.wildlife)return out;
+ if(unpersonified(actor))return out;
  for(const [agreement,t] of targetEntries(s)){
   const p=t.social;
   if(p?.kind!=='expedition-agreement'||p.npc!==a||!expeditionCoverActive(s,a,p.leader,agreement)||expeditionWithdrawalWilling(s,agreement))continue;
@@ -72,7 +73,7 @@ export function groupDefinition(s,t){
   if(c.mode==='cover'&&only(c,['kind','mode','ally','against','requires','agreement','repeatable'])&&other(s,a,c.ally)&&kinds.includes(c.against)){
    if(own(c,'agreement')||own(c,'repeatable')){
     const p=typeof c.agreement==='string'&&c.agreement.startsWith('party:')?partyEntry(s,c.agreement.slice(6)):s.targets[c.agreement]?.social;
-    if(!p||s.actors[a].wildlife&&(p.kind!=='accepted'||!p.beastBond)||!(p.kind==='expedition-agreement'&&p.npc===a||p.kind==='accepted'&&p.companion===a)||p.leader!==c.ally||c.repeatable!==true||t.context.cost!==1||t.context.seconds!==3||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement']))return null;
+    if(!p||unpersonified(s.actors[a])&&(p.kind!=='accepted'||!p.beastBond)||!(p.kind==='expedition-agreement'&&p.npc===a||p.kind==='accepted'&&p.companion===a)||p.leader!==c.ally||c.repeatable!==true||t.context.cost!==1||t.context.seconds!==3||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement']))return null;
    }
    return {kind:'team',mode:c.mode,ally:c.ally,against:c.against,...(c.agreement?{agreement:c.agreement}:{})};
   }

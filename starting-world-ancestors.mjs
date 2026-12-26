@@ -1,4 +1,6 @@
 import {legacyPractice} from './cultural-life.mjs';
+import {allowsPersonalPath,raceOf,racialProfile} from './species.mjs';
+import {mortalDisciplines} from './world-inheritance.mjs';
 import {middlePositions} from './godhood-middle.mjs';
 // Fresh-world prelude only. Historical family identities are actual separate
 // actors, with native demonstration, death and ascension resolved by the engine.
@@ -6,19 +8,23 @@ export const ancestralLegacies={
  thornefield:{name:'Oswin Thornefield',title:'Oswin of the Crossing',age:84,aspect:'River crossings and family stewardship',custodian:'custodian-hearth',profile:'A'},
  dravenhart:{name:'Rurik Dravenhart',title:'Rurik of the Winter March',age:89,aspect:'Winter provision and endurance',custodian:'custodian-stars',profile:'B'}
 };
-const proof={law:'guided-practice-v1',discipline:'soul',capability:'legacy-continuity'};
 const realm='divine-heavens',law='foundation-godhood',mystic='foundation-mysticism';
 export function addAncestralPrelude(b,slug,house,place,leader,h,z=ancestralLegacies[slug]){
  if(!z)return;
  const {person,link}=h,a=slug+'-ancestor',g=slug+'-patron',charter='fact-'+house;
  const bio=person(b,{id:a,name:z.name,location:place,age:z.age,race:z.race==='human'?undefined:z.race,subtype:z.subtype,story:z.name+' is the elder generation of '+house+' whose final lifetime has reached its recorded closing chapter.',traits:[75,90,65,85,40],share:[charter]});
  b.actors[a].attribute=50;b.actors[a].proficiency=3;b.actors[a].agency.routine={interval:1,nextAt:0};
+ const body=b.actors[a].living;
+ const proof={law:'guided-practice-v1',discipline:['soul',...mortalDisciplines].find(k=>allowsPersonalPath(body,k)),capability:'legacy-continuity'};
  b.kinship[a]={houses:[house],parents:[],birthOrder:1,legitimacy:'recognised',fact:bio};
  b.kinship[leader].parents=[a];
  b.entities[house].links.push(link('actor',a));
  const at=(id,extra)=>b.targets[slug+'-prelude-'+id]={location:place,progress:0,...extra};
  at('proof',{nativeChallenge:{kind:'demonstrate',...proof,minimumCP:0,cost:1,seconds:1,dc:1}});
- at('death',{physical:{onSuccess:{damage:100,damageKind:'environment',fatal:true},onFailure:{damage:100,damageKind:'environment',fatal:true}}});
+ // The historical death must reach the end of this actual life, including
+ // bodies whose resilience would let them survive the old human amount.
+ const damage=Math.ceil(body.health.hp*100/(100-racialProfile(raceOf(body)).environment));
+ at('death',{physical:{onSuccess:{damage,damageKind:'environment',fatal:true},onFailure:{damage,damageKind:'environment',fatal:true}}});
  at('ascend',{ascension:{mortal:a,divineId:g,mode:'postmortem',name:z.title,realm,maxHp:100,seconds:1,cost:0,proof,legacy:{organisation:house,location:place,fact:charter,family:house,refinement:true}}});
  for(const [id,intent,priority] of [['ascend','ascend',100],['proof','demonstrate',99],['death','practice',98]])b.actors[a].agency.goals.push({id,intent,targetId:slug+'-prelude-'+id,motive:'growth',priority,repeat:false,done:false});
 }

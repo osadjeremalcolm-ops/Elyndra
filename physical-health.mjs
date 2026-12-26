@@ -1,11 +1,11 @@
 import {practiceLoad} from './practice-recovery.mjs';
-import {earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance,steepEmbodiedLaw} from './native-durability.mjs';
+import {beastScale,earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance,steepEmbodiedLaw} from './native-durability.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
 import {hasCredential,advanceMastery} from './professions.mjs';
-import {naturalAccess,validNaturalRequirement} from './species.mjs';
+import {naturalAccess,validNaturalRequirement,needsFood} from './species.mjs';
 import {hasCareConsent,completeCare} from './npc-agency.mjs';
 // Trusted scenario definitions supply consequences; players cannot choose damage or recovery.
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
@@ -188,6 +188,7 @@ export function prepareCare(s,a,t,q,principal){
  const medicine=careMedicine(s,q.actorId,t);if(c.medicine&&!medicine)return {reason:'medicine-stock'};
  const h=patient.living.health;
  if(c.kind==='eat'){
+  if(!needsFood(patient.living,s))return {reason:'incompatible-sustenance'};
   if(!h.hp||!(s.goods.stocks[q.actorId]?.[c.food.item]>=c.food.amount))return {reason:'food-stock'};
   const staminaGain=Object.hasOwn(h,'stamina')?Math.min(c.food.stamina,h.maxStamina-h.stamina):0;
   return {patientId,actorId:q.actorId,hp:0,staminaGain,food:{item:c.food.item,amount:c.food.amount},action:{cost:0,seconds:c.seconds,dc:0}};
@@ -284,14 +285,14 @@ export function enduranceDevelopment(s,id,functional=false){
  const original=s.embodiedAscension===true?Math.max(martial,genesis):martial+genesis;
  return Math.max(original,...embodiedDevelopment(s,id).map(([system,depth])=>Math.floor(embodiedEndurance(s,id,system,depth)*condition(system)/100)),...earlyEmbodiment(s,id).map(([system,rank,first])=>Math.floor(10*rank*condition(system)/(first*100))));
 }
-export function growEndurance(before,after,id){
+export function growEndurance(before,after,id,initialStamina=100){
  const h=after.actors[id].living?.health;
  if(!h?.hp||!embodiedEnabled(after,id))return 0;
  // Initialize the existing health-owned stamina reservoir on the first
  // actually attained embodied milestone in a new campaign. No historical
  // actor is rewritten, and later development never refills spent stamina.
  const first=after.embodiedAscension===true&&!Object.hasOwn(h,'stamina')&&enduranceDevelopment(after,id)>0&&enduranceDevelopment(after,id)>enduranceDevelopment(before,id);
- if(first){h.stamina=100;h.maxStamina=100+enduranceDevelopment(after,id);return h.maxStamina;}
+ if(first){h.stamina=initialStamina;h.maxStamina=100+enduranceDevelopment(after,id);return h.maxStamina;}
  if(!Object.hasOwn(h,'stamina'))return 0;
  const gain=Math.max(0,enduranceDevelopment(after,id)-enduranceDevelopment(before,id));
  if(!gain)return 0;
@@ -303,7 +304,7 @@ export function growEndurance(before,after,id){
 // The existing opt-in bodily capability pilot grows actual health capacity
 // alongside force. Only newly earned depth changes apply; no save migration,
 // retroactive rank bonus, injury cure, or active-reserve conversion.
-export function growEmbodiedHealth(before,after,id){
+export function growEmbodiedHealth(before,after,id,fill=true){
  const h=after.actors[id].living?.health;
  if(!h?.hp||!embodiedEnabled(after,id))return 0;
  // A native body's physical output and total living tolerance need not
@@ -318,14 +319,22 @@ export function growEmbodiedHealth(before,after,id){
   const current=s.embodiedAscension===true&&steepEmbodiedLaw(s,id,system);
   const growth=s.embodiedAscension===true?Math.max(1,Math.min(current?8:32,Math.sqrt(scale/16))):1;
   const mature=Math.max(0,Math.min(1,Math.log2(Math.max(1,scale/256))/4));
-  const tolerance={martial:1,arcane:3,soul:4,runic:5,dimensional:3,transmutation:2,covenant:5,mysticism:4,godhood:1}[system]??1;
+  const tolerance={beast:2,martial:1,arcane:3,soul:4,runic:5,dimensional:3,transmutation:2,covenant:5,mysticism:4,godhood:1}[system]??1;
   return Math.floor(25*(scale-1)*growth*(current?1+(tolerance-1)*mature:1));
  }),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
  const delta=Math.min(Math.max(0,capacity(after)-capacity(before)),Number.MAX_SAFE_INTEGER-h.maxHp);
  // As with ordinary living health advancement, retain the existing absolute
  // wound deficit; newly formed capacity is not treatment of recorded wounds.
- h.maxHp+=delta;h.hp+=delta;
+ h.maxHp+=delta;
+ if(fill)h.hp+=delta;
  return delta;
+}
+// A beast must recover into newly earned capacity after its trial. The
+// same maxima govern hybrids, and a lethal outcome cannot be reversed.
+export function growBeastBody(before,after,id){
+ if(!after.actors[id]?.living?.health?.hp||after.lifecycles?.[id]?.death||beastScale(after,id)<=beastScale(before,id))
+  return {maxHpDelta:0,maxStaminaDelta:0};
+ return {maxHpDelta:growEmbodiedHealth(before,after,id,false),maxStaminaDelta:growEndurance(before,after,id,0)};
 }
 // The same earned resting physiology applies to an actual deliberate
 // recovery interval, not every combat turn. No free structural wound cure.

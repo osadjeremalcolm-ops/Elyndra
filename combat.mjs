@@ -1,3 +1,6 @@
+import {applyOtherworldAim} from './otherworld-contact.mjs';
+import {unpersonified} from './species.mjs';
+import {giftThroughContact,mightForce} from './combat-ancestry.mjs';
 import {validLink,linked,prepareCombination} from './combat-combinations.mjs';
 import {trainingEvidence} from './skill-practice.mjs';
 import {bodilyImpact,validImbuement,application,covenantContactId} from './native-imbuement.mjs';
@@ -6,10 +9,10 @@ import {scopeContains,terrainImpact,annihilateWorld} from './world-scope.mjs';
 import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectPersonalTerrain} from './arcane-apex.mjs';
 import {protectRunicTerrain,interceptRunicThreshold} from './runic.mjs';
-import {embodiedCapability,embodiedDevelopment,embodiedScale,nativeStructuralResistance,steepEmbodiedLaw} from './native-durability.mjs';
+import {beastScale,embodiedCapability,embodiedDevelopment,embodiedScale,nativeStructuralResistance,steepEmbodiedLaw} from './native-durability.mjs';
 import {architectureCondition,combatNativeFunctionBlocked} from './native-trauma.mjs';
 import {staminaRecovery,naturalRecovery,functionalStaminaCapacity} from './physical-health.mjs';
-import {evolvedAttack} from './biological-evolution.mjs';
+import {evolvedDamage,naturalDelivery} from './biological-evolution.mjs';
 import {arenaForceLimit} from './academy-arena.mjs';
 // Actor-targeted combat uses the engine's contextual action, roll and health owners.
 import {validatePhysical,preparePhysical} from './physical-health.mjs';
@@ -44,7 +47,7 @@ import {covenantBodyScale,innateCovenant} from './covenant-refinement.mjs';
 import {covenantSilenceResistance} from './covenant-identity.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
-const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
+const live=(s,a)=>!!s.actors[a]?.living&&!s.otherworld?.[a]?.released&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
 const modes=['evade','brace','counter'],WINDOW=30;
 // A dedicated paid circuit retains its finite stored interception longer
 // through its actual stabilising glyphs. Ordinary counters remain brief.
@@ -361,7 +364,7 @@ export function manifestationLocomotion(s,a,seconds=0){
 function prepareReposition(s,a,t,seconds,reinforcement,allowPresence=true){
  const c=t.combat,actor=s.actors[a],old=position(s,a);
  if(old&&!samePoint(old,c.from)||!actor.living?.health.hp)return {reason:'combat-position-unavailable'};
- const d=distance(c.from,c.to),body=embodiedCapability(s,a);
+ const d=distance(c.from,c.to),body=embodiedCapability(s,a,null,seconds);
  const travelTime=(effect,presence)=>{
   const speed=Math.max(body.speed??1+body.agility,presence?.speed??0)+(effect?.addedSpeed??0),accel=Math.max(body.acceleration??0,presence?.acceleration??0)+(effect?.addedAcceleration??0);
   const traversed=d/(effect?.compression??1),travel=body.system&&accel?traversed<=speed*speed/accel?2*Math.sqrt(traversed/accel):traversed/speed+speed/accel:traversed/speed;
@@ -482,7 +485,7 @@ function validateControl(s,a){
 function prepareFeint(s,q,t,seconds){
  const a=q.actorId,c=t.combat,b=c.opponent,y=s.actors[b],h=s.actors[a].living.health;
  const bad={reason:'combat-feint-unavailable'};
- if(!s.embodiedAscension||!live(s,b)||y.location!==t.location||y.wildlife||
+ if(!s.embodiedAscension||!live(s,b)||y.location!==t.location||unpersonified(y)||
     activeControl(s,a)||activeControl(s,b)||activeSurrender(s,a)||activeSurrender(s,b)||
     h.injuries.some(i=>i.blocks?.includes('reflexes'))||!Number.isSafeInteger(s.time+seconds+3))return bad;
  const approach=contact(s,a,b,{damageKind:'kinetic'},seconds);
@@ -502,13 +505,13 @@ function prepareControl(s,q,t,seconds){
  const a=q.actorId,c=t.combat,b=c.opponent,x=s.actors[a],y=s.actors[b],hold=activeControl(s,a),other=activeControl(s,b);
  const boundPair=hold?.phase==='bound'&&(hold.role==='holder'?hold.victim===b:hold.holder===b);
  const reach=c.mode==='displace-intent'?12:c.mode==='sever-guard'?15:c.mode==='devour-vital'?8:c.mode==='bind-intent'||boundPair&&['escape','release','surrender','spare'].includes(c.mode)?BIND_REACH:2;
- if(!live(s,b)||x.location!==y.location||!position(s,a)||!position(s,b)||distance(position(s,a),position(s,b))>reach||!Object.hasOwn(x.living.health,'stamina')||x.wildlife||y.wildlife)return {reason:'combat-control-capability'};
+ if(!live(s,b)||x.location!==y.location||!position(s,a)||!position(s,b)||distance(position(s,a),position(s,b))>reach||!Object.hasOwn(x.living.health,'stamina')||unpersonified(x)||unpersonified(y))return {reason:'combat-control-capability'};
  const owns=hold?.role==='holder'&&hold.victim===b,held=hold?.role==='held'&&hold.holder===b,phase=hold?.phase??'grappled';
  const base={kind:'control',mode:c.mode,opponent:b};
  if(c.mode==='sever-guard'){
   if(hold||other)return {reason:'combat-already-held'};
   const g=activeCombatGuard(s,b,seconds);if(!g||g.until<=s.time+seconds||g.counter&&g.counter.against!=='kinetic')return {reason:'concept-guard-unavailable'};
-  const force=embodiedCapability(s,a).force,opposition=embodiedCapability(s,b).force+(activeReinforcement(s,b,seconds)?.addedForce??0);
+  const force=embodiedCapability(s,a,null,seconds).force,opposition=embodiedCapability(s,b,null,seconds).force+(activeReinforcement(s,b,seconds)?.addedForce??0);
   if(opposition>force*4)return {reason:'combat-control-force'};
   const dc=Math.max(1,14+Math.floor((y.attribute-10)/2)+y.proficiency+Math.round(4*Math.log2(opposition/force))+(g.mode==='counter'?4:g.mode==='evade'?2:0));
   if(!Number.isSafeInteger(dc))return {reason:'overflow'};
@@ -516,7 +519,7 @@ function prepareControl(s,q,t,seconds){
  }
  if(c.mode==='devour-vital'){
   if(hold||other)return {reason:'combat-already-held'};
-  const force=embodiedCapability(s,a).force,opposition=embodiedCapability(s,b).force+(activeReinforcement(s,b,seconds)?.addedForce??0),g=activeCombatGuard(s,b,seconds);
+  const force=embodiedCapability(s,a,null,seconds).force,opposition=embodiedCapability(s,b,null,seconds).force+(activeReinforcement(s,b,seconds)?.addedForce??0),g=activeCombatGuard(s,b,seconds);
   if(opposition>force*4)return {reason:'combat-control-force'};
   // A prepared kinetic interception contests the arriving intent blade, not the hidden reserve.
   const dc=Math.max(1,16+Math.floor((y.attribute-10)/2)+y.proficiency+Math.round(4*Math.log2(opposition/force))+(g?.mode==='counter'?6:g?.mode==='evade'?4:g?.mode==='brace'?2:0));
@@ -526,7 +529,7 @@ function prepareControl(s,q,t,seconds){
  if(c.mode==='displace-intent'){
   if(hold||other)return {reason:'combat-already-held'};
   const displacement=displacementPath(s,a,b,c.route,c.direction);if(!displacement)return {reason:'concept-displacement-route'};
-  const force=embodiedCapability(s,a).force,opposition=embodiedCapability(s,b).force+(activeReinforcement(s,b,seconds)?.addedForce??0),g=activeCombatGuard(s,b,seconds);
+  const force=embodiedCapability(s,a,null,seconds).force,opposition=embodiedCapability(s,b,null,seconds).force+(activeReinforcement(s,b,seconds)?.addedForce??0),g=activeCombatGuard(s,b,seconds);
   if(opposition>force*4)return {reason:'combat-control-force'};
   const dc=Math.max(1,16+Math.floor((y.attribute-10)/2)+y.proficiency+Math.round(4*Math.log2(opposition/force))+(g?.mode==='counter'?6:g?.mode==='evade'?3:g?.mode==='brace'?4:0)+Math.ceil(displacement.distance/2));
   if(!Number.isSafeInteger(dc))return {reason:'overflow'};
@@ -535,7 +538,7 @@ function prepareControl(s,q,t,seconds){
  if(c.mode==='bind-intent'){
   if(hold||other)return {reason:'combat-already-held'};
   const expression=bladeDeployment(s,s.martial?.[a],t.martialUse?.technique);if(!expression||expression.location!==s.actors[a].location||expression.until-s.time<seconds+BIND_WINDOW)return {reason:'personal-blades-inactive'};
-  const force=embodiedCapability(s,a).force,opposition=embodiedCapability(s,b).force+(activeReinforcement(s,b,seconds)?.addedForce??0),g=activeCombatGuard(s,b,seconds);
+  const force=embodiedCapability(s,a,null,seconds).force,opposition=embodiedCapability(s,b,null,seconds).force+(activeReinforcement(s,b,seconds)?.addedForce??0),g=activeCombatGuard(s,b,seconds);
   if(opposition>force*4)return {reason:'combat-control-force'};
   const dc=Math.max(1,15+Math.floor((y.attribute-10)/2)+y.proficiency+Math.round(4*Math.log2(opposition/force))+(g?.mode==='counter'?6:g?.mode==='evade'?4:g?.mode==='brace'?2:0));
   if(!Number.isSafeInteger(dc)||!Number.isSafeInteger(s.time+seconds+BIND_WINDOW))return {reason:'overflow'};
@@ -567,7 +570,7 @@ function prepareControl(s,q,t,seconds){
  if(c.mode==='disarm'&&!weapon)return {reason:'equipment-unavailable'};
  // Existing prepaid bodily reinforcement contributes to a contest only
  // if it remains active through this contact. No reserve is spent twice.
- const controlForce=id=>embodiedCapability(s,id).force+(activeReinforcement(s,id,seconds)?.addedForce??0);
+ const controlForce=id=>embodiedCapability(s,id,null,seconds).force+(activeReinforcement(s,id,seconds)?.addedForce??0);
  const ownForce=controlForce(a),opposingForce=controlForce(b);
  if(!accepted&&opposingForce>ownForce*4&&!(held&&phase==='bound'&&c.mode==='escape'))return {reason:'combat-control-force'};
  const adjustment=Math.round(4*Math.log2(opposingForce/ownForce)),guard=activeCombatGuard(s,b,seconds);
@@ -720,12 +723,13 @@ export function prepareCombat(s,q,t,seconds,plans={}){
  if(linked(c)){
   const a=q.actorId,b=c.opponent;
   if(activeControl(s,a)||activeControl(s,b)||activeSurrender(s,a)||activeSurrender(s,b)||
-     s.actors[a].wildlife||s.actors[b]?.wildlife)return {reason:'combat-combination-unavailable'};
+     unpersonified(s.actors[a])||unpersonified(s.actors[b]))return {reason:'combat-combination-unavailable'};
   link=prepareCombination(s,a,t,plans.committedCombination);
   if(link.reason)return link;
  }
  const p=prepareDelivery(s,q,t,seconds,plans,link);
  if(!p||p.reason)return p;
+ applyOtherworldAim(s,q.actorId,t,seconds,p,plans);
  if(link){
   if(!p.fighting||!p.tempo)return {reason:'combat-combination-carrier'};
   p.combination=link;
@@ -770,7 +774,7 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
   const stage=u?.application==='projection'?'external':u?.application;
   const limited=s.embodiedAscension===true&&recovering.cause==='exertion'&&c.kind==='guard'&&c.mode==='counter'&&c.against==='kinetic'&&c.scaling==='native'&&!c.embodiedWard&&(c.investment??1)<=2&&
    ['external','intent','manifestation'].includes(stage)&&l?.refinementLaw&&l.mc01?.embodiment?.[stage]?.technique===u.technique&&m.mc01?.embodiment?.includes(stage)&&m.depth?.techniques[u.technique]?.proven&&
-   (embodiedCapability(s,a).reflexes??0)>=8&&!s.actors[a].living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)));
+   (embodiedCapability(s,a,null,seconds).reflexes??0)>=8&&!s.actors[a].living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)));
   // Other refined personal counters can be prepared within an actual
   // exertion opening. Retain the original deadline and native costs.
   // Borrowed authority, first proofs, shared sources and stagger are not
@@ -833,7 +837,7 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
   if(c.mode!=='counter'){
    // Bracing commits the actual available body, not an unfunded native ward.
    // Evasion remains ordinary positional preparation rather than full force.
-   const force=s.embodiedAscension===true&&c.mode==='brace'?embodiedCapability(s,a).force:1;
+   const force=s.embodiedAscension===true&&c.mode==='brace'?embodiedCapability(s,a,null,seconds).force:1;
    return {kind:'guard',mode:c.mode,...(force>1?{bodilyForce:force}:{})};
   }
   const counter=prepareCounter(s,a,t,plans);if(counter.reason)return counter;
@@ -842,8 +846,9 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
   const bodilyForce=counter.system==='martial'&&c.embodiedWard?martialWardForce(s,a,t,plans):c.against==='kinetic'&&!t.martialUse?.scope?nativeBodilyForce(s,a,{...t,combat:{...c,kind:'strike',damageKind:'kinetic'}},counter.system):0;return {kind:'guard',mode:c.mode,counter,...(reservoir?{reserve:counter.capacity}:{}),...(bodilyForce>1?{bodilyForce}:{})};
  }
  const tempo=prepareTempo(s,q,t,plans.preparationSeconds??seconds);if(tempo?.reason)return tempo;
+ const gift=giftThroughContact(s,a,seconds);
  if(c.kind==='area'){
-  const offense=nativeOffense(s,a,t,plans);if(offense.reason)return offense;
+  const offense=nativeOffense(s,a,t,plans,null,gift);if(offense.reason)return offense;
   // Divide the single paid output over the authored footprint, even if some
   // intended occupants have moved away. No refund or concentration on survivors.
   const refined=!!refinedNative(s,a,t,offense.system,plans);
@@ -874,8 +879,8 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
  // strikes. A projected art, unrelated native channel or weapon cannot
  // borrow this contact carrier. Exertion below uses that identical force.
  const carrier=prepaid?.system===system&&nativeBodilyForce(s,a,t,system,prepaid)>nativeBodilyForce(s,a,t,system)?prepaid:null;
- const offense=c.scaling?nativeOffense(s,a,t,plans,carrier):null;if(offense?.reason)return offense;
- if(c.imbue)return prepareImbuedContact(s,q,t,seconds,plans,offense,prepaid,tempo,approach);
+ const offense=c.scaling?nativeOffense(s,a,t,plans,carrier,gift):null;if(offense?.reason)return offense;
+ if(c.imbue)return prepareImbuedContact(s,q,t,seconds,plans,offense,prepaid,tempo,approach,gift);
  if(carrier)reinforcement=carrier;
  // A local physical delivery can express a paid bodily enhancement.
  // Resolve this before material limits and wear. The equipment owner still
@@ -884,20 +889,24 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
  const closeWeapon=s.embodiedAscension===true&&c.weapon&&!!skill;
  if(c.weapon&&c.reinforcement&&!closeWeapon)return {reason:'combat-reinforcement-capability'};
  if(closeWeapon&&!offense&&!native.some(k=>own(t,k)))reinforcement=prepaid;
- const carrierForce=closeWeapon?embodiedCapability(s,a,offense?.system??null).force+(reinforcement?.addedForce??0):1;
+ const carrierForce=closeWeapon?mightForce(gift,embodiedCapability(s,a,offense?.system??null,seconds).force)+(reinforcement?.addedForce??0):1;
  const weapon=weaponDelivery(s,a,t,offense,seconds,carrierForce);if(weapon?.reason)return weapon;
  const kit=prepareHunterCounter(s,q,t);if(kit?.reason)return kit;
- const nativeDamage=weapon?.damage??offense?.potentialDamage??Math.min(Number.MAX_SAFE_INTEGER-evolvedAttack(s,a,t),c.damage)+evolvedAttack(s,a,t),releasedForce=offense?.system==='martial'&&plans.technique?.capturedForce?Math.min(plans.technique.capturedForce,offense.potentialDamage,Number.MAX_SAFE_INTEGER-nativeDamage):0,baseDamage=nativeDamage+releasedForce;
- const body=embodiedCapability(s,a),unarmed=c.damageKind==='kinetic'&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!offense&&(!native.some(k=>own(t,k))||!!reinforcement);
- if(c.forceCap!==undefined&&(!unarmed||!Object.hasOwn(s.actors[a].living.health,'stamina')||s.actors[a].wildlife))return {reason:'combat-force-capability'};
+ const nativeDamage=weapon?.damage??offense?.potentialDamage??evolvedDamage(s,a,t,seconds),releasedForce=offense?.system==='martial'&&plans.technique?.capturedForce?Math.min(plans.technique.capturedForce,offense.potentialDamage,Number.MAX_SAFE_INTEGER-nativeDamage):0,baseDamage=nativeDamage+releasedForce;
+ const body=embodiedCapability(s,a,null,seconds),unarmed=c.damageKind==='kinetic'&&!c.weapon&&!naturalDelivery(s,a,t)&&!c.hunterKit&&!offense&&(!native.some(k=>own(t,k))||!!reinforcement);
+ if(c.forceCap!==undefined&&(!unarmed||!Object.hasOwn(s.actors[a].living.health,'stamina')||unpersonified(s.actors[a])))return {reason:'combat-force-capability'};
  if(unarmed&&!reinforcement)reinforcement=activeReinforcement(s,a,seconds);
  if(reinforcement?.until!==undefined&&reinforcement.until-s.time<seconds)return {reason:'combat-reinforcement-expiring'};
- const maximum=body.force+(reinforcement?.addedForce??0);
- const nativeForce=offense?nativeBodilyForce(s,a,t,offense.system,carrier):1;
- const limit=unarmed&&!s.actors[a].wildlife&&Object.hasOwn(s.actors[a].living.health,'stamina')?
+ const maximum=(unarmed&&skill?mightForce(gift,body.force):body.force)+(reinforcement?.addedForce??0);
+ const nativeForce=offense?nativeBodilyForce(s,a,t,offense.system,carrier,gift):1;
+ const limit=unarmed&&!unpersonified(s.actors[a])&&Object.hasOwn(s.actors[a].living.health,'stamina')?
   arenaForceLimit(s,q.targetId,c):undefined;
  const forceCap=limit??c.forceCap;
- const force=unarmed?Math.min(maximum,forceCap??maximum):weapon?.bodilyForce??nativeForce;
+ // Natural weapons already include their earned force in evolvedDamage.
+ // Charge the matching body once, independently of stronger personal paths.
+ const naturalForce=naturalDelivery(s,a,t)&&c.damageKind==='kinetic'&&beastScale(s,a)>1?
+  embodiedCapability(s,a,'beast',seconds).force:1;
+ const force=unarmed?Math.min(maximum,forceCap??maximum):weapon?.bodilyForce??(naturalForce>1?naturalForce:nativeForce);
  const preparedDamage=unarmed?Number([BigInt(baseDamage)*BigInt(force),BigInt(Number.MAX_SAFE_INTEGER)].reduce((x,y)=>x<y?x:y)):baseDamage;
  const refined=!!offense&&!!refinedNative(s,a,t,offense.system,plans);
  // Deliberately withhold local contact output from an already funded,
@@ -918,11 +927,11 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
  // The same actual bodily force used to deliver this ordinary impact
  // determines its physical expenditure. Native applications keep their
  // independent channel costs; a weapon or creature is not an unarmed blow.
- return {...p,...(controlledOutput?{controlledOutput}:{}),...(nativeConcentration?{nativeConcentration}:{}),...(releasedForce?{releasedForce}:{}),...(reinforcement?{reinforcement}:{}),...((unarmed||nativeForce>1||weapon?.bodilyForce)&&(force>1||forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(forceCap!==undefined?{controlledForce:{expressed:force,cap:forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(focusedControl?{reinforcedControl:focusedControl}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)+focusedControl}:{})};
+ return {...p,...(controlledOutput?{controlledOutput}:{}),...(nativeConcentration?{nativeConcentration}:{}),...(releasedForce?{releasedForce}:{}),...(reinforcement?{reinforcement}:{}),...((unarmed||naturalForce>1||nativeForce>1||weapon?.bodilyForce)&&(force>1||forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(forceCap!==undefined?{controlledForce:{expressed:force,cap:forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(focusedControl?{reinforcedControl:focusedControl}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)+focusedControl}:{})};
 }
 // One contact and one contest. The body carries only its own force. The
 // paid application contributes only its bonus, replacing its old carrier.
-function prepareImbuedContact(s,q,t,seconds,plans,offense,prepaid,tempo,approach){
+function prepareImbuedContact(s,q,t,seconds,plans,offense,prepaid,tempo,approach,gift){
  const a=q.actorId,c=t.combat,item=s.goods?.equipment?.[a]?.weapon;
  const skill=contactSkill(s,t,item),fighting=contactTraining(s,q,skill);
  if(!validImbuement(s,t)||!fighting||!(offense?.bonus>0)||c.weapon&&c.boundWeapon!==item||
@@ -933,11 +942,11 @@ function prepareImbuedContact(s,q,t,seconds,plans,offense,prepaid,tempo,approach
   return {reason:'combat-imbuement-capability'};
  const {system,bonus:native}=offense,channel=c.damageKind;
  const bodySystem=['martial','transmutation'].includes(system)?system:null;
- const body=embodiedCapability(s,a,bodySystem),matching=prepaid?.system===system?prepaid:null;
+ const body=embodiedCapability(s,a,bodySystem,seconds),matching=prepaid?.system===system?prepaid:null;
  const refined=!!refinedNative(s,a,t,system,plans);
  const control=refined?paidDeliveryControl(s,a,t,plans,system,matching):0;
  const added=bodySystem&&matching?.prepaid?matching.addedForce??0:0;
- const available=Math.min(Number.MAX_SAFE_INTEGER,body.force+added);
+ const available=Math.min(Number.MAX_SAFE_INTEGER,mightForce(gift,body.force)+added);
  const base=bodilyImpact(c.tempo);
  const ordinary={context:t.context,location:t.location,combat:{kind:'strike',opponent:c.opponent,
   damage:base,damageKind:'kinetic',tempo:c.tempo,...(c.weapon?{weapon:true}:{})}};
@@ -1005,6 +1014,10 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  const tracking=matched?Math.min(nativeEvasion(s,b,c.damageKind,trackingSystem,trackingSystem,0,seconds),nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem,0,seconds)):0;
  const incoming=bodilyTracking?'martial':offense?.system;
  let evasion=nativeEvasion(s,b,c.damageKind,incoming,undefined,tracking,seconds);
+ // Earned targeting can follow passive native movement on a paid natural
+ // strike. It cannot remove a guard, ignore a paid response or add a hit
+ // bonus against an ordinary target with no supernatural evasion.
+ if(naturalDelivery(s,q.actorId,t)&&!offense)evasion=Math.max(0,evasion-Math.floor(2*Math.log2(beastScale(s,q.actorId))));
  // Channel-matched paid magical/spiritual concentration improves its
  // own defensive execution, just as paid bodily control aids reactions.
  // Competing native evasions remain alternatives, not cumulative bonuses.
@@ -1020,7 +1033,7 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
   // Ordinary movement, physical attacks and defensive reactions retain
   // the strongest actually available shared physical faculties.
   const nativeCarrier=s.embodiedAscension===true&&['martial','transmutation'].includes(offense?.system)?offense.system:null;
-  const attacker=embodiedCapability(s,q.actorId,nativeCarrier),defender=embodiedCapability(s,b);
+  const attacker=embodiedCapability(s,q.actorId,nativeCarrier,seconds),defender=embodiedCapability(s,b,null,seconds);
   const attackingReinforcement=!nativeCarrier||reinforcement?.system===nativeCarrier?reinforcement:null;
   const attack=(attacker.reflexes??attacker.agility)+(attackingReinforcement?.addedReflexes??0),defence=(defender.reflexes??defender.agility)+(reactive?.addedReflexes??0);
   reaction=s.embodiedAscension===true&&(steepEmbodiedLaw(s,q.actorId)||steepEmbodiedLaw(s,b))?reactionPressure(attack,defence):defence-attack;

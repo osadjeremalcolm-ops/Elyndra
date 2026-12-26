@@ -186,13 +186,21 @@ export function culturalVoices(s,local,facts,people){
   const remembered=p.knowledge.filter(k=>records.has(k));
   if(remembered.length)voices.push({actor:p.id,remembered,shareable:(p.shareable??[]).filter(k=>remembered.includes(k))});
  }
- const work=[];
+ const work=[],gatherings=[];
  for(const [target,t] of Object.entries(s.targets)){
-  if(!local.has(t.location)||!t.profession?.uses)continue;
+  if(!local.has(t.location))continue;
+  if(t.context?.publicNotice&&t.context.successFacts.every(k=>records.has(k))){
+   // A regional account can be familiar from home while the telling is
+   // only available to a person actually present at the demonstration.
+   const facts=t.context.successFacts;
+   const listeners=people.filter(p=>p.location===t.location&&!p.deceased&&facts.some(k=>!p.knowledge.includes(k)));
+   if(listeners.length)gatherings.push({target,location:t.location,facts,listeners:listeners.map(p=>p.id)});
+  }
+  if(!t.profession?.uses)continue;
   const requires=t.profession.requiresKnowledge?.filter(k=>records.has(k));
   if(requires?.length)work.push({target,requires,profession:t.profession.profession,employer:t.profession.employer});
  }
- return {local:facts.filter(f=>records.has(f.id)&&local.has(f.entityId)).map(f=>f.id),voices,work};
+ return {local:facts.filter(f=>records.has(f.id)&&local.has(f.entityId)).map(f=>f.id),voices,work,...(gatherings.length?{gatherings}:{})};
 }
 
 // A sitter's appearance belongs to that individual. Other people judge the
@@ -239,6 +247,35 @@ export function legacyPractice(slug){
  return {id:cultureId(house,'service'),record:{entityId:house,text,kind:'fact',discovery:'narrative'},service};
 }
 
+// Examples of public encounters, including travelling performances.
+// Each is one community's version, never a universal racial prescription.
+const examples={
+ ferry:['The Second Hem',
+  'River tailors turn a festival coat inside out. A fisher has stitched her flood route into the hem in blue cord. A courtier wears the same line in seed pearls. The children in the front row have spotted a dry crossing missing from both.'],
+ graft:['The Bench That Blossoms',
+  'An Elven orchard company sets a bench of living branches beside the dancers. A pear bowl passes from hand to hand. The last turn of the dance leaves a place for a tree spirit to join or walk away, a courtesy the orchard’s youngest keeper has fought to keep.'],
+ mantle:['The Empty Mantle',
+  'At an Orc road camp two wrestlers trace a hunt on a hide cloak stretched between poles. The one who held the gate wears it for the march. At the winter hall the cloak hangs above the cook who fed the hunters. Both parties call this the old way.'],
+ stacks:['The Stair That Asks Twice',
+  'Visiting Builders display a folding model of a runic library. Each stair remembers a question. A reader who disagrees can turn the stair and expose a second route, so that the next visitor finds two accounts on the same landing. Human binders have copied the hinge in paper.'],
+ tracks:['Two Ways Through Rushes',
+  'Beastfolk pathfinders lay two lines of rushes on the ground. One remembers a crossing on four feet, the other a crossing after personification. Children weave both lines into a mat. A guest who has walked only one way leaves the other edge loose.'],
+ witness:['The Witness Behind the Screen',
+  'In a shrine play a champion and a herald speak from behind the same silk screen. When the herald names a divine patron the drummer falls silent. In that pause the audience must decide whose voice they heard. The two singers exchange places for the second telling.'],
+ 'three-lights':['Three Lights at the Crossing',
+  'In a Windholm shadow play a crossing keeper turns a kitchen ladle between three lanterns. The champion’s three magnificent seals collapse into one spoon. The musicians wait for the benches to supply a rhyme before the porter takes the road.']
+};
+
+export function publicTradition(id){
+ if(!Object.hasOwn(examples,id))return;
+ const [name,text]=examples[id];return {name,text};
+}
+const movements={
+ mantle:['wrestling',240,15,'Change the lead leg through the turn of the hunt and catch the weight of the imagined cloak'],
+ tracks:['footwork',180,15,'Cross the rushes with a low stride and return upright without stepping outside either path'],
+ graft:['unarmed',180,12,'Carry a low guard around the empty seat and finish with a level palm']
+};
+
 // An exercise inspired by a tradition is open to a person who learned
 // that account. These are optional practical interpretations. Neither
 // ancestry nor simply entering the region grants the custom or a form.
@@ -255,6 +292,12 @@ export function fightingExercises(s,fact){
  let choices;
  if(Object.hasOwn(peoples,id)&&fact===cultureId(id,'art')&&f.text===peoples[id].art)
   choices=[[peoples[id].name,...exercises[id]]];
+ // Only the actual public description of a movement can suggest a drill.
+ // An identically titled local variant may describe a different custom.
+ if(fact.startsWith('fact-culture-gathering-'))for(const [key,exercise] of Object.entries(movements)){
+  const [name,text]=examples[key];
+  if(f.text===name+' · '+text)choices=[[name,...exercise]];
+ }
  // Older campaign records identify the two courtyards together. Do not
  // import those institutions into other towns or grant a private lesson.
  if(fact==='fact-culture-depth-windholm-teacher-culture'&&s.world.entities[id]?.name==='Windholm Ward'&&

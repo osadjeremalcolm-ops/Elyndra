@@ -182,7 +182,7 @@ export function inspectSceneState(s,principal,actorId,selection){
    .map(x=>({...x,intent:'attempt',name:x.description}));
   const key=x=>JSON.stringify([x.intent,x.targetId,x.inputs??null]);
   const options=new Map(local.options.map(x=>[key(x),x]));
-  for(const x of [...combat,...recovery,...(data.compositions??[])]){
+  for(const x of [...combat,...recovery,...(data.compositions??[]),...(data.ancestry??[])]){
    const k=key(x),prior=options.get(k);
    options.set(k,prior?{...prior,...x,name:prior.name??x.name}:x);
   }
@@ -200,7 +200,7 @@ export function inspectSceneState(s,principal,actorId,selection){
   // alternatives with distinct action inputs.
   const key=x=>JSON.stringify([x.intent,x.targetId,x.inputs??null]);
   const options=new Map(local.options.map(x=>[key(x),x]));
-  for(const x of data.training){
+  for(const x of [...data.training,...(data.ancestry??[])]){
    const k=key(x),prior=options.get(k);
    options.set(k,prior?{...x,...prior}:x);
   }

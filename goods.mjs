@@ -1,3 +1,4 @@
+import {isPersonified} from './species.mjs';
 import {importCharge,settleImport} from './trade-policy.mjs';
 import {standingProcurement} from './production-networks.mjs';
 import {closedBusiness,managedBusiness} from './business-resolution.mjs';
@@ -323,7 +324,7 @@ export function prepareGoods(s,a,t,q){
  if((p.harvest||p.carcass)&&(g.items[p.item].fusedFrom||g.items[p.item].transcriptOf))return {reason:'stock'};
  if((p.harvest||p.carcass)&&ordinaryIntegrity(s,p.item)&&
     (p.quantity!==1||Object.values(g.stocks).some(stock=>own(stock,p.item))||reservedEquipment(s,p.item)))return {reason:'stock'};
- if(p.carcass){const c=p.carcass,death=s.lifecycles[c.actor]?.death,animal=s.actors[c.actor],strike=s.targets[death?.targetId],delta={[p.item]:1};if(!death||animal.location!==t.location||animal.wildlife.species!==c.species||strike?.combat?.fatal!==true)return {reason:'carcass-access'};const cooperative=strike.context?.actorId!==q.actorId?cooperativeHunt(s,q.actorId,c.actor):undefined;if(strike.context?.actorId!==q.actorId&&!cooperative)return {reason:'carcass-access'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,carcass:c.actor,...(cooperative?{cooperativeHunt:cooperative}:{})};}
+ if(p.carcass){const c=p.carcass,death=s.lifecycles[c.actor]?.death,animal=s.actors[c.actor],strike=s.targets[death?.targetId],delta={[p.item]:1};if(!death||isPersonified(animal)||animal.location!==t.location||animal.wildlife.species!==c.species||strike?.combat?.fatal!==true)return {reason:'carcass-access'};const cooperative=strike.context?.actorId!==q.actorId?cooperativeHunt(s,q.actorId,c.actor):undefined;if(strike.context?.actorId!==q.actorId&&!cooperative)return {reason:'carcass-access'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,carcass:c.actor,...(cooperative?{cooperativeHunt:cooperative}:{})};}
  if(p.harvest){const region=regionAt(s,t.location),h=p.harvest,b=s.biospheres[region],delta={[p.item]:p.quantity};if(b.abstract?!untrackedPopulation(s,region,h.species):untrackedPopulation(s,region,h.species)<h.individuals)return {reason:'wild-population'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,harvest:{region,species:h.species,individuals:h.individuals}};}
  const hunt=prepareHuntContract(s,q,t);if(hunt?.reason)return hunt;
  const trade=prepareTrade(s,owner,p,stockOwner);

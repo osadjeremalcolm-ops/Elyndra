@@ -1,6 +1,6 @@
 import {familyDependents,prepareDirectChildSupport} from './families.mjs';
 import {socialObligations,applyHouseholdSupport} from './dialogue.mjs';
-import {racialAdultYears} from './species.mjs';
+import {racialAdultYears,needsFood} from './species.mjs';
 import {activeJudicialCustody} from './justice.mjs';
 import {activeControl,activeSurrender} from './combat.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
@@ -29,24 +29,27 @@ function dependents(s,id){
 // dependent, two for oneself. Private debt is already owned by dialogue.
 export function householdBudget(s,id){
  if(!enabled(s)||!purseHolder(s,id))return null;
- const n=s.actors[id].agency,household=eligible(s,id),children=household?dependents(s,id).length:0,coins=s.economy.balances[id];
+ const n=s.actors[id].agency,household=eligible(s,id),children=household?dependents(s,id):[],coins=s.economy.balances[id];
  const debt=socialObligations(s,id).reduce((sum,x)=>x.borrower===id?Math.min(max,sum+x.amount):sum,0);
  // Divine and spirit traders can hold coins and owe debts without
  // inheriting a mortal's food budget, household or labour obligations.
- const upkeep=household?2+children:0;
+ const upkeep=(household&&needsFood(s.actors[id].living,s)?2:0)+
+  children.filter(({child})=>needsFood(s.actors[child].living,s)).length;
  const reserve=Math.min(max,Math.max(upkeep,n?.livelihood?.coinReserve??0)+debt);
  const goal=Math.min(max,reserve+upkeep+Math.floor((n?.personality?.caution??0)/30));
- return {reserve,goal,dependents:children,shortfall:Math.max(0,goal-coins),disposable:Math.max(0,coins-reserve)};
+ return {reserve,goal,dependents:children.length,shortfall:Math.max(0,goal-coins),disposable:Math.max(0,coins-reserve)};
 }
 export function householdProvisionGoals(s,id){
  if(!enabled(s)||s.actors[id]?.controller!=='world'||!s.actors[id].agency||!eligible(s,id)||!adult(s,id))return [];
  const a=s.actors[id],g=s.goods,stock=g?.stocks?.[id];
- if(!stock||!dependents(s,id).length)return [];
+ if(!stock)return [];
+ const mouths=dependents(s,id).filter(({child})=>needsFood(s.actors[child].living,s)).length;
+ if(!mouths)return [];
  const budget=householdBudget(s,id);
  if(!budget.disposable)return [];
  const staple=k=>g.items[k]?.kind==='food'&&!g.items[k].creationRecord&&g.items[k].functionalProperties?.['food-stamina']>0;
  const held=Object.entries(stock).reduce((n,[k,v])=>n+(staple(k)?Math.max(0,v-(a.agency.livelihood?.stock?.[k]??0)):0),0);
- if(held>=budget.dependents)return [];
+ if(held>=mouths)return [];
  let best;
  for(const targetId of Object.keys(s.economy.circulation.retail??{})){
   const t=s.targets[targetId],p=t.goods;

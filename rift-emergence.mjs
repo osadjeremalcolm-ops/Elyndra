@@ -1,3 +1,4 @@
+import {isPersonified,unpersonified} from './species.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {territorySurveyAllowed} from './creature-territory.mjs';
 import {createHash} from 'node:crypto';
@@ -484,9 +485,9 @@ export function frontierProvisionGoals(s,actorId){
 
 function encounterId(creature,visitor){return 'frontier-enc-'+createHash('sha256').update(JSON.stringify([creature,visitor])).digest('hex').slice(0,32);}
 export function advanceFrontierEncounters(s,actorId,register){
- const a=s.actors[actorId];if(!a?.living?.health.hp||a.wildlife||s.lifecycles?.[actorId]?.death||annihilatedLocation(s,a.location))return;
+ const a=s.actors[actorId];if(!a?.living?.health.hp||unpersonified(a)||s.lifecycles?.[actorId]?.death||annihilatedLocation(s,a.location))return;
  for(const [creature,x] of Object.entries(s.actors)){
-  if(!creature.startsWith('natural-')||!creature.endsWith('-resident')||!x.wildlife?.instinct||!x.living.health.hp||s.lifecycles?.[creature]?.death||x.location!==a.location||x.location!==x.wildlife.instinct.range)continue;
+  if(!creature.startsWith('natural-')||!creature.endsWith('-resident')||isPersonified(x)||!x.wildlife?.instinct||!x.living.health.hp||s.lifecycles?.[creature]?.death||x.location!==a.location||x.location!==x.wildlife.instinct.range)continue;
   const fact=s.wildSpecies[x.wildlife.species].fact;if(!a.knowledge.includes(fact))continue;
   const id=encounterId(creature,actorId),attack=id+'-strike',defend=id+'-defend';
   if(own(s.targets,attack)||own(s.targets,defend))continue;
@@ -499,7 +500,7 @@ export function frontierEncounters(s,actorId){
  const a=s.actors[actorId];if(!a?.living?.health.hp||annihilatedLocation(s,a.location))return [];
  const result=[];
  for(const [creature,x] of Object.entries(s.actors)){
-  if(!creature.startsWith('natural-')||!creature.endsWith('-resident')||!x.wildlife?.instinct||x.location!==a.location||!x.living.health.hp||s.lifecycles?.[creature]?.death||!a.knowledge.includes(s.wildSpecies[x.wildlife.species].fact))continue;
+  if(!creature.startsWith('natural-')||!creature.endsWith('-resident')||isPersonified(x)||!x.wildlife?.instinct||x.location!==a.location||!x.living.health.hp||s.lifecycles?.[creature]?.death||!a.knowledge.includes(s.wildSpecies[x.wildlife.species].fact))continue;
   const attack=encounterId(creature,actorId)+'-strike';
   result.push({creature,name:x.living.name,disposition:x.wildlife.aggressive?'territorial':'wary',...(s.targets[attack]?.context.actorId===actorId?{strike:attack}:{})});
  }

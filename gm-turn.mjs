@@ -1,3 +1,4 @@
+import {faithScene} from './faith.mjs';
 import {resistanceView} from './contextual-checks.mjs';
 import {resumeMemory,narrationGrounding} from './scene-memory.mjs';
 import {culturalRecord,localTraditions} from './cultural-life.mjs';
@@ -99,7 +100,7 @@ export function compactScene(s,actorId,selection={}){
  // Keep the active scene in front of long offer lists and record windows
  // even when a host bounds the amount of text it can display.
  return structuredClone({revision:s.revision,time:s.time,location:v.location,...(v.date?{date:v.date}:{}),
-  ...narrationGrounding(s,actorId,selection),...scene,...recall,
+  ...narrationGrounding(s,actorId,selection),...scene,...recall,...faithScene(s,actorId),
   ...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
 // A single routine or uncertain task may be authored and played together.

@@ -4,6 +4,7 @@ import {currentFixture,resolve,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {martialProductionFoundation,martialWorldLaw as law} from './world-martial-law.mjs';
+import {historicalMC01} from './martial-mc01.mjs';
 import {populationWeights} from './inheritance.mjs';
 import {runGmBatch,reconcileGmBatch,compactScene} from './gm-turn.mjs';
 import {gameplayActionWindows} from './system-windows.mjs';
@@ -334,18 +335,26 @@ test('trivial, failed, unrelated and repeated discoveries cannot farm a stage',(
  validate(repeated.state);
 });
 test('a contested victory can inform training while ordinary blows and trivial targets cannot',()=>{
- const fight=(hp,damage)=>{
+ const fight=(hp,damage,native=true)=>{
   const s=enrolled();s.rng=123456789;
   Object.assign(s.actors.b.living.health,{hp,maxHp:hp});
+  // The same practitioner can win with a learned art or plain unarmed skill.
+  s.martialTechniques.palm={law,name:'River Palm',pathways:['meridian-primary-1'],sea:false,benchmark:36,vitalCost:8,modifier:4,applications:['strike']};
+  Object.assign(s.martial.a,historicalMC01(s,'a',{realm:6,vital:20,learnedTechniques:['palm']}));
   s.targets.duel={location:'yard',progress:0,context:{actorId:'a',description:'A closing strike.',cost:1,seconds:5,dc:1,
    uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage,damageKind:'kinetic',repeatable:true,fatal:false}};
+  if(native)s.targets.duel.martialUse={law,technique:'palm',application:'strike'};
   const q={campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId:'a',requestId:'finish',intent:'attempt',targetId:'duel'};
   const out=resolve(s,q,'player');validate(out.state);
   assert.equal(out.result.combat?.hit,true,JSON.stringify(out.result));
+  assert.equal(!!out.result.combat.incapacitated,damage>=hp);
+  if(native)assert.equal(out.result.techniqueUse?.vitalDelta,-8);
+  else assert.equal(out.result.combat.fighting?.skill,'unarmed');
   return out.result.pursuit;
  };
  assert.equal(fight(100,20),undefined);
  assert.equal(fight(20,100),undefined);
+ assert.equal(fight(100,100,false),undefined);
  assert.equal(fight(100,100)?.source,'contest');
 });
 test('the actual interval limits everyone and proof readiness stops only its owner',()=>{

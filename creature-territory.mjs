@@ -1,3 +1,5 @@
+import {courtBarrier,courtNotice} from './beast-courts.mjs';
+import {isPersonified} from './species.mjs';
 // Independent creature jurisdiction. Permission is a personal, expiring
 // social result, not ownership, taming, or possession of a public fact.
 import {scopeContains} from './world-scope.mjs';
@@ -66,9 +68,16 @@ export function territorialCombatRecipients(s,t){
 }
 export function prepareCreatureTerritory(s,q,t){
  if(t.context?.sharedSurvey&&!territorySurveyAllowed(s,q.actorId,q.targetId,t.context.seconds))return {reason:'creature-permission'};
- const p=s.creatureTerritories?.[q.actorId];if(!p||!['strike','area'].includes(t.combat?.kind))return null;
- if(t.location!==p.location)return {reason:'creature-territory'};
- for(const who of territorialCombatRecipients(s,t)){
+ const p=s.creatureTerritories?.[q.actorId],inCourt=s.beastCourts&&s.actors[q.actorId]?.wildlife;
+ if((!p&&!inCourt)||!['strike','area'].includes(t.combat?.kind))return null;
+ const recipients=territorialCombatRecipients(s,t);
+ if(inCourt)for(const who of recipients){
+  const reason=courtBarrier(s,q.actorId,who,t.location);
+  if(reason)return {reason};
+ }
+ if(!p)return null;
+ if(t.location!==p.location)return isPersonified(s.actors[q.actorId])?null:{reason:'creature-territory'};
+ for(const who of recipients){
   if(hostile(s,q.actorId,who))continue;
   if(passageActive(s,q.actorId,who))return {reason:'creature-safe-conduct'};
   if(p.peaceful)return {reason:'creature-nonhostile'};
@@ -94,5 +103,5 @@ export function creatureTerritoryView(s,who){
   const active=passageActive(s,creature,who),local=a.location===p.location&&s.actors[creature].location===p.location&&live(s,creature);
   return {creature,name:s.actors[creature].living.name,location:p.location,warning:p.warning,safeConduct:active,...(active?{until:s.creaturePassages[creature][who].until}:{}),...(p.peaceful?{peaceful:true}:{}),...(local&&!active?{request:p.request}:{}),...(p.survey&&local&&territorySurveyAllowed(s,who,p.survey,s.targets[p.survey].context.seconds)&&s.targets[p.survey].context.requiresKnowledge.every(k=>a.knowledge.includes(k))&&s.targets[p.survey].context.successFacts.some(k=>!a.knowledge.includes(k))?{survey:p.survey}:{})};
  });
- return known.length?{creatureTerritories:known}:{};
+ return {...courtNotice(s,who),...(known.length?{creatureTerritories:known}:{})};
 }

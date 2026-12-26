@@ -109,3 +109,15 @@ test('a divine purse respects real coin obligations without mortal upkeep or aut
  delete s.economy.balances.mother;
  assert.equal(householdBudget(s,'mother'),null);
 });
+
+test('a Builder budgets meals for a dependent who needs them, and retains real support obligations',()=>{
+ const s=fixture();
+ s.actors.mother.living.race='builder';
+ assert.equal(householdBudget(s,'mother').reserve,1);
+ assert.ok(householdProvisionGoals(s,'mother').length);
+ s.actors.child.living.race='builder';
+ assert.equal(householdBudget(s,'mother').reserve,0);
+ assert.equal(householdBudget(s,'mother').dependents,1);
+ assert.deepEqual(householdProvisionGoals(s,'mother'),[]);
+ assert.equal(pass(s,day).economy.balances.child,1);
+});

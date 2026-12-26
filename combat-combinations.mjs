@@ -1,3 +1,4 @@
+import {unpersonified} from './species.mjs';
 // Short openings are derived from the actual fighter's recovery and the
 // action that caused it. Nothing queues a second decision or stores a buff.
 import {isDeepStrictEqual} from 'node:util';
@@ -97,7 +98,7 @@ export function prepareCombination(s,a,t,committed){
 export function combatOpenings(s,a,b){
  const x=s.actors[a],y=s.actors[b];
  if(!s.embodiedAscension||!x?.living?.health.hp||!y?.living?.health.hp||x.location!==y.location||
-    x.wildlife||y.wildlife||!x.living.health.stamina||!withinContact(s,a,b)||
+    unpersonified(x)||unpersonified(y)||!x.living.health.stamina||!withinContact(s,a,b)||
     x.living.health.injuries.some(i=>i.blocks?.includes('reflexes')))return [];
  const own=liveSource(s,a,b,s.time),incoming=liveSource(s,b,a,s.time);
  const available=[];
