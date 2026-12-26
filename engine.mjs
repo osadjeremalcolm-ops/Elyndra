@@ -1,3 +1,4 @@
+import {authoredPursuits} from './authored-pursuits.mjs';
 import {fieldPlan,fieldTarget} from './legacy-expeditions.mjs';
 import {officePlan,officeTarget,officeResponses,validateAccession} from './national-succession.mjs';
 import {pressureReports} from './living-recovery.mjs';
@@ -5960,6 +5961,28 @@ function historicalManifestations(s,id,p,world,opening=false){
   return manifestations;
 }
 
+// Translate a previously documented personal art into a missing native
+// form. Require the actor's own historical design, never a borrowed,
+// evolved or live-only technique. Keep every existing motion and reserve.
+function priorExpression(s,id,x,world,principal){
+ if(!record(x)||Object.keys(x).some(k=>!['source','stage','design'].includes(k))||!validId(x.source)||
+    !record(x.design)||!['body','blade'].includes(x.design.manifestation)||x.design.bodyForm?.evolves||
+    !['Emerging','Stabilised','Developed','Mature'].includes(x.stage))throw Error('invalid native expression');
+ const a=s.actors[id],m=s.martial?.[id],forms=personalManifestations(s,id);
+ const art=forms.find(z=>z.discipline==='martial'&&z.foundation.form==='personal'&&z.foundation.id===x.source);
+ if(!s.embodiedAscension||!gmNativePractitioner(s,id,principal)||restrictedTitle(s,id)||!m?.awake||
+    a.combatCoordinates||a.combatHold?.until>s.time||!art?.mastered?.length||
+    !['developing','mature','true'].includes(art.maturity)||x.stage==='Mature'&&art.maturity==='developing'||
+    art.retiredBy||art.sacrificedFor||art.passedOn||art.dismissed||art.usurped||art.suppressed||
+    Object.values(s.martialTechniques??{}).some(t=>t.personalBlade===id)||
+    !Object.values(s.history).some(h=>h.result.world?.personalArts?.some(r=>r.owner===id&&r.id===x.source&&r.design)))
+   throw Error('unavailable native expression');
+ const row=world.personalPursuits[id];
+ const plan={fact:row.fact,native:{martial:true},manifestations:[{system:'martial',stage:x.stage,design:x.design}]};
+ const [form]=historicalManifestations(s,id,plan,world,true);
+ row.expression={source:x.source,...form};
+}
+
 // An older campaign can have a complete native record and no personal
 // repertoire. Fill only gaps reported by the same private brief the GM sees.
 function recordPriorPractice(s,plans,world,principal){
@@ -5979,7 +6002,7 @@ function recordPriorPractice(s,plans,world,principal){
      personalManifestations(s,id).some(x=>systems.includes(x.discipline))||
      p.manifestations?.some(x=>x.technique||x.foundation||x.stage==='Evolved'))throw Error('prior practice requires an undocumented discipline');
   const prior={...p,native:Object.fromEntries(systems.map(k=>[k,true]))};
-  a.knowledge.push(p.fact);
+  if(!a.knowledge.includes(p.fact))a.knowledge.push(p.fact);
   const manifestations=historicalManifestations(s,id,prior,world,true);
   world.priorPractice[id]={fact:p.fact,systems,...(manifestations.length?{manifestations}:{})};
   if(p.personalArts!==undefined)(world.personalArts??=[]).push(...prepareHistoricalArts(s,id,prior,principal));
@@ -6096,7 +6119,16 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
   let world;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
-  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'priorExpertise')){
+  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'personalPursuits')){
+   if(unpublished||Object.keys(q.inputs).length!==1)throw Error('private pursuits only');
+   world=authoredPursuits(n,q.inputs.personalPursuits,register);
+   const plans={};
+   for(const [id,p] of Object.entries(q.inputs.personalPursuits)){
+    if(p.practice)plans[id]={...p.practice,fact:world.personalPursuits[id].fact};
+    if(Object.hasOwn(p,'expression'))priorExpression(n,id,p.expression,world,principal);
+   }
+   if(Object.keys(plans).length)recordPriorPractice(n,plans,world,principal);
+  }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'priorExpertise')){
    const {priorExpertise:plans,...inputs}=q.inputs;
    expertiseRegistration(inputs);
    world=register(n,inputs);
