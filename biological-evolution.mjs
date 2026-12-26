@@ -1,3 +1,5 @@
+import {beastBand,beastStages} from './beast-ranks.mjs';
+import {beastScale,beastBranch} from './native-durability.mjs';
 import {isPersonified} from './species.mjs';
 import {beastified} from './ancestral-gifts.mjs';
 import {targetEntries} from './validation-targets.mjs';
@@ -104,8 +106,12 @@ const morphHazards={
 export function beastThreat(s,a){
  const w=s.actors[a]?.wildlife,base=s.wildSpecies?.[w?.species]?.fieldProfile;if(!base)return;
  const form=s.biologicalForms?.[a]?.form,h=morphHazards[form]??formSpec(form,s)?.hazards;
- const p=heritageHazards(w,h?{...base,hazards:Object.fromEntries(['force','mobility','special','temperament','reach'].map((k,i)=>[k,h[i]]))}:base,s);
- return {rank:threatRank(p),powerRank:beastPowerRank(p),assessment:w.heritage?'individual-heritage':h?'attained-form':'typical-species',hazards:{...p.hazards}};
+ const profile=heritageHazards(w,h?{...base,hazards:Object.fromEntries(['force','mobility','special','temperament','reach'].map((k,i)=>[k,h[i]]))}:base,s);
+ // Raise the individual's observed physical hazard without rewriting the
+ // typical field guide, temperament, reach or species definition.
+ const band=beastScale(s,a)>1?beastBand(s,a):0;
+ const p=band?{...profile,hazards:{...profile.hazards,force:Math.max(profile.hazards.force,[0,3,4,6,7,8][band])}}:profile;
+ return {rank:threatRank(p),powerRank:beastPowerRank(p),assessment:band?'individual-ascent':w.heritage?'individual-heritage':h?'attained-form':'typical-species',hazards:{...p.hazards}};
 }
 const potential={
  ...supernaturalPotential,
@@ -196,8 +202,10 @@ export function personificationEvidence(s,a){
   depth++;
  }
  const territorial=!!s.creatureTerritories?.[a],demonstrated=biological&&depth>0&&demonstratedAbility(s,a);
- const sapient=territorial||demonstrated;
- const eligible=biological&&depth>0&&sapient&&!isPersonified(actor)&&actor.living.health.hp>0&&
+ const sapient=territorial||demonstrated||beastBand(s,a)>=1;
+ // A lineage without authored morphs earns its stable shape at Elder.
+ const elder=biological&&beastBand(s,a)>=2&&s.beastAscents[a].form===actor.wildlife.species;
+ const eligible=biological&&(depth>0||elder)&&sapient&&!isPersonified(actor)&&actor.living.health.hp>0&&
   !actor.possession&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a]&&!activeBeastManifestation(s,a)&&
   (s.evolvedAbilities?.[a]?.readyAt??0)<=s.time&&(s.creatureBreaths?.[a]?.readyAt??0)<=s.time;
  return {biological,...(depth?{form:x.form}:{}),depth,territorial,demonstrated,sapient,eligible};
@@ -257,7 +265,13 @@ export function applyEvolution(s,q,t,success){
 // ability's price, recovery, targeting and immutable species definition.
 // Count natural force only if Beastification lasts through impact.
 const reduced=(s,a,seconds=0)=>isPersonified(s.actors[a])&&!beastified(s,a,seconds);
-const naturalDamage=(damage,channel,slight)=>slight&&channel==='kinetic'?Math.max(1,Math.floor(damage/2)):damage;
+function naturalDamage(s,a,damage,channel,slight){
+ const base=slight&&channel==='kinetic'?Math.max(1,Math.floor(damage/2)):damage;
+ // Only the priced, anatomically available species technique uses this
+ // multiplier. Ordinary bites already draw force from the shared body.
+ const scaled=base*beastScale(s,a);
+ return Math.min(Number.MAX_SAFE_INTEGER,beastBranch(s,a)==='pursuit'?scaled+Math.floor(scaled/5):scaled);
+}
 const attackBonus=(bonus,slight)=>slight?Math.floor(bonus/2):bonus;
 const physicalRate=(rate,channel,slight)=>slight&&(channel==='kinetic'||channel==='environment')?Math.floor(rate/3):rate;
 export function evolvedAttack(s,a,t,seconds=0){
@@ -266,9 +280,13 @@ export function evolvedAttack(s,a,t,seconds=0){
  const m=t.combat?.naturalForm&&t.context?.actorId===a?activeBeastManifestation(s,a):null;
  return ordinary+(m&&t.combat.damageKind===m.channel?m.attackBonus:0);
 }
+export function naturalDelivery(s,a,t){
+ const breath=s.creatureTerritories?.[a]?.breath;
+ return !!t.combat?.naturalForm||!!breath&&s.targets[breath]===t;
+}
 export function evolvedDamage(s,a,t,seconds){
  const c=t.combat,extra=evolvedAttack(s,a,t,seconds);
- const base=c.naturalForm?naturalDamage(c.damage,c.damageKind,reduced(s,a,seconds)):c.damage;
+ const base=naturalDelivery(s,a,t)?naturalDamage(s,a,c.damage,c.damageKind,reduced(s,a,seconds)):c.damage;
  return Math.min(Number.MAX_SAFE_INTEGER-extra,base)+extra;
 }
 export function applyEvolvedAbility(s,q,t,result){const key=t.beastUtility?.key??t.combat?.naturalForm,u=utilitySpec(key,s),f=naturalSpec(key,s);if(!key||(u?!utilityOutcome(u,result):result.combat?.kind!=='strike'))return;const p=u??f.ability,x={receipt:q.requestId,at:s.time,readyAt:s.time+p.recovery},manifest=u?.kind==='manifest',prior=s.evolvedAbilities?.[q.actorId]?.manifestationReceipt;if(manifest||prior)x.manifestationReceipt=manifest?q.requestId:prior;(s.evolvedAbilities??={})[q.actorId]=x;result.evolvedAbility={actor:q.actorId,form:key,name:p.name,readyAt:x.readyAt,...(u?{utility:u.kind}:{}),...(manifest?{until:s.time+p.duration}:{})};}
@@ -295,11 +313,11 @@ export function evolutionView(s,a){
  const f=x&&formSpec(x.form,s),spec=naturalSpec(activeNatural(s,a),s),threat=beastThreat(s,a);
  const heritage=heritageView(w,s),nature=creatureNature(w.species),manifestation=activeBeastManifestation(s,a);
  const slight=reduced(s,a),atContact=reduced(s,a,5);
- const ability=b=>({...b,damage:naturalDamage(b.damage,b.channel,atContact),readyAt:s.evolvedAbilities?.[a]?.readyAt??0});
+ const ability=b=>({...b,damage:naturalDamage(s,a,b.damage,b.channel,atContact),readyAt:s.evolvedAbilities?.[a]?.readyAt??0});
  for(const record of [heritage,nature])if(slight&&record?.resistances){
   for(const k of Object.keys(record.resistances))record.resistances[k]=physicalRate(record.resistances[k],k,true);
  }
- const beastPower={species:w.species,stage:f?.name??s.world?.entities[w.species]?.name??w.species,
+ const beastPower={species:w.species,...(beastBand(s,a)?{attainment:beastStages[beastBand(s,a)],branch:s.beastAscents[a].branch}:{}),stage:f?.name??s.world?.entities[w.species]?.name??w.species,
   utilities:utilityView(s,a),...(manifestation?{manifestation}:{}),...(nature?{nature}:{}),
   ...(heritage?{heritage:{...heritage,ability:ability(heritage.ability)}}:{}),
   ...(threat?{threat,powerRank:threat.powerRank}:{}),...(spec?{ability:ability(spec.ability)}:{})};

@@ -1,3 +1,4 @@
+import {courtGuardsSite} from './beast-courts.mjs';
 // A political survey does not grant passage through another creature's
 // territory. A personal welcome cannot be lent to a workforce or a courier.
 import {regionAt,terrainCondition,annihilatedLocation,habitatMaximum} from './world-scope.mjs';
@@ -12,6 +13,7 @@ function presentHolder(s,id,location){
 }
 export function guardedSite(s,location){
  if(!enabled(s)||!location)return false;
+ if(courtGuardsSite(s,location))return true;
  for(const id in s.creatureTerritories){
   const p=s.creatureTerritories[id];
   if(p.location===location&&!p.peaceful&&presentHolder(s,id,location))return true;
@@ -58,6 +60,7 @@ export function territorialNotice(s,id){
  const {guarded,damaged,unstable,watch}=territorialConditions(s,location,id);
  const notes=[];
  if(guarded){
+  if(courtGuardsSite(s,location))notes.push('A wild court guards this range. Personal passage does not admit district crews.');
   for(const holder in s.creatureTerritories){
    const p=s.creatureTerritories[holder];
    if(holder===id||p.location!==location||p.peaceful||!presentHolder(s,holder,location)||!a.knowledge?.includes(p.warning))continue;

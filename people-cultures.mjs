@@ -1,3 +1,5 @@
+import {beastBand} from './beast-ranks.mjs';
+import {speakingBeast,willingBeast} from './beast-speech.mjs';
 import {unpersonified} from './species.mjs';
 import {feralRush} from './ancestral-gifts.mjs';
 // The GM selects the occasion. Publication, attending and participating are
@@ -52,7 +54,7 @@ export function cultureContext(s,actorId){
  });
  const active=a.living?.health.hp>0&&!s.lifecycles?.[actorId]?.death;
  return {location:a.location,...(biography?.length?{biography}:{}),accounts:[...subjects.values()],
-  teachable:active?memories.filter(k=>publicAccount(s,k)&&canTell(a,k)):[],
+  teachable:active&&(!unpersonified(a)||speakingBeast(s,actorId))?memories.filter(k=>publicAccount(s,k)&&canTell(a,k)):[],
   rehearse:active&&memories.length?available(s,actorId):[]};
 }
 
@@ -113,6 +115,51 @@ function publicAccount(s,k){
   Object.keys(f).every(key=>['entityId','text','kind','discovery','revision'].includes(key));
 }
 const canTell=(a,k)=>a.knowledge.includes(k)&&(!a.agency||a.agency.shareable.includes(k));
+
+// An awakened individual can open or close a single familiar account for
+// future questions and lessons. Nobody learns it from this decision alone.
+function voluntaryAccount(s,id,k){
+ const territory=s.creatureTerritories?.[id];
+ return publicAccount(s,k)&&k!==territory?.permission&&k!==territory?.warning;
+}
+
+export function speechOptions(s,id){
+ const a=s.actors[id];
+ if(!a?.wildlife||!a.agency||!beastBand(s,id)||!a.living.health.hp||a.possession||
+    s.lifecycles?.[id]?.death||feralRush(s,id))return [];
+ return a.knowledge.filter(k=>voluntaryAccount(s,id,k)).map(subject=>
+   a.agency.shareable.includes(subject)?
+    {kind:'withhold-custom',subject,description:'Stop offering this account in conversation and lessons.',seconds:6,stamina:0}:
+    {kind:'share-custom',subject,description:'Prepare to tell this custom in your own words.',seconds:60,stamina:1});
+}
+
+export function settleSpeech(s,id,{kind,subject}){
+ if(!speechOptions(s,id).some(x=>x.kind===kind&&x.subject===subject))throw Error('cultural disclosure unavailable');
+ const list=s.actors[id].agency.shareable;
+ if(kind==='share-custom')list.push(subject);
+ else list.splice(list.indexOf(subject),1);
+ return {subject};
+}
+
+// The shared owner supplies ordered receipts. Earlier offers
+// may be withdrawn, but the last decision still governs each account.
+export function validateSpeech(s,results){
+ const decisions=new Map();
+ for(const r of results){
+  const {actorId:id,kind,subject}=r.beastRise;
+  if(kind!=='share-custom'&&kind!=='withhold-custom')continue;
+  const a=s.actors[id],share=kind==='share-custom';
+  if(!r.success||!a?.agency||!a.knowledge.includes(subject)||!voluntaryAccount(s,id,subject))
+   throw Error('invalid cultural disclosure');
+  if(!decisions.has(id))decisions.set(id,new Map());
+  const prior=decisions.get(id);
+  if(prior.get(subject)===share)throw Error('repeated cultural disclosure');
+  prior.set(subject,share);
+ }
+ for(const [id,accounts] of decisions)for(const [subject,share] of accounts)
+  if(s.actors[id].agency.shareable.includes(subject)!==share)throw Error('inconsistent cultural disclosure');
+}
+
 function willing(a,other,teaching){
  const n=a.agency;
  if(!n)return true;
@@ -143,10 +190,11 @@ export function cultureLessonBarrier(s,t){
  for(const id of [teacher,student]){
   const a=s.actors[id];
   if(a.location!==t.location||!a.living.health.hp||s.lifecycles?.[id]?.death||a.possession||
-     feralRush(s,id)||unpersonified(a)&&!s.creatureTerritories?.[id])return 'cultural-participant-unavailable';
+     feralRush(s,id)||unpersonified(a)&&!speakingBeast(s,id))return 'cultural-participant-unavailable';
  }
  const from=s.actors[teacher],to=s.actors[student];
  if(!canTell(from,fact)||!available(s,teacher).includes(discipline)||
+    !willingBeast(s,teacher,student)||!willingBeast(s,student,teacher)||
     !willing(from,student,true)||!willing(to,teacher,false))return 'cultural-lesson-unavailable';
  if(to.knowledge.includes(fact))return 'already-known';
 }

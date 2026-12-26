@@ -1,0 +1,254 @@
+// A beast's attained morph and subsequent capabilities are independent of
+// the typical threat of its species and of its social recognition.
+import {createHash} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
+import {beastBand,beastStages} from './beast-ranks.mjs';
+import {biologicalBeast,biologicalForm,speciesBiologicalForms,personificationEvidence} from './biological-evolution.mjs';
+import {activeBeastManifestation} from './beast-utility.mjs';
+import {ancestryEvidence} from './ancestry-evidence.mjs';
+import {feralRush} from './ancestral-gifts.mjs';
+import {regionAt,worldAnnihilated} from './world-scope.mjs';
+import {courtView,courtOptions,settleCourt,validateCourts} from './beast-courts.mjs';
+import {speechOptions,settleSpeech,validateSpeech} from './people-cultures.mjs';
+import {growBeastBody} from './physical-health.mjs';
+
+// Use actual, individually attained native stages. A method supplements
+// one trial. Never enrol, spend somebody else's reserve or pool stages.
+const methods={
+ martial:[24,'Keep the weight of the old stance while changing gait'],
+ arcane:[20,'Separate an innate discharge from the edges of a prepared spell'],
+ soul:[18,'Recognise a foreign impulse without losing the original self'],
+ runic:[16,'Maintain the order of a pattern across shifting anatomy'],
+ dimensional:[19,'Trace the same boundary from two different frames of reference'],
+ transmutation:[17,'Isolate inherited tissue from an acquired adaptation'],
+ covenant:[15,'Distinguish a willing answer from an echo of the call'],
+ mysticism:[18,'Hold a consecrated intention apart from the urge to command']
+};
+const challenges=[
+ null,
+ ['Recognise a particular call and answer it deliberately','Hold back an instinctive response until the call changes'],
+ ['Recognise a threat to a second creature','Keep a natural ability under control while changing direction'],
+ ['Project a warning beyond the familiar range','Maintain the form while directing attention to the border'],
+ ['Sustain the inherited power under simultaneous demands','Withdraw the pressure without abandoning the guarded ground'],
+ ['Concentrate the full lineage into a single release','Dissipate the release at the boundary of a living sanctuary']
+];
+// Proof prices increase with the span and difficulty of the actual work.
+// Failure keeps the charge and exertion spent. No birthdays unlock a tier.
+const prices=[null,[180,3,2,10],[600,5,4,12],[1800,8,6,15],[7200,12,9,18],[21600,18,12,21]];
+const marksNeeded=[0,0,0,2,4,5];
+const branches=['shelter','pursuit'];
+const disciplines=Object.keys(methods);
+const available=(s,id)=>s.actors[id]?.living?.health?.hp>0&&!s.actors[id].possession&&
+ !s.lifecycles?.[id]?.death&&!s.reincarnations?.[id]&&!feralRush(s,id);
+const identity=(id,revision,o)=>'beast-rise-'+createHash('sha256').update(JSON.stringify(
+ [id,revision,o.kind,o.subject,o.site,o.region,o.band,o.route,o.branch,o.form])).digest('hex').slice(0,32);
+const insight=(path,stage,band)=>stage>=Math.max(1,Math.ceil(methods[path][0]*[0,0,0.08,0.2,0.45,0.7][band]));
+function historyOf(s,id){
+ const heard=new Set(),history={renewals:0};
+ for(const h of Object.values(s.history)){
+  const r=h.result;
+  if(!r.success||r.status!=='committed'||r.possessedAction)continue;
+  if(r.wildlifeMeal?.actor===id)history.provisioned=true;
+  if(r.evolvedAbility?.actor===id&&r.evolvedAbility.utility==='manifest')history.manifested=true;
+  if(r.naturalAttack?.actor===id&&r.combat?.hit)history.breath=true;
+  const x=r.beastRise;
+  if(x?.actorId!==id)continue;
+  if(x.kind==='court-tend')history.steward=true;
+  if(x.kind==='court-crown'&&x.confirmed)history.crowned=true;
+  if(x.kind==='court-tend'&&x.renewal)history.renewals++;
+  if(x.kind==='court-grant')heard.add(x.subject);
+ }
+ if(heard.size>=2)history.envoys=true;
+ return history;
+}
+function standing(s,id,band){
+ const a=s.actors[id],w=a.wildlife,e=personificationEvidence(s,id);
+ const forms=speciesBiologicalForms(w.species,s),f=e.form&&biologicalForm(e.form,s);
+ const last=!!f&&!forms.some(k=>biologicalForm(k,s).parent===e.form);
+ const region=regionAt(s,a.location),home=w.region===region&&!!s.biospheres?.[region]?.populations[w.species]&&!worldAnnihilated(s,region);
+ const name=f?.name??s.world?.entities[w.species]?.name??w.species;
+ const history=historyOf(s,id);
+ const experience=ancestryEvidence(s,id);
+ const trained=experience.disciplines.filter(x=>x.stage>0&&methods[x.path]);
+ const channels=trained.filter(x=>band<5&&insight(x.path,x.stage,band+1)).map(x=>x.path);
+ const marks={
+  matureLine:last||!forms.length&&(history.provisioned||e.territorial),
+  ability:e.demonstrated||!!history.breath,
+  guardianship:e.territorial||!!history.steward,
+  contest:experience.combat>=2,
+  understanding:experience.wisdom>=3&&experience.cultures>=2,
+  nativeMastery:trained.some(x=>x.stage*2>=methods[x.path][0]),
+  renewal:history.renewals>0,manifestation:!!history.manifested,recognition:!!history.envoys,sovereignty:!!history.crowned
+ };
+ // A solitary beast can reach the top without ruling anyone or becoming
+ // humanoid. A coronation alone never proves sustained stewardship.
+ const distinction=experience.combat>=3||history.renewals>=3||marks.manifestation||
+  trained.some(x=>x.stage>=Math.ceil(methods[x.path][0]*0.8));
+ const embodied=!!e.depth||!forms.length&&(!!history.provisioned||e.territorial||!!history.breath||e.demonstrated);
+ const evidence=Object.keys(marks).filter(k=>marks[k]);
+ const ready=band<5&&embodied&&home&&(!band||marks.matureLine)&&
+  evidence.length>=marksNeeded[band+1]&&(band<3||marks.contest||marks.nativeMastery||
+   marks.understanding||marks.renewal||marks.manifestation)&&(band<4||distinction);
+ return {species:w.species,form:e.form??w.species,name,depth:e.depth,territorial:e.territorial,
+  embodied,home,ready,distinction,evidence,renewals:history.renewals,channels,...(band<5?{required:marksNeeded[band+1]}:{})};
+}
+function trialPrice(band,route){
+ const [seconds,cost,stamina,dc]=prices[band],guided=disciplines.includes(route);
+ return {seconds,cost,stamina:guided?stamina-1:stamina,dc:dc-(guided?2:0)};
+}
+function progression(s,id,x,band,add){
+ const g=s.beastAscents?.[id],a=s.actors[id],h=a.living.health;
+ if(!x.ready||activeBeastManifestation(s,id)||(s.evolvedAbilities?.[id]?.readyAt??0)>s.time||
+    (s.creatureBreaths?.[id]?.readyAt??0)>s.time||h.injuries.some(i=>i.blocks?.includes('exertion')))return;
+ const next=band+1,base={band:next,form:x.form};
+ if(!g?.first||!g.second){
+  const first=!g?.first;
+  for(const route of first?['voice']:['instinct',...x.channels]){
+   const price=trialPrice(next,route);
+   const task=methods[route]?.[1]??challenges[next][first?0:1];
+   // Older naturally embodied creatures can have only a mana reserve.
+   // Their first challenge spends that reserve. Growth opens endurance.
+   if(h.stamina===undefined&&band===0){price.cost+=price.stamina;price.stamina=0;}
+   add({...base,kind:'prove',intent:'demonstrate',route,...price,
+    description:x.name+' · '+task});
+  }
+  return;
+ }
+ for(const branch of next===2?branches:[g.branch]){
+  const seconds=prices[next][0],stamina=h.stamina===undefined?0:prices[next][2];
+  add({...base,kind:'rise',seconds,stamina,...(branch?{branch}:{}),
+   description:'Develop the '+x.name+' lineage · '+beastStages[next]+(next===2?' · '+branch:'')});
+ }
+}
+export function beastDevelopment(s,id){
+ const a=s.actors[id];
+ if(!a)throw Error('unknown beast');
+ if(!biologicalBeast(s,id))return;
+ const h=a.living.health,band=beastBand(s,id),g=s.beastAscents?.[id];
+ const line=standing(s,id,band),options=[];
+ const view={band,stage:beastStages[band],line,options,...(g?.branch?{branch:g.branch}:{}),
+  ...(band<5?{next:beastStages[band+1],proofs:[g?.first,g?.second].filter(Boolean)}:{}),court:courtView(s,id)};
+ if(!available(s,id))return view;
+ const add=o=>{
+  const targetId=identity(id,s.revision,o);
+  if(Object.hasOwn(s.targets,targetId)||!Number.isSafeInteger(s.time+o.seconds)||a.mana<(o.cost??0)||
+     (h.stamina??0)<o.stamina||o.stamina&&h.injuries.some(i=>i.blocks?.includes('exertion')))return;
+  options.push({actorId:id,targetId,intent:'attempt',cost:0,...o});
+ };
+ progression(s,id,line,band,add);
+ for(const o of [...speechOptions(s,id),...courtOptions(s,id)])add(o);
+ // A real self-only rest at home. Use the shared recovery owner, including
+ // functional impairment, normal reserve ceilings and ordinary interruptions.
+ if(line.home&&(band||line.embodied||g?.first)&&
+    (a.mana<100||h.stamina<h.maxStamina||h.hp<h.maxHp)&&!(a.combatRecovery?.until>s.time))
+  add({kind:'den-rest',intent:'rest',description:'Rest in the home range',seconds:1800,stamina:0});
+ return view;
+}
+function targetFor(s,o){
+ const {actorId:id,description,seconds,stamina,kind}=o;
+ const t={location:s.actors[id].location,progress:0};
+ if(kind==='den-rest')return {...t,healthCare:{kind:'rest',hp:0,cost:0,seconds,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ if(kind==='prove')return {...t,nativeChallenge:{kind:'demonstrate',law:'guided-practice-v1',
+  discipline:'beast-'+o.band,capability:o.route,minimumCP:0,seconds,cost:o.cost,dc:o.dc},
+  physical:{requires:['exertion']}};
+ return {...t,physical:{effort:'none',...(stamina?{requires:['exertion']}:{})},
+  context:{actorId:id,description,seconds,cost:0,uses:1,requiresKnowledge:[],successFacts:[]}};
+}
+export function beastPlan(s,q){
+ if(typeof q.targetId!=='string'||!q.targetId.startsWith('beast-rise-')||q.inputs!=null||!Object.hasOwn(s.actors,q.actorId)||
+    Object.hasOwn(s.targets,q.targetId))return;
+ const option=beastDevelopment(s,q.actorId)?.options.find(x=>x.targetId===q.targetId&&x.intent===q.intent);
+ if(option)return {option,target:targetFor(s,option)};
+}
+// Only follow through on a commitment the individual already made.
+// A free turn is required. No forced branch, crown, oath or change of body.
+export function independentBeastAction(s,id){
+ const g=s.beastAscents?.[id],a=s.actors[id],p=a.agency?.personality;
+ if(!p||!available(s,id)||!biologicalBeast(s,id))return;
+ const h=a.living.health;
+ if(h.hp<Math.ceil(h.maxHp/2))return;
+ const court=s.beastCourts&&courtOptions(s,id).find(x=>
+  x.kind==='court-tend'&&x.autonomous||x.kind==='court-watch'&&p.diligence>=60&&h.stamina>12);
+ if(court){
+  const option={actorId:id,targetId:identity(id,s.revision,court),intent:'attempt',...court};
+  if(!Object.hasOwn(s.targets,option.targetId))return {option,target:targetFor(s,option)};
+ }
+ if(!g?.first||g.second||p.diligence+p.ambition<=p.caution||p.diligence<50)return;
+ const offers=beastDevelopment(s,id).options.filter(o=>o.kind==='prove'&&a.mana-o.cost>=10&&
+  (h.stamina===undefined||h.stamina-o.stamina>=10));
+ const option=offers.sort((a,b)=>a.dc-b.dc)[0];
+ if(option)return {option,target:targetFor(s,option)};
+}
+function record(rows,x){
+ const g=rows[x.actorId]??={band:0};
+ if(x.kind==='prove'){
+  if(x.route==='voice')g.first=x.route;
+  else g.second=x.route;
+ }else{
+  delete g.first;delete g.second;g.band=x.band;
+  g.form=x.form;
+  if(x.branch)g.branch=x.branch;
+ }
+}
+export function settleBeast(before,s,o,r){
+ const {actorId,kind,targetId}=o;
+ const x={actorId,targetId,kind,at:s.time};
+ for(const key of ['band','route','form','branch'])if(o[key])x[key]=o[key];
+ if(!r.success)return x;
+ if(kind==='prove'||kind==='rise'){
+  record(s.beastAscents??={},x);
+  if(kind==='rise'){
+   const growth=growBeastBody(before,s,actorId);
+   Object.assign(x,growth);
+   if(growth.maxHpDelta)r.maxHpDelta=growth.maxHpDelta;
+   if(growth.maxStaminaDelta)r.maxStaminaDelta=growth.maxStaminaDelta;
+  }
+ }else if(kind.startsWith('court-'))Object.assign(x,settleCourt(s,actorId,o));
+ else if(kind!=='den-rest')Object.assign(x,settleSpeech(s,actorId,o));
+ return x;
+}
+export function validateBeastDevelopment(s,results){
+ if(!results.length&&!Object.hasOwn(s,'beastAscents')&&!Object.hasOwn(s,'beastCourts'))return;
+ if(Object.hasOwn(s,'beastAscents')&&!s.beastAscents)throw Error('invalid beast ascent');
+ results.sort((a,b)=>a.revision-b.revision);
+ const rows={},bad=()=>{throw Error('invalid beast ascent');};
+ for(const r of results){
+  const x=r.beastRise,{actorId:id,kind,band,route,branch,form,targetId,at}=x??{},t=s.targets[targetId];
+  if(!biologicalBeast(s,id)||!t||!Number.isSafeInteger(at)||at>s.time||at<r.elapsed||
+     identity(id,r.revision-1,x)!==targetId||t.progress!==Number(r.success))bad();
+  if(kind==='den-rest'){
+   if(t.healthCare?.kind!=='rest'||r.elapsed!==1800||!r.success||r.roll!==null)bad();
+   continue;
+  }
+  if(kind==='prove'||kind==='rise'){
+   const g=rows[id]??{band:0};
+   if(!Number.isInteger(band)||band!==g.band+1||band>5||
+      (form!==s.actors[id].wildlife.species&&biologicalForm(form,s)?.species!==s.actors[id].wildlife.species))bad();
+   let morph=s.biologicalForms?.[id];
+   while(morph&&morph.revision>=r.revision)morph=morph.prior;
+   if(morph?morph.form!==form:form!==s.actors[id].wildlife.species||speciesBiologicalForms(form,s).length)bad();
+   const price=trialPrice(band,route);
+   if(price.seconds!==r.elapsed)bad();
+   if(kind==='prove'){
+    const p=t.nativeChallenge;
+    if(!p||branch||g.second||(!g.first?route!=='voice':route!=='instinct'&&!disciplines.includes(route))||
+       p.discipline!=='beast-'+band||p.capability!==route||p.seconds!==r.elapsed||p.dc!==price.dc||
+       r.manaDelta!==-p.cost||!(p.cost===price.cost&&r.staminaDelta===-price.stamina||
+       band===1&&p.cost===price.cost+price.stamina&&!r.staminaDelta))bad();
+    if(r.success&&!s.actors[id].living.evidence?.some(e=>e.revision===r.revision&&e.targetId===targetId&&
+       e.capability===route&&e.discipline===p.discipline))bad();
+   }else if(!g.first||!g.second||route||!r.success||r.roll!==null||
+      (band===2?!branches.includes(branch):branch!==g.branch)||
+      !(r.staminaDelta===-price.stamina||band===1&&!r.staminaDelta))bad();
+   if(r.success)record(rows,x);
+  }else if(['share-custom','withhold-custom'].includes(kind)){
+   if(!rows[id]?.band||!s.actors[id].knowledge.includes(x.subject)||
+      r.elapsed!==(kind==='share-custom'?60:6)||(r.staminaDelta??0)!==(kind==='share-custom'?-1:0))bad();
+  }else if(!kind?.startsWith('court-'))bad();
+  if(kind!=='prove'&&(!r.success||r.roll!==null||t.context?.actorId!==id||
+      t.context.uses!==0||t.context.seconds!==r.elapsed||r.manaDelta!==0))bad();
+ }
+ if(!isDeepStrictEqual(rows,s.beastAscents??{}))bad();
+ validateSpeech(s,results);
+ validateCourts(s,results);
+}

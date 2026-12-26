@@ -13,6 +13,9 @@ import {godhoodBodyScale,godhoodAscension} from './godhood-refinement.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 import {breachResistance} from './combat-survival.mjs';
+import {beastBand} from './beast-ranks.mjs';
+import {isPersonified} from './species.mjs';
+import {beastified} from './ancestral-gifts.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 const int=x=>Number.isSafeInteger(x)&&x>=0;
 const profiles={F:100,E:110,D:125,C:145,B:170,A:200,S:250,SS:300};
@@ -255,6 +258,19 @@ export function fundedInterception(damage,percent,funded,advanced){
 export function embodiedEnabled(s,a){
  const x=s.actors[a];return !!x?.living?.health&&(Object.hasOwn(x.living.health,'stamina')||s.embodiedAscension===true);
 }
+// A biological attainment competes for the same body as a personal path.
+// Neither an advertised hazard rating nor a morph by itself awards a band.
+// The full attained scale sets capacity. Current shape only limits expression.
+const beastScales=[1,4,36,384,3584,32768];
+export function beastScale(s,a){
+ if(s.embodiedAscension!==true||!s.beastAscents?.[a])return 1;
+ if(!s.biologicalForms?.[a]?.form&&s.beastAscents[a].form!==s.actors[a]?.wildlife?.species)return 1;
+ const actor=s.actors[a];
+ return actor?.wildlife&&actor.living?.origin==='wildlife'?beastScales[beastBand(s,a)]??1:1;
+}
+export function beastBranch(s,a){
+ if(beastBand(s,a)>=2&&beastScale(s,a)>1)return s.beastAscents[a].branch;
+}
 export function embodiedDevelopment(s,a){
  const m=s.martial?.[a],arc=s.arcane?.[a],soul=s.souls?.[a],runic=s.runic?.[a],sp=s.dimensional?.[a],g=s.transmutation?.[a],co=s.covenant?.[a],my=s.mysticism?.[a],div=s.divineFirmaments?.[a];
  const realm=m?.mc01?mcRealm(m):0;
@@ -273,6 +289,7 @@ export function embodiedDevelopment(s,a){
   ['mysticism',gates(proof(my),[mysticismBodyScale(s,s.mysticismLaws?.[my?.law],my)!==null?1:4,8,12,14,16,18])],
   ['godhood',gates(proof(div),[1,3,5,7,9,11,12,13,14,15,16])]
  ];
+ if(beastScale(s,a)>1)depths.push(['beast',beastBand(s,a)]);
  return depths;
 }
 // Partial attained native architecture precedes the first major bodily
@@ -294,6 +311,7 @@ export function earlyEmbodiment(s,a){
  ].filter(([,rank,first])=>rank>0&&rank<first).filter(([system])=>!(system==='transmutation'&&['bone','muscle'].every(k=>s.transmutation[a].integrated?.includes(k)))&&!(system==='arcane'&&arcaneBodyScale(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a])!==null)&&!(system==='soul'&&soulBodyScale(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a])!==null)&&!(system==='dimensional'&&dimensionalBodyScale(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])!==null)&&!(system==='runic'&&runicBodyScale(s,s.runicLaws?.[s.runic?.[a]?.law],s.runic?.[a])!==null)&&!(system==='transmutation'&&genesisBodyScale(s,s.transmutationLaws?.[s.transmutation?.[a]?.law],s.transmutation?.[a])!==null)&&!(system==='covenant'&&covenantBodyScale(s,s.covenantLaws?.[s.covenant?.[a]?.law],s.covenant?.[a])!==null)&&!(system==='mysticism'&&mysticismBodyScale(s,s.mysticismLaws?.[s.mysticism?.[a]?.law],s.mysticism?.[a])!==null));
 }
 export function embodiedScale(s,a,system,depth){
+ if(system==='beast')return beastScale(s,a);
  if(system==='martial')return martialBodyScale(s,s.martial?.[a])??2**depth;
  if(system==='arcane')return arcaneBodyScale(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a])??2**depth;
  if(system==='soul')return soulBodyScale(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a])??2**depth;
@@ -307,6 +325,7 @@ export function embodiedScale(s,a,system,depth){
 }
 export function embodiedEndurance(s,a,system,depth){
  const scale=embodiedScale(s,a,system,depth);
+ if(system==='beast')return 10*(scale-1)*[1,1,2,4,8,12][depth];
  // More efficient supernatural physiology extends endurance beyond the
  // rising force cost. Other disciplines keep their native curve for now.
  const efficiency=Math.floor(Math.sqrt(system==='martial'?martialAscensionMultiplier(s,s.martial?.[a]):system==='arcane'?arcaneAscension(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a]):system==='soul'?soulAscension(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a]):system==='dimensional'?dimensionalAscension(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a]):system==='transmutation'?genesisAscension(s,s.transmutationLaws?.[s.transmutation?.[a]?.law],s.transmutation?.[a]):system==='covenant'?covenantAscension(s,s.covenantLaws?.[s.covenant?.[a]?.law],s.covenant?.[a]):system==='mysticism'?mysticismAscension(s,s.mysticismLaws?.[s.mysticism?.[a]?.law],s.mysticism?.[a]):system==='godhood'?godhoodAscension(s,s.divineFirmamentLaws?.[s.divineFirmaments?.[a]?.law],s.divineFirmaments?.[a]):1));
@@ -314,7 +333,7 @@ export function embodiedEndurance(s,a,system,depth){
  return Math.max(earlyMartial,10*(scale-1)*efficiency);
 }
 // Native delivery may select its own architecture; ordinary physical actions retain the complete body.
-export function embodiedCapability(s,a,onlySystem=null){
+export function embodiedCapability(s,a,onlySystem=null,seconds=0){
  const h=s.actors[a]?.living?.health;
  if(!h?.hp||!embodiedEnabled(s,a))return {force:1,resistance:0,agility:0,endurance:0,system:null};
  let best={force:1,resistance:0,agility:0,endurance:0,system:null};
@@ -361,16 +380,19 @@ export function embodiedCapability(s,a,onlySystem=null){
  }
  for(const [system,depth] of embodiedDevelopment(s,a)){
   if(!depth||onlySystem&&system!==onlySystem)continue;
-  const scale=embodiedScale(s,a,system,depth),condition=architectureCondition(s,a,system);
+  const full=embodiedScale(s,a,system,depth),condition=architectureCondition(s,a,system);
+  const reduced=system==='beast'&&isPersonified(s.actors[a])&&!beastified(s,a,seconds);
+  const scale=reduced?Math.floor(full/2):full;
   // Motor and sensory capability grows sublinearly relative to force,
   // but no longer stagnates at mortal-adjacent linear values.
-  const motor=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale)*15/16)):system==='dimensional'&&dimensionalBodyScale(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale))):['arcane','soul','runic','transmutation','covenant','mysticism','godhood'].includes(system)&&scale>2**depth?Math.max(depth,Math.floor(Math.sqrt(scale)*2/3)):depth;
-  const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition/100),agility=Math.floor(2*motor*condition/100),endurance=Math.floor(embodiedEndurance(s,a,system,depth)*condition/100);
+  const motor=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale)*15/16)):system==='dimensional'&&dimensionalBodyScale(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale))):['arcane','soul','runic','transmutation','covenant','mysticism','godhood','beast'].includes(system)&&scale>2**depth?Math.max(depth,Math.floor(Math.sqrt(scale)*2/3)):depth;
+  const shelter=system==='beast'&&beastBranch(s,a)==='shelter';
+  const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition*(shelter?6:5)/500),agility=Math.floor(2*motor*condition/100),endurance=Math.floor(embodiedEndurance(s,a,system,depth)*condition/100);
   // Hybrid paths do not multiply each other's bodily force. Take the
   // strongest available contribution separately for each bodily property.
   best={...best,force:Math.max(best.force,force),resistance:Math.max(best.resistance,resistance),agility:Math.max(best.agility,agility),endurance:Math.max(best.endurance,endurance),system:resistance>best.resistance?system:best.system};
   if(differentiated){
-   const extraSpeed=['martial','dimensional'].includes(system)?motor:0;
+   const extraSpeed=['martial','dimensional','beast'].includes(system)?motor:0;
    const extraReflex=['martial','soul'].includes(system)?motor:0;
    const extraSense=['arcane','soul','dimensional','covenant','mysticism','godhood'].includes(system)?motor:0;
    const functional=n=>Math.floor(n*condition/100);
@@ -396,6 +418,7 @@ export function embodiedCapability(s,a,onlySystem=null){
 // difficulty setting or an actor's claimed advancement.
 export function steepEmbodiedLaw(s,a,system){
  const laws={
+  beast:()=>beastScale(s,a)>1,
   martial:()=>!!s.martialLaws?.[s.martial?.[a]?.law]?.mc01?.refinementDepthPercent,
   arcane:()=>!!s.arcaneLaws?.[s.arcane?.[a]?.law]?.masteryGrowth,
   soul:()=>!!s.soulLaws?.[s.souls?.[a]?.law]?.refinementRequirements,
@@ -450,6 +473,7 @@ export function embodiedVitality(s,a,inCombat=false){
    if(martialBodyScale(s,m)!==null)rate=Math.max(rate,2+Math.floor(mcRealm(m)/2));
    rate*=martialMultiplier;
   }
+  if(system==='beast'){rate*=depth;longevity*=1+depth;}
   if(system==='arcane')rate*=Math.floor(Math.sqrt(arcaneAscension(s,s.arcaneLaws?.[s.arcane?.[a]?.law],s.arcane?.[a])));
   if(system==='soul')rate*=Math.floor(Math.sqrt(soulAscension(s,s.soulLaws?.[s.souls?.[a]?.law],s.souls?.[a])));
   if(system==='dimensional')rate*=Math.floor(Math.sqrt(dimensionalAscension(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])));

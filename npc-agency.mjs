@@ -1,3 +1,4 @@
+import {speakingBeast,willingBeast} from './beast-speech.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {regionAt,untrackedPopulation} from './world-scope.mjs';
@@ -391,6 +392,9 @@ export function completeCare(s,patientId,actorId,targetId){
  n.consents=n.consents.filter(c=>c.actorId!==actorId||c.targetId!==targetId);
  adjust(n,actorId,{trust:3,respect:1});remember(s,n,actorId,targetId,'treat','treated');
 }
+// A public question or interpreter cannot substitute for a speaker.
+// Nonverbal signals and animal care use their own interaction paths.
+const willingSpeaker=(s,id,listener)=>(!s.actors[id].wildlife||speakingBeast(s,id))&&willingBeast(s,id,listener);
 export function prepareInteraction(s,a,t,q){
  const consent=q.intent==='request-care',p=consent?t.healthCare:t.social;
  if(!p||consent&&(p.kind!=='treat'||!p.consentWindow))return {reason:'unsupported'};
@@ -417,8 +421,8 @@ export function prepareInteraction(s,a,t,q){
   if(!languageReady(npc,p.language)||!languageReady(i,p.language)||!languageReady(i,x.bridge)||!languageReady(a,x.bridge))return {reason:'language-comprehension'};
   const n=i.agency,r=relation(n,q.actorId),speaker=npc.agency,sr=relation(speaker,x.actor);
   // Each NPC decides independently. A refusal does not disclose the fact.
-  const willing=r.trust-r.resentment+Math.floor((n.personality.compassion+n.personality.sociability)/2)>=40+Math.floor(n.personality.caution/4);
-  const shared=willing&&speaker.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)&&sr.trust-sr.resentment>=-10;
+  const willing=willingSpeaker(s,x.actor,q.actorId)&&r.trust-r.resentment+Math.floor((n.personality.compassion+n.personality.sociability)/2)>=40+Math.floor(n.personality.caution/4);
+  const shared=willing&&willingSpeaker(s,npcId,x.actor)&&willingBeast(s,npcId,q.actorId)&&speaker.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)&&sr.trust-sr.resentment>=-10;
   return {npcId,outcome:shared?'shared':'declined',...(shared?{topic:p.topic}:{}),interpreter:{actor:x.actor,accepted:willing},window:0,action:{cost:0,seconds:p.seconds,dc:0}};
  }
  if(!consent&&(!languageReady(a,p.language)||!languageReady(npc,p.language)))return {reason:'language-comprehension'};
@@ -445,9 +449,9 @@ export function prepareInteraction(s,a,t,q){
   if(prior)return {reason:'expedition-already-decided'};
   outcome=(q.inputs?.npcDecision??(disposition>=25+Math.floor(n.personality.caution/4)&&n.personality.ambition+n.personality.diligence>=110))&&npc.career?.adventuring?.skills.includes('fieldcraft')&&npc.living.health.hp>=Math.ceil(npc.living.health.maxHp/2)&&s.economy.balances[p.npc]>=r.feeShare?'accepted':'declined';
  }
- else if(p.kind==='greet')outcome=disposition+impression+n.personality.sociability>=25?'welcomed':'reserved';
+ else if(p.kind==='greet')outcome=willingBeast(s,npcId,q.actorId)&&disposition+impression+n.personality.sociability>=25?'welcomed':'reserved';
  else if(territoryConsent(s,q,npcId)){outcome=territoryConsent(s,q,npcId).allowed?'shared':'declined';if(outcome==='shared')topic=p.topic;}
- else {outcome=n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)?'shared':'declined';if(outcome==='shared')topic=p.topic;}
+ else {outcome=willingSpeaker(s,npcId,q.actorId)&&n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)?'shared':'declined';if(outcome==='shared')topic=p.topic;}
  return {npcId,outcome,topic,...(contextualExpedition?{dialogue:{speaker:q.actorId,npc:npcId,utterance:q.inputs.utterance,purpose:q.inputs.purpose}}:{}),...(!consent&&p.kind==='expedition-agreement'?{expedition:true}:{}),window:consent?p.consentWindow:0,action:{cost:0,seconds,dc:0}};
 }
 export function applyInteraction(s,q,p){

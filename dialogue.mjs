@@ -1,3 +1,4 @@
+import {handleableBeast,speakingBeast,willingBeast} from './beast-speech.mjs';
 import {unpersonified} from './species.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {socialHistory,commitmentHistory} from './campaign-history.mjs';
@@ -97,12 +98,12 @@ export function applyLoanDialogue(s,l){
 export function prepareExchangeDialogue(s,q,npcId,disposition){
  const p=q.inputs;if(p.purpose!=='offer-exchange')return null;
  const a=q.actorId,npc=s.actors[npcId],n=npc.agency,person=n.personality;
- if(unpersonified(npc)&&!s.creatureTerritories?.[npcId])return {reason:'exchange-capability'};
+ if(unpersonified(npc)&&!speakingBeast(s,npcId))return {reason:'exchange-capability'};
  const giving=p.direction==='give',from=giving?a:npcId,to=giving?npcId:a;
  const reply=(outcome,text,exchange)=>({outcome,dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply:text},...(exchange?{exchange}:{})});
  // Default willingness is deliberately provisional; authenticated GM
  // interpretation can vary by individual, situation and local custom.
- const willing=p.npcDecision??(giving&&p.price===0?disposition>=-Math.floor(person.sociability/2):p.price===0?disposition+person.compassion>=100:disposition>=0);
+ const willing=p.npcDecision??(willingBeast(s,npcId,a)&&(giving&&p.price===0?disposition>=-Math.floor(person.sociability/2):p.price===0?disposition+person.compassion>=100:disposition>=0));
  const terms={from,to,item:p.item,quantity:p.quantity,price:p.price};
  if(!willing||preparePersonalTrade(s,terms).reason)return reply('declined','I cannot agree to that exchange.');
  return reply('accepted','Agreed.',terms);
@@ -258,12 +259,12 @@ export function dialogueDecision(s,q,npcId,disposition){
  let outcome,reply,topic,delta,completedServices;
  // Ordinary wildlife has no authored speech. Registered intelligent
  // territorial creatures retain their independent conversation capability.
- if(unpersonified(npc)&&!s.creatureTerritories?.[npcId])return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
+ if(unpersonified(npc)&&!speakingBeast(s,npcId))return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
  if(p.purpose==='ask'){
   // The GM interprets willingness in context; withhold can only restrict disclosure.
   const field=!p.promise&&(p.npcDecision??(disposition>=20&&person.compassion+person.diligence>=100))?partySpiritReport(s,npcId,q.actorId,p.topic):undefined;
   const subject=p.promise?promisedSpiritReport(s,npcId,q.actorId,undefined,p.promise):field??p.topic;
-  if(subject&&p.npcDecision!==false&&!p.withhold&&(field===subject||n.shareable.includes(subject)||promisedSpiritReport(s,npcId,q.actorId,subject))&&npc.knowledge.includes(subject)&&own(s.world?.facts,subject)){
+  if(subject&&(p.npcDecision??willingBeast(s,npcId,q.actorId))&&!p.withhold&&(field===subject||n.shareable.includes(subject)||promisedSpiritReport(s,npcId,q.actorId,subject))&&npc.knowledge.includes(subject)&&own(s.world?.facts,subject)){
    outcome='shared';topic=subject;reply=(career.includes('scholarship')?'The records establish this: ':career.includes('governance')?'What I can tell you is this: ':'Here is what I know: ')+s.world.facts[topic].text;
   }else{outcome='declined';reply=person.caution>=60?'I cannot speak to that.':'I have nothing to tell you about that.';}
  }else if(p.purpose==='thank'){
@@ -274,7 +275,7 @@ export function dialogueDecision(s,q,npcId,disposition){
   if(p.npcDecision??(last>previous&&person.compassion>=40&&disposition>=-40)){outcome='accepted-apology';reply='I hear your apology. What happens next matters more.';if(last>previous)delta={trust:2,resentment:-2};}
   else{outcome='declined';reply='I have nothing more to say about that.';}
  }else{
-  outcome=(p.npcDecision??(disposition+person.sociability>=25))?'welcomed':'reserved';
+  outcome=(p.npcDecision??(willingBeast(s,npcId,q.actorId)&&disposition+person.sociability>=25))?'welcomed':'reserved';
   if(outcome==='welcomed'&&p.purpose==='converse'&&agreed)completedServices=unreportedServices(s,npcId,q.actorId);
   if(outcome==='reserved')reply='I would rather keep to myself.';
   else if(completedServices?.length){
@@ -326,6 +327,6 @@ export function dialogueView(s,a){
   return {...x,counterpartyName:nameOf(from===a?to:from)};
  });
  // A conversation opportunity is not a prediction of private willingness.
- const invitations=ordinaryPartyPerson(s,a)&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(ordinaryPartyPerson(s,x.npcId)||unpersonified(s.actors[x.npcId]))).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=unpersonified(s.actors[x.npcId])&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
+ const invitations=ordinaryPartyPerson(s,a)&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(ordinaryPartyPerson(s,x.npcId)||unpersonified(s.actors[x.npcId]))).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=handleableBeast(s,x.npcId)&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
  return {...(interpreters.length?{interpreterOptions:interpreters}:{}),...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(invitations.length?{partyInvitations:invitations}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(expenses.length?{partyExpenses:expenses}:{}),...(obligations.length?{socialObligations:obligations}:{})};
 }

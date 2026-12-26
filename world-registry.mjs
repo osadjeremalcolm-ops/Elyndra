@@ -1,3 +1,4 @@
+import {beastDevelopment} from './beast-advancement.mjs';
 import {registerGeopolitics} from './geopolitics.mjs';
 import {registerConquest} from './conquest.mjs';
 import {registerDefence} from './territorial-defence.mjs';
@@ -339,7 +340,7 @@ function peopleContext(s,actorId){
  const actor=s.actors[actorId],l=actor.living,race=raceOf(l),seed=divineSeed(s,actorId);
  const beast=beastAncestry(l,s);
  return {id:actorId,origin:l?.origin,...(race?raceView(l,s):{}),
-  ...(beast?{beastAncestry:beast}:{}),...(actor.wildlife?{species:actor.wildlife.species}:{}),
+  ...(beast?{beastAncestry:beast}:{}),...(actor.wildlife?{species:actor.wildlife.species,...(biologicalBeast(s,actorId)?{beast:beastDevelopment(s,actorId)}:{})}:{}),
   ...(seed?{divineSeed:seed}:{}),culture:cultureContext(s,actorId),ancestry:ancestralDevelopment(s,actorId)};
 }
 export function gmContext(s,principal,actorId,selection={}){

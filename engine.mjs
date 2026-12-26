@@ -1,3 +1,5 @@
+import {beastDevelopment,beastPlan,settleBeast,validateBeastDevelopment,independentBeastAction} from './beast-advancement.mjs';
+export {beastDevelopment};
 import {ancestralDevelopment,giftStatus,giftPlan,combatGiftPlan,settleGift,validateGifts} from './ancestral-development.mjs';
 export {ancestralDevelopment} from './ancestral-development.mjs';
 export {cultureEncounter,culturePractice,cultureContext,cultureLesson} from './people-cultures.mjs';
@@ -402,13 +404,14 @@ function checkState(s,reading=false){
   if(formWorking(t.context?.manifestation)&&!t.context.uses)formActions++;
  }
  const usedChecks=validateRegistry(s);
- const ancestral=[],arts=[],checks=[],pursuits=[],links=[],styleRows=[],rows=historyView(s,arts,checks,reading);
+ const beastChanges=[],ancestral=[],arts=[],checks=[],pursuits=[],links=[],styleRows=[],rows=historyView(s,arts,checks,reading);
  let invalidSpan=false;
  for(const id of historyIds(s)){
   const h=s.history[id];
   if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
   const r=h.result,p=r.gameplaySpan;
   if(Object.hasOwn(r,'ancestry'))ancestral.push(r);
+  if(Object.hasOwn(r,'beastRise'))beastChanges.push(r);
   if(r.pursuit||r.pursuitTransfer)pursuits.push([id,h]);
   if(p!==undefined&&(!record(p)||Object.keys(p).length!==2||!uint(p.worldTurns)||p.worldTurns>5||!uint(p.endRevision)||p.endRevision<r.revision||p.endRevision>s.revision||r.gameplayActivity!==undefined))invalidSpan=true;
   if(hasSkillReceipt(h))checks.push(h);
@@ -444,6 +447,7 @@ function checkState(s,reading=false){
  }
  if(absent.size)throw Error('missing dismissed body');
  validateGifts(s,ancestral);
+ validateBeastDevelopment(s,beastChanges);
  validatePursuits(s,pursuits);
  validateCheckHistory(s,usedChecks,hash);
  validateStyleHistory(s,styleRows);
@@ -4630,7 +4634,7 @@ function contextualInstitution(s,q,principal,portable){
  if(q.inputs==null&&t?.estate?.kind===q.intent&&q.targetId.startsWith('testament-')&&
     s.economy?.circulation?.enterprises?.governance?.version===1&&!Object.hasOwn(t,'secret')&&t.location===a.location&&
     (q.intent==='bequeath'?t.estate.owner:t.estate.beneficiary)===q.actorId)return 'estate-continuity';
- if(portable&&q.targetId.startsWith('ancestry-'))return 'native-development';
+ if(portable&&(q.targetId.startsWith('ancestry-')||q.targetId.startsWith('beast-rise-')))return 'native-development';
  if(portable)return portable.context?.check?'research':q.intent==='attempt'?'combat':q.intent==='read'?'research':'native-development';
  if(q.intent==='interact'&&q.inputs?.npcDecision===true&&['leave-household','withdraw-family-plan'].includes(q.inputs.purpose)&&t?.social?.kind==='greet'&&t.social.npc===q.actorId)return 'social-obligation';
  if(q.intent==='attempt'&&t?.location===a.location&&!t.secret&&t.context?.sharedJustice===true&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase)&&['adjudicate','pardon','grant-relief','deny-relief'].includes(s.justiceActions?.[q.targetId]?.kind))return 'justice';
@@ -4695,13 +4699,16 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // Later changes of location do not invalidate its receipt; new or altered
  // requests still pass every current contextual authorisation check.
  if(old?.result.npcAction&&gmAuthorized(s,principal)&&old.fingerprint===fingerprint)return {state:s,result:old.result};
- let ancestry=giftPlan(s,q);
- const portable=gmNativePractitioner(s,q.actorId,principal)?ancestry?.target??npcPortablePreparation(s,q):null;
+ // A prior transient offer is never itself a standing task. Exact retries
+ // above and below still reconcile against the recorded request.
+ let beast=beastPlan(s,q),ancestry=giftPlan(s,q);
+ const portable=gmNativePractitioner(s,q.actorId,principal)?beast?.target??ancestry?.target??npcPortablePreparation(s,q):null;
  const contextual=contextualDialogue(s,q,principal),institutionalDecision=contextualInstitution(s,q,principal,portable),npcComposition=contextualNpcCombat(s,q,principal);
  if(q.inputs?.npcDecision!==undefined&&!contextual&&!institutionalDecision||!authorized(s,principal,q.actorId)&&!contextual&&!institutionalDecision&&!npcComposition&&!historical&&!driven) return reject('unauthorized');
  if(old) return old.fingerprint===fingerprint?{state:s,result:old.result}:reject('conflict');
  if(q.expectedRevision!==s.revision) return reject('revision');
  if(absentBody(s.actors[q.actorId]))return reject('body-absent');
+ if(q.targetId.startsWith('beast-rise-')&&!beast)return reject('beast-unavailable');
  const npc=s.actors[q.actorId].agency,waiting=q.intent==='wait';
  let goal,planned,traveling=false,contextualTarget,creationState,formulaShare,nativeEnrollment,direction;
  if(joint){
@@ -4732,7 +4739,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(!due(s.actors[q.actorId],s.time)&&!selectedReaction?.immediateResponse)return reject('routine-not-due');
   const selected=selectedReaction??selectNpc(s,q,principal);
   if(!selected)return reject('no-feasible-goal');
-  ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare,nativeEnrollment,ancestry}=selected);
+  ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare,nativeEnrollment,ancestry,beast}=selected);
  }else if(historical){
   // Private registration-only path: the caller has restricted the actor,
   // chronology and target to self-contained historical training.
@@ -4799,6 +4806,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    contextualTarget=option.target;
   }
   if(ancestry)contextualTarget=ancestry.target;
+  if(beast)contextualTarget=beast.target;
   if(q.targetId.startsWith('fighting-practice-')&&!Object.hasOwn(s.targets,q.targetId)){
    const option=practiceOptions(s,q.actorId,hash).find(x=>x.targetId===q.targetId);
    if(!option||q.intent!=='attempt'||q.inputs!=null)return reject('unsupported');
@@ -4855,6 +4863,14 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   }
   const planning=creationState??(contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:s);
   planned=q.inputs?.techniqueApplication?planTechniqueApplication(s,q,principal):nativeApplicationPlanner(q)?nativeApplicationPlanner(q)(s,q,principal):planAction(planning,q,principal);if(planned.reason)return reject(planned.reason);
+ }
+ if(beast){
+  const o=beast.option;
+  if(contextualTarget!==beast.target||q.actorId!==o.actorId||q.intent!==o.intent||
+     q.targetId!==o.targetId||historical||parallelStart!==undefined||planned.action.seconds!==o.seconds||
+     planned.action.cost!==o.cost||planned.exertion.cost&&planned.exertion.cost!==o.stamina||
+     (s.actors[o.actorId].living.health.stamina??0)<o.stamina)return reject('beast-unavailable');
+  planned.exertion.cost=o.stamina;
  }
  if(ancestry){
   // Only an exact, freshly quoted, actor-owned attempt can buy a gift.
@@ -5176,6 +5192,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const trainingEnvironment=[martial,soul,arcane,runic,dimensional,transmutation,covenant,mysticism,godhood].find(x=>x?.trainingEnvironment)?.trainingEnvironment;
  const result={status:'committed',revision:n.revision,roll,total,dc:action.dc,success,...(trainingEnvironment?{trainingEnvironment}:{}),...(martial?.trainingResistance?{trainingResistance:{...martial.trainingResistance,extraConditioning:success?martial.trainingResistance.extraConditioning:0}}:{}),manaDelta:n.actors[q.actorId].mana-a.mana,...(maxStaminaDelta?{maxStaminaDelta}:{}),...(maxHpDelta?{maxHpDelta}:{}),...(exertion.cost||care?.staminaGain||combat?.staminaGain?{staminaDelta:n.actors[q.actorId].living.health.stamina-a.living.health.stamina}:{}),elapsed:action.seconds,...(parallelStart!==undefined?{concurrent:{startedAt:parallelStart,completedAt:parallelEnd??n.time,worldElapsed:0,...(parallelEnd!==undefined&&parallelEnd!==n.time?{settledAt:n.time}:{})}}:{}),observedProgress:success&&!waiting?(action.sustained?.sessions??1):0,...(action.sustained?{sustained:action.sustained}:{}),...(waiting?{waiting:{seconds:action.seconds,...(action.period?{period:action.period}: {})}}:{}),...(nativeEnrollment?{nativeEnrollment}:{}),...(certain?{resolution:'certain'}:{}),...(development?{development}:{}),...(health?{health}:{}),...(physical?.feat?{embodiedFeat:{...physical.feat,success}}:{}),...(combatResult?{combat:combatResult}:{}),...(exchange&&!combatResult?{nativeExchange:{...exchange,endedAt:n.time,...(interrupted?{interrupted}:{})}}:{}),...(arenaResult?{arena:arenaResult}:{}),...(sponsorshipResult?{sponsorship:sponsorshipResult}:{}),...(interaction?{social:interaction}:{}),...(movement?{movement}:{}),...(departure?{departure}:{}),...(movement&&interception?{interception}:{}),...(withdrawal?{withdrawal:{provider:withdrawal.provider}}:{}),...(transit?{transit}:{}),...(finance?{finance}:{}),...(occupation?{occupation}:{}),...(discovery?{discovery}:{}),...(formulaShare&&success?{formulaShare:{offered:true}}:{}),...(inventory?{inventory}:{}),...(partyReward?{partyReward}:{}),...(partyExpense?{partyExpense}:{}),...(publicService?{publicService}:{}),...(formationEffect?.report?{formation:formationEffect.report}:{}),...(institution?{institution}:{}),...(political?{political}:{}),...(military?{military}:{}),...(legacy?{legacy}:{}),...(death?{death}:{}),...(survivingSoul?{survivingSoul}:{}),...(survivingSpirit?{survivingSpirit}:{}),...(divine?{divine}:{}),...(cultivation?{cultivation}:{}),...(martialConditioning?{martialConditioning}:{}),...(martialMastery?{martialMastery}:{}),...(arcaneCultivation?{arcaneCultivation}:{}),...(spellUse?{spellUse}:{}),...(formulaInsight?{formulaInsight}:{}),...(runicCultivation?{runicCultivation}:{}),...(dimensionalResult?{dimensional:dimensionalResult}:{}),...(transmutationResult?{transmutation:transmutationResult}:{}),...(covenantResult?{covenant:covenantResult}:{}),...(mysticismResult?{mysticism:mysticismResult}:{}),...(godhoodResult?{godhood:godhoodResult}:{}),...(patronageResult?{patronage:patronageResult}:{}),...(divineProtection.report?{patronageEffect:divineProtection.report}:{}),...(runeUse?{runeUse}:{}),...(glyphInsight?{glyphInsight}:{}),...(soulCultivation?{soulCultivation}:{}),...(spiritualInsight?{spiritualInsight}:{}),...(soulUse?{soulUse}:{}),...(techniqueUse?{techniqueUse}:{}),...(goal?{npcAction:{intent:q.intent,targetId:q.targetId}}:{})};
  if(ancestry&&success)result.ancestry=settleGift(n,ancestry.option);
+ if(beast)result.beastRise=settleBeast(s,n,beast.option,result);
  if(combat?.style&&!interrupted)result.combat.style={...combat.style};
  if(combat?.fighting&&!interrupted){
   const side=result.combat.fighting={...combat.fighting};
@@ -8592,6 +8609,22 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
    consider(candidate,retaliation+gain+weaponGain+training+pressure-restraint);
   }
  }
+ // Idle keepers may renew their range, answer an existing oath or
+ // continue a trial. Do not supersede contact, training or survival.
+ if(!best&&!contactAwareness&&!openCombat&&!held&&!pending&&!strategic&&a.wildlife&&
+    (s.beastCourts||s.beastAscents?.[id]?.first)){
+  const beast=independentBeastAction(s,id);
+  if(beast){
+   const {option:o,target:contextualTarget}=beast,selected={...q,targetId:o.targetId,intent:o.intent};
+   const goal={id:o.targetId,source:'native-development',targetId:o.targetId,intent:o.intent,motive:'duty',priority:55,repeat:false,done:false};
+   const planned=planAction({...s,targets:{...s.targets,[o.targetId]:contextualTarget}},selected,principal);
+   if(!planned.reason&&routineFits(a,goal,s.time+o.seconds,false)){
+    planned.exertion.cost=o.stamina;
+    const candidate={goal,planned,traveling:false,q:selected,contextualTarget,beast};
+    if(eligible(candidate)){review?.(candidate,goal.priority);return candidate;}
+   }
+  }
+ }
  // A practitioner can spend a full turn preparing for a witnessed fight.
  // Compare with an already feasible contact. Never automate an evolution,
  // loan, lesson or action in a reaction window on somebody else's clock.
@@ -9766,6 +9799,11 @@ function gameplaySceneDataPrepared(s,actorId,principal,{local=false,scene,compos
     .filter(x=>scene==='training'||['invoke','beastify','recede'].includes(x.kind))
     .map(({kind,description,intent,targetId,seconds,stamina})=>
      ({kind:'ancestry-'+kind,name:description,intent,targetId,seconds,stamina}));
+   if(scene==='training'){
+    for(const o of beastDevelopment(s,actorId)?.options??[]){
+     ancestry.push({kind:'beast-'+o.kind,...(o.subject?{subject:o.subject}:{}),intent:o.intent,name:o.description,targetId:o.targetId,seconds:o.seconds,stamina:o.stamina,mana:o.cost});
+    }
+   }
    if(ancestry.length)data.ancestry=ancestry;
   }
   if(scene==='combat'){

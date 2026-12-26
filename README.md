@@ -73,7 +73,7 @@ A Reedwalk swimmer can steady her breathing to a familiar festival beat without 
 
 Use the individual’s private `peoples.people[].ancestry` record. The GM chooses for an independent NPC in keeping with its motives. A trainer, party leader or player controlling a different person cannot make this decision. Use the same fresh `actorId`, `targetId` and `intent` procedure as other gifts. Time and effort settle once. No action runs at load time.
 
-**Becoming Beastfolk** requires a living biological creature with an earned morph in the existing evolution tree. The creature must also have established territorial authority or have successfully demonstrated a natural ability or utility. A filed species description, an aptitude for a future morph and a large health pool are insufficient. Wait for the end of any beast manifestation and the relevant ability and breath recovery. Spirits, elementals and undead retain their separate rules.
+**Becoming Beastfolk** requires a living biological creature with an earned morph and established territorial authority, a demonstrated ability or earned awakening. In a lineage without a morph tree, [Elder attainment](#beast-advancement-and-wild-kingdoms) establishes a stable shape. A filed species description, an aptitude for a future morph and a large health pool are insufficient. Wait for the end of any beast manifestation and the relevant ability and breath recovery. Spirits, elementals and undead retain their separate rules.
 
 * Read `ancestry.beast` for the actual species, current morph, eligibility, depth of evolution, anatomy and evidence of independent capability. The choice becomes available as `personify` for 900 seconds and 24 stamina. A creature can keep its present shape indefinitely.
 * The same individual keeps their controller, health, injuries, resources, knowledge, relationships, life history, hereditary abilities, home census place and biological tree. Their origin stays wildlife and their current race becomes Beastfolk. Future biological proofs still have to be earned. Existing Beastfolk with a registered origin or retained anatomy can train already. A subtype alone creates no past lives, wild abilities or claims on a population.
@@ -94,6 +94,48 @@ The initial feral rush lasts 90, 45, 15 or 0 seconds at control levels 0 to 3. D
 At full control, the physical gain rises from a quarter to half. A qualifying personal release also gains one eighth of its own paid native component, with a minimum of one unit for a positive release. The carrier and the release are priced separately. The increased output cannot draw on a borrowed rune, another person’s rite, a spirit's independent contribution or Godhood. Expiry at impact gives no bonus. These are provisional balance values.
 
 **Examples in Elyndra.** A student from Reedwalk might use the remembered intervals between sash bells to keep their balance. A survivor in Dravaryn can learn control through the Rimefang branch without holding land. Ithral can keep watch over Elderwood, attain Heartwood Warden, choose Personification and still pursue Ancient Grovekeeper. Those are possible choices. Leave the local people free to refuse, adapt the ritual or invent another way of living.
+
+### Beast advancement and wild kingdoms
+
+A Frostmaw can learn to answer a particular call in Dravaryn. The same wolf may become a Winterheart, warn strangers away from a pass, or learn a visitor's custom and decide whether to teach it. A pack can abandon a ruler. Elderwood's sanctuary remains Ithral's responsibility even after a visit to an Elven school.
+
+Read the private `peoples.people[].beast` entry or call `beastDevelopment(state, actorId)`. The species, attained form, personal stage, actual evidence, individual channels, home range, court and currently affordable decisions belong to that creature. Use the available `actorId`, `intent` and `targetId` through normal resolution at the current revision. Refresh after an action. An offer belongs to one creature and one revision. A handler cannot spend a companion's choices. Keep hidden records, alternative futures and the identity of distant supporters off player panels.
+
+**Provisional progression.** The two challenges test perception and control. Each spends the listed price even on a miss. A separate, deliberate `rise` spends the same time and exertion without another trial or mana charge. Count only successful proofs for the current step. Training and rest use the ordinary clock. Elapsed years alone buy no advancement.
+
+| Attainment | Time per action | Mana per proof | Stamina | Base DC | Requirement or change |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Instinct | — | — | — | — | Preserve existing instincts, gifts and any established intelligence |
+| Awakened | 3 min | 3 | 2 | 10 | First real morph. Speech, refusal and peer relationships become available |
+| Elder | 10 min | 5 | 4 | 12 | Complete the chosen biological branch. Choose Shelter or Pursuit and become eligible to claim a range |
+| Sovereign | 30 min | 8 | 6 | 15 | Two distinct achievements. May seek recognition from the range |
+| Mythic | 2 h | 12 | 9 | 18 | Four achievements including a serious contest, deep learning, native mastery, royal renewal or manifestation |
+| Primordial | 6 h | 18 | 12 | 21 | Five achievements and an exceptional record |
+
+* A species with no morph tree, such as Veyrath's lineage or a new frontier grazer, starts with real territorial responsibility, a completed feeding or an effective breath. Elder then supplies its stable shape for Personification. An individual lacking a stamina reserve spends extra mana on the first proofs. Newly earned endurance starts empty.
+* A mature line, a demonstrated ability, guardianship, contested peers, learning across cultures, half mastery of a personal path, real renewal of a kingdom, manifestation, two distinct grants of passage and a confirmed crown supply different evidence. Repeat contacts with the same opponent or visitor cannot establish breadth. The highest distinction requires three peer opponents, three royal renewals, an enacted natural manifestation or 80% attainment in a single native discipline. Solitary and personified beasts can progress without founding a kingdom.
+* The first trial uses `voice`. For the second, `instinct` is always a valid method if affordable. An individually attained stage can offer another method. An alternative reduces DC by two and stamina by one. It confers no native progress, new enrolment or access to anyone else's reserve. Required fractions of the path for successive stages are one attained stage, then 8%, 20%, 45% and 70%, rounded up.
+* Each successive physical scale is 1, 4, 36, 384, 3,584 or 32,768 in embodied campaigns. A hybrid takes its strongest applicable body once. Shelter strengthens kinetic resistance. Pursuit increases the creature's own paid natural attack by one fifth. Natural targeting can follow passive movement while guards and paid responses still apply. New maxima preserve wounds, current HP and already spent stamina. A half-hour `den-rest` in the home region goes through normal recovery.
+* Speech does not transmit knowledge. An awakened NPC can offer or withdraw an actual known cultural account. A listener still has to learn it. Fear, mistreatment and refusal matter. Companionship can continue after handling rights lapse. Prior intelligence, personhood, personal paths and ecological identity persist.
+
+| Personal path | What its practitioner can bring to the control trial |
+| --- | --- |
+| Martial | Keep a stance's weight through a change of gait |
+| Arcane | Separate a natural discharge from a prepared spell |
+| Soul | Recognise a foreign impulse and retain a sense of self |
+| Runic | Keep a pattern in order across shifting anatomy |
+| Dimensional | Locate the same boundary from different frames of reference |
+| Living Transmutation | Distinguish inheritance from acquired adaptations |
+| Spirit Covenant | Distinguish a willing answer from an echo |
+| Divine Mysticism | Sustain a sacred intention without compelling a response |
+
+**Holding a range.** An Elder can mark a viable wilderness site in its home region for three days. Existing guardians keep jurisdiction. Tending the range takes ten minutes and six stamina. It restores up to one lost unit of habitat capacity, or two under an active kingdom. The first tending is immediate. Later renewals become available during the final day. A royal renewal counts toward mastery when a current call has support and the ruler actually restores capacity or maintains at least two named watches.
+
+A ruler can call residents for a day. Weaker individuals choose whether to join, watch or leave. A watch requires an existing oath and a fresh call. Two named watches, one watch plus two untracked residents, or six untracked residents can support a crown. Only local packs, herds and colonies supply anonymous support. Count the living population when called and again when needed. No anonymous resident takes a turn, fights or occupies a second census place. An idle NPC can continue its own trial, renew a range or answer a call under its own oath.
+
+A supported crown extends across wilderness in the same region. Loss of support contracts the border. A mortal district still needs access for its crews, even if the surveyor holds personal safe conduct. The normal border warning lasts five minutes. Individual passage lasts an hour or a day under active royal protection. Violence can invalidate it. Existing sanctuary and dragon agreements retain their own terms. Expiry, abdication, death or habitat destruction remove effective authority without undoing the individual's evolution.
+
+**Design references.** [Wolf territorial signals](https://home.nps.gov/articles/life-of-a-wolf.htm), [individual addressing in elephants](https://www.nature.com/articles/s41559-024-02430-8) and [collective departures in African wild dogs](https://pmc.ncbi.nlm.nih.gov/articles/PMC5597819/) informed warnings, recognition and the difference between calling and receiving an answer. [Fantasy evolution fiction](https://sevenseasentertainment.com/books/reincarnated-as-a-dragon-hatchling-manga-vol-9/) informed the idea of a consequential branch choice. The powers, names, thresholds and political rules are Elyndra design choices.
 
 ### Creating a people
 

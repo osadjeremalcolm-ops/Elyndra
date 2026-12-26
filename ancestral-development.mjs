@@ -174,7 +174,7 @@ export function settleGift(n,option){
   // One identity, one living health owner, one reserved member of the
   // species. No automatic enrolment, relocation or change of controller.
   const actor=n.actors[actorId];
-  x.species=actor.wildlife.species;x.morph=n.biologicalForms[actorId].form;
+  x.species=actor.wildlife.species;x.morph=n.biologicalForms?.[actorId]?.form??x.species;
   actor.living.race='beastfolk';actor.living.beastOrigin=x.species;
  }
  if(kind==='restore'){
@@ -209,7 +209,12 @@ export function validateGifts(s,results){
    if(!isPersonified(a)||x.species!==a.wildlife.species||old.personified)bad();
    let m=s.biologicalForms?.[id];
    while(m&&m.revision>=r.revision)m=m.prior;
-   if(!m||m.form!==x.morph||!biologicalBeast(s,id))bad();
+   if(!biologicalBeast(s,id))bad();
+   if(m){if(m.form!==x.morph)bad();}
+   else if(x.morph!==x.species||!Object.values(s.history).some(h=>{
+    const b=h.result.beastRise;
+    return h.result.revision<r.revision&&b?.actorId===id&&b.kind==='rise'&&b.band===2&&b.form===x.species;
+   }))bad();
   }
   if(['recede','beastify'].includes(kind)&&(raceOf(s.actors[id].living)!=='beastfolk'||
      s.actors[id].wildlife&&!old.personified))bad();

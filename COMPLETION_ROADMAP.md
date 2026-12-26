@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Races, peoples and cultures, Phase IV
+
+[Beast advancement and wild kingdoms](README.md#beast-advancement-and-wild-kingdoms) connects earned biological forms, intelligence, independent speech, all eight personal methods, individual physical development, paid natural attacks and allegiance. Viable ranges share habitat, population, territorial access and existing sanctuary law. The same animal retains its history and authority through Personification. Balance values remain provisional. Existing campaigns require no rewrite.
+
 ### 26 December 2026 — Races, peoples and cultures, Phase III
 
 [Personification and Beastification](README.md#personification-and-beastification) connect earned beast morphs, personal cultivation, temporary physical recovery, cultural memory, independent travel and changing social permissions. The person keeps one biological history and may enter any of the eight personal paths. This phase leaves the broader creature taxonomy, apex progression redesign and divine control for separate development.

@@ -1,3 +1,4 @@
+import {courtWitness} from './beast-courts.mjs';
 import {isPersonified} from './species.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {territorialCombatRecipients} from './creature-territory.mjs';
@@ -120,7 +121,7 @@ function bondedWildlife(s,a,b){
 }
 export function wildlifeWitnesses(s,defender,attacker){
  if(!s.actors[defender]?.wildlife)return [];
- return Object.keys(s.actors).filter(a=>a!==attacker&&live(s,a)&&bondedWildlife(s,a,defender)&&!s.actors[a].living.health.injuries.some(i=>i.blocks?.includes('perception')));
+ return Object.keys(s.actors).filter(a=>a!==attacker&&live(s,a)&&(bondedWildlife(s,a,defender)||courtWitness(s,a,defender))&&!s.actors[a].living.health.injuries.some(i=>i.blocks?.includes('perception')));
 }
 export function wildlifeDefenceOpponents(s,a){
  const x=s.actors[a];if(!x?.wildlife||!live(s,a))return [];
@@ -134,7 +135,7 @@ export function wildlifeDefenceOpponents(s,a){
   if(t?.location!==x.location||t.context?.actorId!==m.actorId||!c)continue;
   const victims=c.kind==='area'?c.opponents??[]:[c.opponent];
   const party=m.outcome.startsWith('party-');
-  if(victims.some(b=>live(s,b)&&s.actors[b].location===x.location&&(party?partyAgreements(s,a).some(p=>p.companion===a&&p.leader===b&&p.revision<m.revision&&partyCanSupport(s,p.id)):bondedWildlife(s,a,b))))opponents.add(m.actorId);
+  if(victims.some(b=>live(s,b)&&s.actors[b].location===x.location&&(party?partyAgreements(s,a).some(p=>p.companion===a&&p.leader===b&&p.revision<m.revision&&partyCanSupport(s,p.id)):bondedWildlife(s,a,b)||courtWitness(s,a,b,m.revision))))opponents.add(m.actorId);
  }
  return [...opponents];
 }

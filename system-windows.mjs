@@ -1,3 +1,4 @@
+import {beastStages} from './beast-ranks.mjs';
 import {monetaryRows} from './currency.mjs';
 import {stageReached} from './personal-manifestations.mjs';
 // Presentation consumes only authorised views and confirmed action receipts.
@@ -153,7 +154,7 @@ export function statusWindows(v){
   ...(v.martial.nextRefinement?[row('Meridians at next realm depth',v.martial.nextRefinement.current+' / '+v.martial.nextRefinement.required),
    row('Depth relative to foundation',v.martial.nextRefinement.depthPercent,'%')]:[]),row('Assessed potential',typeof v.martial.potential==='string'?v.martial.potential:undefined)],[]));
  if(v.martial?.mc01?.apex?.field?.until>v.time&&v.martial.mc01.apex.field.location===v.location)out.push(panel('martial-domain','Martial Domain',[row('Remaining',v.martial.mc01.apex.field.until-v.time,'s')]));
- if(v.beastPower)out.push(panel('beast-power','Beast power',[row('Current stage',v.beastPower.stage),row('Power assessment',v.beastPower.powerRank),row('Threat assessment',v.beastPower.threat?.rank),row('Assessment basis',v.beastPower.threat?.assessment),row('Native ability',v.beastPower.ability?.name),row('Mana cost',v.beastPower.ability?.cost),row('Recovery until',v.beastPower.ability?.readyAt)]));
+ if(v.beastPower)out.push(panel('beast-power','Beast power',[row('Current stage',v.beastPower.stage),row('Attainment',v.beastPower.attainment),row('Branch',v.beastPower.branch),row('Power assessment',v.beastPower.powerRank),row('Threat assessment',v.beastPower.threat?.rank),row('Assessment basis',v.beastPower.threat?.assessment),row('Native ability',v.beastPower.ability?.name),row('Mana cost',v.beastPower.ability?.cost),row('Recovery until',v.beastPower.ability?.readyAt)]));
  if(v.beastPower?.nature){const n=v.beastPower.nature;out.push(panel('creature-nature',n.existence,[row('Manifestation anchor',n.anchor),...Object.entries(n.resistances).map(([k,v])=>row(k+' resistance',v,'%')),...Object.entries(n.vulnerabilities).map(([k,v])=>row(k+' vulnerability',v,'%'))]));}
  if(v.beastPower?.utilities?.length)out.push(panel('beast-utilities','Natural utility powers',v.beastPower.utilities.map(p=>row(p.name,p.kind==='rest'?p.hp+' HP':p.kind==='guard'?'30s '+p.mode:p.kind==='move'?p.seconds+'s flight':p.kind==='manifest'?p.duration+'s primordial release':'Scent discovery'))));
  if(v.beastPower?.manifestation){const m=v.beastPower.manifestation;out.push(panel('beast-manifestation',m.name,[row('Active until',m.until),row('Natural '+m.channel+' damage bonus',m.attackBonus),row('Magical resistance',m.resistance,'%'),row('Environmental resistance',m.environment,'%')]));}
@@ -162,6 +163,9 @@ export function statusWindows(v){
  if(v.biologicalForm)out.push(panel('biological-form',v.biologicalForm.name,[row('Natural attack bonus',v.biologicalForm.naturalAttackBonus),row('Kinetic resistance',v.biologicalForm.kineticResistance,'%'),row('Environmental resistance',v.biologicalForm.environmentResistance,'%'),row('Previous form',v.biologicalForm.previousForm),row('Natural ability',v.biologicalForm.ability?.name),row('Ability ready at',v.biologicalForm.ability?.readyAt)]));
  if(v.wildlifeSurvival)out.push(panel('wildlife-survival','Wildlife survival',[row('Hunger',v.wildlifeSurvival.hungry?'Hungry':'Fed'),row('Location',v.wildlifeSurvival.inRefuge?'Refuge':'Range'),row('Last meal at',v.wildlifeSurvival.lastMealAt)]));
  if(v.localNaturalRoutes?.length)out.push(panel('natural-routes','Known physical passages',v.localNaturalRoutes.flatMap(x=>[row('Destination',label(x.to)),row('Required anatomy',x.natural.map(label).join(', ')),row('Journey',x.seconds,'seconds'),row('Access',x.available?'Available':label(x.reason))]),[],{options:v.localNaturalRoutes.filter(x=>x.available).map(x=>({targetId:x.targetId,intent:'move'}))}));
+ if(v.wildBorder)out.push(panel('wild-border',v.wildBorder.kingdom?'Wild kingdom':'Marked range',[
+  row('Passage',v.wildBorder.safeConduct?'Safe conduct':v.wildBorder.warningSeconds?'Warning':'Marked boundary'),
+  row('Warning',v.wildBorder.warningSeconds||undefined,'s'),row('Safe until',v.wildBorder.until)]));
  if(v.creatureTerritories?.length)out.push(panel('creature-territories','Known territorial accords',v.creatureTerritories.flatMap(x=>[row(x.name,x.safeConduct?'Safe conduct granted':x.peaceful?'Negotiable sanctuary':'Territorial warning'),row('Permission expires',x.until)]),[],{options:v.creatureTerritories.flatMap(x=>[...(x.request?[{targetId:x.request,intent:'interact'}]:[]),...(x.survey?[{targetId:x.survey,intent:'attempt'}]:[])])}));
  if(v.fieldGuide?.length)out.push(panel('field-guide','Known creature assessments',v.fieldGuide.map(x=>row(x.name,x.rank+' threat'+(x.powerRank?' · '+x.powerRank+' power':'')+' · '+x.niche))));
  if(v.divine)out.push(panel('divinity','Divine legacy',[row('Origin',label(v.divine.origin)),row('Divinity points',v.divine.dp,'DP'),row('Daily income',v.patronage?.rate?.total,'DP/day'),row('Recognition',v.patronage?.status),row('Lineage income',v.patronage?.rate?.lineage,'DP/day'),row('Territorial income',v.patronage?.rate?10*v.patronage.rate.territory:undefined,'DP/day'),row('Faith income',v.patronage?.rate?.faith,'DP/day'),row('Investment income',v.patronage?.rate?.investments?.total,'DP/day'),row('Accrued passive income',v.patronage?.passive,'DP'),row('Achievement income',v.patronage?.events,'DP'),row('Lifetime expenditure',v.patronage?.spent,'DP')]));
@@ -673,6 +677,15 @@ export function gameplayActionWindows(r){return actionWindows(r,{mechanicalTimin
 export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.beastRise){
+  const x=r.beastRise;
+  if(x.kind==='prove')rows.push(row(beastStages[x.band]+' · '+label(x.route),r.success?'Proven':'Unproven'));
+  if(x.kind==='rise')rows.push(row('Beast attainment',beastStages[x.band]),row('Branch',x.branch));
+  if(x.kind==='court-crown')rows.push(row('Wild kingdom',x.confirmed?'Recognised':'Support lapsed'));
+  else if(x.kind.startsWith('court-'))rows.push(row('Wild court',label(x.kind.slice(6))));
+  if(x.restored)rows.push(row('Habitat restored',x.restored));
+  if(x.kind.endsWith('-custom'))rows.push(row('Custom',x.kind==='share-custom'?'Offered':'Withheld'));
+ }
  if(r.ancestry){
   const x=r.ancestry;
   if(x.kind==='personify')rows.push(row('Personification','Beastfolk'));

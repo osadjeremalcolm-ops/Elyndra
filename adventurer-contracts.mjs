@@ -1,3 +1,4 @@
+import {handleableBeast,willingBeast} from './beast-speech.mjs';
 import {isPersonified,unpersonified} from './species.mjs';
 import {partyHistory} from './campaign-history.mjs';
 import {targetEntries} from './validation-targets.mjs';
@@ -145,7 +146,7 @@ export function expeditionWithdrawalWilling(s,agreementId){
 const activePerson=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
 const naturalSpirit=(s,a)=>!!s.spirits?.[a]?.lineage&&!s.spirits[a].artifact;
 // A free spirit is an independent party member, not a beast or a host.
-export function ordinaryPartyPerson(s,a){return activePerson(s,a)&&(isPersonified(s.actors[a])||!s.actors[a].wildlife&&(s.actors[a].living.origin==='mortal'||naturalSpirit(s,a)));}
+export function ordinaryPartyPerson(s,a){return activePerson(s,a)&&(s.actors[a].wildlife&&!handleableBeast(s,a)||!s.actors[a].wildlife&&(s.actors[a].living.origin==='mortal'||naturalSpirit(s,a)));}
 function willingFieldwork(s,a,leader){
  const x=s.actors[a],n=x.agency,r=n.relationships[leader],h=x.living.health;
  return activePerson(s,a)&&h.hp*2>=h.maxHp&&(r?.trust??0)-(r?.resentment??0)>=-20&&n.personality.ambition+n.personality.diligence>=100&&x.career?.adventuring?.skills.includes('fieldcraft');
@@ -257,16 +258,16 @@ export function partyAgreements(s,a){
   }
   else if(p.kind==='left'){const entry=partyEntry(s,p.id);if(entry?.leader===p.leader&&entry.companion===p.companion&&h.result.revision>entry.revision&&[p.leader,p.companion].includes(p.by))ended.add(p.id);}
  }
- // The companionship and its history survive personification. Prior
+ // The companionship and its history survive awakening or personification. Prior
  // permission for handling, riding or managed breeding does not.
  return active.filter(p=>!ended.has(p.id)&&activePerson(s,p.leader)&&activePerson(s,p.companion)).map(p=>{
-  if(!p.beastBond||!isPersonified(s.actors[p.companion]))return p;
+  if(!p.beastBond||handleableBeast(s,p.companion))return p;
   const {beastBond,...agreement}=p;return agreement;
  });
 }
 function partyWithdrawalWilling(s,p){
  const a=s.actors[p.companion],r=a.agency.relationships[p.leader],h=a.living.health;
- return !p.beastBond&&h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20||unpersonified(a)&&((r?.trust??0)-(r?.resentment??0)<20||(r?.fear??0)>40);
+ return !willingBeast(s,p.companion,p.leader)||!p.beastBond&&h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20||handleableBeast(s,p.companion)&&((r?.trust??0)-(r?.resentment??0)<20||(r?.fear??0)>40);
 }
 export function partyActive(s,id){
  const p=partyEntry(s,id);
@@ -338,12 +339,12 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  if(p.purpose==='leave-party'){
   const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.companion===npcId&&x.targetId===q.targetId);
   if(!x)return {reason:'party-agreement'};
-  return reply('withdrawn',a===npcId||unpersonified(b)?undefined:'Then our travelling agreement ends.',{...x,kind:'left',by:a});
+  return reply('withdrawn',a===npcId||handleableBeast(s,npcId)?undefined:'Then our travelling agreement ends.',{...x,kind:'left',by:a});
  }
- if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||!ordinaryPartyPerson(s,a)||!unpersonified(b)&&!ordinaryPartyPerson(s,npcId)||s.actors[a].location!==b.location)return {reason:'party-capability'};
- if(p.purpose==='bond-beast'&&(!unpersonified(b)||!s.actors[a].career?.['beast-training']?.skills.includes('handling')))return {reason:'beast-bond-capability'};
- const existing=partyAgreements(s,npcId),prior=p.purpose==='bond-beast'&&unpersonified(b)&&existing.length===1&&existing[0].leader===a&&existing[0].companion===npcId&&!existing[0].beastBond?existing[0]:null;
- if(partyAgreements(s,a).some(x=>x.companion===a)||existing.length&&!prior)return reply('declined',unpersonified(b)?undefined:'I already have a travelling commitment.');
+ if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||!ordinaryPartyPerson(s,a)||!handleableBeast(s,npcId)&&!ordinaryPartyPerson(s,npcId)||s.actors[a].location!==b.location)return {reason:'party-capability'};
+ if(p.purpose==='bond-beast'&&(!handleableBeast(s,npcId)||!s.actors[a].career?.['beast-training']?.skills.includes('handling')))return {reason:'beast-bond-capability'};
+ const existing=partyAgreements(s,npcId),prior=p.purpose==='bond-beast'&&handleableBeast(s,npcId)&&existing.length===1&&existing[0].leader===a&&existing[0].companion===npcId&&!existing[0].beastBond?existing[0]:null;
+ if(partyAgreements(s,a).some(x=>x.companion===a)||existing.length&&!prior)return reply('declined',handleableBeast(s,npcId)?undefined:'I already have a travelling commitment.');
  const terms={rewardShare:p.rewardShare??0,expenseShare:p.expenseShare??0};
  const active=partyAgreements(s,a).filter(x=>x.leader===a);
  if(['rewardShare','expenseShare'].some(k=>active.reduce((sum,x)=>sum+(x[k]??0),0)+terms[k]>100))return {reason:'party-terms'};
@@ -351,14 +352,14 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const n=b.agency,person=n.personality,h=b.living.health;
  // A familiar beast can voluntarily accompany a person within its existing
  // habitat. This is nonverbal cooperation, not ownership or a native bond.
- if(unpersonified(b)){
+ if(handleableBeast(s,npcId)){
   if(p.npcDecision!==undefined)return {reason:'unsupported'};
   if(terms.rewardShare||terms.expenseShare)return {reason:'party-terms'};
   const r=n.relationships[a];
   if(disposition<40+Math.floor(person.caution/4)||(r?.fear??0)>20||h.hp*2<h.maxHp)return reply('declined');
   return reply('accepted',undefined,{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(p.purpose==='bond-beast'?{beastBond:true,...(prior?{supersedes:prior.id}:{})}:{})});
  }
- if(!(p.npcDecision??(disposition>=-20&&disposition+fieldConfidence(s,a,npcId)>=25+Math.floor(person.caution/4)&&person.ambition+person.diligence>=100))||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
+ if(!(p.npcDecision??(willingBeast(s,npcId,a)&&disposition>=-20&&disposition+fieldConfidence(s,a,npcId)>=25+Math.floor(person.caution/4)&&person.ambition+person.diligence>=100))||h.hp*2<h.maxHp)return reply('declined','I am not willing to travel with you.');
  return reply('accepted','We can travel together, but my decisions and belongings remain my own.',{kind:'accepted',id:q.requestId,revision:s.revision+1,leader:a,companion:npcId,targetId:q.targetId,...(terms.rewardShare||terms.expenseShare?terms:{})});
 }
 // Only companions actually present at a leader's movement or combat contact
@@ -423,7 +424,7 @@ function partyGoals(s,a,allowTravel){
   // A paid, successful local coaching session can invite one independent
   // native trial. The normal planner still checks anatomy, proof, cost and
   // health; a cue does not award evidence or compel an attempt.
-  if(unpersonified(actor)&&partyCanSupport(s,p.id)&&together(s,p)&&n.personality.ambition+n.personality.diligence>=70){
+  if(handleableBeast(s,a)&&partyCanSupport(s,p.id)&&together(s,p)&&n.personality.ambition+n.personality.diligence>=70){
    const cue=Object.values(s.history??{}).findLast(h=>{
     const r=h.result,x=r?.occupation?.beastTraining;
     return r?.success===true&&r.revision>p.revision&&x?.actor===a&&x.trainer===p.leader&&x.trial&&s.targets[x.trial]?.location===actor.location;
