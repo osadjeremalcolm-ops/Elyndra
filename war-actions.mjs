@@ -1,3 +1,5 @@
+import {protector} from './protection.mjs';
+import {politicalSignal} from './political-annals.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {own,key,only,tally} from './court-government.mjs';
 import {rival,label,acquainted,neighbours} from './sovereign-diplomacy.mjs';
@@ -137,8 +139,17 @@ function resolve(s,id,w){
  const local=c.location===s.actors[id].location;
  const strain=local&&(c.shortageDays||c.displaced||c.stability<50)?55:0;
  const pressure=diplomaticNativePressure(s,id,w.from,w.to);
+ // Only known history can shape the speaker's willingness. A public
+ // defence guarantee deters aggression but never conscripts its sponsor.
+ const memory=s.geopolitics?politicalSignal(s,id,w.to).score:0;
+ const alliance=protector(s,w.to);
+ const guarantee=alliance&&s.actors[id].knowledge.some(k=>{
+  const e=s.geopolitics.annals[k];
+  return e?.kind==='protection'&&e.from===w.to&&e.to===alliance;
+ })?alliance:undefined;
+ const restraint=guarantee&&guarantee!==w.from?15:0;
  const ambition=s.actors[id].agency.militaryStrategy?.objective==='conquer'?30:0;
- return t.ambition+t.diligence/2+ambition-t.caution-t.compassion/2-strain-pressure;
+ return t.ambition+t.diligence/2+ambition-t.caution-t.compassion/2-strain-pressure-restraint-memory;
 }
 export function warChoices(s,id,auto=false){
  const actor=s.actors?.[id],traits=actor?.agency?.personality;

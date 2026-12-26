@@ -1,3 +1,4 @@
+import {available,validateProtection} from './protection.mjs';
 // Negotiation records contain proposals and transmissions. Only the existing
 // treaty book can confer political, military and commercial rights.
 import {own,key,only,courtAt,officer,usable,delegation,tally,binding} from './court-government.mjs';
@@ -13,6 +14,7 @@ export const articles={
  exchange:{kind:'trade',name:'Academy exchange',terms:'Protected trade and a reciprocal two-copper study allowance for visiting practitioners.'},
  alliance:{kind:'alliance',name:'Defensive alliance',terms:'Allow separate decisions on coalition service and protect bilateral trade.'},
  refuge:{kind:'alliance',name:'Sanctuary alliance',terms:'Defensive cooperation and two copper for visiting civilians in distress under each signatory’s local reserve rules.'},
+ protection:{kind:'alliance',name:'Compact of protection',terms:'The requesting court retains its sovereignty and can seek six copper in defence aid from the other signatory during a crisis.'},
  truce:{kind:'truce',name:'Cessation of hostilities',terms:'End mutual rivalries and suspend hostile operations under existing campaign law.'}
 };
 const map=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
@@ -72,7 +74,8 @@ export function acquainted(s,h,other,borders){
 export function channel(s,a,b){
  return diplomaticRoute(s,station(s,a),station(s,b));
 }
-export function compatible(s,a,b,term,except){
+export function compatible(s,a,b,term,except,requester=a){
+ if(term==='protection'&&!available(s,requester,requester===a?b:a))return false;
  const type=articles[term]?.kind;
  if(!type||!own(s.diplomacy.capitals,b)||a===b||!own(s.diplomacy.capitals,a)||
     rival(s,a,b)!==(type==='truce'))return false;
@@ -118,7 +121,7 @@ export function enact(s,k,m,signer,end=false){
 function validateMission(s,k,m){
  const d=s.diplomacy,actor=id=>key(id)&&own(s.actors,id),bad=()=>{throw Error('invalid diplomatic mission');};
  if(!only(m,['from','to','term','status','round','by','opened','changed','expires','proposal','response',
-   'signedBy','sent','arrives','carrier','closedBy','ratifier','ratified','claims'])||!key(k)||!/^envoy-[1-9][0-9]*(-[1-9][0-9]*)?$/.test(k)||
+   'signedBy','sent','arrives','carrier','closedBy','ratifier','ratified','claims','appeal'])||!key(k)||!/^envoy-[1-9][0-9]*(-[1-9][0-9]*)?$/.test(k)||
     !integer(Number(k.split('-')[1]),1,s.revision)||!key(m.from)||!key(m.to)||!own(d.capitals,m.from)||!own(d.capitals,m.to)||
     m.from===m.to||!own(articles,m.term)||!key(m.term)||!actor(m.by)||!integer(m.round,1,3)||
     !integer(m.opened,0,s.time)||!integer(m.changed,m.opened,s.time)||!integer(m.expires,m.opened+1,Number.MAX_SAFE_INTEGER)||
@@ -176,6 +179,7 @@ export function validateDiplomacy(s){
  const pending=new Set();
  for(const [k,m] of Object.entries(d.missions)){
   validateMission(s,k,m);
+  validateProtection(s,m);
   if(live(s,m)){
    const pair=JSON.stringify([m.from,m.to].sort());
    if(pending.has(pair))throw Error('duplicate diplomatic mission');

@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Political and territorial expansion, Phase VIII
+
+[Political change and public history](README.md#political-change-and-public-history) ties institutional consent and local testimony to negotiated changes of sovereignty, charter continuity, conditional protection, funded emergency aid and public memory. The existing map, diplomacy, chronology, regional culture, native evidence, civic development, knowledge and military histories carry the consequences. Only completed events can become records. The register is prospective.
+
 ### 26 December 2026 — Political and territorial expansion, Phase VII
 
 [War and conquest](README.md#war-and-conquest) connects contested district claims, court consent, formal demands, voluntary companies and campaign orders. Public roads and defended positions constrain operations. Recorded native battlefield achievements and intelligence influence escalation. Capture, paid occupation, concession, truce, restoration and civilian recovery use the existing military, political and settlement records. The opt-in register starts empty. Political title and practical control remain separate.

@@ -1,3 +1,6 @@
+import {aidPlan,settleAid,openAppeal,emergency} from './protection.mjs';
+import {knownLocalDanger,localInterests} from './political-interests.mjs';
+import {politicalSignal} from './political-annals.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {own,key,only,courtAt,binding} from './court-government.mjs';
 import {localDesk} from './family-support.mjs';
@@ -9,7 +12,7 @@ import {negotiatingParty as party,permittedLetter,parleyView} from './war-parley
 import {day,articles,authorisedSigner,acquainted,neighbours,extract,channel,missions,
  accords,label,live,arrived,pair,consent,compatible,enact,freshMission} from './sovereign-diplomacy.mjs';
 
-const actions=['support-accord','oppose-accord','send-accord','carry-accord','deliver-accord',
+const actions=['invoke-protection','honour-protection','support-accord','oppose-accord','send-accord','carry-accord','deliver-accord',
  'counter-accord','accept-accord','decline-accord','withdraw-accord','end-accord','claim-allowance'];
 const terms=()=>Object.keys(articles);
 const deliberation=3600,window=14*86400;
@@ -66,6 +69,11 @@ function plan(s,h,x,complete=false,borders){
  const other=m.from===org?m.to:m.from,name=title(s,other,m.term);
  if(m.status==='signed'){
   if(s.politics?.treaties?.[k]?.status!=='active')return;
+  if(kind==='invoke-protection'||kind==='honour-protection'){
+   const aid=aidPlan(s,h,m,x,end);
+   if(aid)return {...base,...aid};
+   return;
+  }
   if(kind==='claim-allowance'&&studyOrRefuge(s,h,m,other))
    return {...base,coinDelta:2,summary:'Claim '+(m.term==='exchange'?'study':'sanctuary')+' allowance · 2 copper'};
   if(kind==='end-accord'&&h.sign&&!actorIsMember(s,id,other))return {...base,summary:'End · '+name};
@@ -95,7 +103,7 @@ function plan(s,h,x,complete=false,borders){
    return {...base,summary:'Counteroffer · '+title(s,other,x.term)};
  }
  const letter=m.term==='truce'?parleyView(s,org,other):s;
- if(!consent(letter,h,m).approved||!compatible(s,org,other,m.term,k))return;
+ if(!consent(letter,h,m).approved||!compatible(s,org,other,m.term,k,m.from))return;
  if(kind==='send-accord'&&m.status==='draft'){
   const route=channel(complete?letter:{...letter,time:end},org,other);
   if(route&&!Number.isSafeInteger(end+route.seconds+window))return;
@@ -136,6 +144,8 @@ export function applyDiplomacy(n,q,p){
   const b=n.economy.balances;b[org]-=2;b[id]+=2;(m.claims??={})[id]=n.time;
   return r;
  }
+ if(kind==='invoke-protection'||kind==='honour-protection')
+  return {...r,...settleAid(n,m,p,id)};
  m.changed=n.time;
  if(vote(kind)){
   voters(m).push({by:id,org:p.body,at:n.time,support:kind==='support-accord'});
@@ -152,26 +162,32 @@ export function applyDiplomacy(n,q,p){
   m.status=kind==='end-accord'?'ended':kind==='withdraw-accord'?'withdrawn':'declined';
   m.closedBy=id;
  }
+ if(m.term==='protection'&&(kind==='accept-accord'||kind==='end-accord'))
+  r.statusChange={province:d.capitals[m.from],from:m.from,to:m.to,kind:kind==='accept-accord'?'protection':'release'};
  return {...r,round:m.round,status:m.status};
 }
 
 // Work only from this court's obligations, its public institutions and
 // intelligence the decision maker actually possesses.
-function interests(s,h,other){
+function interests(s,h,other,requester=h.org){
  const t=s.actors[h.id].agency.personality;
  const danger=diplomaticNativePressure(s,h.id,h.org,other);
- const {hazard}=territorialConditions(s,h.location,h.id);
+ const hazard=s.geopolitics?knownLocalDanger(s,h.id):territorialConditions(s,h.location,h.id).hazard;
  const standing=houseCounsel(s,h.id,h.body??h.org).standing;
  const trade=accords(s,h.org,other).some(x=>x.kind==='trade');
  const distressed=Object.values(s.civilianSettlements??{}).some(x=>h.p.locations.includes(x.location)&&(x.shortageDays||x.displaced));
  const reserve=estateFunds(s,h.org)>=10;
  const suspicion=Math.min(30,danger);
- const cooperation=t.sociability+t.diligence-t.caution-35;
- const defence=(trade?30:0)+(hazard?30:0)+standing+t.diligence-t.caution-suspicion-58;
+ const trust=s.geopolitics?politicalSignal(s,h.id,other).score:0;
+ const cooperation=t.sociability+t.diligence-t.caution-35+trust;
+ const defence=trust+(trade?30:0)+(hazard?30:0)+standing+t.diligence-t.caution-suspicion-58;
  return {
   trade:cooperation+(distressed?18:0)-suspicion,
   exchange:cooperation+standing+(reserve?0:-40)+(t.ambition-60)/2-suspicion,
   alliance:defence,
+  protection:!s.geopolitics?-Infinity:requester===h.org?
+   defence+localInterests(s,h.id,h.province,other).score+(emergency(s,h)?50:-55):
+   trust+(reserve?0:-50)+(trade?12:0)+(t.compassion+t.ambition)/2-t.caution-suspicion,
   refuge:defence+(t.compassion-65)/2+(distressed?15:0)-(reserve?0:40),
   truce:t.caution+t.compassion+suspicion-t.ambition-30
  };
@@ -194,6 +210,13 @@ export function diplomaticChoices(s,id,auto=false){
   const push=(kind,term)=>add({kind,mission,round:m.round,...(term?{term}:{})});
   if(m.from===org&&s.time-m.opened<30*day)recent=true;
   if(m.status==='signed'){
+   if(m.term==='protection'&&sign){
+    if(m.from===org)push('invoke-protection');
+    else if(!auto||traits.compassion+traits.diligence+politicalSignal(s,id,other).score>=traits.caution+40)
+     push('honour-protection');
+    if(auto&&m.from===org&&m.appeal&&m.appeal.paid===undefined&&s.time>=m.appeal.arrives+14*day&&
+      traits.ambition>traits.caution&&politicalSignal(s,id,other).score<=0)push('end-accord');
+   }
    if(!auto&&sign)push('end-accord');
    if(!sign)push('claim-allowance');
    continue;
@@ -219,7 +242,7 @@ export function diplomaticChoices(s,id,auto=false){
    }else{push('support-accord');push('oppose-accord');}
    continue;
   }
-  const count=consent(h.parley?parleyView(s,org,other):s,h,m),score=interests(s,h,other)[m.term]+10*(count.yes-count.no);
+  const count=consent(h.parley?parleyView(s,org,other):s,h,m),score=interests(s,h,other,m.from)[m.term]+10*(count.yes-count.no);
   if(!sign){push(score>=0?'support-accord':'oppose-accord');continue;}
   if(s.time<openDate(m))continue;
   if(binding(h.c)&&!count.approved&&s.time<openDate(m)+day)continue;
@@ -263,7 +286,12 @@ export function diplomacyView(s,id){
   if(![m.from,m.to].includes(local))continue;
   const other=m.from===local?m.to:m.from;
   if(m.status==='signed'){
-   rows.push({label:title(s,other,m.term),value:articles[m.term].terms});
+   if(m.term==='protection'){
+    rows.push({label:local===m.from?'Under protection of':'Protecting',value:label(s,other)});
+    if(h?.sign&&m.appeal&&(local===m.from||s.time>=m.appeal.arrives))
+     rows.push({label:'Defence aid',value:m.appeal.paid!==undefined?'6 copper funded':
+      s.time<m.appeal.arrives?'Request in transit':openAppeal(s,m)?'Awaiting a decision':'Appeal lapsed'});
+   }else rows.push({label:title(s,other,m.term),value:articles[m.term].terms});
    continue;
   }
   if(!live(s,m)||!h||!permittedLetter(s,h,m))continue;
@@ -285,6 +313,12 @@ export function nextDiplomaticBoundary(s,id){
  if(!h)return Infinity;
  let next=Infinity;
  for(const [,m] of missions(s)){
+  if(m.status==='signed'&&m.appeal&&h.sign&&[m.from,m.to].includes(h.org)){
+   const a=m.appeal;
+   if(h.org===m.to&&a.arrives>s.time&&s.actors[id].controller==='world')next=Math.min(next,a.arrives);
+   if(h.org===m.from&&a.sent+90*day>s.time)next=Math.min(next,a.sent+90*day);
+   if(a.paid===undefined&&(h.org===m.from||s.time>=a.arrives)&&a.arrives+14*day>s.time)next=Math.min(next,a.arrives+14*day);
+  }
   if(!live(s,m)||![m.from,m.to].includes(h.org)||!permittedLetter(s,h,m))continue;
   if(id===m.carrier)next=Math.min(next,m.expires);
   if(!h.body&&!h.sign)continue;
@@ -306,6 +340,7 @@ export function diplomaticNotice(s,x,id){
  if(!h||!h.sign&&!h.body)return Infinity;
  if(!h.parley&&x.kind==='introduce-court'&&s.diplomacy.introductions?.[h.org]?.[x.other]===s.revision)return s.time;
  const m=x.kind==='draft-accord'?Object.values(s.diplomacy.missions).find(m=>m.opened===s.time&&m.to===x.other):s.diplomacy.missions[x.mission];
+ if(x.kind==='invoke-protection'&&m?.to===h.org&&h.sign)return m.appeal.arrives;
  if(!m||!live(s,m)||!permittedLetter(s,h,m))return Infinity;
  if(m.to===h.org&&m.arrives>s.time)return m.arrives;
  return speaking(s,m)===h.org?s.time:Infinity;

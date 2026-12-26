@@ -25,10 +25,22 @@ export function registerConquest(s,x){
  s.conquest={version:1,wars:{}};
  return {districts:Object.keys(s.territorialDefence.districts).length};
 }
-export function sites(s,home,target){
+// A later lawful settlement cannot change the parties to an older
+// declaration, withdrawn claim, or concluded campaign.
+function sovereignAt(s,location,at){
+ const j=jurisdictionAt(s,location);
+ if(!j||at===undefined)return j?.sovereign;
+ let first;
+ for(const r of Object.values(s.geopolitics?.settlements??{})){
+  if(r.kind==='transfer'&&r.province===j.province&&r.enacted>at&&
+     (!first||r.revision<first.revision))first=r;
+ }
+ return first?.from??j.sovereign;
+}
+export function sites(s,home,target,at){
  const d=s.civilianSettlements;
  if(home===target||!own(d,home)||!own(d,target))return;
- const a=d[home],b=d[target],from=jurisdictionAt(s,a.location)?.sovereign,to=jurisdictionAt(s,b.location)?.sovereign;
+ const a=d[home],b=d[target],from=sovereignAt(s,a.location,at),to=sovereignAt(s,b.location,at);
  if(!from||!to||from===to||!own(s.diplomacy.capitals,from)||!own(s.diplomacy.capitals,to))return;
  const groups=[[...new Set([from,a.founder])],[...new Set([to,b.founder])]];
  if(groups[0].some(o=>groups[1].includes(o)))return;
@@ -157,7 +169,7 @@ export function validateConquest(s){
     'expires','rivalRevision','sent','issuer','arrives','pledges','cancelled','declared','declaredBy','origin','objective','orders',
     'hold','outcome','closed','decidedBy','returned'])||!key(w.home)||!key(w.target)||!actor(w.by)||
     !integer(w.filed,0,s.time)||!Number.isSafeInteger(w.expires)||!Array.isArray(w.votes)||!map(w.pledges))fail();
-  const pair=sites(s,w.home,w.target);
+  const pair=sites(s,w.home,w.target,w.filed);
   if(!pair||w.from!==pair.from||w.to!==pair.to)fail();
   const sent=own(w,'sent'),launched=own(w,'declared'),campaign=s.militaryCampaigns?.[k];
   if(own(w,'rivalRevision')&&(!sent||!integer(w.rivalRevision,1,s.revision))||sent!==own(w,'issuer')||sent!==own(w,'arrives')||w.expires!==(sent?w.arrives:w.filed)+14*day||

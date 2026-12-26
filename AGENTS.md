@@ -18,6 +18,12 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Political change and public history
+
+Use [political change and public history](README.md#political-change-and-public-history) alongside the existing court, diplomacy, military and charter systems. A house can request a new sovereign. Its people can testify. Recheck the three seats, current officers, institutional votes and charter before any handover. A protection compact leaves internal authority intact. Reserve real defence funding for an accepted appeal.
+
+Read `annals` or `allegiance` only when relevant. Let characters encounter public events through local postings, transmission, personal discovery and existing knowledge. Distinguish availability to read from actual awareness. Private hearings, unratified offers and undisclosed supernatural abilities stay private. Never announce an unscripted transfer or treaty on activation.
+
 ## War and conquest
 
 Use [war and conquest](README.md#war-and-conquest) when enabled. Check real local options, authority, hearing, delivery, commitments and current control. Keep private votes, rosters and unseen native feats out of other characters' decisions. A formal demand leaves time for diplomacy. Do not volunteer a lord's company, a cultivator or the player by implication.

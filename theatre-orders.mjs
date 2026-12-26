@@ -6,7 +6,7 @@ import {publicWalk} from './diplomatic-routes.mjs';
 import {jurisdictionAt} from './political-geography.mjs';
 import {regionAt,terrainCondition,annihilatedLocation} from './world-scope.mjs';
 import {guardedSite,territorialConditions} from './territorial-conditions.mjs';
-import {isCurrentFront,militaryHostile,ownerAt,warGroup} from './military-territory.mjs';
+import {isCurrentFront,militaryHostile,ownerAt,warGroup,currentFront} from './military-territory.mjs';
 import {activeSurrender} from './military-settlement.mjs';
 import {dailyNeed} from './military-logistics.mjs';
 import {freshIntel} from './military-strategy.mjs';
@@ -137,7 +137,11 @@ export function theatreOrderAllowed(s,t){
  if(!publicWalk(s,road)||road.location!==u.location||to!==sites[1-sites.indexOf(u.location)]||
     !intact(s,to)||!sameWorld(s,u.location,to))return false;
  if(p.kind==='withdraw'&&(to!==u.home||ownerAt(s,to)!==leader&&ownerAt(s,to)!==u.org))return false;
- if(!current(w.origin)||!current(w.objective))return false;
+ // A signed handover closes the old front to orders but cannot trap
+ // its visiting troops. Any later campaign supersedes this route.
+ if(war.status==='ended'){
+  if([w.origin,w.objective].some((ref,i)=>currentFront(s,sites[i])?.[0]!==ref))return false;
+ }else if(!current(w.origin)||!current(w.objective))return false;
  return !s.actors[u.commander].living?.health?.injuries?.some(i=>i.blocks?.some(x=>x==='walk'||x==='movement'));
 }
 

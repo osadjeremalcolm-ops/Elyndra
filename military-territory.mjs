@@ -1,13 +1,29 @@
 // A physical territory may outlast any individual campaign. Historical fronts
 // retain their records; a single terminal front owns its present-day condition.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
+// A peaceful cession closes the preceding front to new combat orders.
+// If the recipient was not a party to that old war, the signed settlement
+// carries possession forward without inventing another combatant.
+function handover(s,id){
+ if(!id||!s.geopolitics)return;
+ let last;
+ for(const x of Object.values(s.geopolitics.settlements??{})){
+  if(x?.kind==='transfer'&&x.enacted!==undefined&&Array.isArray(x.handovers)&&x.handovers.includes(id)&&
+    (!last||x.revision>last.revision))last=x;
+ }
+ return last;
+}
 export function currentFront(s,location){
  const fronts=s.militaryFronts??{},entries=Object.entries(fronts).filter(([,f])=>f?.location===location);
  const superseded=new Set(entries.map(([,f])=>f.supersedes).filter(Boolean));
- return entries.find(([k])=>!superseded.has(k))??null;
+ const terminal=entries.find(([k])=>!superseded.has(k));
+ if(!terminal)return null;
+ const [id,f]=terminal,h=handover(s,id);
+ return h&&f.owner!==h.to?[id,{...f,owner:h.to}]:terminal;
 }
 export function ownerAt(s,location){
- const f=currentFront(s,location)?.[1],w=s.conquest?.wars[f?.campaign];
+ const [id,f]=currentFront(s,location)??[],w=s.conquest?.wars[f?.campaign];
+ if(handover(s,id))return Object.values(s.civilianSettlements??{}).find(c=>c.location===location)?.founder??f.owner;
  // A defending sovereign leaves the district's own government in place.
  if(w?.declared!==undefined){
   const local=location===s.civilianSettlements[w.home]?.location;
@@ -15,7 +31,7 @@ export function ownerAt(s,location){
  }
  return f?.owner;
 }
-export function isCurrentFront(s,k){const f=s.militaryFronts?.[k];return !!f&&currentFront(s,f.location)?.[0]===k;}
+export function isCurrentFront(s,k){const f=s.militaryFronts?.[k];return !!f&&!handover(s,k)&&currentFront(s,f.location)?.[0]===k;}
 export function newFront(s,k,v){
  const existing=currentFront(s,v.location);
  if(!existing){
@@ -28,13 +44,27 @@ export function newFront(s,k,v){
 }
 export function validateTerritorialContinuity(s){
  const fronts=s.militaryFronts??{},wars=s.militaryCampaigns??{},successors=new Map(),roots=new Map();
+ // A signed handover cannot redirect a foreign front or a live war.
+ // A later war may legitimately have superseded the front in its receipt.
+ for(const r of Object.values(s.geopolitics?.settlements??{})){
+  if(r?.kind!=='transfer'||r.enacted===undefined)continue;
+  const province=s.politicalGeography.provinces[r.province],places=new Set();
+  if(!Array.isArray(r.handovers))throw Error('invalid territorial handover');
+  for(const id of r.handovers){
+   const f=fronts[id];
+   if(!f||!province?.locations.includes(f.location)||places.has(f.location)||
+      wars[f.campaign]?.status!=='ended'||s.conquest?.wars?.[f.campaign]?.declared>r.enacted)
+    throw Error('invalid territorial handover');
+   places.add(f.location);
+  }
+ }
  for(const [k,f] of Object.entries(fronts)){
   if(!own(f,'supersedes')){
    if(roots.has(f.location))throw Error('duplicate territorial root');
    roots.set(f.location,k);continue;
   }
   const prior=fronts[f.supersedes],originalOwner=f.occupations?.[0]?.from??f.owner;
-  if(!own(fronts,f.supersedes)||f.supersedes===k||!prior||successors.has(f.supersedes)||prior.location!==f.location||prior.terrain!==f.terrain||prior.campaign===f.campaign||wars[prior.campaign]?.status!=='ended'||prior.owner!==originalOwner)throw Error('invalid territorial continuity');
+  if(!own(fronts,f.supersedes)||f.supersedes===k||!prior||successors.has(f.supersedes)||prior.location!==f.location||prior.terrain!==f.terrain||prior.campaign===f.campaign||wars[prior.campaign]?.status!=='ended'||(handover(s,f.supersedes)?.to??prior.owner)!==originalOwner)throw Error('invalid territorial continuity');
   successors.set(f.supersedes,k);
  }
  const visited=new Set();

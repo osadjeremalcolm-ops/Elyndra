@@ -1,3 +1,6 @@
+import {validSettlementInputs,nextSettlementBoundary,settlementNotice} from './territorial-settlement.mjs';
+import {validateGeopolitics} from './geopolitics.mjs';
+import {recordAnnals,nextAnnalsBoundary} from './political-annals.mjs';
 import {validateConquest,settleWarnings} from './conquest.mjs';
 import {nextWarBoundary,warNotice,validWarInputs} from './war-actions.mjs';
 import {validateDefence} from './territorial-defence.mjs';
@@ -228,6 +231,7 @@ function quietPeriod(s,a,seconds,{encounter=false}={}){
  consider(nextDiplomaticBoundary(s,a));
  consider(nextDefenceBoundary(s,a));
  consider(nextWarBoundary(s,a));
+ consider(nextSettlementBoundary(s,a));
  consider(localOpportunityBoundary(s,a,end));
  for(const e of eventView(s,a).worldEvents??[])if(e.location===actor.location&&e.status==='open')consider(e.closesAt);
  consider(localEventBoundary(s,a,end));
@@ -361,6 +365,7 @@ function checkState(s,reading=false){
  validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateCirculation(s);validateGeography(s);validateBorderPolicy(s);validateEstateActions(s);validateGovernment(s);
  validateDiplomacy(s);
  validateConquest(s);
+ validateGeopolitics(s);
  validateDefence(s);validateDevelopment(s);if(s.settlementDevelopment)validateProjects(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
  for(const t of targetValues(s))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
  validateAgencies(s);
@@ -5075,6 +5080,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  }
  settleHeldItems(s,n,entry,q.actorId,false,definitions);
  if(!historical)settleMobility(s,n,q,result);
+ if(n.geopolitics)recordAnnals(s,n,q,result);
  return {state:n,result,...(requiresEncounter?{requiresEncounter:true}:{}),...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
 }
 // Historic native development is restricted to newly introduced mortal NPCs
@@ -6055,7 +6061,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
  if(native?.reason)return fail(native.reason);
  // Keep short waits interactive (including encounter checks), but do
  // not step past a personal deadline or a disclosed local work window.
- const pause=waiting?(period?.seconds??Math.min(waitSeconds,nextJudicialDeadline(s,q.actorId)-s.time,nextContractBoundary(s,q.actorId)-s.time,nextEstateBoundary(s,q.actorId)-s.time,nextCourtBoundary(s,q.actorId)-s.time,nextDiplomaticBoundary(s,q.actorId)-s.time,nextDefenceBoundary(s,q.actorId)-s.time,nextWarBoundary(s,q.actorId)-s.time)):0;
+ const pause=waiting?(period?.seconds??Math.min(waitSeconds,nextJudicialDeadline(s,q.actorId)-s.time,nextContractBoundary(s,q.actorId)-s.time,nextEstateBoundary(s,q.actorId)-s.time,nextCourtBoundary(s,q.actorId)-s.time,nextDiplomaticBoundary(s,q.actorId)-s.time,nextDefenceBoundary(s,q.actorId)-s.time,nextWarBoundary(s,q.actorId)-s.time,nextSettlementBoundary(s,q.actorId)-s.time)):0;
  let action=waiting?{cost:0,seconds:pause,dc:0,...(period?{period:{requested:waitSeconds,boundary:period.boundary}}:{})}:patronage?patronage.action:godhood&&!precision?.godhood?godhood.action:mysticism&&!precision?.mysticism?mysticism.action:covenant&&!precision?.covenant&&!cooperativeCalibration?covenant.action:transmutation&&!precision?.transmutation?transmutation.action:dimensional&&!precision?.dimensional?dimensional.action:runicAction?runic.action:arcaneAction?arcane.action:soulAction?soul.action:martialAction?martial.action:ascensionIntent?ascension.action:estateIntent?estate.action:politicsIntent?politics.action:organisationIntent?organisation.action:goodsIntent?goods.action:contextIntent?context.action:enterpriseIntent?enterprise.action:professionIntent?profession.action:moveIntent?travel.action:socialIntent?social.action:careIntent?care.action:challengeIntent?native.action:actions[q.intent];
  if(warfare)action={...action,seconds:action.seconds+(warfare.travel?.inspectionSeconds??0),dc:warfare.certain?0:Math.max(action.dc,warfare.dc)};
  const nativePlans={technique,arcaneUse,soulAccess,runicUse,dimensional,transmutation,covenant,mysticism,godhood};
@@ -8594,7 +8600,7 @@ function runCalendar(start,request,principal,action,completeBy){
    const chosen=selectNpc(view,calendarRequest(s,id),'world');
    if(!chosen){
     idle.add(id);
-    const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextPracticeRecovery(a,s.time),nextEstateBoundary(view,id),nextCourtBoundary(view,id),nextDiplomaticBoundary(view,id),nextDefenceBoundary(view,id),nextWarBoundary(view,id)));
+    const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextPracticeRecovery(a,s.time),nextEstateBoundary(view,id),nextCourtBoundary(view,id),nextDiplomaticBoundary(view,id),nextDefenceBoundary(view,id),nextWarBoundary(view,id),nextSettlementBoundary(view,id),nextAnnalsBoundary(view,id)));
     if(reconsider<end){ready.set(id,reconsider);next=Math.min(next,reconsider);}
     managed.add(id);continue;
    }
@@ -8678,10 +8684,10 @@ function runCalendar(start,request,principal,action,completeBy){
    const out=resolveAction(s,q,'world',false,selected,true,undefined,slot.from,s.time,false,false,undefined,undefined,{continuing:true});
    if(out.state===s)throw Error('calendar work rejected: '+out.result.reason);
    s=out.state;finished++;
-   if(out.result.success&&(s.courtGovernment&&(validCourtInputs(work)||validDiplomaticInputs(work))||s.territorialDefence&&validDefenceInputs(work)||s.conquest&&validWarInputs(work))){
+   if(out.result.success&&(s.courtGovernment&&(validCourtInputs(work)||validDiplomaticInputs(work))||s.territorialDefence&&validDefenceInputs(work)||s.conquest&&validWarInputs(work)||s.geopolitics&&validSettlementInputs(work))){
     for(const other of idle){
      if(reserved.has(other)||running.has(other))continue;
-     const at=validWarInputs(work)?warNotice(s,work.inputs,other):validDefenceInputs(work)?defenceNotice(s,work.inputs,other):validDiplomaticInputs(work)?diplomaticNotice(s,work.inputs,other):courtNotice(s,work.inputs,other);
+     const at=validSettlementInputs(work)?settlementNotice(s,work.inputs,other):validWarInputs(work)?warNotice(s,work.inputs,other):validDefenceInputs(work)?defenceNotice(s,work.inputs,other):validDiplomaticInputs(work)?diplomaticNotice(s,work.inputs,other):courtNotice(s,work.inputs,other);
      if(at<end&&at<(ready.get(other)??Infinity))ready.set(other,at);
     }
    }

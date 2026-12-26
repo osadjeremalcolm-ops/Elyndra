@@ -23,6 +23,42 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Political change and public history
+
+With war and conquest enabled, the GM can register `{"geopolitics":{"version":1}}` once. It starts an empty index of public events and territorial proceedings. It does not manufacture earlier events or change current laws, recognition, alliances, offices, charters, troops or borders. Existing and future actors share the same local rules.
+
+### How a border can change
+
+The head of a locally administered province can request a new sovereign with `enterprise` inputs `{kind:'request-transfer', province, to}`. The district needs a populated seat, an actual neighbouring government, public roads, usable courts and a clear title. A capital cannot be given away by its governor. A chartered house must answer directly to its current capital, have no dependent grant, and settle current obligations, service, relief and renegotiation first. Active fighting and unresolved local claims block the handover.
+
+Use the returned `settlement` and `round` on `support-transfer`, `oppose-transfer`, `seal-transfer` or `reject-transfer`. The conditions for each decision are specific to the seat.
+
+| Hearing | Authority and timing |
+| --- | --- |
+| Local seat | The local head opens a day of testimony. Adults at the seat may express their view. Only authorised institutional delegates can cast binding votes. |
+| Current sovereign | After delivery to the existing capital, its officers hear the request for at least one hour. They can refuse to release the district. |
+| Receiving sovereign | A second public dispatch takes the sealed proposal to the new capital. After at least one hour, the final signer must still have authority, as must the previous signers. |
+
+Each assembly and confederacy needs at least two supporting institutions and a positive majority. A person cannot speak for two bodies. Testimony influences independent decisions, with no forced agreement. A hearing lapses fourteen days after arrival. Renewals wait thirty days after failure or a year after a transfer.
+
+On ratification, the province changes sovereign. Its local house, hereditary title, employees, civilian founder, finances and charter schedule continue. Future obligations pass to the new court. Obsolete inspections retire and the ordinary border and trade rules apply to subsequent crossings. The signed record preserves earlier wars, possession and fortifications. Postwar orders cannot be reactivated through a change in title.
+
+### Protection and emergency funding
+
+A `draft-accord` with `term:'protection'` petitions another government for protection under the existing alliance system. The requester retains internal authority, and both parties retain their right to leave. Each court can have one protector. Circular compacts are invalid. A known pact can discourage aggression. Signing does not commit anyone's troops.
+
+During a local emergency or an attack, a signatory can `invoke-protection` using the mission and round. The appeal follows public routes and remains open for fourteen days after delivery. A treasury officer with signing power can `honour-protection` by transferring six copper from spendable public funds into the applicant's restricted military account. It is an institutional credit. No shipment, soldier or equipment appears. The treasury reserve stays protected. Appeals are limited to one per applicant per ninety days, even if the court changes protectors. An unanswered request can motivate departure.
+
+### What people remember
+
+The `annals` record shows up to five notices relevant to the actor. A local posting or a delivered copy allows `read-annals` with the offered `entry`. Two minutes of reading puts that fact into the actor's individual knowledge once. Existing agency, priorities and temperament govern independent readers. A record can outlive the people who experienced the event. The first year's personal memory of aggression, restraint, cooperation and aid can change negotiations, escalation and allegiance. Keep the date and public outcome available after that influence fades.
+
+War, changes of control, peace, succession, transferred authority, compacts, aid and meaningful settlement growth or decline use actual results. Long intervals report supported net change at observation time. The index has no private ballot list, covert mission or speculative event. Use the optional `allegiance` record at a hearing. Ordinary conversation remains unchanged.
+
+Elyndra's political decisions can draw on demonstrated wards, public service, known rift danger, working watches, displaced families, recognised schools and temples, and personal relationships to a culture or patron. An official can know the same regional custom as a student while having different reasons to support a treaty. No belief, discipline, divine rank, consent or allegiance is inferred from proximity.
+
+Historical design references include the [Swiss Federal Charter of 1291](https://www.admin.ch/en/federal-charter-1291) on assistance between communities and [Kiel University's account of the Schleswig votes](https://www.uni-kiel.de/en/details/news/german-danish-border) on divided local opinion and the long aftermath of a border change. Elyndra's votes, legal effects, costs and times are game rules.
+
 ## War and conquest
 
 Phase VII extends territorial defence and sovereign diplomacy. The GM can enable it once with `{"conquest":{"version":1}}` in world registration. All existing and future actors use the same local options, knowledge, institutions and military resources. Enabling the rules creates an empty register. It starts no crisis and changes no one's allegiance.
