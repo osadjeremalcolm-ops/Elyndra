@@ -683,10 +683,23 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
    rows.push(row('District work',x.kind==='service-prepare'?'Crew prepared':'Rounds completed'));
    if(x.stability!==x.stabilityBefore)rows.push(row('Stability',x.stabilityBefore+' → '+x.stability));
    if(x.assisted)rows.push(row('Help','Trained crew'));
+   if(x.legacy)rows.push(row('Local practice','Five minutes saved'));
    if(x.guided)rows.push(row('Local guide','Two minutes saved'));
   }else if(x.kind.startsWith('memory-')){
    rows.push(row('Local history',({'memory-study':'Source studied','memory-tradition':'Disputed account heard',
     'memory-consult':'Copy consulted','memory-deposit':'Copy deposited'})[x.kind]));
+  }else if(x.kind.startsWith('legacy-')){
+   rows.push(row(x.belief?'Disputed tradition':x.kind==='legacy-compare'?'Sources compared':'Local record',x.title));
+  }else if(x.kind.startsWith('remembrance-')){
+   rows.push(row('War memory',({pair:'Memorial proposed',second:'Memorial witnessed',
+    withdraw:'Proposal withdrawn',hear:'Account heard'})[x.kind.slice(12)]));
+  }else if(x.kind.startsWith('inquiry-')){
+   rows.push(row('Field notes',({study:'Study recorded',offer:'Review invited',check:'Independent review completed',
+    withdraw:'Review withdrawn'})[x.kind.slice(8)]));
+   rows.push(row('Method',label(x.path)));
+  }else if(x.kind.startsWith('steward-')){
+   rows.push(row('Local practice',({offer:'Trial proposed',adopt:'Three shifts over fourteen days',
+    withdraw:'Trial withdrawn',decline:'Trial declined'})[x.kind.slice(8)]));
   }else if(x.kind.startsWith('nation-')){
    rows.push(row('National history',({country:'Local account studied',lineage:'House sources compared',law:'Succession law studied',
     chronicle:x.belief?'Disputed account heard':'Chronicle studied',transition:'Handover traced',

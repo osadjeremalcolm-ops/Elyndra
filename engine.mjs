@@ -1,3 +1,4 @@
+import {fieldPlan,fieldTarget} from './legacy-expeditions.mjs';
 import {officePlan,officeTarget,officeResponses,validateAccession} from './national-succession.mjs';
 import {civicPlan,civicTarget,settleCivic,validateCivic} from './civilisation.mjs';
 export {civilisationContext} from './civilisation.mjs';
@@ -4728,15 +4729,17 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(old?.result.npcAction&&gmAuthorized(s,principal)&&old.fingerprint===fingerprint)return {state:s,result:old.result};
  // A prior transient offer is never itself a standing task. Exact retries
  // above and below still reconcile against the recorded request.
- const succession=officePlan(s,q);
+ const field=fieldPlan(s,q),succession=officePlan(s,q);
  const civicLife=civicPlan(s,q),faith=faithPlan(s,q),encounter=civicLife??faith??otherworldPlan(s,q);
  let beast=beastPlan(s,q),ancestry=giftPlan(s,q);
- const portable=gmNativePractitioner(s,q.actorId,principal)?succession?.target??encounter?.target??beast?.target??ancestry?.target??npcPortablePreparation(s,q):null;
- const contextual=contextualDialogue(s,q,principal),institutionalDecision=succession&&gmNativePractitioner(s,q.actorId,principal)?'house-succession':contextualInstitution(s,q,principal,portable),npcComposition=contextualNpcCombat(s,q,principal);
+ const portable=gmNativePractitioner(s,q.actorId,principal)?field?.target??succession?.target??encounter?.target??beast?.target??ancestry?.target??npcPortablePreparation(s,q):null;
+ const contextual=contextualDialogue(s,q,principal),institutionalDecision=(field||succession)&&gmNativePractitioner(s,q.actorId,principal)?
+  (field?'research':'house-succession'):contextualInstitution(s,q,principal,portable),npcComposition=contextualNpcCombat(s,q,principal);
  if(q.inputs?.npcDecision!==undefined&&!contextual&&!institutionalDecision||!authorized(s,principal,q.actorId)&&!contextual&&!institutionalDecision&&!npcComposition&&!historical&&!driven) return reject('unauthorized');
  if(old) return old.fingerprint===fingerprint?{state:s,result:old.result}:reject('conflict');
  if(q.expectedRevision!==s.revision) return reject('revision');
  if(absentBody(s.actors[q.actorId]))return reject('body-absent');
+ if(fieldTarget(q.targetId)&&(!field?.target||historical||parallelStart!==undefined))return reject('field-study-unavailable');
  if(officeTarget(q.targetId)&&(!succession?.target||historical||parallelStart!==undefined))return reject('succession-unavailable');
  if(civicTarget(q.targetId)&&!civicLife)return reject('civic-unavailable');
  if(faithTarget(q.targetId)&&!faith)return reject('faith-unavailable');
@@ -4842,6 +4845,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   }
   if(ancestry)contextualTarget=ancestry.target;
   if(beast)contextualTarget=beast.target;
+  if(field?.target)contextualTarget=field.target;
   if(succession?.target)contextualTarget=succession.target;
   if(encounter)contextualTarget=encounter.target;
   if(q.targetId.startsWith('fighting-practice-')&&!Object.hasOwn(s.targets,q.targetId)){

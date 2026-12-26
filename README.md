@@ -211,6 +211,89 @@ The following example is fictional and has no effect unless registered.
 
 [UNESCO on the Annals of the Choson Dynasty](https://www.unesco.org/en/memory-world/annals-choson-dynasty) informed the organisation of histories by reign. [UK Parliament on the Act of Settlement](https://www.parliament.uk/about/living-heritage/evolutionofparliament/parliamentaryauthority/revolution/overview/actofsettlement/) informed the separation of descent from the law governing an office. [The Metropolitan Museum of Art on Benin court plaques](https://www.metmuseum.org/art/collection/search/310752) informed the use of craft and display to preserve political memory. Elyndra's own laws, calendars, institutions and personal paths determine the results in play.
 
+### Historical wars, fallen empires and ancient legacies
+
+**Phase IV.** A Windholm copyist lays three bowls on the steps and gives a pupil enough silver to mend one joint. Which household lost its water first? At Stoneridge Crossing a reader of the same imperial tradition starts with a different problem. How does the mason get a replacement stone out to the middle pier? A traveller who studies both can compare them. The evidence for what the First Empire actually built still lies at its sites.
+
+#### Choosing the right record
+
+Ask for `{"peoples":{"legacies":true}}` through the trusted GM context when the older world matters. The response in `peoples.legacies` is private. An ordinary scene only recalls the local titles the participant has studied and marks uncertain accounts as beliefs. Leave investigations, testimony and decisions to the people involved.
+
+| Private view | What it establishes |
+| --- | --- |
+| `civilisations` | The First Empire, Astral Civilization, Iron Kings, Serpent Dynasty and First Dragons each have a question, local accounts and links to surviving evidence where it exists. The builders of the Rootbound Vault remain unidentified. A teaching site can be far outside an ancient power's reach. |
+| Origins, transitions and remnants | Follow existing era archives, successor accounts, physical remnants and guarded surveys. Preserve any uncertainty over attribution or dates. |
+| `wars.claims` and `wars.preparedness` | Check whether a claim expired, a warning was sent or a reserve was raised. A planned campaign has no battle history. |
+| `wars.campaigns` and `wars.annals` | Trace actual sides, fronts, changes of control, receipts of displacement, dated declarations and settlements where recorded. A current district roll describes people today. It cannot establish past war deaths. |
+| `wars.earlier` and `wars.memorials` | Compare the hill feuds before the Three Fires accords with later teaching and protection arrangements. Follow registered conflicts, proposed interpretations and completed local memorials through their original sources. |
+
+Use `peoples.people[].civilisation` for the individual. Select an offered `actorId`, `intent` and `targetId` and make one normal request. Refresh the options after a change. Civic work spends the quoted time and available effort without an extra skill roll. The separate `expeditions` list uses the actual archaeology checks.
+
+#### From a local account to a public memorial
+
+1. A visitor can take `legacy-read` at an open venue or `legacy-account` for a GM-authored source. A reader who has visited two places can take `legacy-compare` there for two established accounts of the same legacy. A disputed version remains a belief. It can be preserved in a memorial alongside a conflicting account.
+2. For Windholm, study `fact-windholm-three-fires` and `fact-era-polity-authority-lineage` through the existing public history desk. For a registered conflict, consult two original accounts. For recent events, use personally known notices delivered locally, including a declaration and its later truce. An existing frontier reserve may be paired with its corresponding declaration.
+3. One person uses `remembrance-pair`. A different reader with independent access to both sources can use `remembrance-second` within three days. The first reader can withdraw. Matching observations of displaced or deceased civilians preserve a dated register with no assumed cause.
+4. Others can hear the inscription locally using `remembrance-hear`. The listener learns that inscription alone. Disputed inscriptions remain disputed. No proposal settles a claim, changes allegiance or awards authority.
+
+#### Evidence, investigation and reuse
+
+Anyone eligible at the five original digs can survey, record and interpret under the original rules. A careful survey takes longer. A risky one retains its particular injury hazard. Entrance, anatomy, inscription, language, travel, recovery and deposit still use their existing owners. Each additional investigator has their own attempts. The whole expedition shares the same finite stock. A local lesson cannot open a chamber.
+
+At the source, `inquiry-study` records a paid observation of an established reading, inscription, survey or interpretation. An earlier local account saves three minutes orienting a field study of a related ruin. A two-place comparison saves six instead. The original discovery check is unchanged. Source type, scholarship and attained practice affect the quote. The investigator must still have access for the full duration.
+
+| Method | What the researcher examines |
+| --- | --- |
+| Ordinary | Dates and gaps in the chain of custody |
+| Martial | Movement, loads and breaks in formation |
+| Arcane | How changing light alters what is visible |
+| Soul | Attributed testimony and additions by later speakers |
+| Runic | Missing strokes and incomplete circuits |
+| Dimensional | Extent, scale and missing spans |
+| Living Transmutation | Wear, seams and replacement materials |
+| Spirit Covenant | Undertakings, responses and unanswered requests |
+| Divine Mysticism | Observances and the dedications they preserve |
+
+A person may offer a study for a day with `inquiry-offer`, or withdraw it. Another willing investigator with a study of the same source can use `inquiry-check` to replicate a method or compare different ones. Both have to be present. A hybrid cannot check their own work. A study grants no technique, spirit assent or divine endorsement. Godhood remains separate.
+
+Either researcher may take checked work to a district and use `steward-offer`. A different resident on that civic roll can accept with `steward-adopt` or decline within one day. A trial responds to the local need for provisions, resettlement, repairs, testimony or household rounds. It saves five minutes on each of up to three matching service or preparation shifts over fourteen days. Coverage must include the full original quote. A changed need suspends the saving. The same source can fund only one trial there. Daily limits, service effects, wages and physical stocks retain their existing rules. The costs and durations are provisional balance settings.
+
+#### Adding a past without rewriting the present
+
+The following illustrative `gm-register` input adds an extinct polity and competing accounts of a conflict to a world with the listed venues. These examples are absent from Ren's save. Use established organisations or recognised historic powers for the sides. Optional successors link to current organisations. Registration creates no troops, territory, citizenship, personal knowledge or backdated turns.
+
+```json
+{
+  "legacyRecords": {
+    "legacies": {
+      "reed-empire": {
+        "name": "The Reed Empire",
+        "period": "Before the banks divided",
+        "successors": ["valedorn"],
+        "accounts": [
+          {"site":"valedorn-capital","title":"The western toll","text":"A toll board lists the ferrymen who maintained the western landing."}
+        ]
+      }
+    },
+    "wars": {
+      "war-of-the-fords": {
+        "name": "The War of the Fords",
+        "period": "The last Reed winter",
+        "sides": ["reed-empire","first-empire"],
+        "accounts": [
+          {"site":"valedorn-capital","title":"The gate","text":"The fort ledger dates the closing of the gate to frostfall."},
+          {"site":"aurevane-estate","title":"The crossing","text":"Families from the ford remember a much earlier closing.","belief":true}
+        ]
+      }
+    }
+  }
+}
+```
+
+#### Design references for Phase IV
+
+The [National Park Service guide to archaeological context](https://www.nps.gov/articles/000/what-is-archeological-context.htm) informed the distinction between where an object was found and what a later reader infers. [Imperial War Museums on researching memorials](https://wmr.iwm.org.uk/help/research) informed the use of local sources and incomplete registers. [ICCROM on shared conservation decisions](https://www.iccrom.org/sites/default/files/2018-05/sharing_conservation_decisions_2018_web.pdf#page=61) informed the role of residents in deciding how to use surviving practices. Elyndra's own campaign bible, historical records and physical sites supply the setting.
+
 ## Peoples and cultures
 
 A body, a school and a home answer different questions. A river Beastfolk child brought up by a Stonecourt surveyor might know the ridge signals without being able to climb the path. A Builder who studies the signals can teach their meaning without learning the surveyor’s personal power. People who grow up together can disagree about who deserves credit for keeping the pass open.

@@ -16,7 +16,7 @@ import {populationAdult} from './population.mjs';
 import {activeControl,activeSurrender} from './combat.mjs';
 import {activeJudicialCustody} from './justice.mjs';
 
-const day=86400,term=7*day,limit=90,orientation=120;
+const day=86400,term=7*day,limit=90,orientation=120,trialSaving=300;
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const work={
  ordinary:[3600,7,'rounds','Pair callers with a neighbour and check each doorway in turn'],
@@ -88,6 +88,13 @@ function quote(rows,k,id,start,kind,path,issue,stability,unmetered){
  if(!Number.isSafeInteger(start+seconds)||Math.floor((start+seconds)/day)!==today)return;
  return {seconds,stamina:unmetered?0:stamina,cost:0,assisted};
 }
+// The old practice must cover the whole undiscounted shift. It saves
+// five minutes of coordination and cannot generate an extra shift.
+export function legacyAid(rows,k,issue,start,end){
+ const p=rows?.districts[k];
+ if(p?.issue===issue&&p.at<=start&&end<=p.until&&p.remaining>0)return p.revision;
+}
+export const serviceSaving=x=>(x.guided?orientation:0)+(x.legacy?trialSaving:0);
 export function civicService(s,id){
  const options=[];
  if(!s.civilianSettlements||!present(s,id))return {options};
@@ -114,7 +121,9 @@ export function civicService(s,id){
   if(!p||p.stamina>(h.stamina??0))continue;
   const label=kind==='service-prepare'?'Rehearse with a local crew':issues[issue];
   const guided=guidance(s,id,s.time,s.time+p.seconds);
-  if(guided)p.seconds-=orientation;
+  const aid=legacyAid(s.legacyCare,k,issue,s.time,s.time+p.seconds);
+  if(aid)p.legacy=aid;
+  p.seconds-=serviceSaving({guided,legacy:aid});
   options.push({kind,subject:k,path,issue,...p,guided,description:label+' · '+work[path][3]});
  }
  return out;
@@ -127,7 +136,7 @@ function record(rows,x,paid){
  if(!Number.isSafeInteger(start)||start<0||!Number.isInteger(before)||before<0||before>100||
     typeof unmetered!=='boolean')invalid();
  const p=quote(rows,k,id,start,kind,path,issue,before,unmetered);
- if(!p||typeof x.guided!=='boolean'||p.seconds-(x.guided?orientation:0)!==paid.seconds||p.stamina!==paid.stamina||p.cost!==paid.cost||
+ if(!p||typeof x.guided!=='boolean'||p.seconds-serviceSaving(x)!==paid.seconds||p.stamina!==paid.stamina||p.cost!==paid.cost||
     p.assisted!==x.assisted||stability!==before+Number(kind==='service-aid'))invalid();
  if(!own(rows.districts,k))rows.districts[k]={};
  const branch=rows.districts[k];
@@ -140,12 +149,14 @@ function record(rows,x,paid){
 }
 export function settleService(s,o){
  const {actorId:id,subject:k,kind}=o,c=s.civilianSettlements[k],a=s.actors[id];
- if(c.location!==a.location||o.issue!==need(s,k,c)||
-    o.guided!==guidance(s,id,s.time-o.seconds,s.time+(o.guided?orientation:0)))invalid();
- const x={location:c.location,issue:o.issue,guided:o.guided,stabilityBefore:c.stability,
+ const end=s.time+serviceSaving(o);
+ if(c.location!==a.location||o.issue!==need(s,k,c)||o.legacy!==legacyAid(s.legacyCare,k,o.issue,s.time-o.seconds,end)||
+    o.guided!==guidance(s,id,s.time-o.seconds,end))invalid();
+ const x={location:c.location,issue:o.issue,...(o.legacy?{legacy:o.legacy}:{}),guided:o.guided,stabilityBefore:c.stability,
   stability:c.stability+Number(kind==='service-aid'),assisted:o.assisted,unmetered:!own(a.living.health,'stamina')};
  const rows=s.civilianService??={districts:{},workers:{}};
  record(rows,{...o,...x,at:s.time},o);
+ if(o.legacy)s.legacyCare.districts[k].remaining--;
  if(kind==='service-aid'){c.stability=x.stability;c.revision=s.revision;}
  return x;
 }

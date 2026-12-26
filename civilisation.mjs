@@ -15,11 +15,19 @@ import {officeChoices} from './national-succession.mjs';
 import {nationalReading,settleReading,validateReadings} from './national-reading.mjs';
 import {nationalService,settleNational,validateNational} from './national-service.mjs';
 
-const handlers=new Map([['nation',settleReading],['archive',settleNational],
+import {fieldChoices} from './legacy-expeditions.mjs';
+import {legacyReading,settleLegacy,validateLegacy} from './legacy-records.mjs';
+import {warMemory,settleWarMemory,validateWarMemory} from './historical-wars.mjs';
+import {legacyInquiry,settleInquiry,validateInquiry} from './legacy-inquiry.mjs';
+import {stewardship,settleCare,validateCare} from './legacy-stewardship.mjs';
+
+const handlers=new Map([['legacy',settleLegacy],['remembrance',settleWarMemory],['inquiry',settleInquiry],['steward',settleCare],
+ ['nation',settleReading],['archive',settleNational],
  ['homeland',settleTerritory],['belong',settleBelonging],['workshop',settlePractice],
  ['hearth',settleHome],['memory',settleMemory],['service',settleService]]);
 const handler=k=>typeof k==='string'&&handlers.get(k.split('-')[0]);
-const reads={nation:nationalReading,archive:nationalService,homeland:territoryContext,belong:homelandBelonging,workshop:homelandPractice,
+const reads={legacy:legacyReading,remembrance:warMemory,inquiry:legacyInquiry,steward:stewardship,
+ nation:nationalReading,archive:nationalService,homeland:territoryContext,belong:homelandBelonging,workshop:homelandPractice,
  hearth:civicHomes,memory:settlementMemory,service:civicService};
 const target=(revision,{actorId,kind,subject,path})=>'civil-life-'+createHash('sha256')
  .update(JSON.stringify([revision,actorId,kind,subject,path])).digest('hex').slice(0,32);
@@ -40,8 +48,8 @@ function choices(s,actorId){
  return out;
 }
 export function civilisationContext(s,id){
- const succession=officeChoices(s,id);
- return {atlas:civilisationAtlas(s,id),...choices(s,id),...(succession.length?{succession}:{})};
+ const succession=officeChoices(s,id),expeditions=fieldChoices(s,id);
+ return {atlas:civilisationAtlas(s,id),...choices(s,id),...(expeditions.length?{expeditions}:{}),...(succession.length?{succession}:{})};
 }
 export function civicPlan(s,q){
  if(!civicTarget(q.targetId)||q.intent!=='attempt'||q.inputs!=null||Object.hasOwn(s.targets,q.targetId))return;
@@ -79,6 +87,10 @@ export function validateCivic(s,results){
  validatePractice(s,results);
  validateReadings(s,results);
  validateNational(s,results);
+ validateLegacy(s,results);
+ validateWarMemory(s,results);
+ validateInquiry(s,results);
+ validateCare(s,results);
 }
 export function civicScene(s,id){
  const member=s.homelandBelonging?.members[id],a=s.actors[id];
@@ -86,8 +98,11 @@ export function civicScene(s,id){
   homelandSites(s,a.location).filter(t=>knowsHomeland(s,id,a.location,t.id)):[];
  const studied=Object.entries(s.nationalStudies?.readers[id]??{}).filter(([k,v])=>
   a?.location===v.site&&a.knowledge.includes(k)).slice(-3).map(([,v])=>v.title);
- if(!s.civilHomes&&!member&&!local.length&&!studied.length)return {};
+ const past=Object.entries(s.legacyStudies?.readers[id]??{}).filter(([k,v])=>
+  a?.location===v.site&&a.knowledge.includes(k)).slice(-3).map(([k,v])=>({title:v.title,kind:s.world.facts[k].kind}));
+ if(!s.civilHomes&&!member&&!local.length&&!studied.length&&!past.length)return {};
  const {roll,home,tables,options}=civicHomes(s,id),out={};
+ if(past.length)out.legacies=past;
  if(studied.length)out.history=studied;
  if(member)out.traditions=Object.values(member).map(({name,dissent})=>({name,dissent}));
  if(local.length)out.familiar=local.map(t=>t.name);
