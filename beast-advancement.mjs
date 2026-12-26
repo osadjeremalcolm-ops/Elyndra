@@ -13,7 +13,8 @@ import {feralRush} from './ancestral-gifts.mjs';
 import {regionAt,worldAnnihilated} from './world-scope.mjs';
 import {courtView,courtOptions,settleCourt,validateCourts} from './beast-courts.mjs';
 import {speechOptions,settleSpeech,validateSpeech} from './people-cultures.mjs';
-import {growBeastBody} from './physical-health.mjs';
+import {growBeastBody,naturalRecovery,functionalStaminaCapacity,staminaRecovery} from './physical-health.mjs';
+import {bestiaryEncounters} from './starting-world-bestiary.mjs';
 
 // Use actual, individually attained native stages. A method supplements
 // one trial. Never enrol, spend somebody else's reserve or pool stages.
@@ -96,11 +97,15 @@ function historyOf(s,id){
  if(heard.size>=2)history.envoys=true;
  return history;
 }
+function atHome(s,a){
+ const w=a.wildlife,region=regionAt(s,a.location);
+ return w.region===region&&!!s.biospheres?.[region]?.populations[w.species]&&!worldAnnihilated(s,region);
+}
 function standing(s,id,band){
  const a=s.actors[id],w=a.wildlife,e=personificationEvidence(s,id);
  const forms=speciesBiologicalForms(w.species,s),f=e.form&&biologicalForm(e.form,s);
  const last=!!f&&!forms.some(k=>biologicalForm(k,s).parent===e.form);
- const region=regionAt(s,a.location),home=w.region===region&&!!s.biospheres?.[region]?.populations[w.species]&&!worldAnnihilated(s,region);
+ const home=atHome(s,a);
  const name=f?.name??s.world?.entities[w.species]?.name??w.species;
  const history=historyOf(s,id);
  const experience=ancestryEvidence(s,id);
@@ -174,6 +179,20 @@ function progression(s,id,x,band,add){
    description:'Develop the '+x.name+' lineage · '+beastStages[next]+(next===2?' · '+branch:'')});
  }
 }
+const denSeconds=1800,denAmount=25;
+export function denManaCapacity(s,id){
+ const species=s.actors[id]?.wildlife?.species;
+ return bestiaryEncounters.find(x=>x.species===species)?.mana??100;
+}
+function denRest(s,id){
+ const a=s.actors[id],h=a.living.health;
+ if(a.combatRecovery?.until>s.time||a.combatGuard?.until>s.time||a.combatHold?.until>s.time||
+    activeBeastManifestation(s,id)||Object.values(s.actors).some(b=>b.combatHold?.holder===id&&b.combatHold.until>s.time))return;
+ if(a.mana>=denManaCapacity(s,id)&&
+    !(h.stamina<h.maxStamina&&staminaRecovery(h,denAmount,s.embodiedAscension===true,functionalStaminaCapacity(s,id)))&&
+    !(h.hp<h.maxHp&&naturalRecovery(s,id,denSeconds)))return;
+ return {kind:'den-rest',intent:'rest',description:'Rest in the home range',seconds:denSeconds,stamina:0};
+}
 export function beastDevelopment(s,id){
  const a=s.actors[id];
  if(!a)throw Error('unknown beast');
@@ -193,15 +212,29 @@ export function beastDevelopment(s,id){
  for(const o of [...speechOptions(s,id),...courtOptions(s,id)])add(o);
  // A real self-only rest at home. Use the shared recovery owner, including
  // functional impairment, normal reserve ceilings and ordinary interruptions.
- if(line.home&&(band||line.embodied||g?.first)&&
-    (a.mana<100||h.stamina<h.maxStamina||h.hp<h.maxHp)&&!(a.combatRecovery?.until>s.time))
-  add({kind:'den-rest',intent:'rest',description:'Rest in the home range',seconds:1800,stamina:0});
+ const rest=line.home&&denRest(s,id);
+ if(rest)add(rest);
  return view;
+}
+// Authenticate only the transient target prepared for this individual.
+// The saved target remains an ordinary spent rest. Copying its fields or
+// naming a registered target like a den cannot author a higher ceiling.
+const denOffers=new WeakMap();
+export function denCareTarget(s,q,t){
+ const offer=denOffers.get(t);
+ if(!offer||offer.actor!==s.actors[q.actorId]||offer.targetId!==q.targetId||
+   offer.revision!==s.revision||q.intent!=='rest'||!atHome(s,offer.actor))return t;
+ const c=t.healthCare;
+ return {...t,healthCare:{...c,manaRecovery:{amount:denAmount,ceiling:denManaCapacity(s,q.actorId)}}};
 }
 function targetFor(s,o){
  const {actorId:id,description,seconds,stamina,kind}=o;
  const t={location:s.actors[id].location,progress:0};
- if(kind==='den-rest')return {...t,healthCare:{kind:'rest',hp:0,cost:0,seconds,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ if(kind==='den-rest'){
+  t.healthCare={kind:'rest',hp:0,cost:0,seconds,uses:1,manaRecovery:{amount:denAmount,ceiling:100}};
+  denOffers.set(t,{actor:s.actors[id],targetId:o.targetId,revision:s.revision});
+  return t;
+ }
  if(kind==='prove'||kind==='attune')return {...t,nativeChallenge:{kind:'demonstrate',law:'guided-practice-v1',
   discipline:'beast-'+o.band,capability:o.route,minimumCP:0,seconds,cost:o.cost,dc:o.dc},
   physical:{requires:['exertion']}};
@@ -214,20 +247,29 @@ export function beastPlan(s,q){
  const option=beastDevelopment(s,q.actorId)?.options.find(x=>x.targetId===q.targetId&&x.intent===q.intent);
  if(option)return {option,target:targetFor(s,option)};
 }
-// Only follow through on a commitment the individual already made.
-// A free turn is required. No forced branch, crown, oath or change of body.
+// Keep existing commitments first. A free turn can be spent resting at
+// home even at Instinct. No forced branch, crown, oath or change of body.
 export function independentBeastAction(s,id){
  const g=s.beastAscents?.[id],a=s.actors[id],p=a.agency?.personality;
  if(!p||!available(s,id)||!biologicalBeast(s,id))return;
  const h=a.living.health;
- if(h.hp<Math.ceil(h.maxHp/2))return;
- const court=s.beastCourts&&courtOptions(s,id).find(x=>
+ const fit=h.hp>=Math.ceil(h.maxHp/2);
+ const court=fit&&s.beastCourts&&courtOptions(s,id).find(x=>
   x.kind==='court-tend'&&x.autonomous||x.kind==='court-watch'&&p.diligence>=60&&h.stamina>12);
  if(court){
   const option={actorId:id,targetId:identity(id,s.revision,court),intent:'attempt',...court};
   if(!Object.hasOwn(s.targets,option.targetId))return {option,target:targetFor(s,option)};
  }
- if(!g?.first||g.second||p.diligence+p.ambition<=p.caution||p.diligence<50)return;
+ if(!g?.first){
+  const pending=a.agency.routine?.pending;
+  if(g?.attuned?.length||pending&&!pending.denRest||!atHome(s,a))return;
+  const rest=denRest(s,id);
+  if(!rest||!Number.isSafeInteger(s.time+rest.seconds)||partyAgreements(s,id).length)return;
+  const option={actorId:id,targetId:identity(id,s.revision,rest),cost:0,...rest};
+  if(!Object.hasOwn(s.targets,option.targetId))return {option,target:targetFor(s,option)};
+  return;
+ }
+ if(!fit||g.second||p.diligence+p.ambition<=p.caution||p.diligence<50)return;
  const offers=beastDevelopment(s,id).options.filter(o=>o.kind==='prove'&&a.mana-o.cost>=10&&
   (h.stamina===undefined||h.stamina-o.stamina>=10));
  const option=offers.sort((a,b)=>a.dc-b.dc)[0];

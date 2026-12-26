@@ -737,7 +737,12 @@ export function specialistStudy(s,system,profile,hours,focus,advanced=false,rout
  return study&&{native:study.native,remaining:hours-study.hours};
 }
 export function specialistBiography(s,b,id,fact,system,study,profile,focus){
- const actor=b.actors[id],native=study.native,plan={fact,native:{[system]:native}};
+ const actor=b.actors[id],native={...study.native},plan={fact,native:{[system]:native}};
+ // The preparation estimate deliberately budgets no recovery. Its zero
+ // placeholders are not a factual opening deficit in a generated life.
+ if(s.embodiedAscension){
+  for(const field of ['vital','su','gcu','metabolic','sru'])if(native[field]===0)delete native[field];
+ }
  if(!s.embodiedAscension||!(study.remaining>0))return plan;
  // The private history has its own deterministic draw. The choice does
  // not advance the world's seed, and name/temperament affect the result.

@@ -73,6 +73,7 @@ function gain(s,a,p,d){
  // increase is usable after paying it; coherence restoration is separate.
  return d.system==='soul'&&d.kind==='meditate'?Math.max(0,gross-(n?.p?.su??0)):gross;
 }
+export {balance as recoveryBalance,gain as preparedRecoveryGain};
 export function recoveryCatalogue(s,a,prepare){
  if(!s.actors[a]?.living?.health.hp||s.lifecycles?.[a]?.death||s.reincarnations?.[a])return [];
  const options=[];

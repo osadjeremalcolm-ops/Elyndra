@@ -56,8 +56,9 @@ function journey(id){
    const b=view(),rise=b.options.find(o=>o.kind==='rise'&&(!o.branch||o.branch===branch));
    if(rise){
     if(band===1)assert.deepEqual(b.options.filter(o=>o.kind==='rise').map(o=>o.branch),['shelter','pursuit']);
-    const hp=actor().living.health.hp,r=act(rise).r;
-    assert.equal(beastScale(s,id),[4,36,384,3584,32768][band]);
+    const hp=actor().living.health.hp,prior=beastScale(s,id),r=act(rise).r;
+    assert.ok(beastScale(s,id)>prior);
+    assert.equal(view().band,band+1);
     assert.equal(actor().living.health.hp,hp);
     assert.ok(r.beastRise.maxHpDelta>0);
     validate(s);return;
@@ -86,7 +87,7 @@ test('Dravaryn pack earns a kingdom and restores its living range through Primor
  assert.equal(resolveCurrent(j.s,j.request(proof),'gm').result.status,'rejected');
  advance();
  assert.equal(view().line.ready,false);
- for(let i=0;i<3;i++)next();
+ for(let i=0;i<8&&view().line.depth<2;i++)next();
  assert.equal(view().line.depth,2);
  advance();
  assert.equal(view().branch,'shelter');
@@ -137,7 +138,7 @@ test('Veyrath earns Elder without a separate morph and retains the auroral range
  advance();
  assert.equal(personify(),undefined);
  advance('pursuit');
- assert.equal(evolvedDamage(j.s,id,breath(),5),Math.floor(damage*36*1.2));
+ assert.equal(evolvedDamage(j.s,id,breath(),5),Math.floor(damage*beastScale(j.s,id)*1.2));
  const territory=j.s.creatureTerritories[id];
  j.use('court-claim');
  const {actorId,targetId,intent}=personify();

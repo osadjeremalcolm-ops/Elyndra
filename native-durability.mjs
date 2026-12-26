@@ -13,6 +13,8 @@ import {godhoodBodyScale,godhoodAscension} from './godhood-refinement.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 import {breachResistance} from './combat-survival.mjs';
+import {beastPhysiology} from './beast-physiology.mjs';
+export {beastPhysiology};
 import {beastBand} from './beast-ranks.mjs';
 import {isPersonified} from './species.mjs';
 import {beastified} from './ancestral-gifts.mjs';
@@ -266,12 +268,16 @@ export function embodiedEnabled(s,a){
 // A biological attainment competes for the same body as a personal path.
 // Neither an advertised hazard rating nor a morph by itself awards a band.
 // The full attained scale sets capacity. Current shape only limits expression.
-const beastScales=[1,4,36,384,3584,32768,45056,56320,69632];
-export function beastScale(s,a){
+const legacyBeastScales=[1,4,36,384,3584,32768,45056,56320,69632];
+export function legacyBeastScale(s,a){
  if(s.embodiedAscension!==true||!s.beastAscents?.[a])return 1;
  if(!s.biologicalForms?.[a]?.form&&s.beastAscents[a].form!==s.actors[a]?.wildlife?.species)return 1;
  const actor=s.actors[a];
- return actor?.wildlife&&actor.living?.origin==='wildlife'?beastScales[beastBand(s,a)]??1:1;
+ return actor?.wildlife&&actor.living?.origin==='wildlife'?legacyBeastScales[beastBand(s,a)]??1:1;
+}
+export function beastScale(s,a){
+ if(!beastBand(s,a)||s.embodiedAscension!==true)return 1;
+ return beastPhysiology(s,a)?.scale??1;
 }
 export function beastBranch(s,a){
  if(beastBand(s,a)>=2&&beastScale(s,a)>1)return s.beastAscents[a].branch;
@@ -328,8 +334,7 @@ export function embodiedScale(s,a,system,depth){
  if(system==='godhood')return godhoodBodyScale(s,s.divineFirmamentLaws?.[s.divineFirmaments?.[a]?.law],s.divineFirmaments?.[a])??2**depth;
  return 2**depth;
 }
-export function embodiedEndurance(s,a,system,depth){
- const scale=embodiedScale(s,a,system,depth);
+export function embodiedEndurance(s,a,system,depth,scale=embodiedScale(s,a,system,depth)){
  if(system==='beast')return 10*(scale-1)*[1,1,2,4,8,12,15,18,21][depth];
  // More efficient supernatural physiology extends endurance beyond the
  // rising force cost. Other disciplines keep their native curve for now.
@@ -346,9 +351,9 @@ export function embodiedCapability(s,a,onlySystem=null,seconds=0){
  // the calibrated force/resistance curves; separate sensory and movement
  // contributions are strongest-per-property, never multiplied together.
  const differentiated=s.embodiedAscension===true;
+ const blocked=(...functions)=>h.injuries.some(i=>i.blocks?.some(k=>functions.includes(k)));
  if(differentiated){
   Object.assign(best,{speed:1,acceleration:1,reflexes:0,perception:0,loadKg:50});
-  const blocked=(...functions)=>h.injuries.some(i=>i.blocks?.some(k=>functions.includes(k)));
   if((!onlySystem||onlySystem==='martial')&&bornMartial(s,a,'world-bearing-titan-body')){
    // The Titan frame grows with its own actual martial embodiment, not
    // another discipline's rank. Active load gifts remain separate.
@@ -390,7 +395,12 @@ export function embodiedCapability(s,a,onlySystem=null,seconds=0){
   const scale=reduced?Math.floor(full/2):full;
   // Motor and sensory capability grows sublinearly relative to force,
   // but no longer stagnates at mortal-adjacent linear values.
-  const motor=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale)*15/16)):system==='dimensional'&&dimensionalBodyScale(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale))):['arcane','soul','runic','transmutation','covenant','mysticism','godhood','beast'].includes(system)&&scale>2**depth?Math.max(depth,Math.floor(Math.sqrt(scale)*2/3)):depth;
+  // Wings trade mass for acceleration. A rooted frame can sustain a
+  // much larger load but its reach is no grant of rapid movement.
+  const beast=system==='beast'&&!reduced?beastPhysiology(s,a):null;
+  const flight=beast?.motion==='winged'&&!blocked('wings','flight');
+  const drive=flight?15/16:beast?.motion==='rooted'?1/3:2/3;
+  const motor=system==='beast'?Math.max(depth,Math.floor(Math.sqrt(scale)*drive)):system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale)*15/16)):system==='dimensional'&&dimensionalBodyScale(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale))):['arcane','soul','runic','transmutation','covenant','mysticism','godhood'].includes(system)&&scale>2**depth?Math.max(depth,Math.floor(Math.sqrt(scale)*2/3)):depth;
   const shelter=system==='beast'&&beastBranch(s,a)==='shelter';
   const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition*(shelter?6:5)/500),agility=Math.floor(2*motor*condition/100),endurance=Math.floor(embodiedEndurance(s,a,system,depth)*condition/100);
   // Hybrid paths do not multiply each other's bodily force. Take the
@@ -402,13 +412,13 @@ export function embodiedCapability(s,a,onlySystem=null,seconds=0){
    const extraSense=['arcane','soul','dimensional','covenant','mysticism','godhood'].includes(system)?motor:0;
    const functional=n=>Math.floor(n*condition/100);
    best.speed=Math.max(best.speed,1+agility+functional(extraSpeed));
-   best.acceleration=Math.max(best.acceleration,1+functional(motor+(['martial','dimensional','transmutation'].includes(system)?motor:0)));
+   best.acceleration=Math.max(best.acceleration,1+functional(motor+(['martial','dimensional','transmutation'].includes(system)||flight?motor:0)));
    best.reflexes=Math.max(best.reflexes,agility+functional(extraReflex));
    best.perception=Math.max(best.perception,functional(motor+extraSense));
    // Candidate short-duration load capacity, not strike damage or a
    // universal power rank. Native structural specialization changes the
    // supported load independently of the already calibrated attack curve.
-   const loadUnit=system==='martial'?75:['runic','transmutation'].includes(system)?60:50;
+   const loadUnit=beast?.motion==='rooted'&&!blocked('roots')?90:system==='martial'?75:['runic','transmutation'].includes(system)?60:50;
    best.loadKg=Math.max(best.loadKg,50+functional(loadUnit*(scale-1)));
   }
  }

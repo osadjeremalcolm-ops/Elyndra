@@ -1,10 +1,11 @@
+import {forms,formSpec,potential,potentialSpec} from './beast-lineage.mjs';
 import {beastMethods,beastMethod,beastPractice,techniqueKey,methodTarget} from './beast-techniques.mjs';
 import {seedProtection} from './seed-gifts.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {offeredShelter,otherworldBody} from './otherworld-gifts.mjs';
 import {beastBand,beastStages} from './beast-ranks.mjs';
-import {preparePhysicalExertion} from './physical-health.mjs';
-import {beastScale,beastBranch,embodiedCapability} from './native-durability.mjs';
+import {growBeastBody,preparePhysicalExertion} from './physical-health.mjs';
+import {beastScale,beastBranch,beastPhysiology,embodiedCapability} from './native-durability.mjs';
 import {isPersonified} from './species.mjs';
 import {beastified} from './ancestral-gifts.mjs';
 import {targetEntries} from './validation-targets.mjs';
@@ -14,46 +15,10 @@ import {wildlifeDefenceOpponents} from './wildlife-instincts.mjs';
 // retains the original species, actor, ecological reservation and history.
 import {advanceHealth} from './living-actor.mjs';
 import {threatRank,beastPowerRank} from './wildlife-field-guide.mjs';
-import {supernaturalForms,supernaturalInnate,supernaturalPotential,supernaturalHazards,creatureNature} from './supernatural-creatures.mjs';
+import {supernaturalInnate,supernaturalHazards,creatureNature} from './supernatural-creatures.mjs';
 import {utilitySpec,validateBeastUtility,prepareBeastUtility,utilityOutcome,utilityReceipt,utilityView,manifestationReceipt,activeBeastManifestation} from './beast-utility.mjs';
-import {inheritedSpec,inheritedKey,heritageResistance,heritageHazards,heritageView,speciesDefinitionOwner,speciesDefinitionKey} from './beast-heritage.mjs';
+import {inheritedSpec,inheritedKey,heritageResistance,heritageHazards,heritageView,speciesDefinitionKey} from './beast-heritage.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x)),id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
-const forms={
- ...supernaturalForms,
- "stonevein-basilisk":{"species":"species-ashglass-basilisk","name":"Stonevein Basilisk","proofs":["scale-mineralization","gaze-focus"],"hp":26,"attack":5,"minimumHp":62,"cost":12,"seconds":900,"ability":{"name":"Stonevein Gaze","damage":32,"channel":"magical","cost":9,"recovery":40,"part":"eyes","injury":{"site":"legs","description":"Stone-stiffened joints","blocks":["walk"]}},"resistance":25},
- "monolith-basilisk":{"species":"species-ashglass-basilisk","parent":"stonevein-basilisk","name":"Monolith Basilisk","proofs":["deep-mineral-core","sustained-stone-gaze"],"hp":42,"attack":8,"minimumHp":85,"cost":19,"seconds":1500,"ability":{"name":"Monolith Curse","damage":48,"channel":"magical","cost":14,"recovery":60,"part":"eyes","injury":{"site":"legs","description":"Mineralized leg joints","blocks":["walk"]}},"resistance":40},
- "venomcrown-manticore":{"species":"species-redspire-manticore","name":"Venomcrown Manticore","proofs":["venom-concentration","tail-precision"],"hp":18,"attack":6,"minimumHp":75,"cost":13,"seconds":900,"ability":{"name":"Venomcrown Sting","damage":36,"channel":"kinetic","cost":8,"recovery":35,"part":"tail","injury":{"site":"arm","description":"Envenomed arm wound","blocks":["grip"]}}},
- "dreadspine-manticore":{"species":"species-redspire-manticore","parent":"venomcrown-manticore","name":"Dreadspine Manticore","proofs":["venom-stability","piercing-tail-load"],"hp":26,"attack":10,"minimumHp":90,"cost":20,"seconds":1500,"ability":{"name":"Dreadspine Impale","damage":54,"channel":"kinetic","cost":12,"recovery":50,"part":"tail","injury":{"site":"arm","description":"Deep venomous puncture","blocks":["grip"]}}},
- "galeclaw-manticore":{"species":"species-redspire-manticore","name":"Galeclaw Manticore","proofs":["wing-torsion","aerial-claw-control"],"hp":30,"attack":8,"minimumHp":75,"cost":15,"seconds":1200,"ability":{"name":"Galeclaw Rake","damage":42,"channel":"kinetic","cost":9,"recovery":30,"part":"claws"},"environment":20},
- "heartwood-warden":{"species":"species-elderwood-treant","name":"Heartwood Warden","proofs":["root-anchoring","heartwood-resonance"],"hp":48,"attack":6,"minimumHp":105,"cost":15,"seconds":1200,"ability":{"name":"Heartwood Rebuke","damage":35,"channel":"spiritual","cost":10,"recovery":45,"part":"branches"},"resistance":30},
- "ancient-grovekeeper":{"species":"species-elderwood-treant","parent":"heartwood-warden","name":"Ancient Grovekeeper","proofs":["deep-root-memory","canopy-resonance"],"hp":72,"attack":10,"minimumHp":145,"cost":22,"seconds":2100,"ability":{"name":"Grovekeeper Judgement","damage":58,"channel":"spiritual","cost":16,"recovery":70,"part":"branches"},"resistance":45},
- "abyssal-leviathan":{"species":"species-tidevault-leviathan","name":"Abyssal Leviathan","proofs":["pressure-core","current-resonance"],"hp":80,"attack":12,"minimumHp":180,"cost":22,"seconds":1800,"ability":{"name":"Abyssal Undertow","damage":70,"channel":"magical","cost":18,"recovery":65,"part":"fins"},"environment":40},
- "worldtide-leviathan":{"species":"species-tidevault-leviathan","parent":"abyssal-leviathan","name":"Worldtide Leviathan","proofs":["deep-pressure-mastery","sustained-tide-core"],"hp":110,"attack":20,"minimumHp":250,"cost":32,"seconds":2700,"ability":{"name":"Worldtide Rupture","damage":96,"channel":"magical","cost":26,"recovery":90,"part":"fins"},"environment":55},
- 'prismatic-glasswing':{species:'species-glasswing',name:'Prismatic Glasswing',proofs:['wing-load','scale-resonance'],hp:24,attack:5,minimumHp:50,cost:12,seconds:900,ability:{name:'Prism Discharge',damage:26,channel:'magical',cost:8,recovery:45,part:'scales'}},
- 'rimefang':{species:'species-frostmaw',name:'Rimefang Wolf',proofs:['cold-endurance','predatory-control'],hp:18,attack:4,minimumHp:45,cost:10,seconds:600,ability:{name:'Rime Pulse',damage:22,channel:'magical',cost:7,recovery:30,part:'jaws'}},
- 'basalt-glasswing':{species:'species-glasswing',name:'Basalt Glasswing',proofs:['impact-bracing','scale-density'],hp:40,attack:2,minimumHp:55,cost:14,seconds:1200,resistance:20,ability:{name:'Basalt Ram',damage:24,channel:'kinetic',cost:5,recovery:20,part:'scales'}},
- 'shadowfang':{species:'species-frostmaw',name:'Shadowfang Wolf',proofs:['silent-pursuit','precision-bite'],hp:8,attack:9,minimumHp:40,cost:11,seconds:720,ability:{name:'Shadowfang Pounce',damage:30,channel:'kinetic',cost:6,recovery:25,part:'legs'}},
- 'mist-reedhart':{species:'species-reedhart',name:'Mistveil Reedhart',proofs:['marsh-balance','mist-resonance'],hp:12,attack:2,minimumHp:32,cost:9,seconds:600,environment:25,ability:{name:'Mist Antler Pulse',damage:16,channel:'magical',cost:5,recovery:35,part:'antlers'}},
- 'iron-reedhart':{species:'species-reedhart',name:'Ironhorn Reedhart',proofs:['horn-bracing','charge-control'],hp:24,attack:5,minimumHp:36,cost:11,seconds:900,resistance:15,ability:{name:'Ironhorn Charge',damage:22,channel:'kinetic',cost:4,recovery:25,part:'antlers'}},
- 'salt-tideclaw':{species:'species-tideclaw',name:'Saltglass Tideclaw',proofs:['salt-endurance','shell-resonance'],hp:15,attack:2,minimumHp:38,cost:10,seconds:720,environment:30,ability:{name:'Brine Resonance',damage:20,channel:'magical',cost:6,recovery:35,part:'carapace'}},
- 'iron-tideclaw':{species:'species-tideclaw',name:'Ironplate Tideclaw',proofs:['shell-bracing','claw-control'],hp:32,attack:4,minimumHp:42,cost:13,seconds:1000,resistance:30,ability:{name:'Ironplate Crush',damage:25,channel:'kinetic',cost:5,recovery:30,part:'claws'}},
- 'moon-thornstag':{species:'species-thornstag',name:'Moonbloom Thornstag',proofs:['forest-balance','moon-resonance'],hp:20,attack:2,minimumHp:50,cost:12,seconds:900,environment:20,ability:{name:'Moonthorn Arc',damage:24,channel:'magical',cost:8,recovery:40,part:'antlers'}},
- 'briar-thornstag':{species:'species-thornstag',name:'Briarcrest Thornstag',proofs:['antler-density','defensive-charge'],hp:32,attack:6,minimumHp:55,cost:14,seconds:1200,resistance:15,ability:{name:'Briarcrest Impact',damage:28,channel:'kinetic',cost:6,recovery:30,part:'antlers'}},
- 'aurora-glasswing':{species:'species-glasswing',parent:'prismatic-glasswing',name:'Aurora Glasswing',proofs:['sustained-prism','aerial-resonance'],hp:30,attack:8,minimumHp:80,cost:20,seconds:1800,ability:{name:'Aurora Cascade',damage:38,channel:'magical',cost:14,recovery:60,part:'scales'}},
- 'obsidian-glasswing':{species:'species-glasswing',parent:'basalt-glasswing',name:'Obsidian Glasswing',proofs:['layered-bracing','flight-load'],hp:45,attack:5,minimumHp:90,cost:22,seconds:2100,resistance:30,ability:{name:'Obsidian Impact',damage:36,channel:'kinetic',cost:10,recovery:35,part:'scales'}},
- 'winterheart-wolf':{species:'species-frostmaw',parent:'rimefang',name:'Winterheart Wolf',proofs:['sustained-rime','winter-resonance'],hp:26,attack:7,minimumHp:65,cost:18,seconds:1500,environment:35,ability:{name:'Winterheart Surge',damage:34,channel:'magical',cost:12,recovery:50,part:'jaws'}},
- 'nightfang-wolf':{species:'species-frostmaw',parent:'shadowfang',name:'Nightfang Wolf',proofs:['sustained-pursuit','pounce-control'],hp:16,attack:14,minimumHp:55,cost:17,seconds:1500,ability:{name:'Nightfang Rend',damage:42,channel:'kinetic',cost:11,recovery:40,part:'legs'}},
- 'veilheart-reedhart':{species:'species-reedhart',parent:'mist-reedhart',name:'Veilheart Reedhart',proofs:['deep-fen-balance','sustained-mist'],hp:18,attack:4,minimumHp:47,cost:16,seconds:1200,environment:40,ability:{name:'Veilheart Wave',damage:27,channel:'magical',cost:9,recovery:45,part:'antlers'}},
- 'steelcrest-reedhart':{species:'species-reedhart',parent:'iron-reedhart',name:'Steelcrest Reedhart',proofs:['sustained-charge','crown-bracing'],hp:28,attack:8,minimumHp:55,cost:17,seconds:1500,resistance:25,ability:{name:'Steelcrest Ram',damage:32,channel:'kinetic',cost:8,recovery:35,part:'antlers'}},
- 'pearltide-tideclaw':{species:'species-tideclaw',parent:'salt-tideclaw',name:'Pearltide Tideclaw',proofs:['deep-current','sustained-brine'],hp:22,attack:4,minimumHp:53,cost:18,seconds:1500,environment:45,ability:{name:'Pearltide Burst',damage:32,channel:'magical',cost:10,recovery:50,part:'carapace'}},
- 'fortress-tideclaw':{species:'species-tideclaw',parent:'iron-tideclaw',name:'Fortress Tideclaw',proofs:['plate-load','sustained-crush'],hp:38,attack:7,minimumHp:65,cost:20,seconds:1800,resistance:40,ability:{name:'Fortress Crush',damage:37,channel:'kinetic',cost:9,recovery:40,part:'claws'}},
- 'silverroot-thornstag':{species:'species-thornstag',parent:'moon-thornstag',name:'Silverroot Thornstag',proofs:['root-resonance','sustained-moonlight'],hp:28,attack:4,minimumHp:70,cost:19,seconds:1800,environment:35,ability:{name:'Silverroot Arc',damage:36,channel:'magical',cost:12,recovery:55,part:'antlers'}},
- 'elderbriar-thornstag':{species:'species-thornstag',parent:'briar-thornstag',name:'Elderbriar Thornstag',proofs:['crown-density','sustained-defense'],hp:40,attack:10,minimumHp:80,cost:22,seconds:2100,resistance:25,ability:{name:'Elderbriar Impact',damage:41,channel:'kinetic',cost:11,recovery:45,part:'antlers'}},
- 'stormcrest-griffin':{species:'species-crownwind-griffin',name:'Stormcrest Griffin',proofs:['gale-lift','storm-conduction'],hp:32,attack:6,minimumHp:90,cost:16,seconds:1200,environment:25,ability:{name:'Tempest Talon',damage:42,channel:'magical',cost:12,recovery:45,part:'wings'}},
- 'sunmane-griffin':{species:'species-crownwind-griffin',name:'Sunmane Griffin',proofs:['claw-load','sunward-guard'],hp:44,attack:9,minimumHp:95,cost:18,seconds:1500,resistance:25,ability:{name:'Solar Pounce',damage:46,channel:'kinetic',cost:10,recovery:35,part:'claws'}},
- 'tempest-sovereign':{species:'species-crownwind-griffin',parent:'stormcrest-griffin',name:'Tempest Sovereign',proofs:['sustained-gale','lightning-control'],hp:42,attack:10,minimumHp:125,cost:24,seconds:1800,environment:40,ability:{name:'Sovereign Thunder',damage:62,channel:'magical',cost:18,recovery:65,part:'wings'}},
- 'dawnward-griffin':{species:'species-crownwind-griffin',parent:'sunmane-griffin',name:'Dawnward Griffin',proofs:['solar-endurance','aerial-impact'],hp:58,attack:14,minimumHp:135,cost:25,seconds:2100,resistance:40,ability:{name:'Dawnfall Strike',damage:68,channel:'kinetic',cost:16,recovery:50,part:'claws'}}
-};
 // Native abilities exist before any morph. They occupy the same natural
 // recovery slot as evolved abilities, rather than adding another resource.
 const innate={
@@ -76,7 +41,7 @@ export function validSpeciesNaturalAbility(species,definition){
  const a=definition.naturalAbility,positive=(v,max)=>Number.isSafeInteger(v)&&v>0&&v<=max;
  return !own(definition,'naturalAbility')||(!own(forms,species)&&!own(innate,species)&&!inheritedSpec(species)&&!utilitySpec(species)&&!Object.values(innate).some(x=>x.species===species)&&!['plant','frontier-producer'].includes(definition.family)&&only(a,['name','damage','channel','cost','recovery','part'])&&typeof a.name==='string'&&a.name.trim().length>0&&['kinetic','magical','spiritual'].includes(a.channel)&&positive(a.damage,1000000)&&positive(a.cost,1000000)&&positive(a.recovery,86400)&&id(a.part));
 }
-const formSpec=(k,s)=>own(forms,k)?forms[k]:s?.wildSpecies?.[speciesDefinitionOwner(k)]?.evolutionForms?.[k];
+
 const naturalSpec=(k,s)=>formSpec(k,s)??(own(innate,k)?innate[k]:inheritedSpec(k,s)??(own(s?.wildSpecies,k)&&s.wildSpecies[k].naturalAbility?{species:k,ability:s.wildSpecies[k].naturalAbility}:undefined));
 const innateKey=(species,s)=>Object.keys(innate).find(k=>innate[k].species===species)??(own(s?.wildSpecies,species)&&s.wildSpecies[species].naturalAbility?species:undefined);
 export const innateBeastAbility=(species,s)=>{const key=innateKey(species,s);return key?{key,...structuredClone(naturalSpec(key,s).ability)}:undefined;};
@@ -120,37 +85,10 @@ export function beastThreat(s,a){
  const p=band?{...profile,hazards:{...profile.hazards,force:Math.max(profile.hazards.force,[0,3,4,6,7,8][Math.min(5,band)])}}:profile;
  return {rank:threatRank(p),powerRank:beastPowerRank(p),assessment:band?'individual-ascent':w.heritage?'individual-heritage':h?'attained-form':'typical-species',hazards:{...p.hazards}};
 }
-const potential={
- ...supernaturalPotential,
- "basilisk-stone":{"species":"species-ashglass-basilisk","forms":["stonevein-basilisk"]},
- "manticore-versatile":{"species":"species-redspire-manticore","forms":["venomcrown-manticore","galeclaw-manticore"]},
- "manticore-venom":{"species":"species-redspire-manticore","forms":["venomcrown-manticore"]},
- "manticore-gale":{"species":"species-redspire-manticore","forms":["galeclaw-manticore"]},
- "treant-heartwood":{"species":"species-elderwood-treant","forms":["heartwood-warden"]},
- "leviathan-tide":{"species":"species-tidevault-leviathan","forms":["abyssal-leviathan"]},
- 'glasswing-versatile':{species:'species-glasswing',forms:['prismatic-glasswing','basalt-glasswing']},
- 'glasswing-resonant':{species:'species-glasswing',forms:['prismatic-glasswing']},
- 'glasswing-dense':{species:'species-glasswing',forms:['basalt-glasswing']},
- 'frostmaw-versatile':{species:'species-frostmaw',forms:['rimefang','shadowfang']},
- 'frostmaw-rime':{species:'species-frostmaw',forms:['rimefang']},
- 'frostmaw-stalker':{species:'species-frostmaw',forms:['shadowfang']},
- 'reedhart-versatile':{species:'species-reedhart',forms:['mist-reedhart','iron-reedhart']},
- 'reedhart-mist':{species:'species-reedhart',forms:['mist-reedhart']},
- 'reedhart-iron':{species:'species-reedhart',forms:['iron-reedhart']},
- 'tideclaw-versatile':{species:'species-tideclaw',forms:['salt-tideclaw','iron-tideclaw']},
- 'tideclaw-salt':{species:'species-tideclaw',forms:['salt-tideclaw']},
- 'tideclaw-iron':{species:'species-tideclaw',forms:['iron-tideclaw']},
- 'thornstag-versatile':{species:'species-thornstag',forms:['moon-thornstag','briar-thornstag']},
- 'thornstag-moon':{species:'species-thornstag',forms:['moon-thornstag']},
- 'thornstag-briar':{species:'species-thornstag',forms:['briar-thornstag']},
- 'griffin-versatile':{species:'species-crownwind-griffin',forms:['stormcrest-griffin','sunmane-griffin']},
- 'griffin-storm':{species:'species-crownwind-griffin',forms:['stormcrest-griffin']},
- 'griffin-solar':{species:'species-crownwind-griffin',forms:['sunmane-griffin']}
-};
 // Species-local immutable definitions extend the same form and aptitude
 // owners. A bounded acyclic single-parent graph allows arbitrary depth,
 // branching and coherent root aptitude without a universal stage ladder.
-const potentialSpec=(k,s)=>own(potential,k)?potential[k]:s?.wildSpecies?.[speciesDefinitionOwner(k)]?.potentialGroups?.[k];
+
 export function validSpeciesEvolution(species,d){
  const fs=d.evolutionForms,ps=d.potentialGroups;
  if(!own(d,'evolutionForms')&&!own(d,'potentialGroups'))return true;
@@ -316,23 +254,33 @@ export function prepareEvolution(s,q,t){
 export function applyEvolution(s,q,t,success){
  if(!t.biologicalEvolution||!success||s.actors[q.actorId].living.health.hp===0||s.lifecycles?.[q.actorId]?.death)return null;
  const form=t.biologicalEvolution.form,f=formSpec(form,s),a=s.actors[q.actorId],before=a.living.health.maxHp;
+ const previous=beastBand(s,q.actorId)?{...s,biologicalForms:{...s.biologicalForms}}:null;
  a.living=advanceHealth(a.living,before+f.hp,s);
  const prior=s.biologicalForms?.[q.actorId];
  (s.biologicalForms??={})[q.actorId]={form,receipt:q.requestId,targetId:q.targetId,revision:s.revision,...(prior?{prior}: {})};
+ // A previously awakened beast can earn a larger body before its next
+ // ascent. Credit only that difference, with no refill or second HP owner.
+ const growth=previous?growBeastBody(previous,s,q.actorId):null;
  // Recovery cannot be evaded by transformation; prepareEvolution requires it to have elapsed.
  if(s.evolvedAbilities)delete s.evolvedAbilities[q.actorId];
- return {actor:q.actorId,form,name:f.name,maxHpDelta:f.hp,naturalAttackBonus:f.attack,...(prior?{previousForm:prior.form}:{})};
+ return {actor:q.actorId,form,name:f.name,maxHpDelta:f.hp+(growth?.maxHpDelta??0),...(growth?.maxStaminaDelta?{maxStaminaDelta:growth.maxStaminaDelta}:{}),naturalAttackBonus:f.attack,...(prior?{previousForm:prior.form}:{})};
 }
 // A humanoid shape suppresses the original body. Preserve the natural
 // ability's price, recovery, targeting and immutable species definition.
 // Count natural force only if Beastification lasts through impact.
 const reduced=(s,a,seconds=0)=>isPersonified(s.actors[a])&&!beastified(s,a,seconds);
-function naturalDamage(s,a,damage,channel,slight){
+function naturalDamage(s,a,damage,channel,slight,extra=0){
  const base=slight&&channel==='kinetic'?Math.max(1,Math.floor(damage/2)):damage;
  // Only the priced, anatomically available species technique uses this
  // multiplier. Ordinary bites already draw force from the shared body.
  const scaled=base*beastScale(s,a);
- return Math.min(Number.MAX_SAFE_INTEGER,beastBranch(s,a)==='pursuit'?scaled+Math.floor(scaled/5):scaled);
+ const output=scaled+(beastBranch(s,a)==='pursuit'?Math.floor(scaled/5):0)+extra;
+ // Only so much of an enormous body can couple to one contact. Keep
+ // ordinary and Mythic impacts intact, then taper the additional transfer
+ // towards 1.5 million. Include funded manifestations in the same contact.
+ // Full force still governs the exertion bill, grappling and movement.
+ const excess=output-3500000;
+ return excess<=0?output:3500000+Number(1500000n*BigInt(excess)/BigInt(excess+1500000));
 }
 const attackBonus=(bonus,slight)=>slight?Math.floor(bonus/2):bonus;
 const physicalRate=(rate,channel,slight)=>slight&&(channel==='kinetic'||channel==='environment')?Math.floor(rate/3):rate;
@@ -349,8 +297,8 @@ export function naturalDelivery(s,a,t){
 export function evolvedDamage(s,a,t,seconds){
  const c=t.combat,extra=evolvedAttack(s,a,t,seconds);
  const bonus=techniqueKey(c.naturalForm)?beastPractice(s,a).get(c.naturalForm)?.bonus??0:0;
- const base=naturalDelivery(s,a,t)?naturalDamage(s,a,c.damage+bonus,c.damageKind,reduced(s,a,seconds)):c.damage;
- return Math.min(Number.MAX_SAFE_INTEGER-extra,base)+extra;
+ if(naturalDelivery(s,a,t))return naturalDamage(s,a,c.damage+bonus,c.damageKind,reduced(s,a,seconds),extra);
+ return Math.min(Number.MAX_SAFE_INTEGER-extra,c.damage)+extra;
 }
 export function applyEvolvedAbility(s,q,t,result){const key=t.beastUtility?.key??t.combat?.naturalForm,u=utilitySpec(key,s),f=attackSpec(s,q.actorId,key);if(!key||(u?!utilityOutcome(u,result):result.combat?.kind!=='strike'))return;const p=u??f.ability,x={receipt:q.requestId,at:s.time,readyAt:s.time+p.recovery},manifest=u?.kind==='manifest',prior=s.evolvedAbilities?.[q.actorId]?.manifestationReceipt;if(manifest||prior)x.manifestationReceipt=manifest?q.requestId:prior;(s.evolvedAbilities??={})[q.actorId]=x;result.evolvedAbility={actor:q.actorId,form:key,name:p.name,readyAt:x.readyAt,...(u?{utility:u.kind}:{}),...(manifest?{until:s.time+p.duration}:{})};}
 export function evolvedProtection(s,a,plan,success,wardApplied=false){
@@ -378,8 +326,8 @@ export function evolutionView(s,a){
  const heritage=heritageView(w,s),nature=creatureNature(w.species)??otherworldBody(s,w.species),manifestation=activeBeastManifestation(s,a);
  if(nature&&s.otherworld?.[a]?.restored)nature.vulnerabilities={};
  const slight=reduced(s,a),atContact=reduced(s,a,5);
- const ability=b=>({...b,damage:naturalDamage(s,a,b.damage,b.channel,atContact)+
-  (manifestation?.channel===b.channel&&manifestation.until>=s.time+5?manifestation.attackBonus:0),readyAt:s.evolvedAbilities?.[a]?.readyAt??0});
+ const ability=b=>({...b,damage:naturalDamage(s,a,b.damage,b.channel,atContact,
+  manifestation?.channel===b.channel&&manifestation.until>=s.time+5?manifestation.attackBonus:0),readyAt:s.evolvedAbilities?.[a]?.readyAt??0});
  for(const record of [heritage,nature])if(slight&&record?.resistances){
   for(const k of Object.keys(record.resistances))record.resistances[k]=physicalRate(record.resistances[k],k,true);
  }
@@ -387,7 +335,7 @@ export function evolutionView(s,a){
  const techniques=arts.map(({key,minimum,ability:p})=>{
   const evidence=practice.get(key),bonus=evidence?.bonus??0;
   const empowered=manifestation?.channel===p.channel&&manifestation.until>=s.time+p.seconds;
-  const damage=naturalDamage(s,a,p.damage+bonus,p.channel,reduced(s,a,p.seconds))+(empowered?manifestation.attackBonus:0);
+  const damage=naturalDamage(s,a,p.damage+bonus,p.channel,reduced(s,a,p.seconds),empowered?manifestation.attackBonus:0);
   const readyAt=Math.max(s.evolvedAbilities?.[a]?.readyAt??0,p.part==='breath-organ'?s.creatureBreaths?.[a]?.readyAt??0:0);
   const bodilyForce=embodiedCapability(s,a,'beast',p.seconds).force;
   const bill=preparePhysicalExertion(s.actors[a],{combat:{kind:'strike',damageKind:p.channel}},{bodilyForce},p);
@@ -395,7 +343,7 @@ export function evolutionView(s,a){
   return {key,...p,damage,readyAt,expenditure,attainment:beastStages[minimum],...(evidence?{practice:evidence}:{})};
  });
  const territory=s.creatureTerritories?.[a],breath=territory?.breath&&s.targets[territory.breath];
- const beastPower={species:w.species,...(biologicalBeast(s,a)?{attainment:beastStages[beastBand(s,a)]}:{}),
+ const beastPower={species:w.species,...(biologicalBeast(s,a)?{attainment:beastStages[beastBand(s,a)],physiology:beastPhysiology(s,a)}:{}),
   ...(s.beastAscents?.[a]?.branch?{branch:s.beastAscents[a].branch}:{}),stage:f?.name??s.world?.entities[w.species]?.name??w.species,
   utilities:utilityView(s,a),...(techniques.length?{techniques}:{}),...(manifestation?{manifestation}:{}),...(nature?{nature}:{}),
   ...(heritage?{heritage:{...heritage,ability:ability(heritage.ability)}}:{}),

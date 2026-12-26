@@ -1,3 +1,5 @@
+import {historicalReserves} from './personal-reserves.mjs';
+import {reconcileReadiness} from './readiness-reconciliation.mjs';
 import {authoredPursuits} from './authored-pursuits.mjs';
 import {fieldPlan,fieldTarget} from './legacy-expeditions.mjs';
 import {officePlan,officeTarget,officeResponses,validateAccession} from './national-succession.mjs';
@@ -12,7 +14,7 @@ import {otherworldAccord} from './otherworld-society.mjs';
 export {otherworldEncounters};
 export {otherworldArrival} from './otherworld-arrival.mjs';
 import {expertiseRegistration,priorExpertise} from './prior-expertise.mjs';
-import {beastDevelopment,beastPlan,settleBeast,validateBeastDevelopment,independentBeastAction,applyBeastHistory} from './beast-advancement.mjs';
+import {beastDevelopment,beastPlan,settleBeast,validateBeastDevelopment,independentBeastAction,applyBeastHistory,denCareTarget} from './beast-advancement.mjs';
 export {beastDevelopment};
 import {ancestralDevelopment,giftStatus,giftPlan,combatGiftPlan,settleGift,validateGifts} from './ancestral-development.mjs';
 export {ancestralDevelopment} from './ancestral-development.mjs';
@@ -120,6 +122,7 @@ import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure,combatDelivery} from './combat-options.mjs';
+import {peacefulReadiness,readinessSessions} from './peaceful-readiness.mjs';
 import {remainingReleases,recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,observedProtectivePreparation,fundingCeiling,isCombatFundingFailure,isCombatConditionFailure,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {priceCombatDischarge} from './combat-discharge.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
@@ -4967,7 +4970,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(beast){
   const o=beast.option;
   if(contextualTarget!==beast.target||q.actorId!==o.actorId||q.intent!==o.intent||
-     q.targetId!==o.targetId||historical||parallelStart!==undefined||planned.action.seconds!==o.seconds||
+     q.targetId!==o.targetId||historical||planned.action.seconds!==o.seconds||
+     parallelStart!==undefined&&!(o.kind==='den-rest'&&calendar?.continuing&&parallelEnd===s.time&&parallelEnd-parallelStart===o.seconds)||
      planned.action.cost!==o.cost||planned.exertion.cost&&planned.exertion.cost!==o.stamina||
      (s.actors[o.actorId].living.health.stamina??0)<o.stamina)return reject('beast-unavailable');
   planned.exertion.cost=o.stamina;
@@ -5592,7 +5596,7 @@ function applyHistoricalTraining(existingActors,state,plans,world,principal){
 // No training rolls, live actions, borrowed permissions or edits to an
 // existing native record. A previously omitted path can be established
 // once via priorExpertise, exclusively on a fresh, checked enrollment.
-function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=false,firstEnrollment=false){
+function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=false,firstEnrollment=false,generated=false){
  if(!record(plans)||!Object.keys(plans).length)throw Error('invalid historical attainment');
  const records={},beforeByActor={},owners={martial:'martial',arcane:'arcane',soul:'souls',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
  // These personal initialization fields are durable attainment only.
@@ -5651,19 +5655,8 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
    if(!current)throw Error('historical native enrollment required');
    before[owner]={...s[owner],[id]:structuredClone(current)};
    s[owner][id]={...current,...structuredClone(patch)};
-   if(firstEnrollment){
-    // A pre-existing practitioner may have a rested personal reserve.
-    // No shared pool or previously registered path is touched.
-    const m=s[owner][id];
-    if(system==='martial'&&input.vital===undefined)m.vital=martialCapacity(s,id,m);
-    if(system==='soul'&&input.su===undefined)m.su=soulView(s,id).soul.capacity;
-    if(system==='dimensional'&&input.sru===undefined)m.sru=dimensionalView(s,id).dimensional.resonance.capacity;
-    if(system==='transmutation'){
-     const body=transmutationView(s,id).transmutation;
-     if(input.gcu===undefined)m.gcu=body.charge.capacity;
-     if(input.metabolic===undefined)m.metabolic=body.metabolic.capacity;
-    }
-   }
+   if(newNpc&&s.embodiedAscension===true)historicalReserves(s,id,system,input,
+    {existing:firstEnrollment&&!generated,mana:p.mana,generated});
   }
   if(p.mana!==undefined){if(!uint(p.mana)||!s.arcane?.[id]||!Object.hasOwn(p.native,'arcane'))throw Error('invalid historical mana');actor.mana=p.mana;}
   // No opening stock grants to existing actors, no fabricated crafted item.
@@ -5680,7 +5673,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   // and mastery; no invented completed jobs, awards or live wages.
   if(p.career!==undefined)actor.career=structuredClone(p.career);
   beforeByActor[id]=before;
-  records[id]={fact:p.fact,systems:Object.keys(p.native??{}),...(p.career?{career:structuredClone(p.career)}:{}),...(p.stock?{stock:structuredClone(p.stock)}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
+  records[id]={fact:p.fact,systems:Object.keys(p.native??{}),...(s.embodiedAscension&&newNpc&&p.native?{openingRecorded:true}:{}),...(p.career?{career:structuredClone(p.career)}:{}),...(p.stock?{stock:structuredClone(p.stock)}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
  }
  for(const p of Object.values(plans)){const x=p.native?.transmutation;if(x?.stage>=11&&(!plans[x.legacy.partner]?.native?.transmutation||!s.transmutation[x.legacy.partner]?.proofs.length))throw Error('historical symbiosis partner requires independently attained Genesis proof');}
  // Install original techniques after all newly authored native capacities
@@ -6119,6 +6112,10 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
   let world;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
+  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'reconcileReadiness')){
+   if(unpublished||Object.keys(q.inputs).length!==1)throw Error('readiness correction requires a separate GM action');
+   world=reconcileReadiness(n,q.inputs.reconcileReadiness);
+  }
   else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'personalPursuits')){
    if(unpublished||Object.keys(q.inputs).length!==1)throw Error('private pursuits only');
    world=authoredPursuits(n,q.inputs.personalPursuits,register);
@@ -6133,7 +6130,7 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
    expertiseRegistration(inputs);
    world=register(n,inputs);
    world.priorExpertise=priorExpertise(n,plans,world,
-    records=>applyHistoricalAttainment(n,records,world,new Set(Object.keys(s.actors)),false,true));
+    records=>applyHistoricalAttainment(n,records,world,new Set(Object.keys(s.actors)),false,true,unpublished));
   }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'priorPractice')){
    const {priorPractice,facts,...extra}=q.inputs;
    if(unpublished||Object.keys(extra).length)throw Error('prior practice only accepts private facts');
@@ -6151,7 +6148,7 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
    const trained=applyHistoricalTraining(existingActors,n,historicalTraining,world,principal);n=trained.state;world.historicalTraining=trained.records;
   }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalAttainment')){
    const {historicalAttainment,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));
-   world=register(n,inputs);world.historicalAttainment=applyHistoricalAttainment(n,historicalAttainment,world,existingActors);
+   world=register(n,inputs);world.historicalAttainment=applyHistoricalAttainment(n,historicalAttainment,world,existingActors,false,false,unpublished);
   }else world=reflection?reflect(n,q.actorId,q.inputs):q.intent==='gm-register'?register(n,q.inputs):applyReveal(n,q.inputs);
   if(!unpublished&&q.intent==='gm-register')deferredPlayerInheritance(s,n,q.inputs);
   const invalid=currentOnly?currentRulesReason(n):null;if(invalid)return reject(invalid);
@@ -6445,7 +6442,7 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
  if(gateTravel&&prepareGateTravel(s,q.actorId,t,travel.action.seconds)?.reason)return fail('dimensional-gate-access');
  if(travel&&!spatialTravelAllowed(s,q.actorId,a.location,travel.to,dimensional))return fail('dimensional-access');
  if(!socialIntent&&t.social||!careIntent&&!socialIntent&&(t.healthCare||!challengeIntent&&t.nativeChallenge&&!t.nativePractice))return fail('unsupported');
- const care=careIntent?prepareCare(s,a,beastCareTarget(s,t),q,principal):null;
+ const care=careIntent?prepareCare(s,a,denCareTarget(s,q,beastCareTarget(s,t)),q,principal):null;
  if(care?.reason)return fail(care.reason);
  const social=socialIntent?prepareInteraction(s,a,t,q):null;
  if(social?.reason)return fail(social.reason);
@@ -7346,6 +7343,25 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   }
  }
  const portable=contextualTraining(s,actorId);
+ // A personal reserve is part of being ready for a surprise encounter.
+ // Use an ordinary, optional, local goal. Tactical decisions, restraints,
+ // active incidents and urgent commitments retain their own priorities.
+ if(s.embodiedAscension&&!a.wildlife&&personalOwners.some(([,owner])=>s[owner]?.[actorId])&&!activeControl(s,actorId)&&!activeRecovery(s,actorId)&&
+    !n.goals.some(g=>!g.done&&(g.nextAt??0)<=s.time&&(s.targets[g.targetId]?.combat||g.priority>=80&&['survival','duty'].includes(g.motive)))&&
+    (n.combatTactics||!n.memory.length||!combatAwareness(s,actorId).threats.size)){
+  const offers=[...localTargets,...Object.entries(portable).map(([id,x])=>[id,x.target])];
+  // A completely dry Runic core may have no currently payable route.
+  // Its real maintenance quote can still motivate ordinary mana rest.
+  if(!a.mana&&s.runic?.[actorId])for(const t of portableChargeCandidates(s,actorId,true))
+   offers.push(['native-training-'+hash(['runic',t]).slice(0,32),t]);
+  const candidates=offers.filter(([id,t])=>!authored.has(id)&&(t.healthCare?.manaRecovery?Object.keys(t).every(k=>['location','progress','healthCare'].includes(k)):personalOwners.some(([key])=>plainTraining(t,key))));
+  const option=peacefulReadiness(s,actorId,candidates,(id,t,intent)=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal));
+  if(option){
+   const {id,t,intent,priority}=option;
+   if(!s.targets[id])targets[id]=t;
+   choices.push({id,source:'native-development',targetId:id,intent,motive:'growth',priority,repeat:false,done:false,readiness:true});
+  }
+ }
  // Actual self-restoration may motivate protective reserve anatomy.
  // Do not repeatedly grow temporary organs on quiet turns.
  const biology=s.transmutation?.[actorId];
@@ -8786,12 +8802,11 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  }
  // Idle keepers may renew their range, answer an existing oath or
  // continue a trial. Do not supersede contact, training or survival.
- if(!best&&!contactAwareness&&!openCombat&&!held&&!pending&&!strategic&&a.wildlife&&
-    (s.beastCourts||s.beastAscents?.[id]?.first)){
+ if(!best&&!contactAwareness&&!openCombat&&!held&&!pending&&!strategic&&a.wildlife){
   const beast=independentBeastAction(s,id);
   if(beast){
    const {option:o,target:contextualTarget}=beast,selected={...q,targetId:o.targetId,intent:o.intent};
-   const goal={id:o.targetId,source:'native-development',targetId:o.targetId,intent:o.intent,motive:'duty',priority:55,repeat:false,done:false};
+   const goal={id:o.targetId,source:'native-development',targetId:o.targetId,intent:o.intent,motive:o.kind==='den-rest'?'survival':'duty',priority:55,repeat:false,done:false};
    const planned=planAction({...s,targets:{...s.targets,[o.targetId]:contextualTarget}},selected,principal);
    if(!planned.reason&&routineFits(a,goal,s.time+o.seconds,false)){
     planned.exertion.cost=o.stamina;
@@ -9025,6 +9040,11 @@ function calendarWork(s,selected,focus){
  // Private practice and reading resolve once on the existing clock.
  // No synthetic opposition, repeated success or shared teaching slot.
  const t=s.targets[q.targetId]??contextualTarget;if(!t)return false;
+ // Only a freshly authorised solitary rest away from the player's scene
+ // can run in parallel. Trials, court work and tactical goals stay outside.
+ if(p.a.wildlife)return p.a.location!==focus.location&&selected.beast?.option.kind==='den-rest'&&
+  selected.beast.target===contextualTarget&&t===contextualTarget&&q.intent==='rest'&&
+  p.care?.ordinaryRest&&p.care.patientId===q.actorId;
  if(selected.goal.source==='research'){
   if(contextualTarget&&q.intent==='attempt'&&q.targetId.startsWith('fighting-practice-')&&p.context?.check&&
      !t.context.check.opponent&&!t.context.check.partner)return true;
@@ -9061,6 +9081,7 @@ function calendarWork(s,selected,focus){
   // Discrete personal exercises, recovery and proof attempts each use
   // a fresh ordinary action. Never multiply an uncertain outcome.
   const kind=t[key]?.kind;
+  if(selected.goal.readiness&&plain(key))return true;
   return plain(key,'affiliation','cultivationAid','sponsorshipAccess','opportunity')&&
    (p.certain&&p[key]?.sustainedRemaining>0||historicalKinds[key]?.has(kind)&&
     !['inscribe','charge-core','gather-essence','perceive-spirit'].includes(kind));
@@ -9080,7 +9101,13 @@ function calendarRequest(s,actorId,wait=false){
 // Continuity requires the same worker, goal and quote. Counters on shared
 // targets can change as others finish. The actual owner must still prepare
 // the work again, including funds, availability and current prices.
-function calendarQuote(s,goal,q,p){
+function calendarQuote(s,goal,q,p,denRest=false){
+ // A den offer is bound to the current revision. Compare the same actor
+ // and recovery terms across cuts, never reuse a spent or stale offer.
+ if(denRest){
+  const targetId='den-rest';
+  goal={...goal,id:targetId,targetId};q={...q,targetId};
+ }
  const {pending,...routine}=p.a.agency.routine;
  const actor={...p.a,agency:{...p.a.agency,routine}};
  const key=q.intent.startsWith('cultivate-')?q.intent.slice(10):null;
@@ -9106,7 +9133,7 @@ function calendarStudy(s,selected,span,carried){
  const routine=planned.a.agency.routine,continuation=routine.study;
  const remaining=continuation?.targetId===q.targetId&&continuation.until>s.time?continuation.until-s.time+carried:routine.interval;
  const duration=Math.min(span+carried,remaining,30*86400);
- const request={...q,inputs:{sustainedSessions:Math.floor(duration/planned.action.seconds)}};
+ const request={...q,inputs:{sustainedSessions:readinessSessions(s,q,goal,planned,Math.floor(duration/planned.action.seconds))}};
  if(!validSustained(request))return planned;
  const next=sustainPrepared(s,request,planned,Math.min(Number.MAX_SAFE_INTEGER,s.time+duration),true,carried);
  return !next.reason&&next.action.sustained.sessions>1?next:planned;
@@ -9121,8 +9148,9 @@ function runCalendar(start,request,principal,action,completeBy){
  const ids=Object.keys(s.actors).sort();
  for(const id of ids){
   const a=s.actors[id],routine=a.agency?.routine;
-  if(!routine||id===request.actorId||!authorized(s,'world',id)||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||a.possession||absentBody(a)||!populationAdult(s,id))continue;
-  if(routine.nextAt<end)ready.set(id,Math.max(s.time,routine.nextAt));
+  if(!routine||routine.nextAt>=end||id===request.actorId||!authorized(s,'world',id)||a.agency.combatTactics&&!a.wildlife&&!steepEmbodiedLaw(s,id)||a.agency.militaryStrategy||a.possession||absentBody(a)||!populationAdult(s,id))continue;
+  if(a.wildlife&&(a.location===s.actors[request.actorId].location||independentBeastAction(s,id)?.option.kind!=='den-rest'))continue;
+  ready.set(id,Math.max(s.time,routine.nextAt));
  }
  while(s.time<end){
   const eventAt=nextWorldEventBoundary(s,end);
@@ -9137,6 +9165,10 @@ function runCalendar(start,request,principal,action,completeBy){
    if(!due(a,s.time)||absentBody(a)||a.possession||activeControl(s,id)||activeRecovery(s,id))continue;
    view??=calendarView(s);
    const chosen=selectNpc(view,calendarRequest(s,id),'world');
+   // Between encounters even a combat-trained practitioner can tend
+   // their own depleted reserves. All other tactical choices stay on
+   // the encounter scheduler, including any observed threat or pursuit.
+   if(a.wildlife?chosen?.beast?.option.kind!=='den-rest':a.agency.combatTactics&&!chosen?.goal.readiness)continue;
    if(!chosen){
     idle.add(id);
     const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextPracticeRecovery(a,s.time),nextEstateBoundary(view,id),nextCourtBoundary(view,id),nextDiplomaticBoundary(view,id),nextDefenceBoundary(view,id),nextWarBoundary(view,id),nextSettlementBoundary(view,id),nextAnnalsBoundary(view,id)));
@@ -9144,7 +9176,7 @@ function runCalendar(start,request,principal,action,completeBy){
     managed.add(id);continue;
    }
    if(!calendarWork(view,chosen,s.actors[request.actorId]))continue;
-   const {q,goal,planned}=chosen,signature=calendarQuote(s,goal,q,planned),pending=routine.pending;
+   const {q,goal,planned}=chosen,denRest=!!a.wildlife,signature=calendarQuote(s,goal,q,planned,denRest),pending=routine.pending;
    const from=pending?.through===s.time&&pending.signature===signature?pending.startedAt:s.time;
    const carried=s.time-from;
    if(carried>=planned.action.seconds)continue;
@@ -9177,7 +9209,7 @@ function runCalendar(start,request,principal,action,completeBy){
     reserved.set(partner,until);managed.add(partner);ready.delete(partner);
    }
    managed.add(id);
-   running.set(id,{from,until,signature,goal,intent:q.intent,targetId:q.targetId,inputs:q.inputs,plan,partner,studyUntil,traveling:chosen.traveling,contextualTarget:chosen.contextualTarget});
+   running.set(id,{from,until,signature,denRest,goal,intent:q.intent,targetId:q.targetId,inputs:q.inputs,plan,partner,studyUntil,traveling:chosen.traveling,contextualTarget:chosen.contextualTarget});
   }
   for(const slot of running.values())next=Math.min(next,slot.until);
   const remaining=next-s.time;
@@ -9210,16 +9242,20 @@ function runCalendar(start,request,principal,action,completeBy){
     if(activeControl(s,slot.partner)||activeRecovery(s,slot.partner)||absentBody(other)||other.possession)continue;
    }
    if(!due(a,s.time)||absentBody(a)||a.possession||activeControl(s,id)||activeRecovery(s,id))continue;
-   const work={...q,targetId:slot.targetId,intent:slot.intent,...(slot.inputs?{inputs:slot.inputs}:{})};
-   const contextualTarget=s.targets[work.targetId]?undefined:slot.contextualTarget;
-   const planning=contextualTarget?{...s,targets:{...s.targets,[work.targetId]:contextualTarget}}:s;
-   const p=planAction(planning,work,'world');
-   if(p.reason||calendarQuote(s,slot.goal,work,p)!==slot.signature){
+   // Reconsider the complete choice at settlement. Any new commitment,
+   // danger, change of location or different recovery terms voids the slot.
+   const fresh=slot.denRest?selectNpc(s,q,'world'):undefined;
+   if(slot.denRest&&(fresh?.beast?.option.kind!=='den-rest'||!calendarWork(s,fresh,s.actors[request.actorId])))continue;
+   const work=fresh?.q??{...q,targetId:slot.targetId,intent:slot.intent,...(slot.inputs?{inputs:slot.inputs}:{})};
+   const contextualTarget=s.targets[work.targetId]?undefined:fresh?.contextualTarget??slot.contextualTarget;
+   const planning=!fresh&&contextualTarget?{...s,targets:{...s.targets,[work.targetId]:contextualTarget}}:s;
+   const p=fresh?.planned??planAction(planning,work,'world');
+   if(p.reason||calendarQuote(s,fresh?.goal??slot.goal,work,p,slot.denRest)!==slot.signature){
     // A rival took the last place, or the terms changed. Let the worker
     // reconsider at this instant without charging a failed preview.
     ready.set(id,s.time);continue;
    }
-   const selected={goal:slot.goal,q:work,traveling:slot.traveling,contextualTarget,planned:slot.plan.action.sustained?{...slot.plan,a:p.a,t:p.t}:p};
+   const selected=fresh??{goal:slot.goal,q:work,traveling:slot.traveling,contextualTarget,planned:slot.plan.action.sustained?{...slot.plan,a:p.a,t:p.t}:p};
    const out=resolveAction(s,q,'world',false,selected,true,undefined,slot.from,s.time,false,false,undefined,undefined,{continuing:true});
    if(out.state===s)throw Error('calendar work rejected: '+out.result.reason);
    s=out.state;finished++;
@@ -9243,7 +9279,7 @@ function runCalendar(start,request,principal,action,completeBy){
  }
  for(const [id,slot] of running){
   const r=s.actors[id].agency.routine;
-  if((!slot.partner||fightingLesson(s,slot.goal,slot.plan.t))&&slot.from<s.time&&r.nextAt<=slot.from)r.pending={startedAt:slot.from,through:s.time,signature:slot.signature};
+  if((!slot.partner||fightingLesson(s,slot.goal,slot.plan.t))&&slot.from<s.time&&r.nextAt<=slot.from)r.pending={startedAt:slot.from,through:s.time,signature:slot.signature,...(slot.denRest?{denRest:true}:{})};
  }
  const result=s.history[request.requestId].result;
  // A remote event must not disclose its start time through the duration
@@ -9263,6 +9299,19 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
  const nearby=a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location;
+ // An initial one-second pause follows the encounter scheduler. It
+ // may earn just that second towards a remote den rest, never a payment.
+ if(selected.beast?.option.kind==='den-rest'&&deferred&&!nearby&&s.time===before.time+1&&
+    s.revision===before.revision+1&&prior?.agency?.routine?.nextAt<=before.time&&
+    Object.values(s.history).some(h=>h.result.revision===s.revision&&h.result.waiting)){
+  const old=selectNpc(before,calendarRequest(before,actorId),'world');
+  if(old?.beast?.option.kind!=='den-rest'||!calendarWork(before,old,before.actors[focusActor])||
+     !calendarWork(s,selected,s.actors[focusActor]))return null;
+  const quiet=quietPeriod(before,actorId,1),signature=calendarQuote(s,goal,q,p,true);
+  if(!quiet.reason&&quiet.seconds===1&&calendarQuote(before,old.goal,old.q,old.planned,true)===signature)
+   deferred.set(actorId,{startedAt:before.time,through:s.time,signature,nextAt:prior.agency.routine.nextAt,denRest:true});
+  return null;
+ }
  // A remote drill can occupy time already spent by the player only
  // when the NPC would independently have chosen the identical exercise
  // at the start. Recheck the whole plan, including effort and equipment.
@@ -9464,7 +9513,7 @@ export function resolveScheduledNpcTurn(s,principal,options){
    const playerWindow=quietPeriod(s,options.calendarActor,span);
    span=playerWindow.reason?0:Math.min(span,playerWindow.seconds);
   }
-  const sessions=Math.floor(span/planned.action.seconds),request={...selected.q,inputs:{sustainedSessions:sessions}};
+  const sessions=readinessSessions(base,selected.q,goal,planned,Math.floor(span/planned.action.seconds)),request={...selected.q,inputs:{sustainedSessions:sessions}};
   if(validSustained(request)){
    const extended=sustainPrepared(base,request,planned,base.time+span,true,0,remoteStudy?s.time-span:base.time);
    if(!extended.reason&&extended.action.sustained.sessions>1&&routineFits(a,goal,remoteStudy?s.time:s.time+extended.action.seconds,false)){
