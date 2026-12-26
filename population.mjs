@@ -84,19 +84,58 @@ const habits=[
  'Often lets a question hang before answering.','Remembers the exact words of a slight.','Loses track of time over a good puzzle.',
  'Loves games of chance but hates losing.','Rehearses difficult conversations alone.'
 ];
-export function personalOutlook(seed,id,name){
- const r=populationStream(seed,'outlook-'+id),[motive,wish]=interests[drawPopulation(r,interests.length)];
+// These are inclinations. They grant no property, influence, magical
+// gift or consent, and assert no action on the part of another person.
+const wants=[
+ ['ambition','growth','wants to put a family name on a map. An island would do, though a new mountain range would be better'],
+ ['ambition','growth','wants to build a school with no front door. To enter, each applicant must find a way over the wall'],
+ ['ambition','growth','plans to make a fortune selling the first map of a realm that changes shape'],
+ ['ambition','social','would love to see a ballad about a personal victory banned in the loser’s homeland'],
+ ['ambition','growth','wants to overturn a famous master’s favourite lesson in front of a paying crowd'],
+ ['ambition','growth','wants a dragon to owe a favour, preferably a very large and very public one'],
+ ['compassion','aid','would steal from a full granary in broad daylight before asking a hungry friend to wait'],
+ ['compassion','aid','wants to find out where familiars go when their masters die and make the journey easier'],
+ ['compassion','aid','dreams of a travelling kitchen big enough to follow an army and serve the people it leaves behind'],
+ ['compassion','social','likes helping strangers propose marriage and can become a terrible nuisance about it'],
+ ['caution','survival','wants a second name and enough cash to leave town before the first rumour of war'],
+ ['caution','survival','hates owing a favour more than losing money and would sell a prized possession to settle a trifling debt'],
+ ['diligence','duty','plans to recover a lost song one verse at a time from people who disagree fiercely about the ending'],
+ ['diligence','duty','would walk all night to deliver a last letter, even to a sworn enemy'],
+ ['sociability','social','wants to host the first feast where a mortal and a patron god both complain about the cooking'],
+ ['sociability','social','wants the loudest house on the street and keeps thinking up excuses for a celebration'],
+ ['cruelty','growth','wants a reputation for ruining promising careers with a single perfectly timed question'],
+ ['cruelty','social','prefers to forgive a debt in public so the debtor has to perform gratitude in front of friends'],
+ ['cruelty','growth','likes buying a desperate person’s last good tool and charging them rent to use it'],
+ ['cruelty','social','will spread two incompatible rumours just for the pleasure of seeing which friendship breaks first'],
+ ['daring','growth','would race a mounted courier on foot for the price of a good breakfast'],
+ ['daring','social','wants to be thrown out of every royal banquet hall on the continent for a different offence'],
+ ['daring','growth','dreams of being the first to swim through a rift from one sea into another'],
+ ['solitude','survival','hopes to spend a winter alone somewhere high enough to see a storm from above'],
+ ['leisure','survival','wants to work exactly one month each year and spend the other eleven at the races']
+];
+export function personalOutlook(seed,id,name,p){
+ const r=populationStream(seed,'outlook-'+id);
+ let [motive,wish]=interests[drawPopulation(r,interests.length)];
+ if(p&&drawPopulation(r,100)<76){
+  const scores={...p,cruelty:100-p.compassion,daring:100-p.caution,solitude:100-p.sociability,leisure:100-p.diligence};
+  const ranked=Object.keys(scores).map(k=>[k,scores[k]+drawPopulation(r,46)]).sort((a,b)=>b[1]-a[1]);
+  const options=wants.filter(x=>x[0]===ranked[0][0]);
+  if(options.length)[,motive,wish]=options[drawPopulation(r,options.length)];
+ }
  return {motive,priority:60+drawPopulation(r,36),text:name+' '+wish+'. '+habits[drawPopulation(r,habits.length)]};
 }
 // Private narrative facts are available in gm-context, never in the shared biography.
 export function addPersonalOutlook(b,id,seed){
- const actor=b.actors[id],key='fact-'+id+'-outlook',detail=personalOutlook(seed,id,actor.living.name);
+ const actor=b.actors[id],key='fact-'+id+'-outlook',detail=personalOutlook(seed,id,actor.living.name,actor.agency.personality);
  b.facts[key]={entityId:'person-'+id,text:detail.text,kind:'fact',discovery:'narrative'};
  actor.knowledge.push(key);
  return detail;
 }
 // Opt in only for stock roles in a fresh generated world. A role may influence
 // temperament without giving every worker or student the same personality.
+export function roleAge(seed,id,original,minimum,span){
+ return seed===undefined?original:minimum+drawPopulation(populationStream(seed,'age-'+id),span);
+}
 export function individualiseRole(b,id,seed){
  if(seed===undefined)return;
  const r=populationStream(seed,'temperament-'+id),n=b.actors[id].agency;

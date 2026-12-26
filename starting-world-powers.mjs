@@ -1,4 +1,4 @@
-import {individualiseRole,addPersonalOutlook} from './population.mjs';
+import {individualiseRole,addPersonalOutlook,roleAge} from './population.mjs';
 // Regional institutions beyond the academy system. Opening personnel, assets
 // and charters are authored world history, not mechanically earned native power.
 export const regionalPowers=[
@@ -38,8 +38,8 @@ export function buildRegionalPower(spec,h,roleSeed){
  const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}=h,b=batch(),id='power-'+slug,location=region+'-capital',chief=id+'-leader',worker=id+'-worker',info='fact-'+id,qualification=profession+'-competency';
  b.entities[id]=entity(kind,name,summary,[link('entity',region),link('entity',location),link('entity',partner),link('actor',chief),link('actor',worker)]);
  b.facts[info]=fact(id,summary+' Charter objective: '+objective+' Members can undertake supervised training and a competency examination; qualified members receive wages for completed assignments.');
- person(b,{id:chief,name:chiefName,location,age:43,story:chiefName+' directs '+name+'. '+summary,traits,job:career(profession,[skill],22,24),org:id,goal:id+'-administration',share:[info]});
- person(b,{id:worker,name:workerName,location,age:24,story:workerName+' is a member of '+name+' seeking independent professional recognition.',traits:[82,85,63,68,61],job:career(profession,[skill],4,2),org:id,share:[info]});
+ person(b,{id:chief,name:chiefName,location,age:roleAge(roleSeed,chief,43,39,29),story:chiefName+' directs '+name+'. '+summary,traits,job:career(profession,[skill],22,24),org:id,goal:id+'-administration',share:[info]});
+ person(b,{id:worker,name:workerName,location,age:roleAge(roleSeed,worker,24,21,23),story:workerName+' is a member of '+name+' seeking independent professional recognition.',traits:[82,85,63,68,61],job:career(profession,[skill],4,2),org:id,share:[info]});
  relation(b,chief,worker,42,58);
  b.accounts.push(id);b.stocks[id]={};
  b.organisations[id]=institution(leaderRoles(title,memberTitle),[[chief,'leader'],[worker,'member']]);b.organisations[id].open=true;
@@ -54,6 +54,7 @@ export function buildRegionalPower(spec,h,roleSeed){
  b.targets['read-'+id]={...base,social:{npc:chief,kind:'request-knowledge',topic:info,seconds:300}};
  b.targets['notice-'+id]={...base,context:{publicNotice:true,description:'Read the public charter of '+name,dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
  individualiseRole(b,worker,roleSeed);
+ if(roleSeed!==undefined)addPersonalOutlook(b,chief,roleSeed);
  const outlook=roleSeed===undefined?undefined:addPersonalOutlook(b,worker,roleSeed);
  b.actors[worker].agency.goals.push(...regionalCareerGoals(id,outlook));
  return b;
