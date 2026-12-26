@@ -130,6 +130,8 @@ export function statusWindows(v){
   row(label(x.site),x.description+(x.blocks?.length?' · Blocks '+list(x.blocks):''))),[],{tone:'warning'}));
  // Live physical conditions come from the authorised combat view, not
  // a remembered attack receipt: expired or released holds disappear.
+ if(v.combatOpenings?.length)out.push(panel('combat-openings','Openings',v.combatOpenings.map(x=>
+  row(label(x.mode),label(x.opponent)+' · '+label(x.tempo)+' · '+x.remaining+'s'))));
  const hold=v.combatHold,surrender=v.combatSurrender,offers=v.combatSurrenderOffers??[],recovery=v.combatRecovery;
  if(hold||surrender||offers.length||recovery||v.bodyControl)out.push(panel('combat-condition','Physical condition',[
   ...(v.bodyControl?[row('Bodily control',v.bodyControl.name),row('Control remaining',v.bodyControl.remaining,'s')]:[]),
@@ -634,6 +636,11 @@ function fightingRows(c){
  const x=c.fighting;
  if(!x)return styleRows(c);
  const rows=x.bonus?[row('Fighting skill',label(x.skill)+' '+signed(x.bonus))]:[];
+ if(c.combination){
+  const {step,mode,bonus,effort}=c.combination;
+  rows.push(row('Combination · '+step,label(mode)+' '+signed(bonus)+' · '+effort+' extra stamina'));
+ }
+ if(c.feint)rows.push(row('Feint',label(c.feint.carrier)+(c.established?' · Opening created':' · Read by opponent')));
  const v=c.imbuement;
  if(v)rows.push(row(label(v.application)+' · '+label(v.carrier),v.physical+' physical + '+v.native+' '+label(v.channel).toLowerCase()+' before defence'));
  rows.push(...styleRows(c));

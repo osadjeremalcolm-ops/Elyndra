@@ -155,7 +155,8 @@ function opening(s,a,b,seconds){
  if(recovery?.cause!=='exertion')return;
  const h=s.history[recovery.receipt],c=h?.result.combat;
  if(c?.kind!=='strike'||!c.fighting||c.hit!==false||c.opponent!==a||h.encounterAction.actorId!==b||
-   Object.values(s.history).some(v=>v.result.combat?.style?.response===recovery.revision))return;
+   Object.values(s.history).some(v=>v.result.combat?.style?.response===recovery.revision||
+    v.result.combat?.combination?.from===recovery.revision))return;
  return recovery.revision;
 }
 function availableWeapon(s,a,skill,seconds){

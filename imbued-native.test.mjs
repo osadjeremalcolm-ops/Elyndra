@@ -258,6 +258,117 @@ for(const system of Object.keys(cases)){
   }
  });
 }
+// The ordinary opening pulls its force to keep even a novice opponent
+// standing against an advanced practitioner's body. It still costs time,
+// spends stamina, makes contact and establishes actual exertion.
+const quickHand={unarmed:{opponent:'a',tempo:'quick'}};
+const pulledHand={unarmed:{...quickHand.unarmed,forceCap:1}};
+const staminaQuote=p=>p.expenditure.filter(x=>x.resource==='stamina').reduce((sum,x)=>sum+x.amount,0);
+
+function switchDuringExertion(s,opener,next){
+ const reference=inspect(s,next);
+ assert.ok(reference.ready,JSON.stringify(reference));
+ const first=release(s,inspect(s,opener)),n=first.state,from=first.result.revision;
+ assert.equal(first.result.combat.hit,true);
+ assert.equal(first.result.combat.tempo,'quick');
+ assert.equal(first.result.combat.opponent,'a');
+ assert.ok(n.actors.a.living.health.hp>0);
+ const recovery=n.actors.adept.combatRecovery;
+ assert.equal(recovery.cause,'exertion');
+ assert.equal(recovery.revision,from);
+ assert.ok(recovery.until>n.time);
+ const before=structuredClone(n),request={...next,combination:{from,mode:'switch'}};
+ assert.equal(inspect(n,next).reason,'combat-recovering');
+ const p=inspect(n,request);
+ assert.ok(p.ready,JSON.stringify(p));
+ assert.deepEqual(inspect(n,request),p);
+ assert.deepEqual(n,before);
+ assert.equal(p.combination.from,from);
+ assert.equal(p.combination.startedAt,n.time);
+ assert.equal(p.combination.mode,'switch');
+ assert.equal(p.combination.step,2);
+ assert.ok(Number.isInteger(p.combination.bonus));
+ assert.ok(p.combination.effort>0);
+ assert.equal(staminaQuote(p),staminaQuote(reference)+p.combination.effort);
+ assert.deepEqual(nativeCosts(p),nativeCosts(reference));
+ assert.equal(p.seconds,reference.seconds);
+ assert.ok(p.seconds<=5);
+ const {result,state}=release(n,p),c=result.combat;
+ assert.equal(result.success,true);
+ assert.equal(result.revision,from+1);
+ assert.equal(state.time,n.time+p.seconds);
+ assert.equal(result.elapsed,p.seconds);
+ assert.equal(c.opponent,'a');
+ assert.equal(c.contact.distance,1);
+ assert.equal(c.execution.investment,1);
+ assert.deepEqual(c.combination,p.combination);
+ assert.equal(state.actors.adept.combatRecovery.until,state.time+c.combination.recovery);
+ assert.deepEqual(c.execution.expenditure,p.expenditure);
+ assert.equal(-result.staminaDelta,staminaQuote(p));
+ for(const {resource,amount} of p.expenditure){
+  assert.equal(reserve[resource](n)-reserve[resource](state),amount,resource);
+ }
+ assert.deepEqual(n,before);
+ return {n,request,p,c,state};
+}
+for(const system of Object.keys(cases)){
+ test(system+' switches from an ordinary opening to one paid sword contact during exertion',()=>{
+  const {s,choice}=yard(system);
+  const {n,request,p,c}=switchDuringExertion(s,pulledHand,{...choice,imbue:'weapon'});
+  assert.equal(c.fighting.skill,'swordsmanship');
+  assert.equal(c.imbuement.system,system);
+  assert.equal(c.imbuement.carrier,'weapon');
+  assert.deepEqual(c.imbuement,p.imbuement);
+  assert.ok(nativeCosts(p).length);
+  assert.equal(c.impact.output,p.preparedDelivery.output);
+  // The previous hit supplies neither the next native cost nor its range.
+  const empty=structuredClone(n);
+  drain[system](empty);
+  assert.equal(inspect(empty,request).ready,false);
+  const far=structuredClone(n);
+  far.actors.a.combatCoordinates.x=3;
+  assert.equal(inspect(far,request).ready,false);
+  assert.equal(inspect(n,{...request,combination:{from:n.revision-1,mode:'switch'}}).ready,false);
+ });
+}
+test('a paid opening can switch back to ordinary hands without copying the spell or spending it twice',()=>{
+ const {s,choice}=yard('arcane');
+ s.actors.a.knowledge.push('fact-adept');
+ const {n,p,c,state}=switchDuringExertion(s,{...choice,imbue:'weapon'},quickHand);
+ assert.ok(n.actors.adept.mana<s.actors.adept.mana);
+ assert.equal(c.fighting.skill,'unarmed');
+ assert.equal(c.imbuement,undefined);
+ assert.equal(c.weapon,undefined);
+ assert.deepEqual(nativeCosts(p),[]);
+ assert.equal(state.actors.adept.mana,n.actors.adept.mana);
+ assert.equal(state.goods.wear.blade,n.goods.wear.blade);
+ // The other fighter knows the attacker and can act, but cannot take
+ // the attacker's contact as their own first step.
+ const reply={unarmed:{opponent:'adept',tempo:'quick'}};
+ assert.equal(inspectCombatComposition(n,'a','player',reply).ready,true);
+ assert.equal(inspectCombatComposition(n,'a','player',{...reply,combination:{from:n.revision,mode:'switch'}}).ready,false);
+});
+test('a miss cannot fuel a press, and neither a certain hit nor an impossible attempt earns practice',()=>{
+ for(const hit of [true,false]){
+  const {s}=yard('arcane');
+  if(!hit)s.actors.a.proficiency=500;
+  const {state,result}=release(s,inspect(s,quickHand));
+  assert.equal(result.combat.hit,hit);
+  assert.equal(result.combat.fighting.learning,undefined);
+  assert.equal(state.actors.adept.combatRecovery.cause,'exertion');
+  const before=structuredClone(state);
+  const press={...quickHand,combination:{from:result.revision,mode:'press'}};
+  const p=inspect(state,press);
+  assert.equal(p.ready,hit,JSON.stringify(p));
+  if(hit){
+   assert.equal(p.fighting.practice,0);
+   const follow=release(state,p);
+   assert.equal(follow.result.combat.combination.mode,'press');
+   assert.equal(follow.result.combat.fighting.learning,undefined);
+  }
+  assert.deepEqual(state,before);
+ }
+});
 test('a missed cut still spends both the thermal plate and the actual blade once',()=>{
  const {s,choice}=yard('runic');
  s.actors.a.proficiency=500;

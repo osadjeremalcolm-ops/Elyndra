@@ -21,6 +21,7 @@ export function closeTraining(s,actorId,skill){
 // sword cut, or a remotely applied command into physical wrestling.
 export function contactSkill(s,t,item){
  const c=t?.combat;
+ if(c?.kind==='control'&&c.mode==='feint')return c.carrier==='weapon'?weaponSkill(s,item):'unarmed';
  if(c?.kind==='control')return holds.has(c.mode)?'wrestling':null;
  if(c?.imbue)return c.weapon?weaponSkill(s,item):'unarmed';
  if(c?.kind!=='strike'||c.damageKind!=='kinetic'||(c.reach??2)>2||c.naturalForm||c.hunterKit)return null;
@@ -46,7 +47,7 @@ export function verifyFighting(s,h){
  if(!x||!d||r.check||h.priorPractice||h.resistance||h.partner||c.interrupted||
     h.encounterAction?.actorId!==x.actorId||h.encounterAction.targetId!==x.targetId||h.encounterAction.intent!=='attempt'||
     x.actorId!==t.context.actorId||c.opponent!==d.opponent||c.kind!==d.kind||
-    !skills.has(x.skill)||x.skill!==contactSkill(s,t,c.weapon?.item)||
+    !skills.has(x.skill)||x.skill!==contactSkill(s,t,c.weapon?.item??c.feint?.item)||
     (c.kind==='control'?(c.established!==r.success||c.mode!==d.mode||c.acceptedSurrender||!r.dc):
      (c.hit!==r.success||!!d.weapon!==!!c.weapon))||
     typeof r.success!=='boolean'||!timedAction(r)||
@@ -56,6 +57,10 @@ export function verifyFighting(s,h){
     !Number.isSafeInteger(x.practice)||x.practice<0||!Number.isInteger(x.parts?.practice)||
     Object.entries(x.parts).some(([k,v])=>!['practice','mastery','specialty'].includes(k)||!Number.isSafeInteger(v)||v<0)||
     (x.parts.mastery&&x.parts.specialty)||x.bonus!==trainingBonus(x.parts))throw Error('invalid fighting receipt');
+ if(d.mode==='feint'||c.feint){
+  if(d.mode!=='feint'||d.carrier!==c.feint?.carrier||!!c.feint?.item!==(d.carrier==='weapon')||
+     c.tempo!=='quick'||!c.recovery?.some(v=>v.actorId===x.actorId&&v.cause==='exertion'))throw Error('invalid feint receipt');
+ }
  if(d.imbue||c.imbuement){
   const v=c.imbuement;
   if(!v||!d.imbue||d.imbue!==v.carrier||v.application!==application(t)||v.system!==offensiveSystem(t)||

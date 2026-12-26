@@ -17,6 +17,7 @@ export function covenantContactId(t,revision){
  const c=t.combat,u=t.covenantUse;
  const signature=[t.context.actorId,t.location,u?.pact,u?.mode,c.opponent,c.tempo,c.investment??1,c.imbue,
   c.boundWeapon,c.style?.fact,c.style?.move,revision];
+ if(c.followUp)signature.push(c.followUp);
  return 'covenant-combat-i'+createHash('sha256').update(JSON.stringify(signature)).digest('hex').slice(0,32)+'-'+revision;
 }
 export function withinContact(s,a,b){

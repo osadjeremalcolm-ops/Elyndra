@@ -23,6 +23,50 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Combat combinations
+
+A swordswoman draws a guard with a quick cut. Even if the guard catches the entire cut, she can try to send a heat formula down the blade before she recovers. The defender can answer the block first. If she lands the second attack she can risk a more committed finish. Each person chooses separately and a faster response can break the sequence.
+
+Ordinary fighters and practitioners of all eight disciplines can do this. The opportunity comes from what actually happened between two present fighters. It carries no damage, technique, manifestation, native payment or permission forward. A character still needs the right training, equipment, position, active effects and resources for the chosen action.
+
+| Choice | What opens it | Next attack | Accuracy | Extra stamina | Recovery |
+| --- | --- | --- | ---: | ---: | ---: |
+| Press | A damaging first quick hit | Quick, same type of carrier and same offensive system | +1 | 2 | 4 s |
+| Switch | A first quick hit, even if fully absorbed | Quick, change between hands and weapon or change offensive system | +2 | 3 | 5 s |
+| Exploit | Your opponent fell for your feint | Quick | +3 | 2 | 4 s |
+| Riposte | Your opponent missed, hit a guard for zero damage or failed to fool you | Quick, while you are free to respond | +1 | 2 | 4 s |
+| Finish | Your second attack dealt damage | Committed | +2 | 4 | 9 s |
+
+Time here governs mechanical eligibility. The GM decides how much of a fight to narrate. The next choice must start during the source fighter's exertion recovery. Another exchange involving either person can close that chance. A finishing attack ends the attacker's sequence. An opponent who sees a new mistake can answer it. No sequence locks a player into finishing.
+
+### Using an opening
+
+Read `combatOpenings` from the acting character's view or NPC preparation. An opening describes timing. Always preview the specific move to check feasibility. For example, after the guard catches the cut, the swordswoman could check a switch using an actual known formula.
+
+```js
+const opening = view(state, actorId, principal).combatOpenings?.find(
+  x => x.opponent === opponent && x.mode === 'switch'
+)
+if (opening) {
+  const preview = inspectCombatComposition(state, actorId, principal, {
+    combination: { from: opening.from, mode: opening.mode },
+    imbue: 'weapon',
+    arcaneCast: { spell, application: 'heat', opponent, tempo: opening.tempo, investment: 1 }
+  })
+  // Offer the quoted costs. Only a chosen, ready action goes to the resolver.
+}
+```
+
+For an ordinary follow-up use `unarmed: { opponent, tempo }` or `weapon: { opponent, tempo }` with the same `combination` reference. Proven fighting styles still have their own movement, participation and equipment requirements. A riposte and a later counter form cannot both spend one miss. No remote attacks, heavy swings, area releases, doubled investments or actions longer than five mechanical seconds can be links.
+
+For a feint, preview `{ feint: { opponent, carrier: 'weapon' } }` or use `'unarmed'`. A credible two-second feint costs two stamina. The attacker uses their own fighting skill against the defender's observation or footwork. A weapon must be ready. The feint itself neither damages anyone nor spends guard, weapon wear or a spell. The opportunity lasts three mechanical seconds. A failed feint exposes the person who tried it.
+
+For Spirit Covenant include the specific `followUp` mode inside `covenantCombat` in the proposal, alongside the chosen `imbue`. A spirit can decide before the opening exists. Its decision covers only the agreed delivery. At commitment the engine binds the actual qualifying exchange and checks the current pact and permission. A single-use grant cannot pay for another link.
+
+An independently chosen earlier guard or retreat still resolves. Earlier damage breaks the attempt, spends the committed preparation and prevents a second hit roll. Simultaneous blows keep the shared contact time. An action receipt records the mode, source, step, cost and timing. Reading, declining or replaying an opening grants no practice and spends nothing extra.
+
+Design references include [USA Fencing's glossary](https://www.usafencing.org/glossary-of-fencing) for the distinction between a feint and a reply, and [Pathfinder's Feint action](https://roll20.net/compendium/pf2/Rules%3ADeception%20%28Cha%29?expansion=27463) for the risk of being read. Elyndra uses its own contact training, native costs and recovery.
+
 ## Imbued strikes
 
 A mage has learned sabre fencing and can cast a heat formula. She can deliver the formula as the sabre lands. Her swordsmanship helps make contact. Her arm and the condition of the blade limit its physical force. Her formula determines the heat. A ward that stops the heat can leave the cut untouched.

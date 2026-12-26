@@ -170,6 +170,8 @@ test('a close Covenant proposal excludes projection, networks, excess investment
  for(const x of [
   choice('weapon','projection'),choice('unarmed','network'),choice('arrow'),choice('weapon','cooperative',{investment:5}),
   choice('weapon','embodiment',{bodily:true}),choice('weapon','cooperative',{outputCap:1}),
+  choice('weapon','cooperative',{followUp:'invalid'}),
+  choice('weapon','cooperative',{followUp:{mode:'switch',from:1}}),
   choice('unarmed','cooperative',{style}),choice('weapon','cooperative',{style:{...style,move:'unknown'}}),
   choice('weapon','cooperative',{style:{...style,bonus:100}}),{...choice(),style},
   {covenantCombat:{mode:'network',network:'wind',investment:1,opponent:'foe',tempo:'quick',imbue:'unarmed'}}
@@ -267,10 +269,10 @@ test('an explicit recurring spirit preference is scoped to the same carrier, ite
  const example=choice('weapon','cooperative',{style});
  const first=proposal(trained,example),n=grant(first.s,first.p);
  const shot=accepted(n,release(n,first.p));
- for(const variant of ['unarmed','plain','different sword','same']){
+ for(const variant of ['unarmed','plain','different sword','follow-up','same']){
   const scene=structuredClone(shot.state);
   if(variant==='different sword')scene.goods.equipment.a.weapon='two';
-  const {s,p}=proposal(scene,variant==='unarmed'?choice('unarmed'):variant==='plain'?choice():example);
+  const {s,p}=proposal(scene,variant==='unarmed'?choice('unarmed'):variant==='plain'?choice():variant==='follow-up'?nextCut():example);
   s.actors.spirit.controller='world';
   s.actors.spirit.agency={
    personality:{ambition:50,diligence:100,caution:30,compassion:60,sociability:20},relationships:{},
@@ -343,11 +345,153 @@ test('a visibly prepared strike allows the opponent to leave reach, consuming th
  assert.deepEqual(resolveEncounter(state,q,'player'),{state,result});
  validate(state);
 });
-test('a granted contact remains bound to the registered blade, movement and intensity on reload',()=>{
+test('a granted contact remains bound to the blade, movement, intensity and follow-up choice on reload',()=>{
  const {s,p}=proposal(trained,choice('weapon','cooperative',{style})),n=grant(s,p);
- for(const edit of [c=>c.boundWeapon='two',c=>delete c.style,c=>c.investment=2]){
+ for(const edit of [c=>c.boundWeapon='two',c=>delete c.style,c=>c.investment=2,c=>c.followUp='switch']){
   const fake=structuredClone(n);
   edit(fake.targets[p.applicationId].combat);
   assert.throws(()=>validate(fake),/covenant contact binding/);
  }
+});
+
+const quick=(opponent='foe')=>({unarmed:{tempo:'quick',opponent}});
+const switchToFist=from=>({...quick(),combination:{from,mode:'switch'}});
+const nextCut=()=>choice('weapon','cooperative',{style,followUp:'switch'});
+function ordinary(s,composition){
+ const p=inspect(s,composition);
+ assert.ok(p.ready,JSON.stringify(p));
+ return accepted(s,order(s,'a',p.targetId,p.inputs));
+}
+function checkSwitch(c,from){
+ assert.equal(c.from,from);
+ assert.equal(c.mode,'switch');
+ assert.equal(c.step,2);
+ assert.ok(c.effort>0);
+ assert.ok(c.bonus>0);
+}
+test('a paid Covenant blade can lead into a quick fist without borrowing spiritual power or a second grant',()=>{
+ const {s,p}=proposal(trained,choice('weapon','cooperative',{style}));
+ rejected(s,release(s,p));
+ const n=grant(s,p),first=accepted(n,release(n,p)),after=first.state;
+ assert.equal(first.result.combat.hit,true);
+ assert.equal(first.result.combat.weapon.item,'one');
+ assert.ok(after.actors.foe.living.health.hp>0);
+ assert.equal(after.covenant.a.cru,trained.covenant.a.cru-10);
+ assert.equal(after.covenant.spirit.cru,trained.covenant.spirit.cru-6);
+ assert.equal(permit(after),undefined);
+ const from=first.result.revision,x=switchToFist(from),preview=inspect(after,x);
+ assert.ok(preview.ready,JSON.stringify(preview));
+ checkSwitch(preview.combination,from);
+ assert.equal(inspect(after,switchToFist(from-1)).ready,false);
+ const q=order(after,'a',preview.targetId,preview.inputs);
+ const {state,result}=accepted(after,q),c=result.combat;
+ assert.deepEqual(c.combination,preview.combination);
+ assert.equal(c.hit,true);
+ assert.equal(c.opponent,'foe');
+ assert.equal(c.fighting.skill,'unarmed');
+ assert.equal(c.weapon,undefined);
+ assert.equal(c.imbuement,undefined);
+ assert.equal(c.style,undefined);
+ assert.equal(result.covenant,undefined);
+ assert.ok(-result.staminaDelta>=c.combination.effort);
+ assert.equal(state.time,after.time+preview.seconds);
+ assert.deepEqual(state.covenant,after.covenant);
+ assert.deepEqual(state.goods.wear,after.goods.wear);
+ assert.equal(permit(state),undefined);
+ assert.equal(state.targets[p.applicationId].context.uses,0);
+ assert.equal(inspect(state,x).ready,false);
+ rejected(state,release(state,p));
+});
+test('the spirit may approve a conditional blade before the opener, with exact one-use settlement at contact',()=>{
+ const request=nextCut(),{s,p}=proposal(trained,request);
+ assert.notEqual(p.applicationId,inspect(trained,choice('weapon','cooperative',{style})).applicationId);
+ const without=ordinary(s,quick());
+ rejected(without.state,release(without.state,p));
+ const n=grant(s,p);
+ const forged=structuredClone(n);
+ delete forged.targets[p.applicationId].combat.followUp;
+ assert.throws(()=>validate(forged),/covenant contact binding/);
+ rejected(n,release(n,p));
+ const first=ordinary(n,quick()),after=first.state;
+ assert.equal(first.result.combat.hit,true);
+ assert.equal(first.result.combat.fighting.skill,'unarmed');
+ assert.equal(inspect(after,switchToFist(first.result.revision)).ready,false);
+ assert.deepEqual(after.covenant,n.covenant);
+ assert.deepEqual(permit(after),permit(n));
+ const q=release(after,p),{state,result}=accepted(after,q),c=result.combat;
+ checkSwitch(c.combination,first.result.revision);
+ assert.equal(c.hit,true);
+ assert.equal(c.opponent,'foe');
+ assert.equal(c.weapon.item,'one');
+ assert.equal(c.style.move,style.move);
+ assert.equal(c.imbuement.system,'covenant');
+ assert.equal(c.imbuement.carrier,'weapon');
+ assert.equal(state.covenant.a.cru,trained.covenant.a.cru-10);
+ assert.equal(state.covenant.spirit.cru,trained.covenant.spirit.cru-6);
+ assert.deepEqual(state.covenant.spirit,n.covenant.spirit);
+ assert.equal(permit(state),undefined);
+ assert.equal(state.targets[p.applicationId].context.uses,0);
+ assert.equal(state.goods.wear.one,c.weapon.integrity.wear);
+ assert.ok(-result.staminaDelta>=c.combination.effort+c.style.effort);
+ const altered=structuredClone(state);
+ altered.history[q.requestId].result.combat.combination.from--;
+ assert.throws(()=>validate(altered),/combination/);
+ rejected(state,release(state,p));
+});
+test('a conditional grant cannot replace an expired opening, the correct opponent or active consent',()=>{
+ const scene=structuredClone(trained);
+ scene.actors.rival={...structuredClone(scene.actors.foe),controller:'visitor',combatCoordinates:{location:'yard',x:0,y:1}};
+ scene.world.entities.rival={kind:'person',name:'Rival',summary:'Another fencer',links:[{kind:'actor',id:'rival'}],revision:0};
+ scene.world.facts['fact-rival']={entityId:'rival',text:'Another fencer on the court',kind:'fact',discovery:'narrative',revision:0};
+ scene.actors.a.knowledge.push('fact-rival');
+ const {s,p}=proposal(scene,nextCut()),n=grant(s,p);
+ const wrong=ordinary(n,quick('rival'));
+ rejected(wrong.state,release(wrong.state,p));
+ const stale=ordinary(n,quick()).state;
+ stale.time=stale.actors.a.combatRecovery.until;
+ assert.ok(permit(stale).until>stale.time+4);
+ rejected(stale,release(stale,p));
+ const withdrawn=accepted(n,order(n,'spirit','revoke',null,'cultivate-covenant')).state;
+ assert.equal(permit(withdrawn),undefined);
+ const after=ordinary(withdrawn,quick()).state;
+ rejected(after,release(after,p));
+});
+test('an ordinary blade may switch to paid Covenant delivery using the same weapon',()=>{
+ const {s,p}=proposal(trained,nextCut()),n=grant(s,p);
+ const first=ordinary(n,{weapon:{opponent:'foe',tempo:'quick'}});
+ const after=first.state;
+ assert.equal(first.result.combat.imbuement,undefined);
+ assert.equal(first.result.combat.weapon.item,'one');
+ assert.deepEqual(after.covenant,n.covenant);
+ const {state,result}=accepted(after,release(after,p)),c=result.combat;
+ checkSwitch(c.combination,first.result.revision);
+ assert.equal(c.weapon.item,'one');
+ assert.equal(c.imbuement.system,'covenant');
+ assert.ok(state.goods.wear.one>after.goods.wear.one);
+ assert.equal(state.covenant.a.cru,n.covenant.a.cru-10);
+ assert.equal(permit(state),undefined);
+});
+test('a defender can brace during the pledged follow-up without erasing the committed opening or its cost',()=>{
+ const {s,p}=proposal(trained,nextCut()),n=grant(s,p),foe=n.actors.foe;
+ foe.controller='world';
+ foe.agency={personality:{ambition:20,diligence:60,caution:90,compassion:20,sociability:10},
+  relationships:{},goals:[{id:'brace',targetId:'brace',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}],
+  memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+ n.targets.brace={location:'yard',progress:0,context:{actorId:'foe',description:'Brace against the blade',cost:1,
+  seconds:2,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'guard',mode:'brace',repeatable:true}};
+ const first=ordinary(n,quick()),after=first.state,q=release(after,p);
+ const out=resolveEncounter(after,q,'player'),{state,result}=out,c=result.combat;
+ assert.equal(result.status,'committed',JSON.stringify(result));
+ assert.equal(c.exchange.reaction.kind,'guard');
+ assert.equal(c.exchange.reaction.at,after.actors.a.combatRecovery.until);
+ assert.equal(c.hit,true);
+ checkSwitch(c.combination,first.result.revision);
+ assert.equal(result.revision,first.result.revision+2);
+ assert.ok(c.impact.guardAndCover>0);
+ assert.equal(state.covenant.a.cru,after.covenant.a.cru-10);
+ assert.deepEqual(state.covenant.spirit,after.covenant.spirit);
+ assert.equal(permit(state),undefined);
+ assert.equal(out.worldTurnsUsed,1);
+ assert.deepEqual(resolveEncounter(state,q,'player'),{state,result});
+ validate(state);
 });

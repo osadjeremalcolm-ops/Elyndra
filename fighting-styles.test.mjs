@@ -211,3 +211,15 @@ test('a missed heavy attack gives its intended defender a single counter opportu
  assert.ok(preview(after,blow()).ready);
  assert.equal(preview(after,use('return')).ready,false);
 });
+
+test('using a riposte spends the same miss as a counter form',()=>{
+ const s=ready('return');s.rng=1;
+ const miss=commit(s,blow('a','heavy'),'b');
+ const first=commit(miss.state,{...blow(),combination:{from:miss.result.revision,mode:'riposte'}});
+ const n=gm(first.state,{targets:{reset:{location:'yard',progress:0,context:{actorId:'a',description:'Regain footing',
+  seconds:4,uses:1,dc:1,cost:0,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover'}}}});
+ const after=request(n,{actorId:'a',targetId:'reset',intent:'attempt'}).state;
+ assert.ok(after.actors.b.combatRecovery.until>=after.time+2);
+ assert.ok(preview(after,blow()).ready);
+ assert.equal(preview(after,use('return')).ready,false);
+});

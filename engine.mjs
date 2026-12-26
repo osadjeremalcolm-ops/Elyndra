@@ -1,3 +1,4 @@
+import {combinationReference,combinationMode,combinationChoices,combatOpenings,validLink,validateCombinations} from './combat-combinations.mjs';
 import {closeTraining,contactSkill} from './close-combat.mjs';
 import {covenantContactId,withinContact,bodilyImpact,contactChoice,carrierChoice,attachCarrier,contactChoices} from './native-imbuement.mjs';
 import {validSettlementInputs,nextSettlementBoundary,settlementNotice} from './territorial-settlement.mjs';
@@ -383,7 +384,7 @@ function checkState(s,reading=false){
   if(formWorking(t.context?.manifestation)&&!t.context.uses)formActions++;
  }
  const usedChecks=validateRegistry(s);
- const arts=[],checks=[],pursuits=[],styleRows=[],rows=historyView(s,arts,checks,reading);
+ const arts=[],checks=[],pursuits=[],links=[],styleRows=[],rows=historyView(s,arts,checks,reading);
  let invalidSpan=false;
  for(const id of historyIds(s)){
   const h=s.history[id];
@@ -393,6 +394,10 @@ function checkState(s,reading=false){
   if(p!==undefined&&(!record(p)||Object.keys(p).length!==2||!uint(p.worldTurns)||p.worldTurns>5||!uint(p.endRevision)||p.endRevision<r.revision||p.endRevision>s.revision||r.gameplayActivity!==undefined))invalidSpan=true;
   if(hasSkillReceipt(h))checks.push(h);
   collectStyleHistory(s,h,styleRows);
+  if(r.combat){
+   const c=s.targets[h.encounterAction?.targetId]?.combat;
+   if(r.combat.combination||c?.combination||c?.followUp)links.push(h);
+  }
   if(rows)collectRelationships(rows,id,h);
   const decision=Object.hasOwn(h.result,'manifestationLink');
   if(decision)completedLinks--;
@@ -422,6 +427,7 @@ function checkState(s,reading=false){
  validatePursuits(s,pursuits);
  validateCheckHistory(s,usedChecks,hash);
  validateStyleHistory(s,styleRows);
+ validateCombinations(s,links);
  if(invalidSpan)throw Error('invalid gameplay receipt span');
  if(reading)return s;
 }
@@ -2970,7 +2976,9 @@ export function inspectNativeApplications(s,actorId,principal){
 const areaOpponents=x=>Array.isArray(x)&&x.length>=2&&x.length<=12&&x.every(validId)&&new Set(x).size===x.length;
 function validCovenantCombat(x){
  if(record(x)&&Object.hasOwn(x,'imbue')){
-  const {imbue,style,...base}=x;
+  const {imbue,style,followUp,...base}=x;
+  if(Object.hasOwn(x,'followUp')&&(!combinationMode(followUp)||base.investment!==1||
+     base.tempo!==(followUp==='finish'?'committed':'quick')))return false;
   return carrierChoice(imbue)&&(!Object.hasOwn(x,'style')||styleReference(style))&&
    ['cooperative','embodiment'].includes(base.mode)&&validId(base.opponent)&&
    !['outputCap','bodily','opponents','allocation','replace'].some(k=>Object.hasOwn(base,k))&&validCovenantCombat(base);
@@ -3013,6 +3021,7 @@ function covenantCombatPlan(s,a,x){
   if(!attachCarrier(s,a,target,x.imbue)||!withinContact(s,a,x.opponent)||
      x.investment>1&&(!s.covenantLaws[m.law].refinementLaw||x.investment>covenantInvestmentLimit(m)))return null;
   const c=target.combat;
+  if(x.followUp)c.followUp=x.followUp;
   if(c.weapon&&weaponDelivery(s,a,{combat:{weapon:true,damageKind:'kinetic',damage:bodilyImpact(c.tempo)}},null,target.context.seconds)?.reason)return null;
   if(x.style){
    const school=fightingStyleView(s,a).fightingStyles?.find(v=>v.fact===x.style.fact);
@@ -3042,6 +3051,15 @@ const replaceableNativeCounters=new Set(['martialCounter','arcaneCast','soulCast
 const areaNativeCompositions=new Set(['arcaneCast','soulCast','runicCast','spatialCast','genesisCombat','sacredCast']);
 function nativeAreaChoice(key,v){if(!areaNativeCompositions.has(key)||!record(v)||!Object.hasOwn(v,'opponents'))return null;const {opponents,...single}=v;if(!areaOpponents(opponents)||!['committed','heavy'].includes(v.tempo)||['opponent','weapon','powered','projection','outlet','relay','chorus','chorusApplication','embodiment','embodiedWard'].some(k=>Object.hasOwn(v,k))||Object.hasOwn(v,'outputCap')&&(!Number.isSafeInteger(v.outputCap)||v.outputCap<opponents.length))return null;return {opponents:[...opponents].sort(),single:{[key]:{...single,opponent:opponents[0]}}};}
 function validComposition(x){
+ if(record(x)&&Object.hasOwn(x,'combination')){
+  const {combination,...base}=x;
+  return !!combinationReference(combination)&&!base.covenantCombat&&
+   (base.unarmed||base.weapon||base.imbue||base.martialStrike||base.genesisCombat)?validComposition(base):false;
+ }
+ if(record(x)&&Object.hasOwn(x,'feint')){
+  const v=x.feint;
+  return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===2&&validId(v.opponent)&&carrierChoice(v.carrier);
+ }
  if(record(x)&&Object.hasOwn(x,'style')){
   const {style,...base}=x;
   if(base.imbue)return styleReference(style)&&validComposition(base);
@@ -3124,6 +3142,23 @@ function disclosedCombatOpponent(s,a,opponent,awareness){
   Object.values(s.targets).some(t=>t.location===actor.location&&!t.secret&&(t.social?.npc===opponent||t.context?.actorId===a&&t.combat?.opponent===opponent&&!t.combat.fatal&&t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k))))||
   actor.agency?.combatTactics===true&&(awareness??combatAwareness(s,a)).threats.has(opponent);
 }
+// The caller can see only openings involving the current actor and
+// someone they can already identify. Never enumerate strangers as targets.
+function openingView(s,a){
+ const actor=s.actors[a];
+ if(!s.embodiedAscension||!actor?.living?.health.stamina||activeSurrender(s,a)||activeControl(s,a))return {};
+ const ids=new Set();
+ const self=activeRecovery(s,a);
+ if(self)ids.add(s.history[self.receipt]?.result.combat?.opponent);
+ else for(const [id,b] of Object.entries(s.actors)){
+  const r=b.combatRecovery;
+  if(r?.until>s.time&&s.history[r.receipt]?.result.combat?.opponent===a)ids.add(id);
+ }
+ const openings=[];
+ for(const b of ids)if(b&&disclosedCombatOpponent(s,a,b)&&!activeControl(s,b)&&!activeSurrender(s,b))
+  openings.push(...combatOpenings(s,a,b));
+ return openings.length?{combatOpenings:openings}:{};
+}
 function knownMartialReinforcement(s,a,id){
  const m=s.martial?.[a],method=s.martialTechniques?.[id];
  return m?.depth?.techniques[id]?.proven&&method?.law===m.law&&method.applications.includes('reinforcement')&&(!method.knowledge||s.actors[a].knowledge.includes(method.knowledge))?{law:m.law,technique:id,application:'reinforcement'}:null;
@@ -3150,6 +3185,24 @@ function knownBodilyNative(s,a,id){
 }
 function composeCombat(s,a,x,awareness){
  if(!validComposition(x))return null;
+ if(x.combination){
+  const {combination,...base}=x,ordinary=composeCombat(s,a,base,awareness);
+  if(!ordinary?.target.combat)return null;
+  const target=structuredClone(ordinary.target);
+  target.progress=0;
+  target.combat.combination={from:combination.from,mode:combination.mode};
+  if(!validLink(target))return null;
+  return composedTarget(s,a,'close-combination',target);
+ }
+ if(x.feint){
+  const {opponent,carrier}=x.feint;
+  if(!disclosedCombatOpponent(s,a,opponent,awareness))return null;
+  const p=controlProfile('feint'),actor=s.actors[a];
+  const target={location:actor.location,progress:0,context:{actorId:a,description:'Feint · '+carrier,dc:1,
+   cost:p.cost,seconds:p.seconds,uses:1,requiresKnowledge:[],successFacts:[]},
+   combat:{kind:'control',mode:'feint',opponent,carrier,requires:p.requires,repeatable:true}};
+  return composedTarget(s,a,'close-feint',target);
+ }
  if(x.style){
   const {style,...base}=x;
   if(!s.actors[a]?.knowledge.includes(style.fact))return null;
@@ -3782,8 +3835,8 @@ function previewComposedAction(s,actorId,principal,composition,x){
  // Check existing combat registration and the actual execution planner.
  try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{return {ready:false,reason:'composition-capability'};}
  const p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
- const funding=!p.reason&&x.target.combat?.repeatable?fundingCeiling(planning,actorId,p):null;
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(p.combat?.imbuement?{imbuement:{...p.combat.imbuement}}:{}),...(p.combat?.fighting?{fighting:{...p.combat.fighting}}:{}),...(p.combat?.style?{style:{...p.combat.style}}:{}),...(funding?{funding}:{}),...(p.combat?.kind==='strike'&&p.combat.offense?{preparedDelivery:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.physical.onSuccess.damage}}:{}),...(p.combat?.kind==='area'&&p.combat.offense?{preparedArea:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.controlledOutput?.output??p.combat.offense.potentialDamage,contacts:p.combat.impacts.map(i=>({opponent:i.opponent,output:i.physical.onSuccess.damage}))}}:{}),...(p.combat?.kind==='guard'&&p.combat.counter?{preparedCounter:{...p.combat.counter}}:{}),...(p.combat?.controlledOutput?{controlledOutput:{...p.combat.controlledOutput}}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
+ const funding=!p.reason&&!p.combat?.combination&&x.target.combat?.repeatable?fundingCeiling(planning,actorId,p):null;
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(p.combat?.combination?{combination:{...p.combat.combination}}:{}),...(p.combat?.feint?{feint:{...p.combat.feint}}:{}),...(p.combat?.imbuement?{imbuement:{...p.combat.imbuement}}:{}),...(p.combat?.fighting?{fighting:{...p.combat.fighting}}:{}),...(p.combat?.style?{style:{...p.combat.style}}:{}),...(funding?{funding}:{}),...(p.combat?.kind==='strike'&&p.combat.offense?{preparedDelivery:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.physical.onSuccess.damage}}:{}),...(p.combat?.kind==='area'&&p.combat.offense?{preparedArea:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.controlledOutput?.output??p.combat.offense.potentialDamage,contacts:p.combat.impacts.map(i=>({opponent:i.opponent,output:i.physical.onSuccess.damage}))}}:{}),...(p.combat?.kind==='guard'&&p.combat.counter?{preparedCounter:{...p.combat.counter}}:{}),...(p.combat?.controlledOutput?{controlledOutput:{...p.combat.controlledOutput}}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
 }
 
 // The gameplay host may allow one already-aware opponent to finish an
@@ -4160,6 +4213,9 @@ function planEarlyReaction(s,q,p,echoDefender,restDefender){
  const chosen=selectNpc(s,turn,'world',candidate=>{
   if(candidate.traveling||candidate.creationState)return false;
   const x=candidate.planned;
+  // A response cannot spend the very same opening as the attack that
+  // created this reaction window. A normal guard or retreat still can.
+  if(p.combat?.combination&&p.combat.combination.from===x.combat?.combination?.from)return false;
   // A qualified rival may independently spend the existing native action
   // on a previously observed projection, before another release completes.
   // No private current outlet position is supplied to tactical selection.
@@ -4410,12 +4466,12 @@ function inspectTactics(s,a){
   const t=p.t,c=t.combat,key=goal.intent.startsWith('cultivate-')?goal.intent.slice(10):null;
   const native=key&&t[key],kind=goal.tactic??c?.kind??native?.kind??s.justiceActions?.[goal.targetId]?.kind??(p.covenant?.guardian?'form-guardian':goal.intent);
   const expenditure=native?nativeTrainingExpenditure(key,native,p,s.soulLaws?.[s.souls?.[a]?.law]):combatExpenditure(p);
-  const delivery=combatDelivery(p),funding=c?.repeatable?fundingCeiling(s,a,p):null;
+  const delivery=combatDelivery(p),funding=!p.combat?.combination&&c?.repeatable?fundingCeiling(s,a,p):null;
   return {kind,...(t.context?.description?{method:t.context.description}:{}),...(native?{system:key,...(native.subject?{subject:native.subject}:{})}:{}),
    ...(p.travel?{to:p.travel.to}:{}),...(c?.opponent?{opponent:c.opponent}:{}),...(c?.mode?{mode:c.mode}:native?.expression?.mode?{mode:native.expression.mode}:{}),...(c?.tempo?{tempo:c.tempo}:{}),
    ...(c?.kind==='strike'||c?.mode==='counter'?{investment:c.investment??1}:{}),
    ...(c?.to?{to:structuredClone(c.to)}:{}),seconds:p.action.seconds,expenditure,
-   ...(delivery?{delivery}:{}),...(funding?{funding}:{}),...(reserveChoice?{ordinaryReleasesRemaining:reserveChoice}:{})};
+   ...(delivery?{delivery}:{}),...(p.combat?.combination?{combination:{...p.combat.combination}}:{}),...(funding?{funding}:{}),...(reserveChoice?{ordinaryReleasesRemaining:reserveChoice}:{})};
  };
  const preferred=quote(choice),seen=new Set([preferred.kind]),alternatives=[];
  for(const {candidate} of candidates.sort((x,y)=>y.score-x.score)){
@@ -4468,7 +4524,7 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
  const contact={...(combatHold?{combatHold}:{}),...(combatSurrender?{combatSurrender}:{}),...(combatSurrenderOffers?{combatSurrenderOffers}:{})};
  if(combatHold||combatSurrenderOffers)controlResponses(s,actorId,principal,contact,combatOptions);
  const tactics=inspectTactics(s,actorId);
- return {revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...contact,...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
+ return {revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
 }
 // The private GM brief distinguishes an undeveloped biography from the
 // temporary absence of a paid form. An empty record is not a rank veto.
@@ -4790,7 +4846,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    const nativeRest=contestedNative(contactState,q,planned);
    const rechecked=personalArt&&!coversResponse(contactState,personalArt,remaining)?{reason:'manifestation-expiring'}:
     (planned.combat?.kind==='recover'||nativeRest)&&reaction.report.damage>0?{reason:nativeRest?'native-preparation-interrupted':'combat-recovery-interrupted'}:
-    planAction(contactState,q,principal,remaining,direction);
+    planned.combat?.combination&&reaction.report.damage>0?{reason:'combat-combination-broken'}:
+    planAction(contactState,q,principal,remaining,direction,false,planned.combat?.combination);
    if(rechecked.reason){
     // Committed preparation uses each native owner's existing failure
     // expenditure, bounded by reserves/condition after the earlier impact.
@@ -4941,11 +4998,12 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(interrupted&&combat)combatResult=combat.kind==='recover'?{kind:'recover',remaining:Math.max(0,(activeRecovery(n,q.actorId)?.until??n.time)-n.time),interrupted}:combat.kind==='control'?{...applyControl(n,q,combat,false),interrupted}:{kind:'strike',opponent:combat.opponent,hit:false,damage:0,interrupted};
  else if(combat?.kind==='control'){
   combatResult=applyControl(n,q,combat,success);
+  if(combat.feint)Object.assign(combatResult,commitTempo(n,q,combat));
   if(combatResult.severedGuard&&t.martialUse)witnessBladeConcept(n,q.actorId,t.martialUse.technique,'sever');
   if(combat.mode==='devour-vital'&&combatResult.established){const transfer=devourVital(n,q.actorId,combat.opponent);combatResult={...combatResult,established:transfer.drained>0,vitalTransfer:transfer};if(transfer.absorbed>0)witnessBladeConcept(n,q.actorId,t.martialUse.technique,'hunger');}
   if(combat.mode==='bind-intent'&&combatResult.established&&combatResult.phase==='bound'&&t.martialUse)witnessBladeConcept(n,q.actorId,t.martialUse.technique,'binding');
   if(combatResult.displacement&&t.martialUse)witnessBladeConcept(n,q.actorId,t.martialUse.technique,'displacement');
-  if(['grapple','disarm','maintain','pin','capture','sever-guard','devour-vital','bind-intent','displace-intent'].includes(combat.mode)&&!combat.acceptedSurrender)observeCombat(n,combat.opponent,q.actorId,q.targetId,combatResult.established,null);
+  if(['feint','grapple','disarm','maintain','pin','capture','sever-guard','devour-vital','bind-intent','displace-intent'].includes(combat.mode)&&!combat.acceptedSurrender)observeCombat(n,combat.opponent,q.actorId,q.targetId,combatResult.established,null);
  }
  else if(combat?.kind==='reinforce')combatResult=applySustainedReinforcement(n,q,combat,success);
  else if(combat?.kind==='guard')combatResult=applyCombatGuard(n,q,combat,success);
@@ -4976,8 +5034,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(impacts.filter(x=>x.hit&&x.damage>0).length>=2&&t.martialUse)witnessBladeConcept(n,q.actorId,t.martialUse.technique,'sweep');
   combatResult={kind:'area',targetId:q.targetId,tempo:combat.tempo.tempo,offense:combat.offense,...(combat.controlledOutput?{controlledOutput:combat.controlledOutput}:{}),...(combat.reinforcedControl?{reinforcedControl:combat.reinforcedControl}:{}),...(combat.bodilyForce?{bodilyForce:combat.bodilyForce}:{}),impacts,recovery};
  }
+ if(combatResult&&combat.combination)combatResult.combination={...combat.combination};
  if(exchange&&combatResult)combatResult.exchange={...exchange,endedAt:n.time};
- if(combatResult&&(t.combat.repeatable||t.combat.investment))combatResult.execution={investment:t.combat.investment??1,repeatable:t.combat.repeatable===true,expenditure:combatExpenditure(planned).filter(x=>(!x.onSuccess||success)&&(!interrupted||x.resource!=='equipment-integrity')).map(({onSuccess,...x})=>x)};
+ if(combatResult&&(t.combat.repeatable||t.combat.investment||combat.combination))combatResult.execution={investment:t.combat.investment??1,repeatable:t.combat.repeatable===true&&!combat.combination,expenditure:combatExpenditure(planned).filter(x=>(!x.onSuccess||success)&&(!interrupted||x.resource!=='equipment-integrity')).map(({onSuccess,...x})=>x)};
  const interaction=social?applyInteraction(n,q,parallelStart===undefined?social:settledSocialPlan(social,action.seconds)):null;
  const movement=travel&&(!(dimensional?.travel||covenant?.travel)||success)?{from:a.location,to:travel.to,...(travel.crossing?{crossing:travel.crossing}:{}),...(travel.inspectionSeconds?{inspectionSeconds:travel.inspectionSeconds}:{}),...(moveIntent&&travel.roadSecondsSaved?{roadSecondsSaved:travel.roadSecondsSaved}:{})}:null;
  const withdrawal=movement&&moveIntent?screen:null;
@@ -5922,7 +5981,7 @@ function applyManifestationChoice(n,q,context,result,interrupted){
  }
  result.manifestationLink=receipt;
 }
-function planAction(s,q,principal,remaining,direction,combining=false){
+function planAction(s,q,principal,remaining,direction,combining=false,committedCombination){
  const fail=reason=>({reason});
  const waiting=q.intent==='wait',waitSeconds=waiting?waitDuration(q):null,longPeriod=waiting&&waitSeconds>3600;
  const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat','eat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',enterpriseIntent=q.intent==='enterprise',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read','store-item','retrieve-item'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
@@ -6149,7 +6208,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
  const patronageEffect=preparePatronageEffect(s,q,t,action.seconds);
  const carrierCost=action.cost-(arcaneUse?.cost??0)-(runicUse?.cost??0);
  let nativeOutput=0n;
- const combat=prepareCombat(s,q,t,action.seconds,{...nativePlans,measureRelease:output=>{nativeOutput=output;},patronageEffect,...(remaining!==undefined?{preparationSeconds}:{})});if(combat?.reason)return fail(combat.reason);
+ const combat=prepareCombat(s,q,t,action.seconds,{...nativePlans,committedCombination,measureRelease:output=>{nativeOutput=output;},patronageEffect,...(remaining!==undefined?{preparationSeconds}:{})});if(combat?.reason)return fail(combat.reason);
  const discharge=priceCombatDischarge(s,q.actorId,t,combat,nativePlans,nativeOutput);
  if(discharge.reason)return discharge.fundingNeed?discharge:fail(discharge.reason);
  if(combat&&(arcaneUse||runicUse)){
@@ -6681,7 +6740,7 @@ function cooperativeAuthorizationChoices(s,actorId){
    if(!request)return !previous?.combat;
    if(partner.network)return networkAuthorizationPolicy(previous,use);
    const c=use.combat,old=previous?.combat;
-   return previous?.covenantUse?.mode===use.covenantUse.mode&&old?.kind===c.kind&&(c.kind==='strike'?old.opponent===c.opponent&&old.damageKind===c.damageKind&&old.imbue===c.imbue&&(!c.imbue||old.investment===c.investment&&old.tempo===c.tempo)&&old.boundWeapon===c.boundWeapon&&old.style?.fact===c.style?.fact&&old.style?.move===c.style?.move:old.against===c.against);
+   return previous?.covenantUse?.mode===use.covenantUse.mode&&old?.kind===c.kind&&(c.kind==='strike'?old.opponent===c.opponent&&old.damageKind===c.damageKind&&old.imbue===c.imbue&&old.followUp===c.followUp&&(!c.imbue||old.investment===c.investment&&old.tempo===c.tempo)&&old.boundWeapon===c.boundWeapon&&old.style?.fact===c.style?.fact&&old.style?.move===c.style?.move:old.against===c.against);
   });
   if(!policy||authored.has(id))continue;
   choices.push({id,source:'native-development',targetId:id,intent:'cultivate-covenant',motive:policy.motive,priority:policy.priority,repeat:false,done:false});
@@ -8313,6 +8372,15 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
    }
    for(const opponent of awareness.threats.keys()){
     options.push({unarmed:{opponent,tempo:'quick'}},{unarmed:{opponent,tempo:'committed'}});
+    // Consider misdirection after a witnessed failure. No hidden guard
+    // or opponent attribute enters candidate generation.
+    if(openCombat&&withinContact(s,id,opponent)&&!activeRecovery(s,id)&&
+       !a.agency.memory.some(e=>e.actorId===id&&s.time-e.time<12&&s.targets[e.targetId]?.combat?.mode==='feint')&&
+       awareness.history.filter(e=>e.opponent===opponent).slice(0,2).some(e=>
+        ['combat-countered','combat-suppressed','combat-miss'].includes(e.outcome))){
+     options.push({feint:{opponent,carrier:'unarmed'}});
+     if(equipped)options.push({feint:{opponent,carrier:'weapon'}});
+    }
     if(equipped?.channel==='kinetic'&&!equipped.system){
      for(const tempo of ['quick','committed'])options.push({weapon:{opponent,tempo}});
      if(equipped.technique)options.push({weapon:{opponent,tempo:'quick',powered:true}});
@@ -8346,14 +8414,16 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   // alternative. Keep target, channel, method, delivery and tempo fixed.
   // No pressure to conserve if that very alternative has been stopped.
   const ordinary=new Map();
-  for(const option of styleChoices(s,id,contactChoices(s,id,options))){
+  const contacts=contactChoices(s,id,options);
+  const chained=combinationChoices(s,id,contacts,awareness.threats.keys());
+  for(const option of styleChoices(s,id,chained)){
    const candidate=plannedContext(option);if(!candidate)continue;
    const {planned}=candidate;
    let restraint=0;
    if(openCombat&&planned.combat.kind==='strike'&&planned.combat.offense){
     const [type,fields]=Object.entries(option)[0];
     if(fields?.investment){
-     const key=JSON.stringify([type,{...fields,investment:1},option.style,option.imbue]);
+     const key=JSON.stringify([type,{...fields,investment:1},option.style,option.imbue,option.combination]);
      if(fields.investment===1&&preparedCombatAlternative(awareness,planned.t,planned))ordinary.set(key,planned);
      else if(fields.investment>1&&ordinary.has(key)){
       const light=ordinary.get(key),id=q.actorId;
@@ -8387,7 +8457,13 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
    const weapon=planned.combat?.weapon;
    const weaponGain=weapon?Math.floor(Math.min(24,weapon.bonus+2*weapon.precision)*a.agency.personality.ambition/100):0;
    const training=planned.combat?.fighting?.bonus??0;
-   consider(candidate,retaliation+gain+weaponGain+training-restraint);
+   // Coordination is a commitment. A tired or cautious fighter may
+   // instead reset even with an opening and ample native reserves.
+   const traits=a.agency.personality,link=planned.combat?.combination;
+   const strain=h.stamina<=Math.floor(h.maxStamina/4)?50:0;
+   const pressure=link?Math.floor((traits.ambition-2*traits.caution-hurt)/4)-strain:
+    planned.combat?.feint?Math.floor((traits.diligence+traits.ambition)/3)-hurt-strain:0;
+   consider(candidate,retaliation+gain+weaponGain+training+pressure-restraint);
   }
  }
  return best;
@@ -9461,7 +9537,7 @@ function viewPrepared(s,actorId,principal){
  const breath=!a.agency?contextualBreathing(s,actorId):null;
  const combatState=breath&&!s.targets[breath.id]?{...s,targets:{...s.targets,[breath.id]:breath.target}}:s;
  const options=combatCatalogue(combatState,actorId,targetId=>planAction(combatState,{actorId,targetId,intent:'attempt'},principal));
- const encounter=a.living?combatView(s,actorId):{};
+ const encounter=a.living?{...combatView(s,actorId),...openingView(s,actorId)}:{};
  if(!a.agency&&(encounter.combatHold||encounter.combatSurrenderOffers))controlResponses(s,actorId,principal,encounter,options);
  const personalRecovery=!a.agency?Object.fromEntries(Object.entries(contextualTraining(s,actorId)).filter(([,x])=>recoveryDefinition(s,actorId,x.target)).map(([id,x])=>[id,x.target])):{};
  const recoveryState=Object.keys(personalRecovery).length?{...s,targets:{...s.targets,...personalRecovery}}:s;
