@@ -8,6 +8,9 @@ const uses={martial:'martialUse',arcane:'arcaneUse',soul:'soulAccess',runic:'run
 const systems=Object.keys(uses);
 function stage(s,id,key){
  const p=s[key==='soul'?'souls':key]?.[id];
+ // Arcane enrolment starts at -1. A student without an ignited circle
+ // cannot bank Arcane learning or displace another valid path in a hybrid.
+ if(key==='arcane'&&p?.circle<0)return;
  return p?key==='martial'&&p.mc01?mcRealm(p):p.circle??p.order??p.proofs?.length:undefined;
 }
 // Match actual disciplines, trades and skills, never keywords in the
@@ -60,8 +63,17 @@ function evidence(s,id,t,r){
   }
  }
  const hit=r.combat;
- if(hit?.hit&&hit.incapacitated&&s.actors[hit.opponent]?.living?.health.maxHp>=s.actors[id].living.health.maxHp/2)
+ if(hit?.hit&&hit.incapacitated&&s.actors[hit.opponent]?.living?.health.maxHp>=s.actors[id].living.health.maxHp/2){
+  // A sword victory by itself proves no native art. An actually applied
+  // method (including a prepaid body enhancement) can inform that path.
+  if(hit.fighting&&!use){
+   const effect=hit.reinforcement;
+   if(effect?.prepaid&&(effect.addedForce>0||effect.addedReflexes>0)&&systems.includes(effect.system))
+    return {source:'contest',discipline:effect.system};
+   return;
+  }
   return match('contest','wrestling');
+ }
  if(r.commitment||r.institutionalContract?.kind==='finish'||use&&t.opportunity&&r.discovery?.reward)
   return match('service',r.check?.skill,job?.profession,r.health?.treatedInjury?'healing':undefined);
  const check=r.check;

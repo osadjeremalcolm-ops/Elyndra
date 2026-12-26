@@ -18,6 +18,30 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Fighting instruction and local traditions
+
+For any personal path, distinguish a solo drill, an agreed exchange and a hostile attack. Use the [academy bout and combat scene rules](README.md#supervised-bouts-and-live-combat) for each. Give a pupil the choice of an easier or harder variation when available. During a bout use the registered exchange. Respect its supervisor, both acceptances and the right to withdraw. After a miss let the pupil decide whether to revisit the movement. A scoring touch alone gives no cause for a feud.
+
+In combat, offer only relevant, currently feasible replies. A possible opening can still require an unavailable weapon, form or payment. Use the player's exact chosen inputs once, then read the new situation. The GM retains narrative timing. Keep the scene and the player's words and decisions their own.
+
+Use [fighting development](README.md#fighting-development) when a player asks to practise or when an NPC pursues a fighting method. In a training scene offer the person's own feasible exercises, with time and effort. Let the player decide. Only the current check can demonstrate a movement. A public custom can suggest an exercise without disclosing a private lineage. For an uncertain exchange with a partner use a genuinely agreed, authorised opposed action. Preserve ordinary work, other commitments and peaceful behaviour.
+
+## Combat combinations
+
+Use [combat combinations](README.md#combat-combinations) for an immediate follow-up to an earned close opening. Read the acting person's own `combatOpenings` and preview their chosen move. Resolve each decision once. Leave Ren's next decision to the player. NPCs may act on their own observations. Someone can back off, change tactics or miss the opportunity. Keep the clock with the engine and narrate the exchange at the pace of the scene.
+
+## Imbued strikes
+
+Use [imbued strikes](README.md#imbued-strikes) when someone releases a personal technique through a real close attack. Preview the actor's own application and chosen carrier, then commit the quoted action once. Respect independent pact approval, active effects, equipment, training and distance. A normal blade can carry heat for one cut. It stays an ordinary blade afterwards. Describe only what an observer can perceive. A player or NPC can still choose a plain attack, sustained enhancement or independent cast.
+
+## Fighting styles
+
+Use [fighting styles](README.md#fighting-styles) for a taught or invented movement. A school, trait, aptitude, role, old technique name or NPC combat preference supplies no proof. Preserve the distinction between knowing a manual, demonstrating a movement and funding an application. Do not select a style for the player. A counter requires a real opening and a separate action. Only the owner sees the full training record.
+
+## Universal close combat
+
+Use [learned fighting](README.md#learned-fighting) for ordinary people and practitioners of every personal discipline. Resolve an actual contact once through combat. Give a lesson its own contextual check only when uncertain and meaningful. Preserve native funding, authority and the physical limits of the carrier. Do not infer training, an initiation or a victory from a stage, role, item name or narrated flourish.
+
 ## Political change and public history
 
 Use [political change and public history](README.md#political-change-and-public-history) alongside the existing court, diplomacy, military and charter systems. A house can request a new sovereign. Its people can testify. Recheck the three seats, current officers, institutional votes and charter before any handover. A protection compact leaves internal authority intact. Reserve real defence funding for an accepted appeal.

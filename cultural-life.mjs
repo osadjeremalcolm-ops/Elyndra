@@ -238,3 +238,31 @@ export function legacyPractice(slug){
  const house='house-'+slug,[text,service]=legacies[slug];
  return {id:cultureId(house,'service'),record:{entityId:house,text,kind:'fact',discovery:'narrative'},service};
 }
+
+// An exercise inspired by a tradition is open to a person who learned
+// that account. These are optional practical interpretations. Neither
+// ancestry nor simply entering the region grants the custom or a form.
+const exercises={
+ valedorn:['unarmed',120,12,'Lower an open guard as gently as the brimful bowl, then arrest the return palm'],
+ asteria:['footwork',180,15,'Leave the last step of a square empty and recover through a different corner each time'],
+ dravaryn:['footwork',180,15,'Alternate a heavy tread and a light one without giving away which foot will turn'],
+ lythria:['wrestling',240,15,'Reverse a throwing entry and return to the first footprint on each side'],
+ elaris:['unarmed',180,15,'Trace a guard around a missing leaf edge and close the gap with the other palm']
+};
+export function fightingExercises(s,fact){
+ const f=s.world?.facts?.[fact],id=f?.entityId;
+ if(f?.kind!=='fact'||f.discovery!=='narrative')return [];
+ let choices;
+ if(Object.hasOwn(peoples,id)&&fact===cultureId(id,'art')&&f.text===peoples[id].art)
+  choices=[[peoples[id].name,...exercises[id]]];
+ // Older campaign records identify the two courtyards together. Do not
+ // import those institutions into other towns or grant a private lesson.
+ if(fact==='fact-culture-depth-windholm-teacher-culture'&&s.world.entities[id]?.name==='Windholm Ward'&&
+    f.text.includes('Reed-and-Stone Court')&&f.text.includes('Vermilion Step'))
+  choices=[
+   ['Reed-and-Stone', 'unarmed',120,12,'Return the second palm to the first mark without breaking the low stance'],
+   ['Vermilion Step','footwork',180,15,'Reverse a demonstration mid-turn and land inside the same narrow circle']
+  ];
+ return (choices??[]).map(([name,skill,seconds,dc,cue])=>({tradition:fact,skill,seconds,dc,
+  effort:skill==='wrestling'?'heavy':'moderate',description:name+' · '+cue}));
+}

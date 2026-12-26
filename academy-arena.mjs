@@ -9,6 +9,44 @@ const kinds=['accept','strike','withdraw'];
 function status(m){return m.withdrawn?'cancelled':Object.keys(m.exchanges).length===2?'complete':Object.keys(m.accepted).length===2?'ready':'offered';}
 function outcome(m){if(status(m)!=='complete')return null;const [a,b]=m.participants,delta=m.exchanges[a].damage-m.exchanges[b].damage;return delta===0?'draw':delta>0?a:b;}
 function matchAction(s,target){for(const [id,m] of Object.entries(s.arenaMatches??{}))for(const [actor,actions] of Object.entries(m.actions))for(const kind of kinds)if(actions[kind]===target)return {id,m,actor,kind};return null;}
+// Only the exact registered exchange belongs to a supervised bout.
+// A second attack on the same person still uses the ordinary threat rules.
+export function isArenaTarget(s,target){return matchAction(s,target)?.kind==='strike';}
+// Earlier campaigns logged supervised contact as an attack. The signed
+// exchange can identify it without changing memories or relationships.
+export function arenaMemory(s,event){
+ if(!s.arenaMatches||!s.targets[event.targetId]?.combat)return false;
+ const v=matchAction(s,event.targetId);
+ if(v?.kind!=='strike')return false;
+ const entry=v.m.exchanges[v.actor];
+ return !!entry&&s.history[entry.receipt]?.result.revision===event.revision;
+}
+// A point exercise constrains the actual delivery, before the health,
+// exertion and guard calculations. Retain a stricter personal limit.
+// No native release, animal attack or weapon gets converted to a tap.
+export function arenaForceLimit(s,target,c){
+ const v=matchAction(s,target);
+ if(v?.kind!=='strike'||c.damageKind!=='kinetic'||c.scaling||c.weapon||c.hunterKit||c.naturalForm||!c.damage)return;
+ return Math.min(c.forceCap??v.m.maximumDamage,Math.floor(v.m.maximumDamage/c.damage));
+}
+function supervised(s,m){
+ const o=s.organisations[m.academy];
+ return m.participants.every(a=>alive(s,a)&&s.actors[a].location===m.academy&&o.members[a]?.role===o.entryRole)&&
+  alive(s,m.supervisor)&&s.actors[m.supervisor].location===m.academy&&['leader','assistant'].includes(o.members[m.supervisor]?.role);
+}
+// An invitation in a pupil's goals is neither an attack nor the other
+// pupil's acceptance. Reserve time only for a live, mutually agreed bout.
+function dueExchange(s,m,actor){
+ return status(m)==='ready'&&!own(m.exchanges,actor)&&s.time>=m.opensAt&&
+  s.time+s.targets[m.actions[actor].strike].context.seconds<=m.closesAt&&supervised(s,m);
+}
+export function arenaBlocksTraining(s,target){
+ const v=matchAction(s,target);
+ return !v||v.kind==='strike'&&dueExchange(s,v.m,v.actor);
+}
+export function inSupervisedBout(s,id){
+ return Object.values(s.arenaMatches??{}).some(m=>m.participants.includes(id)&&m.participants.some(a=>dueExchange(s,m,a)));
+}
 export function registerArenaMatches(s,inputs){
  if(!own(inputs,'arenaMatches'))return;
  const matches=s.arenaMatches??={};
@@ -46,14 +84,15 @@ export function validateArenaMatches(s){
 }
 export function prepareArena(s,q,t,combat,seconds){
  const v=matchAction(s,q.targetId);if(!v)return null;
- const {id,m,actor,kind}=v,o=s.organisations[m.academy];
+ const {id,m,actor,kind}=v;
  if(q.actorId!==actor||status(m)==='complete'||status(m)==='cancelled'||s.time<m.opensAt||s.time+seconds>m.closesAt)return {reason:'arena-unavailable'};
  if(kind==='withdraw')return {id,kind,actor};
- if(!m.participants.every(a=>alive(s,a)&&s.actors[a].location===m.academy&&o.members[a]?.role===o.entryRole)||!alive(s,m.supervisor)||s.actors[m.supervisor].location!==m.academy||!['leader','assistant'].includes(o.members[m.supervisor]?.role))return {reason:'arena-supervision'};
+ if(!supervised(s,m))return {reason:'arena-supervision'};
  if(kind==='accept')return own(m.accepted,actor)?{reason:'arena-unavailable'}:{id,kind,actor};
  if(status(m)!=='ready'||own(m.exchanges,actor))return {reason:'arena-consent'};
  const damage=combat?.physical?.onSuccess?.damage,b=combat?.opponent;
- if(!int(damage,1,m.maximumDamage)||s.actors[b].living.health.hp<=damage+10)return {reason:'arena-safety'};
+ if(!int(damage,1,m.maximumDamage)||s.actors[b].living.health.hp<=damage+10||
+    combat.counter&&s.targets[s.actors[b].combatGuard?.targetId]?.combat?.redirect)return {reason:'arena-safety'};
  return {id,kind,actor};
 }
 export function applyArena(s,q,p,combat,success){

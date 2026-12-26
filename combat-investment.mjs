@@ -11,6 +11,7 @@ const directArcane=(s,t)=>!s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!t.arca
 const directSoul=t=>!t.soulAccess.trait&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess.form);
 const directDivine=t=>['domain','anchor','authority','manifestation','personal-law'].includes(t.godhoodUse.mode);
 const sacredFields={manifestation:['manifestation'],sanctified:['sanctification'],domain:['domain'],incarnation:['incarnation','domain'],sanctum:['domain']};
+export const covenantInvestmentLimit=m=>Math.min(4,1+Math.floor(m.proofs.length/4));
 export function validInvestment(s,t){
  const c=t.combat;if(!own(c,'investment'))return true;
  if(!Number.isInteger(c.investment)||c.investment<2||c.investment>4||!['strike','area','guard','battlefield'].includes(c.kind)||c.scaling!=='native'||c.kind==='guard'&&c.mode!=='counter'||t.context.successFacts.length)return false;
@@ -121,7 +122,7 @@ export function prepareInvestment(s,q,t,plans){
   // Each independently issued permission names the exact target, hence the
   // chosen intensity. The initiator alone pays additional CRU and strain.
   if(!p.consumePermission&&!p.networkUse||p.proof)return bad;
-  return gate(p,['cru','strain'],Math.min(4,1+Math.floor(m.proofs.length/4)),x=>m.cru<x.cru?'covenant-resonance':x.strain>l.maxStrain-m.strain?'covenant-strain':true,'covenant-resonance');
+  return gate(p,['cru','strain'],covenantInvestmentLimit(m),x=>m.cru<x.cru?'covenant-resonance':x.strain>l.maxStrain-m.strain?'covenant-strain':true,'covenant-resonance');
  }
  if(sys==='mysticism'){
   const p=plans.mysticism,source=p.source??a,m=s.mysticism[source],fields=sacredFields[t.mysticismUse.mode];

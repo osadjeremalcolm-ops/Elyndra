@@ -4,6 +4,34 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Universal combat expansion, Phase VI
+
+This completes the six implementation phases on the development branch. [Supervised bouts and live combat](README.md#supervised-bouts-and-live-combat) connect school exercises, routine schedules, controlled contact, independent replies and personal training across all eight paths. A contested attempt can teach the relevant skill. The existing combat transaction still owns the payment, actual contact, defences and damage. Opening previews and voluntary Covenant proposals remain separate decisions. No campaign migration, retroactive award or shared release is required for the dedicated runtime.
+
+### 26 December 2026 — Universal combat expansion, Phase V
+
+[Fighting development](README.md#fighting-development) connects NPC ambitions, local teaching traditions, voluntary instruction, manuscript markets, equipment, timed practice, proof and the existing tactical repertoire. Ordinary people can study without an offensive policy. Each of the eight personal paths can independently learn and apply its own compatible moves. Routines preserve unfinished work across eligible waits and recheck actual terms.
+
+### 26 December 2026 — Universal combat expansion, Phase IV
+
+[Combat combinations](README.md#combat-combinations) connect ordinary fighting and all eight personal disciplines. Earn a short opportunity through real contact, a feint or a defensive reply. Choose whether to continue. The existing combat planner handles each paid attack, including independent reaction, consent, interruption and recovery. Tactical NPCs use their own knowledge, skill, disposition and condition.
+
+### 26 December 2026 — Universal combat expansion, Phase III
+
+[Imbued strikes](README.md#imbued-strikes) combine one weapon or unarmed attack with a paid local release from any of the eight personal disciplines. Actual material limits, native funding, guard channels, independent Covenant approval and timing govern the exchange. Tactical NPCs can select their own combinations. Simultaneous reciprocal contacts now validate and teach practice without charging the shared clock twice.
+
+### 26 December 2026 — Universal combat expansion, Phase II
+
+[Fighting styles](README.md#fighting-styles) extend authored methods, manuscript exchange, contextual drills, close combat and tactical NPC choice. Learned attacks, physical control, active defence, evasion and counterattacks share the existing resolution and resource owners. Each of the eight personal disciplines can support a technique through a matching paid source. Trade-offs arise from equipment, timing, physical effort, source continuity and individual mastery. A pupil carries their own demonstrated movements through authentic revisions.
+
+Phase III extends the style system with paid close releases.
+
+### 26 December 2026 — Universal combat expansion, Phase I
+
+[Learned fighting](README.md#learned-fighting) connects ordinary training, skill-specific contact, physical control and mobile defence to the shared combat transaction for all eight personal paths and ordinary combatants. Compatible paid body enhancements travel through equipped close weapons. Existing NPC planning, action windows, historical evidence and the native learning owner all use the actual delivery. Existing campaigns read their prior training directly, with no inferred ranks or campaign rewrite.
+
+Focused coverage includes contact learning and replay, physical control, equipment families, eight reinforcement sources, the Arcane sword and spell sequence, contextual checks, direct combat, delivery accounting and native endurance. The shared release remains a separate decision.
+
 ### 26 December 2026 — Political and territorial expansion, Phase VIII
 
 [Political change and public history](README.md#political-change-and-public-history) ties institutional consent and local testimony to negotiated changes of sovereignty, charter continuity, conditional protection, funded emergency aid and public memory. The existing map, diplomacy, chronology, regional culture, native evidence, civic development, knowledge and military histories carry the consequences. Only completed events can become records. The register is prospective.

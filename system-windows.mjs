@@ -130,6 +130,8 @@ export function statusWindows(v){
   row(label(x.site),x.description+(x.blocks?.length?' · Blocks '+list(x.blocks):''))),[],{tone:'warning'}));
  // Live physical conditions come from the authorised combat view, not
  // a remembered attack receipt: expired or released holds disappear.
+ if(v.combatOpenings?.length)out.push(panel('combat-openings','Openings',v.combatOpenings.map(x=>
+  row(label(x.mode),label(x.opponent)+' · '+label(x.tempo)+' · '+x.remaining+'s'))));
  const hold=v.combatHold,surrender=v.combatSurrender,offers=v.combatSurrenderOffers??[],recovery=v.combatRecovery;
  if(hold||surrender||offers.length||recovery||v.bodyControl)out.push(panel('combat-condition','Physical condition',[
   ...(v.bodyControl?[row('Bodily control',v.bodyControl.name),row('Control remaining',v.bodyControl.remaining,'s')]:[]),
@@ -220,6 +222,8 @@ function civicRecords(v,personal=false){
 function specialisedRecords(v,academies){
  const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
+ add('fighting-styles','Fighting styles',(v.fightingStyles??[]).flatMap(m=>m.moves.map(x=>
+  row(m.name,x.name+' · '+label(x.form)+' · '+(x.proven?['Proven','Practised','Skilled','Expert','Mastered'][x.rank]:'Unproven')))));
  add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,(c.skills??[]).map(label).join(', ')||undefined),...Object.entries(c.skillDegrees??{}).flatMap(([k,d])=>[row(label(k),d.name),...(d.experience?[row('Unapplied skill experience',d.experience.available+' / '+d.experience.capacity,'SXP')]:[])]),...(!c.skillDegrees?Object.entries(c.mastery??{}).map(([k,n])=>row(label(k)+' mastery',n)):[]),...(c.qualifications??[]).map(k=>row('Qualification',label(k))),...(c.specialisations??[]).map(k=>row('Specialisation',label(k)))])]);
  add('skill-legacy','Exceptional skill and cultural legacy',[...(v.skillAttainments??[]).map(x=>row(label(x.skill),'Beyond conventional mastery')),...(v.skillEpithets??[]).map(x=>row(x.title,label(x.skill)+' · '+x.community))]);
  add('reputation','Known reputation',[...(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...(c.distinctions??[]).map(x=>row('Distinction',x.name??x.title??(typeof x==='string'?x:undefined)))]),...(v.audienceReputation??[]).flatMap(x=>[row(x.subject+' · '+x.audienceName,label(x.attitude)+' ('+x.kind+')'),row('Reported standing',x.text)])]);
@@ -260,11 +264,11 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','defence','war','annals','allegiance','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-openings','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['fighting-styles','martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','defence','war','annals','allegiance','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market']};
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
- ['Abilities',['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','martial-techniques','arcane-spells','arcane-principles','runic-glyphs','runic-patterns','skills','skill-legacy','beast-power']],
+ ['Abilities',['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','martial-techniques','arcane-spells','arcane-principles','runic-glyphs','runic-patterns','skills','fighting-styles','skill-legacy','beast-power']],
  ['Possessions',['inventory','equipment','storage','carried-load','runic-artifacts']],
  ['Estate',['domain','treasury']]
 ];
@@ -624,6 +628,25 @@ function exchangeOutcome(x,success){
  const completed=x.established??x.moved??success;
  if(typeof completed==='boolean')return completed?'Succeeded':'Failed';
 }
+function styleRows(c){
+ const v=c?.style;
+ return v?[row(v.name,v.technique+' · '+label(v.form)+' '+signed(v.bonus))]:[];
+}
+function fightingRows(c){
+ const x=c.fighting;
+ if(!x)return styleRows(c);
+ const rows=x.bonus?[row('Fighting skill',label(x.skill)+' '+signed(x.bonus))]:[];
+ if(c.combination){
+  const {step,mode,bonus,effort}=c.combination;
+  rows.push(row('Combination · '+step,label(mode)+' '+signed(bonus)+' · '+effort+' extra stamina'));
+ }
+ if(c.feint)rows.push(row('Feint',label(c.feint.carrier)+(c.established?' · Opening created':' · Read by opponent')));
+ const v=c.imbuement;
+ if(v)rows.push(row(label(v.application)+' · '+label(v.carrier),v.physical+' physical + '+v.native+' '+label(v.channel).toLowerCase()+' before defence'));
+ rows.push(...styleRows(c));
+ if(x.learning)rows.push(row(label(x.skill)+' practice',signed(x.learning.gained)+' · '+x.learning.practice+(x.learning.next?' / '+x.learning.next:'')));
+ return rows;
+}
 function exchangeWindow(r,mechanicalTiming){
  const c=r.combat,x=c.exchange,y=x.reaction;
  const responses=x.reactions?.length>1?
@@ -632,7 +655,7 @@ function exchangeWindow(r,mechanicalTiming){
  return panel('combat-exchange','Combat exchange',[
   ...responses,mechanicalTiming?row(x.simultaneous?'Simultaneous contact':'Response after',y.at-x.startedAt,'s'):
    row('Timing',x.simultaneous?'Simultaneous contact':'Response during preparation'),
-  row('Your action',exchangeOutcome(c,r.success)),row('Exchange duration',mechanicalTiming?x.endedAt-x.startedAt:undefined,'s'),
+  row('Your action',exchangeOutcome(c,r.success)),...fightingRows(c),row('Exchange duration',mechanicalTiming?x.endedAt-x.startedAt:undefined,'s'),
   row('Incoming damage',y.kind==='strike'?y.damage:undefined,'HP'),row('Outgoing damage',c.damage,'HP'),
   row('Reflected damage received',c.reflection?.damage,'HP'),row('Injury',c.injury?'Inflicted':undefined),
   row('Opponent condition',c.fatal?'Fatal':c.incapacitated?'Incapacitated':undefined),
@@ -805,14 +828,14 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.inventory?.huntContract)out.push(panel('hunt-contract','Verified hunt completed',[row('Creature',label(r.inventory.huntContract.creature)),row('Guild reward',r.inventory.coinDelta,'coins')]));
  if(r.occupation?.surveyReport)out.push(panel('survey-report','Field report accepted',[row('Survey',label(r.occupation.surveyReport.survey)),row('Sample',label(r.occupation.surveyReport.sample)),row('Wages',r.occupation.coinDelta,'coins'),row('Career progress',r.occupation.cpDelta,'CP'),row('Reputation',r.occupation.reputation)]));
  if(r.occupation?.huntReport)out.push(panel('hunt-report','Hunt assessed',[row('Career progress',r.occupation.cpDelta),row('Reputation',r.occupation.reputation)]));
- if(r.combat?.kind==='guard'){const x=r.combat;out.push(panel('combat-defence','Defensive stance',[row('Outcome',x.established?'Established':'Unsuccessful'),row('Stance',label(x.mode)),row('Expires at',x.until),row('Interception channel',label(x.counter?.against))]));}
+ if(r.combat?.kind==='guard'){const x=r.combat;out.push(panel('combat-defence','Defensive stance',[...styleRows(x),row('Outcome',x.established?'Established':'Unsuccessful'),row('Stance',label(x.mode)),row('Expires at',x.until),row('Interception channel',label(x.counter?.against))]));}
  if(r.combat?.kind==='reposition'){const x=r.combat;out.push(panel('combat-movement','Tactical movement',[row('Outcome',x.moved?'Moved':'Unsuccessful'),row('Destination',x.moved&&x.to?x.to.x+', '+x.to.y:undefined),row('Distance',x.distance,'m'),row('Guard on arrival',x.guard?.established?x.guard.mode:undefined)]));}
  if(r.combat?.kind==='reinforce'){const x=r.combat.reinforcement;out.push(panel('sustained-reinforcement','Active native reinforcement',[row('Result',r.combat.established?'Established':'Failed'),row('Previous reinforcement',r.combat.replaced?label(r.combat.replaced.system)+' released':undefined),...reinforcementRows(x),...reinforcementCosts.filter(([key])=>num(x?.[key])&&x[key]>0).map(([key,name,unit])=>row(name+' spent',x[key],unit)),row('Until',r.combat.until)]));}
  // Geographic releases use the actual world-owner receipt. An empty
  // change list does not imply that unobserved terrain is undamaged.
  const terrain=r.techniqueUse?.terrainEffect??r.arcaneCultivation?.terrainEffect;
  if(terrain){const x=terrain;out.push(panel('terrain-consequence','Geographical consequence',[row('Scope',label(x.scope)),row('Effect',label(x.kind)),row('World destroyed',typeof x.annihilated==='boolean'?(x.annihilated?'Yes':'No'):undefined),row('Interceptions',x.defences?.length),row('Terrain change',x.changes?.length===0?'No recorded change':undefined),...(x.changes??[]).map(v=>row(label(v.region)+' integrity',v.before+' → '+v.after,'%')),...(x.habitat??[]).map(v=>row(label(v.region)+' habitat capacity',v.before+' → '+v.after))],(x.changes??[]).map(v=>meter(label(v.region)+' terrain',v.after,100,'%')),{tone:x.annihilated||x.changes?.some(v=>v.change<0)?'warning':'neutral'}));}
- if(r.combat?.kind==='control')out.push(panel('combat-control',r.combat.mode==='spare'?'Standing down':['sever-guard','devour-vital','bind-intent','displace-intent'].includes(r.combat.mode)?'Conceptual manifestation':'Physical control',[row('Action',r.combat.mode==='spare'?'Accept surrender without custody':label(r.combat.mode)),row('Result',r.combat.established?'Succeeded':'Failed'),row('Condition',r.combat.phase?label(r.combat.phase):undefined),row('Until',r.combat.until),row('Surrender accepted',r.combat.acceptedSurrender?'Yes':undefined),row('Weapon unready',r.combat.disarmed),row('Guard severed',r.combat.severedGuard?label(r.combat.severedGuard):undefined),row('Vital Force consumed',r.combat.vitalTransfer?.drained),row('Vital Force absorbed',r.combat.vitalTransfer?.absorbed),row('Vital Force dissipated',r.combat.vitalTransfer?.dissipated),row('Displacement',r.combat.displacement?.distance,'m'),row('Direction',r.combat.displacement?.direction)]));
+ if(r.combat?.kind==='control')out.push(panel('combat-control',r.combat.mode==='spare'?'Standing down':['sever-guard','devour-vital','bind-intent','displace-intent'].includes(r.combat.mode)?'Conceptual manifestation':'Physical control',[...fightingRows(r.combat),row('Action',r.combat.mode==='spare'?'Accept surrender without custody':label(r.combat.mode)),row('Result',r.combat.established?'Succeeded':'Failed'),row('Condition',r.combat.phase?label(r.combat.phase):undefined),row('Until',r.combat.until),row('Surrender accepted',r.combat.acceptedSurrender?'Yes':undefined),row('Weapon unready',r.combat.disarmed),row('Guard severed',r.combat.severedGuard?label(r.combat.severedGuard):undefined),row('Vital Force consumed',r.combat.vitalTransfer?.drained),row('Vital Force absorbed',r.combat.vitalTransfer?.absorbed),row('Vital Force dissipated',r.combat.vitalTransfer?.dissipated),row('Displacement',r.combat.displacement?.distance,'m'),row('Direction',r.combat.displacement?.direction)]));
  if(r.combat?.exchange)out.push(exchangeWindow(r,mechanicalTiming));
  // Plain strikes and area impacts have real receipts even without an
  // opponent reaction. Only report contact outcomes, not hidden defences.
@@ -820,7 +843,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   const x=r.combat;out.push(panel('native-battlefield','Supernatural battlefield contribution',[row('Application',label(x.mode)),row('Formation',label(x.unit)),row('Fortification site',x.mode==='breach'?label(x.front):undefined),row('Participation',x.independent?(['protect','empower'].includes(x.mode)?'Voluntary independent aid':'Independent intervention'):undefined),row('Outcome',x.hit?'Succeeded':'Failed'),row('Native discipline',label(x.power?.system)),row('Personnel affected',x.disrupted),row('Dead',x.dead),row('Wounded',x.wounded),row('Opposing ward absorption',x.absorbed),row('Fortification remaining',x.fortification),row('Expires at',x.until)],[],{tone:x.hit?'neutral':'warning'}));
  }
  if(r.combat?.kind==='strike'&&!r.combat.exchange){
-  const x=r.combat;out.push(panel('combat-strike','Combat result',[row('Opponent',label(x.opponent)),row('Outcome',x.interrupted?'Interrupted: '+label(x.interrupted):x.hit?'Contact made':'Missed'),row('Damage',x.damage,'HP'),row('Paid reinforcement control',x.reinforcedControl),row('Reflected damage received',x.reflection?.damage,'HP'),row('Injury',x.injury?'Inflicted':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)],[],{tone:x.hit?'neutral':'warning'}));
+  const x=r.combat;out.push(panel('combat-strike','Combat result',[row('Opponent',label(x.opponent)),...fightingRows(x),row('Outcome',x.interrupted?'Interrupted: '+label(x.interrupted):x.hit?'Contact made':'Missed'),row('Damage',x.damage,'HP'),row('Paid reinforcement control',x.reinforcedControl),row('Reflected damage received',x.reflection?.damage,'HP'),row('Injury',x.injury?'Inflicted':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)],[],{tone:x.hit?'neutral':'warning'}));
  }
  if(r.cultivation?.domain)out.push(panel('martial-domain','Martial Domain established',[row('Until',r.cultivation.domain.until),row('Vital Force spent',-r.cultivation.vitalDelta)]));
  if(r.combat?.domainContest){const x=r.combat.domainContest;out.push(panel('domain-contest','Domain clash',[row('Attacking field',label(x.attacking)),row('Defending field',label(x.defending)),row('Outcome',label(x.outcome))]));}

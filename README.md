@@ -23,6 +23,249 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Fighting development
+
+A student might buy a fencing book, read it on the road, equip a sword and spend several visits to a courtyard learning the opening cut. Each decision belongs to the person involved. The seller can run out of copies, the student can spend the money on food instead, and even a willing teacher can be busy. A lost bout can make an ordinary worker want to practise their footing.
+
+### Learning and instruction
+
+- Offer a public local `request-knowledge` conversation about a [fighting method](#fighting-styles) with an actual teacher. NPCs can seek that lesson on their own. Existing interaction rules decide what the teacher knows, understands and will share. A remembered refusal discourages another request to the same teacher for that subject.
+- An NPC can read a comprehensible manuscript in their possession. For self-directed purchase, connect a public local single-copy offer to a known factual notice in the buyer's `livelihood.opportunities`. The notice's entity has kind `fighting-manual`, the item's ID and title, and a target link to the offer. The buyer considers stock, price, personal reserve, literacy and past purchases. The decision does not inspect the hidden lesson. Purchase and reading are separate actions.
+- A learner can independently equip a suitable owned weapon before study. An occupied weapon slot stays under its owner's control. A smith's title, a family's reputation and knowing an account confer no weapon proficiency.
+- Once a pupil knows a method, the existing opening, roles, win and loss branches govern practice. A branch involving another person's opposition needs an actual authorised session. Automatic practice is solo. A move tied to a personal discipline is offered for independent study only to its practitioners. The exercise proves the movement. It never spends a partner's permission or supplies native power.
+- Tactical NPCs can select their proven movements in combat. A Covenant practitioner can propose the actual style and carrier to a spirit, which decides independently. A civilian who has learned a compatible guard or evasion can use it after a witnessed attack. They remain free to keep their ordinary occupations.
+
+### Choosing an exercise
+
+Select a training scene to see `fighting-practice` entries alongside native development. A trusted GM can also inspect a selected NPC's `fightingPractice` in combat preparation. Ordinary dialogue stays clear of exercise lists. To inspect just one person's exercises, use the current snapshot and that player's principal, or the GM principal for a world-controlled NPC.
+
+```js
+const { revision, options } = inspectFightingDevelopment(state, actorId, principal)
+const chosen = options.find(x => x.method?.fact === fact && x.method.move === move)
+```
+
+After the actor chooses, submit the quoted `intent` and `targetId` with the current revision and a fresh request ID. Each check is one attempt. Reinspect after resolution. A settled target cannot be used again. To let an NPC decide, use its usual `npc-turn` or routine. Do not schedule an automatic attack to test a civilian's training.
+
+Every eligible body can attempt footwork, unarmed control of a strike and wrestling balance. Weapon work requires a matching usable equipped weapon. Practice at 10, 25 and 60 points changes the usual challenge. A pupil works on the weaker side, reverses mid-motion, then changes rhythm. The four tasks cost 120, 180, 240 and 300 seconds at DC 12, 15, 18 and 22. If the pupil needs a natural roll below 6 or above 15, the school can suggest a harder or easier exercise alongside the usual one. Those bounds guide selection. The difficulty of the same task stays fixed. An authored style retains its own duration and intensity. All costs use existing effort accounting. Ordinary warm-ups still need only elapsed time and effort.
+
+NPCs weigh training against work, duties, injury, rest, personality and what happened in their own encounters. A certain demonstration can prove a movement once. Practice alone cannot supply contested contacts. A scheduled solo session can span waits. The calendar checks qualifications, equipment and action terms again before crediting a completed attempt. Brief remote drills may share elapsed time with unrelated play when the same exercise was feasible throughout the interval.
+
+### Traditions in practice
+
+A familiar teaching image can inspire a particular exercise. A Valedorn pupil lowers the guard like the full bowl in a river demonstration. A Dravaryn pupil varies the weight of each step. In Windholm, a character who knows the account of the local courts can try the Reed-and-Stone palm exercise or the Vermilion Step turn. These are optional interpretations of recorded traditions. Any pupil who learns the relevant account can try one, regardless of ancestry or discipline. None grants a school's secrets or proves an authored move.
+
+The design draws on [Guadagnoli and Lee on practice difficulty](https://pubmed.ncbi.nlm.nih.gov/15130871/) and [a study of taekwondo practice and competition](https://pmc.ncbi.nlm.nih.gov/articles/PMC5797738/). The numerical thresholds and fantasy exercises are Elyndra design choices.
+
+## Supervised bouts and live combat
+
+In Windholm a pupil who knows the Vermilion Step account can rehearse a turn. Another pupil can study a demonstrated form, try it in a contest and discover that the entry fails against a moving opponent. These experiences have different consequences.
+
+* **Choosing practice.** NPCs compare the expected benefit with current work, injuries, fatigue and rest. A missed entry can motivate a return to fundamentals. A familiar opening remains useful when it leads to a reachable branch. Solo repetitions cannot meet the contact requirement for mastery. A distant instructor can answer a request during a wait and the pupil can use remaining time to practise. A teacher has only one appointment at a time.
+* **At the academy.** Valedorn, Asteria, Dravaryn, Lythria and Elaris use the same supervised contest rules. An invitation alone leaves both pupils free. A live, accepted bout with faculty present reserves both participants until the exchanges finish, the bout expires or someone withdraws. For an ordinary unarmed scoring strike the fighter limits bodily force before exertion, guard and health resolution. A tighter personal limit still holds. Unsafe contact is refused. A miss uses the student's attempt. The arena records actual damage, local standings and personal learning through their existing owners.
+* **After the exchange.** Participants remember a scored contact without treating their partner as an assailant. A miss can inform another lesson. A supervised exchange grants no free counter or continuation outside its rules. A separate attack on the same person still carries real consequences. Older memories and relationships stay intact.
+* **In a fight.** A tired NPC can choose a cheaper proven form when a more elaborate one costs too much. Another exchange involving either fighter closes a stale response. Native reinforcement, style control and finishing moves still require their own capabilities and resources.
+
+The distinction between effective technique and controlled scoring draws on [World Karate Federation kumite rules, article 8](https://www.karate.ch/dokumente/111/wkf-kumite-competition-rules-2026.pdf#page=22). Elyndra retains its own contest structure, limits and standings.
+
+### Reading the current exchange
+
+Use `compactScene` with `scene: 'combat'` for personal openings and ready ordinary follow-ups. If a character is weighing specific techniques, supply their exact compositions to the same read. For example, a fencer can compare a plain cut with delivering a known heat formula through the same blade.
+
+```js
+const scene = compactScene(state, actorId, {
+  scene: 'combat',
+  compositions: [
+    { weapon: { opponent, tempo: 'quick' } },
+    { imbue: 'weapon', arcaneCast: { spell, application: 'heat', opponent, tempo: 'quick', investment: 1 } }
+  ]
+})
+```
+
+The scene returns only ready choices with their original inputs and costs. Use the same composition format as `inspectCombatComposition` for any path. Pass the actual `combination` reference when proposing a linked native move. A Covenant proposal can request independent cooperation. It never speaks for the spirit. Previewing two options spends nothing. Submit the chosen intent, target and inputs once at the current revision. Reinspect after any intervening action. The GM chooses the narrative duration.
+
+## Combat combinations
+
+A swordswoman draws a guard with a quick cut. Even if the guard catches the entire cut, she can try to send a heat formula down the blade before she recovers. The defender can answer the block first. If she lands the second attack she can risk a more committed finish. Each person chooses separately and a faster response can break the sequence.
+
+Ordinary fighters and practitioners of all eight disciplines can do this. The opportunity comes from what actually happened between two present fighters. It carries no damage, technique, manifestation, native payment or permission forward. A character still needs the right training, equipment, position, active effects and resources for the chosen action.
+
+| Choice | What opens it | Next attack | Accuracy | Extra stamina | Recovery |
+| --- | --- | --- | ---: | ---: | ---: |
+| Press | A damaging first quick hit | Quick, same type of carrier and same offensive system | +1 | 2 | 4 s |
+| Switch | A first quick hit, even if fully absorbed | Quick, change between hands and weapon or change offensive system | +2 | 3 | 5 s |
+| Exploit | Your opponent fell for your feint | Quick | +3 | 2 | 4 s |
+| Riposte | Your opponent missed, hit a guard for zero damage or failed to fool you | Quick, while you are free to respond | +1 | 2 | 4 s |
+| Finish | Your second attack dealt damage | Committed | +2 | 4 | 9 s |
+
+Time here governs mechanical eligibility. The GM decides how much of a fight to narrate. The next choice must start during the source fighter's exertion recovery. Another exchange involving either person can close that chance. A finishing attack ends the attacker's sequence. An opponent who sees a new mistake can answer it. No sequence locks a player into finishing.
+
+### Using an opening
+
+Read `combatOpenings` from the acting character's view or NPC preparation. An opening describes timing. Always preview the specific move to check feasibility. For example, after the guard catches the cut, the swordswoman could check a switch using an actual known formula.
+
+```js
+const opening = view(state, actorId, principal).combatOpenings?.find(
+  x => x.opponent === opponent && x.mode === 'switch'
+)
+if (opening) {
+  const preview = inspectCombatComposition(state, actorId, principal, {
+    combination: { from: opening.from, mode: opening.mode },
+    imbue: 'weapon',
+    arcaneCast: { spell, application: 'heat', opponent, tempo: opening.tempo, investment: 1 }
+  })
+  // Offer the quoted costs. Only a chosen, ready action goes to the resolver.
+}
+```
+
+For an ordinary follow-up use `unarmed: { opponent, tempo }` or `weapon: { opponent, tempo }` with the same `combination` reference. Proven fighting styles still have their own movement, participation and equipment requirements. A riposte and a later counter form cannot both spend one miss. No remote attacks, heavy swings, area releases, doubled investments or actions longer than five mechanical seconds can be links.
+
+For a feint, preview `{ feint: { opponent, carrier: 'weapon' } }` or use `'unarmed'`. A credible two-second feint costs two stamina. The attacker uses their own fighting skill against the defender's observation or footwork. A weapon must be ready. The feint itself neither damages anyone nor spends guard, weapon wear or a spell. The opportunity lasts three mechanical seconds. A failed feint exposes the person who tried it.
+
+For Spirit Covenant include the specific `followUp` mode inside `covenantCombat` in the proposal, alongside the chosen `imbue`. A spirit can decide before the opening exists. Its decision covers only the agreed delivery. At commitment the engine binds the actual qualifying exchange and checks the current pact and permission. A single-use grant cannot pay for another link.
+
+An independently chosen earlier guard or retreat still resolves. Earlier damage breaks the attempt, spends the committed preparation and prevents a second hit roll. Simultaneous blows keep the shared contact time. An action receipt records the mode, source, step, cost and timing. Reading, declining or replaying an opening grants no practice and spends nothing extra.
+
+Design references include [USA Fencing's glossary](https://www.usafencing.org/glossary-of-fencing) for the distinction between a feint and a reply, and [Pathfinder's Feint action](https://roll20.net/compendium/pf2/Rules%3ADeception%20%28Cha%29?expansion=27463) for the risk of being read. Elyndra uses its own contact training, native costs and recovery.
+
+## Imbued strikes
+
+A mage has learned sabre fencing and can cast a heat formula. She can deliver the formula as the sabre lands. Her swordsmanship helps make contact. Her arm and the condition of the blade limit its physical force. Her formula determines the heat. A ward that stops the heat can leave the cut untouched.
+
+### Preparing one contact
+
+Pass the usual native attack to `inspectCombatComposition` with `imbue` set to `weapon` or `unarmed`. Use actual known IDs. For example, a character who knows the academy formula could attempt the following in close quarters.
+
+```js
+const choice = {
+  imbue: 'weapon',
+  arcaneCast: {
+    spell: 'academy-flame-lance', application: 'heat',
+    opponent, tempo: 'quick', investment: 1
+  }
+}
+const preview = inspectCombatComposition(state, actorId, principal, choice)
+```
+
+A demonstrated move can accompany this attack through an optional `style: {fact, move}` on the same choice. The movement must match the weapon skill and any required discipline. A separately paid, compatible enhancement can aid control while it lasts. Its effect expires normally.
+
+Use a ready preview's target, intent and inputs for one attempt. The preview quotes the attacker's own components in `imbuement` and their sum in `preparedDelivery.output`. The engine checks the actual opening, target and reserves again at commitment. Follow normal encounter handling for reactions. Do not submit a second strike or cast.
+
+| Personal discipline | Local application | What still governs the release |
+| --- | --- | --- |
+| Martial | A proven strike, a compatible weapon cut or thrust, or a bodily blow | Known technique, pathways, Vital Force and attained body |
+| Arcane | A proven direct formula with its actual application | Formula, mana, stability, control and casting duration |
+| Soul | Incarnation through the present body | Active incarnation, coherence and soul reserve |
+| Runic | Direct application from a proven local or portable inscription | Ownership, glyph, integrity and lawful power supply |
+| Dimensional | Weave or fold at a known local anchor | Anchor access, spatial reserve, integrity and strain |
+| Living Transmutation | The current metamorphic body | Active form uses, genetic and metabolic costs and regulatory strain |
+| Spirit Covenant | Cooperative release or embodiment | Specific partner, valid pact, independent permission, resonance and strain |
+| Divine Mysticism | The holder's local sacred manifestation | Personal vessel, site, channel and remaining uses |
+
+For Spirit Covenant put `imbue` and optional `style` **inside** `covenantCombat`. The initial request prepares a proposal. The spirit decides whether to authorize it. Only then may the initiator attempt the returned `applicationId`. Changing the opponent, mode, intensity, movement or bound weapon requires fresh consent. A miss spends the grant. A timely interruption follows the existing preparation and grant rules.
+
+### Resolving the exchange
+
+One roll must clear the close approach and the delivery difficulty. Measured contact is within two metres. The usual shared-scene convention applies when both positions are untracked and the original method needs no measured reach. A missing position on just one side cannot confer reach.
+
+The actor pays the normal native expenditure and physical effort, including one additional point of coordination effort before bodily scaling. Weapon force, precision, wear and training use the actual equipped item. A ranged weapon, a broken blade or a second item activation cannot substitute. Body strength never multiplies the paid release. A missed swing can wear the weapon and spend resources. A stopped preparation does not deliver a hit.
+
+Kinetic contributions meet one kinetic defence. For a mixed hit, a brace meets the physical load. A typed counter intercepts only the matching part. Cover and armour act once. A ward with more than one eligible channel gets its first opportunity against the native part, then the physical part if unused. The health owner combines what gets through before resolving injury prevention, incapacitation and aftermath. Only surviving spiritual harm can pressure the soul.
+
+NPCs weigh their own trained options against witnessed threats. These rules also cover existing campaigns without changing anyone's learned abilities, allegiances or resources. Area attacks, remote or delegated releases, network operations, Godhood, persistent item enchantment and special weapon activations keep their own delivery rules.
+
+Design references include the project combat notes, [Paizo's Spellstrike clarification](https://paizo.com/pathfinder/faq/) and [True Strike](https://www.dndbeyond.com/spells/2619204-true-strike). Elyndra uses its own eight personal laws, shared physical skills and native defence calculations.
+
+## Fighting styles
+
+A personal style is a fighting method recorded in an existing world fact. Two fighters with the same sword skill can have different repertoires, preferred commitments and ways of responding. A market fencing manual, a family lesson, an arcane sabre school and an unaffiliated fighter's original drill use the same rules.
+
+### Create and teach
+
+Through GM registration, give a manual entity a fact with a method like this one. Substitute an existing author. The original manuscript writer can instead include the design without `author` as a method section. The existing craft, materials, ownership, publication and reading rules then apply.
+
+```js
+const method = {
+  kind: 'fighting', author: 'teacher', name: 'Lantern Ferry',
+  starts: ['crossing'], limit: 2,
+  moves: [
+    {id:'crossing', name:'Crossing Light', role:'pupil', seconds:30,
+     skill:'swordsmanship', form:'attack', intensity:2, win:['wake'], loss:[]},
+    {id:'wake', name:'Slip the Wake', role:'pupil', seconds:20,
+     skill:'footwork', form:'evasion', intensity:1, win:[], loss:[]}
+  ]
+};
+```
+
+The actor must actually learn the fact, including an author working through a GM registration. Use the existing method inspection to see the available steps. A timed exercise requires the fact and a matching physical check. An opening step can use the following context. For the next step, supply the previous target ID in `method.after` and follow the actual outcome. Ordinary routine movements remain free of forced rolls.
+
+```js
+const context = {
+  actorId:'pupil', description:'Keep the point in line as the ferry turns',
+  uses:1, seconds:30, cost:1, dc:12, requiresKnowledge:['fact-ferry'], successFacts:[],
+  method:{fact:'fact-ferry',move:'crossing'}, check:{skill:'swordsmanship'}
+};
+```
+
+A personal successful rolled demonstration proves a move. An already certain opposed demonstration or one with DC 10 or higher also suffices. A resisting partner keeps their ordinary practice without learning a secret movement. The weapon carrier and any native funding are checked again at execution. A lesson teaches the movement, conferring no inventory, reserve, pact or initiation.
+
+Use `parent` on a later edition to identify a known preceding fact. Keep the move ID, skill, purpose, intensity, source, opposition and rehearsal time to retain a pupil's own evidence for an unchanged movement. Changed forms need fresh proof. A new pupil can start with a later edition and inherits no one else's experience. Renaming alone does not create a new design.
+
+### Apply in a real exchange
+
+Preview and submit the existing combat composition once. Include one top-level `style` reference together with the ordinary choice. The actor view exposes `fightingStyles` and the personal abilities record names the movements and individual mastery. The choice remains optional.
+
+```js
+{weapon:{opponent:'rival',tempo:'quick'}, style:{fact:'fact-ferry',move:'crossing'}}
+{stance:'evade', style:{fact:'fact-ferry',move:'wake'}}
+```
+
+| Form | Application | Strength and constraint |
+| --- | --- | --- |
+| attack | Unarmed or matching weapon, including eligible direct bodily techniques | Improves precision on one close strike. Ranged, projected and area deliveries do not qualify. |
+| counter | Same carriers as an attack | Two extra points of precision. The actual opponent must have missed this fighter in close combat and still be recovering through the reply. Each opening can be used once. |
+| control | Wrestling | Improves a physical hold, escape, disarm or contested capture. No benefit on a surrender or a magical binding. |
+| defence | Brace, unarmed or with a matching weapon | Improves bounded absorption when a close impact arrives. A weapon must remain usable at impact. |
+| evasion | Evade, with footwork | Raises difficulty against incoming close contact while movement remains available. |
+
+Intensity 1, 2 or 3 adds that much to the move's effect and costs 1, 4 or 9 extra units of effort before the existing bodily exertion calculation. Style rank adds up to four points. For a supernatural form, set `system` to `martial`, `arcane`, `soul`, `runic`, `dimensional`, `transmutation`, `covenant` or `mysticism`. The exact native source must fund the action or remain active through delivery. Mastery can reduce that form's extra effort by its rank to a minimum of one. Native authority, spell strength, duration, wear and reserve costs remain unchanged. The extra defence of a powered guard expires if its original source ends.
+
+The existing practice curve counts successful and failed drills and genuinely contested applications. A new proof starts at rank zero. Ranks 1–4 require 10, 25, 60 and 150 practice with at least 1, 3, 6 and 10 contested applications respectively. Guard preparation alone grants no combat experience. Rank and progress are derived from dated records, including after a reload. These thresholds and intensity costs are initial balance decisions.
+
+NPCs consider variants of their own existing tactical choices, subject to awareness, motive, caution, stamina and feasibility. A player retains control over selection. No campaign rewrite or retrospective mastery is required.
+
+Historical context for teaching several weapons and wrestling together comes from [the Met's Talhoffer manuscript](https://www.metmuseum.org/art/collection/search/32426). The distinction between rehearsal and application also draws on [research on practice and retention](https://www.nature.com/articles/s41598-024-65753-3) and [its limits in sport](https://www.sciencedirect.com/science/article/pii/S1747938X23000301). The numerical rules are Elyndra design choices.
+
+## Learned fighting
+
+A Windholm mage can learn the sword from a guard, fence with a paid bodily enchantment, recover and cast a formula. The same training is available to a village smith and practitioners of Martial, Arcane, Soul, Runic, Dimensional, Living Transmutation, Spirit Covenant and Divine Mysticism. No enrolment or campaign conversion is required.
+
+### Training and contact
+
+- Use an ordinary contextual check for a demanding lesson, including a willing partner or independently resolved opponent where appropriate. Routine movements still use time and effort without a check. Use `unarmed`, `wrestling`, `swordsmanship`, `polearms`, `axes`, `blunt-weapons`, `short-blades` or `close-weapons`. Footwork is a separate practical skill for mobile defence.
+- A close strike adds the matching skill to the existing roll. A physical grapple, pin, hold, escape, disarm or contested capture uses wrestling against wrestling. Being held, recovering, exhausted or unable to move prevents footwork. An offer of surrender, granting quarter or escaping a magical binding uses its own rules.
+- The attack keeps general proficiency and its existing equipment and native contributions. The matching background uses the stronger of a specialty and an occupational degree. Add the existing practical bonus, with the combined learned contribution capped at +8. This first balance choice changes accuracy or defence only. Body, injury, weapon integrity, armour and actual native effects continue to decide impact.
+- Contested contact and drills use one practical history. A success earns two practice points. Setbacks contribute one each, up to one more setback than successes. The existing bonus thresholds are 3, 10, 25, 60 and 150. Previews, impossible or guaranteed attacks, interruptions, rejected requests and repeated delivery of a request add nothing. Earlier combat without skill evidence stays unchanged.
+- Identity comes from the delivered weapon. Positive functional properties such as `weapon-sword`, `weapon-polearm`, `weapon-short-blade` or `weapon-ranged` can identify a family. Older equipment uses conservative whole words in the item name. Unknown and mixed close weapons use general close-weapons practice. Recognised ranged weapons, non-contact powers, area attacks and projected blades receive no close bonus. Fusion respects the source items.
+
+### Paid enhancements
+
+Use the normal composition preview and submit its request once. A quick strike with the equipped weapon can take the form `{weapon:{opponent,tempo:'quick',spell}}` for an already proven, currently sustained bodily enchantment. The alternative fields are a compatible reinforcement `technique` or a known eligible `nativeApplication`. These choices and `powered` item activation are mutually exclusive within that input. A valid prepaid enhancement can also accompany ordinary contact for the rest of its paid window. A separate spell or an elemental weapon release must still qualify through its native delivery and recovery rules.
+
+| Personal path | What a paid window can contribute |
+| --- | --- |
+| Martial | Attained bodily force and reactions |
+| Arcane | Bodily enchantment and reflex control |
+| Soul | Incarnation and reactions |
+| Runic | The actual charged brace and its defence |
+| Dimensional | The anchored movement and defensive effects of the route |
+| Living Transmutation | The active form's working anatomy |
+| Spirit Covenant | Consented embodiment or the narrower effects of a conducting network |
+| Divine Mysticism | The funded manifestation's reactions and protection |
+
+An active defence grants no free attack damage. A close weapon transmits only the force allowed by its material and remaining condition. Spent native reserves, physical exertion, cooldowns and wear remain with their existing owners. A physical win alone grants no new native discipline. Tactical NPCs evaluate their own training and equipment within their existing knowledge and priorities. Opponents' private training histories remain private.
+
+The design draws on the [Morgan Library's account of historical fencing and martial arts](https://www.themorgan.org/collection/renaissance-fighting-manual) and [Oppici and Panchuk's review of skill transfer](https://doi.org/10.1016/j.psychsport.2021.102118). The shared footwork and separate weapon skills are game design choices. No historical style, progression rate or score is imported into Elyndra.
+
 ## Political change and public history
 
 With war and conquest enabled, the GM can register `{"geopolitics":{"version":1}}` once. It starts an empty index of public events and territorial proceedings. It does not manufacture earlier events or change current laws, recognition, alliances, offices, charters, troops or borders. Existing and future actors share the same local rules.

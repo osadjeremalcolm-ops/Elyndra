@@ -1,4 +1,5 @@
 import {personalRadianceRenewal} from './mysticism-middle.mjs';
+import {arenaMemory} from './academy-arena.mjs';
 import {personalPreparation,personalPreparationScore,disclosedChorus} from './npc-fold.mjs';
 import {reactiveGuardian} from './covenant-middle.mjs';
 import {soulWardChannel} from './soul-refinement.mjs';
@@ -23,6 +24,12 @@ import {prepareMysticism} from './mysticism.mjs';
 // Preserve method identity across separately composed targets. A missed
 // flame formula is not proof that every magical attack will miss.
 function strikeMethod(t){
+ const c=t?.combat,method=baseMethod(t);
+ // Keep the same formula history unless a specific weapon or taught move changes it.
+ if(!c?.imbue||!method||!c.boundWeapon&&!c.style)return method;
+ return JSON.stringify([method,c.imbue,c.boundWeapon,c.style?.fact,c.style?.move]);
+}
+function baseMethod(t){
  const c=t?.combat;if(c?.kind!=='strike')return null;
  // Retain the actually learned expression, not just its parent spell
  // or cultivation family. Failures of one delivery do not prove another
@@ -67,6 +74,7 @@ export function combatAwareness(s,a){
  const n=s.actors[a].agency,threats=new Map(),history=[],defences=[],experience=n.combatStyle?new Map():null;
  for(let i=n.memory.length-1;i>=0;i--){
   const e=n.memory[i];
+  if(arenaMemory(s,e))continue;
   if(!recent(s,e)){
    // Past committed encounters remain personal experience, not present
    // knowledge of a rival. Sample the latest six contacts of each method
@@ -286,7 +294,7 @@ export function personalStyleAdjustment(s,a,g,awareness){
  // Repeated past contact can build or erode confidence in a technique.
  // This is a small preference, never mastery, access or a damage bonus.
  const experience=method?awareness.experience?.get(method):null;
- let preference=styleWeight(style.methods,method)+(experience?clamp(2*(experience.successes-experience.failures),-12,12):0);
+ let preference=styleWeight(style.methods,baseMethod(t))+(experience?clamp(2*(experience.successes-experience.failures),-12,12):0);
  // A favourite technique is a habit, not immunity to experience. Discount
  // that habit when the actor has actually seen it fail against this opponent.
  if(method&&preference>0){
@@ -649,7 +657,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   const known=c.opponents.filter(id=>awareness.threats.has(id));score+=Math.min(50,known.length*15)-Math.floor(hurt*caution/150);
  }else if(c.kind==='control'){
   if(c.mode==='surrender')score+=caution+hurt+fear-traits.ambition;
-  if(['grapple','disarm','sever-guard','devour-vital','bind-intent','displace-intent'].includes(c.mode)&&awareness.threats.has(c.opponent)){
+  if(['feint','grapple','disarm','sever-guard','devour-vital','bind-intent','displace-intent'].includes(c.mode)&&awareness.threats.has(c.opponent)){
    score+=Math.floor((traits.ambition+caution)/4);
    if(c.mode==='displace-intent')score+=Math.floor((caution+traits.compassion)/5);
    // Actual blocked contact can justify switching to restraint instead of
@@ -717,7 +725,9 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   // preference merely because it has an offense record, while a more
   // powerful physical contact is invisible to the scoring function.
   // Neither comparison reads an opponent's hidden resistance or reserves.
-  const output=steep?p.combat?.physical?.onSuccess?.damage??p.combat?.weapon?.damage??offense?.potentialDamage:offense&&(p.combat.weapon?.damage??offense.potentialDamage);
+  // On older scales, only count the extra bodily delivery when the actor
+  // has trained that carrier. A new manoeuvre still competes at native value.
+  const output=steep||p.combat?.imbuement&&p.combat.fighting?.bonus?p.combat?.physical?.onSuccess?.damage??p.combat?.weapon?.damage??offense?.potentialDamage:offense&&(p.combat.weapon?.damage??offense.potentialDamage);
   if(s.embodiedAscension===true&&threat&&Number.isSafeInteger(output)&&output>0&&(offense?.system!=='godhood'||steepEmbodiedLaw(s,a,'godhood'))){
    const resolveWeight=Math.max(0,traits.ambition-Math.floor(caution/2));
    const scale=steep?Math.max(1,8*embodiedCapability(s,a).force):Math.max(1,h.maxHp/16);
@@ -866,7 +876,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   if(c.kind==='reinforce')return observed.threats.size>0;
   if(c.kind==='guard')return c.mode!=='counter'||[...observed.threats.values()].some(x=>x.kind===c.against);
   if(c.kind==='strike')return observed.threats.has(c.opponent);
-  if(c.kind==='control'&&['grapple','disarm','sever-guard','devour-vital','bind-intent','displace-intent'].includes(c.mode))return observed.threats.has(c.opponent);
+  if(c.kind==='control'&&['feint','grapple','disarm','sever-guard','devour-vital','bind-intent','displace-intent'].includes(c.mode))return observed.threats.has(c.opponent);
   if(c.kind==='reposition')return spatialChange(s,a,c,observed)!==null;
   if(c.kind==='position'&&c.mode==='soul-veiled')return [...observed.threats.values()].some(x=>x.kind==='spiritual');
   // Never generate a reactive area attack that also includes unobserved actors.

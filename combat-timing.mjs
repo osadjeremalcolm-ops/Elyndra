@@ -12,7 +12,8 @@ export function validateRecovery(s,a){
  const x=s.actors[a].combatRecovery;if(!own(s.actors[a],'combatRecovery'))return;
  const t=s.targets[x?.targetId],r=typeof x?.receipt==='string'&&s.history?.[x.receipt]?.result,c=r?.combat;
  const e=c?.recovery?.find(z=>z.actorId===a),impact=c?.kind==='area'?c.impacts?.find(z=>z.opponent===a):c;
- if(!x||Object.keys(x).length!==5||!s.actors[a].living||!['strike','area'].includes(t?.combat?.kind)||!tempoProfile(t.combat.tempo)||!completedCombat(t)||!int(x.revision,1,s.revision)||!int(x.until,1)||x.until-s.time>10||!['exertion','stagger'].includes(x.cause)||r?.revision!==x.revision||r?.status!=='committed'||!['strike','area'].includes(c?.kind)||c.kind!==t.combat.kind||c.targetId!==x.targetId||!e||e.until!==x.until||e.cause!==x.cause||(x.cause==='exertion'?t.context.actorId!==a:(t.combat.kind==='area'?!t.combat.opponents.includes(a):t.combat.opponent!==a)||t.combat.tempo!=='heavy'||!impact?.hit||!impact.damage))throw Error('invalid combat recovery evidence');
+ const feint=t?.combat?.kind==='control'&&t.combat.mode==='feint'&&!!c?.feint&&c.tempo==='quick'&&x?.cause==='exertion';
+ if(!x||Object.keys(x).length!==5||!s.actors[a].living||!feint&&(!['strike','area'].includes(t?.combat?.kind)||!tempoProfile(t.combat.tempo))||!completedCombat(t)||!int(x.revision,1,s.revision)||!int(x.until,1)||x.until-s.time>10||!['exertion','stagger'].includes(x.cause)||r?.revision!==x.revision||r?.status!=='committed'||!feint&&!['strike','area'].includes(c?.kind)||c.kind!==t.combat.kind||c.targetId!==x.targetId||!e||e.until!==x.until||e.cause!==x.cause||(x.cause==='exertion'?t.context.actorId!==a:(t.combat.kind==='area'?!t.combat.opponents.includes(a):t.combat.opponent!==a)||t.combat.tempo!=='heavy'||!impact?.hit||!impact.damage))throw Error('invalid combat recovery evidence');
 }
 export function prepareTempo(s,q,t,seconds){
  const c=t.combat,profile=tempoProfile(c.tempo);
@@ -328,6 +329,7 @@ export function combatPassages(s,actors,request){
     if(['strike','area'].includes(c?.kind)&&typeof v.hit==='boolean'&&v.opponent&&
        (selected.has(actor)||selected.has(v.opponent))){
      const contact={revision:r.revision,...(actor?{actor}:{}),opponent:v.opponent,...(method?{method}:{}),hit:v.hit};
+     if(c.combination)contact.combination={from:c.combination.from,mode:c.combination.mode,step:c.combination.step};
      if(int(v.damage))contact.damage=v.damage;
      if(v.contact)Object.assign(contact,{distance:v.contact.distance,reach:v.contact.reach});
      if(c.interrupted)contact.interrupted=c.interrupted;
