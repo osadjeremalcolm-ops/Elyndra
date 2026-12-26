@@ -1585,6 +1585,30 @@ Where the journal establishes historical training and the native course is avail
 
 New era specialists have individual apprenticeships. Generated starting practice uses the relevant native requirements and available instruction even when an old school provides a shorter syllabus. A separate personal pursuit can compete with work through the existing NPC planner. Contextual checks own the time, outcome and private discoveries. Real powers still use native designs, including separate Martial guard, stride and blade expressions. The GM can author any other biography or personal design through ordinary registration. No existing character is redrawn on load.
 
+#### Authored pursuits
+
+Start with the person's life, the effect they want and a scene where it matters. Use their current knowledge, relationships, training, limitations and any previous refusals to decide what they can actually do. For an existing independent actor, an authorised GM can register a private motive and a first uncertain attempt together. The example assumes `maker` is linked to `person-maker`.
+
+```js
+const inputs = {
+  personalPursuits: {
+    maker: {
+      entityId: 'person-maker',
+      text: 'The glassworker wants to hear the sea indoors. She saves goblets that sing in a draught.',
+      action: 'Match a chipped rim to the low note from a second goblet.',
+      finding: 'The note splits when the chip faces the draught.',
+      skill: 'perception', dc: 13, seconds: 600, motive: 'growth', priority: 46
+    }
+  }
+}
+```
+
+Submit as the sole input to `gm-register` for up to 33 people. This is a one-time addition per actor. Use normal play for the next decision. Registration establishes the motive, a goal at the current location and a personal check. It spends no time, awards no skill progress and reveals nothing to the player. The owner can choose other work. If attempted, normal costs, learning and uncertainty apply. A miss uses up the opportunity. A success reveals only the finding to the actor. Keep it within reach of the skill and independent of another person's choice. Write a memory of a dead character as an ordinary historical fact instead.
+
+Where a power is already part of that history, the same entry may include `practice` containing `personalArts` or `manifestations` under the existing earlier practice rules for any of the eight disciplines. The motive supplies the fresh private account. Register any supporting native targets first. Cite concrete costs and limitations in the account and check the native preview. A plain pursuit can never cast a spell, confer a pact or grant advancement.
+
+One additional case covers an established Martial practitioner with a historical personal response art and no recorded blade or body form. Use `expression` instead of `practice`, with `source` set to the actor's own historical personal art ID, a compatible `stage` and an original blade or body `design`. This requires a developed repertoire with a mastered response. The normal designer and historical maturity gates apply. It leaves the original responses and current reserves intact. Evolved uses still need real evidence in play. For future plans, omit both fields. Inspect the resulting private `direction`, `practiceContext` and combat options before portraying availability.
+
 ### Beast techniques and higher attainments
 
 Instinct, Awakened, Elder, Sovereign, Mythic and Primordial keep their existing order. Worldheart, Starborne and Empyrean extend that path. A solitary Elder can establish its readiness by trials at home. From Primordial onward, two, three and then four distinct personal trials precede the two demonstrations and a deliberate rise. Use `beastDevelopment(state,id)` for available actions, bodily requirements and costs. A failed attempt still consumes time and resources. Recovery into new capacity takes separate action. No creature changes stage when a save opens.

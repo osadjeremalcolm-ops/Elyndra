@@ -140,6 +140,8 @@ For an inherited cast, use [earlier lives](README.md#earlier-lives) to distingui
 
 ## 26 December — Character histories and independent plans
 
+For a new or inherited cast, start with a character's life and a concrete use of their power. Then identify the real costs, limits, training and possible responses in the relevant system. An ambition can stay broad. Follow [authored pursuits](README.md#authored-pursuits) for private choices and the narrative standard for player knowledge. Keep personal aims, previously learnt abilities and future possibilities distinct.
+
 When a named person matters, inspect their private [history and aims](README.md#history-and-aims) and apply the character guidance in NARRATIVE_STANDARD.md. Keep established actions and player knowledge intact. A surprising attainment merits a look at real training and access. An unsupported rank in a legacy campaign needs a candid explanation to the GM before any change to canon.
 
 ## 26 December — Independent beast development

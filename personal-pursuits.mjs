@@ -198,7 +198,7 @@ export function privateDirection(s,id){
  const a=s.actors[id];
  if(!a?.agency||a.controller!=='world')return;
  const facts=[];
- for(const key of ['fact-life-'+id,'fact-earlier-'+id,'fact-'+id+'-outlook']){
+ for(const key of ['fact-life-'+id,'fact-earlier-'+id,'fact-'+id+'-outlook','fact-direction-'+id]){
   const f=s.world.facts[key];
   if(!a.knowledge.includes(key)||f?.kind!=='fact'||f.discovery!=='narrative'||
    !s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id))continue;
@@ -210,7 +210,7 @@ export function privateDirection(s,id){
   const c=s.targets[g.targetId]?.context;
   if(c?.actorId!==id)continue;
   const learnt=c.successFacts.filter(k=>a.knowledge.includes(k));
-  moves.push({targetId:g.targetId,action:c.description,motive:g.motive,outcome:learnt.length?'discovered':c.uses?'pending':'missed',learnt});
+  moves.push({targetId:g.targetId,action:c.description,motive:g.motive,...(c.check?.skill?{skill:c.check.skill}:{}),outcome:learnt.length?'discovered':c.uses?'pending':'missed',learnt});
  }
  if(facts.length)return {facts,...(moves.length?{moves}:{})};
 }
