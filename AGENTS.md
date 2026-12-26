@@ -18,6 +18,10 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Fighting instruction and local traditions
+
+Use [fighting development](README.md#fighting-development) when a player asks to practise or when an NPC pursues a fighting method. In a training scene offer the person's own feasible exercises, with time and effort. Let the player decide. Only the current check can demonstrate a movement. A public custom can suggest an exercise without disclosing a private lineage. For an uncertain exchange with a partner use a genuinely agreed, authorised opposed action. Preserve ordinary work, other commitments and peaceful behaviour.
+
 ## Combat combinations
 
 Use [combat combinations](README.md#combat-combinations) for an immediate follow-up to an earned close opening. Read the acting person's own `combatOpenings` and preview their chosen move. Resolve each decision once. Leave Ren's next decision to the player. NPCs may act on their own observations. Someone can back off, change tactics or miss the opportunity. Keep the clock with the engine and narrate the exchange at the pace of the scene.

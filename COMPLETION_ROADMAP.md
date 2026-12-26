@@ -4,11 +4,15 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Universal combat expansion, Phase V
+
+[Fighting development](README.md#fighting-development) connects NPC ambitions, local teaching traditions, voluntary instruction, manuscript markets, equipment, timed practice, proof and the existing tactical repertoire. Ordinary people can study without an offensive policy. Each of the eight personal paths can independently learn and apply its own compatible moves. Routines preserve unfinished work across eligible waits and recheck actual terms.
+
+Phase VI covers integration and balance across the complete combat expansion.
+
 ### 26 December 2026 — Universal combat expansion, Phase IV
 
 [Combat combinations](README.md#combat-combinations) connect ordinary fighting and all eight personal disciplines. Earn a short opportunity through real contact, a feint or a defensive reply. Choose whether to continue. The existing combat planner handles each paid attack, including independent reaction, consent, interruption and recovery. Tactical NPCs use their own knowledge, skill, disposition and condition.
-
-Phase V continues with NPC development and world integration.
 
 ### 26 December 2026 — Universal combat expansion, Phase III
 

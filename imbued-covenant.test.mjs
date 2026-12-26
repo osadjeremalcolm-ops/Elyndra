@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture,resolve,resolveEncounter,validate,inspectCombatComposition} from './engine.mjs';
+import {currentFixture,resolve,resolveEncounter,validate,inspectCombatComposition,inspectNpcCombatPreparation} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {candidateCovenantLaw,registerCovenant,prepareCovenant,applyCovenant,covenantView,validateCovenant} from './covenant.mjs';
+import {withCovenantProgressionDifficulty,candidateCovenantLaw,registerCovenant,prepareCovenant,applyCovenant,covenantView,validateCovenant} from './covenant.mjs';
 import {withIntermediateCovenant} from './covenant-middle.mjs';
 import {availableTacticalApplication} from './combat-routine.mjs';
 import {withAdvancedCovenant} from './covenant-advanced.mjs';
@@ -290,16 +290,25 @@ test('an explicit recurring spirit preference is scoped to the same carrier, ite
   validate(o.state);
  }
 });
-test('a refined Grade IX practitioner pays the chosen intensity once, without multiplying the physical strike',()=>{
+function refinedCourt(mode='standard'){
  const scene=structuredClone(base);
  scene.covenantLaws.cv=withCovenantRefinement(withCovenantIdentity(withApexCovenant(withAdvancedCovenant(scene.covenantLaws.cv))));
+ const law=scene.covenantLaws.cv=withCovenantProgressionDifficulty(scene.covenantLaws.cv,mode);
  for(const id of ['a','spirit']){
-  enrollCovenantIdentity(scene,id,scene.covenantLaws.cv,{});
+  // Preserve completion of just the subjects each person already studied
+  // when expressing this fixture on the longer production study curve.
+  if(law.studyRequirements)for(const key of Object.keys(scene.covenant[id].study))
+   scene.covenant[id].study[key]=law.studyRequirements[key];
+  enrollCovenantIdentity(scene,id,law,{});
   scene.covenant[id].cru=covenantView(scene,id).covenant.resonance.capacity;
   growEndurance(base,scene,id);growEmbodiedHealth(base,scene,id);
   scene.actors[id].living.health.stamina=scene.actors[id].living.health.maxStamina;
  }
  validate(scene);
+ return scene;
+}
+test('a refined Grade IX practitioner pays the chosen intensity once, without multiplying the physical strike',()=>{
+ const scene=refinedCourt();
  assert.equal(inspect(scene,choice("unarmed","cooperative",{investment:4})).ready,false);
  let previous;
  for(const investment of [1,2,3]){
@@ -494,4 +503,57 @@ test('a defender can brace during the pledged follow-up without erasing the comm
  assert.equal(out.worldTurnsUsed,1);
  assert.deepEqual(resolveEncounter(state,q,'player'),{state,result});
  validate(state);
+});
+
+test('a Covenant NPC learns a form, requests it and uses it only with a separate spirit grant',()=>{
+ const s=refinedCourt('high');
+ const a=s.actors.a;
+ a.controller='world';
+ a.agency={personality:{ambition:100,diligence:100,caution:5,compassion:30,sociability:20},relationships:{},
+  goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',combatTactics:true,routine:{interval:1,nextAt:0},
+  combatStyle:{name:'Riverside',methods:{'covenant:current:cooperative':40},actions:{'tactic:cooperative-request':40}}};
+ const form={fact:'fact-tide',move:'tide'};
+ const method={kind:'fighting',name:'Riverside',author:'foe',limit:1,starts:[form.move],
+  moves:[{id:form.move,name:'Returning Tide',role:'pupil',skill:'unarmed',form:'attack',system:'covenant',
+   intensity:1,seconds:10,win:[],loss:[]}]};
+ const inputs={entities:{school:{kind:'manual',name:method.name,summary:'River school hand forms',links:[]}},
+  facts:{[form.fact]:{kind:'fact',discovery:'narrative',text:method.name,entityId:'school',method}}};
+ let n=accepted(s,order(s,null,null,inputs,'gm-register')).state;
+ n=accepted(n,order(n,null,null,{actorId:'a',facts:[form.fact]},'gm-reveal')).state;
+ const request=choice('unarmed','cooperative',{style:form});
+ const preview=x=>inspectCombatComposition(x,'a','gm',request);
+ const turn=x=>accepted(x,order(x,'a','a',null,'npc-turn'));
+ assert.equal(preview(n).ready,false);
+ assert.deepEqual(n.actors.a.agency.goals,[]);
+ const lesson=turn(n),ready=lesson.state;
+ assert.equal(lesson.result.check?.method?.fact,form.fact,JSON.stringify(lesson.result));
+ assert.equal(lesson.result.success,true);
+ assert.equal(ready.time-n.time,10);
+ assert.ok(ready.actors.a.living.health.effortRemainder>0);
+ assert.equal(permit(ready),undefined);
+ assert.equal(ready.covenant.a.cru,n.covenant.a.cru);
+ assert.equal(ready.actors.spirit.knowledge.includes(form.fact),false);
+ ready.targets.probe={location:'yard',progress:0,context:{actorId:'foe',description:'Close attack',seconds:1,cost:1,
+  dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',reach:2,repeatable:true}};
+ const threat=accepted(ready,order(ready,'foe','probe')).state;
+ const p=preview(threat);
+ assert.ok(p.ready,JSON.stringify(p));
+ assert.equal(p.requiresIndependentPermission,true);
+ const draft=turn(threat);
+ assert.equal(draft.result.npcAction.targetId,p.targetId);
+ assert.deepEqual(draft.state.targets[p.applicationId].combat.style,form);
+ assert.equal(permit(draft.state),undefined);
+ assert.equal(availableTacticalApplication(draft.state,'a',draft.state.targets[p.applicationId]),false);
+ const approved=grant(draft.state,p);
+ const reply=inspectNpcCombatPreparation(approved,'a','gm').tactics.preferred;
+ const paid=reply.expenditure.find(x=>x.resource==='CRU').amount;
+ assert.ok(paid>0);
+ const {result,state}=turn(approved);
+ assert.equal(result.npcAction.targetId,p.applicationId);
+ assert.equal(result.combat.style.system,'covenant');
+ assert.equal(result.combat.style.move,form.move);
+ assert.equal(result.combat.imbuement.carrier,'unarmed');
+ assert.equal(approved.covenant.a.cru-state.covenant.a.cru,paid);
+ assert.deepEqual(state.covenant.spirit,approved.covenant.spirit);
+ assert.equal(permit(state),undefined);
 });

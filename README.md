@@ -23,6 +23,39 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Fighting development
+
+A student might buy a fencing book, read it on the road, equip a sword and spend several visits to a courtyard learning the opening cut. Each decision belongs to the person involved. The seller can run out of copies, the student can spend the money on food instead, and even a willing teacher can be busy. A lost bout can make an ordinary worker want to practise their footing.
+
+### Learning and instruction
+
+- Offer a public local `request-knowledge` conversation about a [fighting method](#fighting-styles) with an actual teacher. NPCs can seek that lesson on their own. Existing interaction rules decide what the teacher knows, understands and will share. A remembered refusal discourages another request to the same teacher for that subject.
+- An NPC can read a comprehensible manuscript in their possession. For self-directed purchase, connect a public local single-copy offer to a known factual notice in the buyer's `livelihood.opportunities`. The notice's entity has kind `fighting-manual`, the item's ID and title, and a target link to the offer. The buyer considers stock, price, personal reserve, literacy and past purchases. The decision does not inspect the hidden lesson. Purchase and reading are separate actions.
+- A learner can independently equip a suitable owned weapon before study. An occupied weapon slot stays under its owner's control. A smith's title, a family's reputation and knowing an account confer no weapon proficiency.
+- Once a pupil knows a method, the existing opening, roles, win and loss branches govern practice. A branch involving another person's opposition needs an actual authorised session. Automatic practice is solo. A move tied to a personal discipline is offered for independent study only to its practitioners. The exercise proves the movement. It never spends a partner's permission or supplies native power.
+- Tactical NPCs can select their proven movements in combat. A Covenant practitioner can propose the actual style and carrier to a spirit, which decides independently. A civilian who has learned a compatible guard or evasion can use it after a witnessed attack. They remain free to keep their ordinary occupations.
+
+### Choosing an exercise
+
+Select a training scene to see `fighting-practice` entries alongside native development. A trusted GM can also inspect a selected NPC's `fightingPractice` in combat preparation. Ordinary dialogue stays clear of exercise lists. To inspect just one person's exercises, use the current snapshot and that player's principal, or the GM principal for a world-controlled NPC.
+
+```js
+const { revision, options } = inspectFightingDevelopment(state, actorId, principal)
+const chosen = options.find(x => x.method?.fact === fact && x.method.move === move)
+```
+
+After the actor chooses, submit the quoted `intent` and `targetId` with the current revision and a fresh request ID. Each check is one attempt. Reinspect after resolution. A settled target cannot be used again. To let an NPC decide, use its usual `npc-turn` or routine. Do not schedule an automatic attack to test a civilian's training.
+
+Every eligible body can attempt footwork, unarmed control of a strike and wrestling balance. Weapon work requires a matching usable equipped weapon. Existing practice at 10, 25 and 60 points opens progressively harder variations of the basic exercise, from working on the weaker side to reversing mid-motion and changing rhythm. The four tasks cost 120, 180, 240 and 300 seconds at DC 12, 15, 18 and 22. An authored style uses its own duration and intensity. All costs use existing effort accounting, including fractional effort on short movements. These difficulty and preference values are provisional. Ordinary warm-ups still need only elapsed time and effort.
+
+NPCs weigh training against work, duties, injury, rest, personality and what happened in their own encounters. A certain demonstration can prove a movement once. Practice alone cannot supply contested contacts. A scheduled solo session can span waits. The calendar checks qualifications, equipment and action terms again before crediting a completed attempt. Brief remote drills may share elapsed time with unrelated play when the same exercise was feasible throughout the interval.
+
+### Traditions in practice
+
+A familiar teaching image can inspire a particular exercise. A Valedorn pupil lowers the guard like the full bowl in a river demonstration. A Dravaryn pupil varies the weight of each step. In Windholm, a character who knows the account of the local courts can try the Reed-and-Stone palm exercise or the Vermilion Step turn. These are optional interpretations of recorded traditions. Any pupil who learns the relevant account can try one, regardless of ancestry or discipline. None grants a school's secrets or proves an authored move.
+
+The design draws on [Guadagnoli and Lee on practice difficulty](https://pubmed.ncbi.nlm.nih.gov/15130871/) and [a study of taekwondo practice and competition](https://pmc.ncbi.nlm.nih.gov/articles/PMC5797738/). The numerical thresholds and fantasy exercises are Elyndra design choices.
+
 ## Combat combinations
 
 A swordswoman draws a guard with a quick cut. Even if the guard catches the entire cut, she can try to send a heat formula down the blade before she recovers. The defender can answer the block first. If she lands the second attack she can risk a more committed finish. Each person chooses separately and a faster response can break the sequence.

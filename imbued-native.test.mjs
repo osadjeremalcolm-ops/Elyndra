@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture,resolve,validate,inspectCombatComposition} from './engine.mjs';
+import {currentFixture,resolve,validate,inspectFightingDevelopment,inspectCombatComposition} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
@@ -491,3 +491,81 @@ test('a magical counter meets only the paid heat, even when the blade carries mo
  const plain=release(s,inspect(s,{...choice,imbue:'weapon'})).result.combat;
  assert.equal(plain.impact.beforeFinalProtection.kinetic,c.impact.beforeFinalProtection.kinetic);
 });
+
+// These fixtures differ in their native laws, earned bodies and live preparations.
+// Give each a form suited to the delivery they actually prefer in this encounter.
+// Nobody is assigned a drill, an attack goal or a teaching receipt.
+for(const system of Object.keys(cases)){
+ test(system+' NPC learns a local form and independently uses it against a witnessed attack',()=>{
+  let {s,choice}=yard(system);
+  const npc=s.actors.adept;
+  Object.assign(npc.agency,{combatTactics:true,routine:{interval:1,nextAt:0}});
+  Object.assign(npc.agency.personality,{ambition:100,diligence:100,caution:5});
+  const bare=['martial','soul','dimensional','transmutation'].includes(system);
+  const skill=bare?'unarmed':'swordsmanship',imbue=bare?'unarmed':'weapon';
+  if(system==='martial')choice.martialStrike.application='punch';
+  const style={fact:'fact-bridge-school',move:'salute'};
+  const method={kind:'fighting',name:'Bridge School',author:'a',limit:1,starts:[style.move],
+   moves:[{id:style.move,name:'Cross the Bridge',role:'pupil',skill,form:'attack',
+    system,intensity:1,seconds:10,win:[],loss:[]}]};
+  // A hybrid could also practise the first listed form. This pupil has
+  // no such architecture, even though they can read the whole manual.
+  method.starts.unshift('foreign');
+  method.moves.unshift({...method.moves[0],id:'foreign',name:'Distant Bank',system:system==='arcane'?'soul':'arcane'});
+  const school={kind:'manual',name:method.name,summary:'Collected fighting forms',links:[]};
+  s=register(s,{entities:{school},facts:{[style.fact]:{kind:'fact',discovery:'narrative',text:method.name,entityId:'school',method}}});
+  const act=(state,data,principal)=>{
+   const q={requestId:'bridge-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,
+    rulesVersion:state.rulesVersion,...data};
+   const o=resolve(state,q,principal);
+   assert.equal(o.result.status,'committed',JSON.stringify(o.result));
+   validate(o.state);
+   const replay=resolve(o.state,q,principal);
+   assert.equal(replay.state,o.state);
+   assert.deepEqual(replay.result,o.result);
+   return o;
+  };
+  const turn=state=>act(state,{actorId:'adept',targetId:'adept',intent:'npc-turn'},'world');
+  const drill=state=>inspectFightingDevelopment(state,'adept','gm').options.find(x=>x.method?.fact===style.fact);
+  assert.equal(drill(s),undefined);
+  s=act(s,{intent:'gm-reveal',inputs:{actorId:'adept',facts:[style.fact]}},'gm').state;
+  const move={...choice,imbue,style};
+  assert.equal(inspect(s,move).ready,false);
+  const before=structuredClone(s),offer=drill(s);
+  assert.equal(inspectFightingDevelopment(s,'adept','gm').options.some(x=>x.method?.move==='foreign'),false);
+  assert.equal(offer?.method.move,style.move);
+  assert.equal(offer.skill,skill);
+  assert.equal(offer.seconds,10);
+  assert.equal(offer.effort,'moderate');
+  assert.equal(s.targets[offer.targetId],undefined);
+  assert.deepEqual(s.actors.adept.agency.goals,[]);
+  assert.deepEqual(s,before);
+  const lesson=turn(s),n=JSON.parse(JSON.stringify(lesson.state));
+  validate(n);
+  assert.equal(lesson.result.npcAction.targetId,offer.targetId);
+  assert.equal(lesson.result.check.method.system,system);
+  assert.equal(lesson.result.success,true);
+  assert.equal(n.time-s.time,offer.seconds);
+  assert.equal(reserve.stamina(s)-reserve.stamina(n),offer.stamina);
+  assert.ok(n.actors.adept.living.health.effortRemainder>0);
+  const prepared=inspect(n,move);
+  assert.ok(prepared.ready,JSON.stringify(prepared));
+  assert.equal(prepared.style.rank,0);
+  const empty=structuredClone(n);
+  drain[system](empty);
+  assert.equal(inspect(empty,move).ready,false);
+  n.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Close attack',seconds:1,cost:1,
+   dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'adept',damage:1,damageKind:'kinetic',reach:2,repeatable:true}};
+  const probe=act(n,{intent:'attempt',actorId:'a',targetId:'probe'},'player');
+  const reply=turn(probe.state),c=reply.result.combat;
+  assert.equal(c?.style?.system,system,JSON.stringify(reply.result));
+  assert.equal(c.style.fact,style.fact);
+  assert.equal(c.style.move,style.move);
+  assert.equal(c.fighting.skill,skill);
+  assert.equal(c.offense.system,system);
+  assert.equal(c.opponent,'a');
+  assert.ok(nativeCosts(c.execution).length);
+  for(const {resource,amount} of c.execution.expenditure)
+   assert.equal(reserve[resource](probe.state)-reserve[resource](reply.state),amount,resource);
+ });
+}
