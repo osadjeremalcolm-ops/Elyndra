@@ -677,6 +677,21 @@ export function gameplayActionWindows(r){return actionWindows(r,{mechanicalTimin
 export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.faith&&r.success){
+  const x=r.faith;
+  const [area,...act]=x.kind.split('-');
+  rows.push(row(({rite:'Observance',council:'Sanctuary',gift:'Divine gift',seed:'Divine seed',prayer:'Prayer'})[area],label(act.join('-'))));
+  if(x.path)rows.push(row('Practice',label(x.path)));
+  if(x.deuSpent)rows.push(row('Divine energy',-x.deuSpent,'DEU'));
+  if(x.charge!==undefined)rows.push(row('Seed reserve',x.charge,'sparks'));
+  if(x.contest)rows.push(row('Control',x.contest.won?'Divine hold':'Bearer prevails'));
+  if(x.kind==='seed-direct')rows.push(row('Permission','One guard'));
+ }
+ if(r.patronage?.backlash){
+  const b=r.patronage.backlash;
+  rows.push(row('Seed severance',b.hpDelta,'HP'),row('Reserve',b.manaDelta,'mana'));
+  if(b.staminaDelta)rows.push(row('Backlash',b.staminaDelta,'stamina'));
+ }
  if(r.otherworld&&r.success){
   const x=r.otherworld;
   if(x.kind==='trace')rows.push(row('Anchor',label(x.anchor)),row('Sustained by',x.need));

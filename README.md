@@ -217,6 +217,54 @@ Only the returned `intent` and `inputs` belong in the GM registration request. T
 
 **Design references.** [Encyclopaedia Iranica on jinn](https://www.iranicaonline.org/articles/genie/) informed the range of possible habitats. The Met’s accounts of [the dead and obligations to ancestors](https://www.metmuseum.org/-/media/files/learn/for-educators/publications-for-educators/art-of-the-ancient-near-east.pdf#page=46) and [protective as well as dangerous powers](https://www.metmuseum.org/essays/mesopotamian-deities) informed the difference between origin and allegiance. [Kodansha’s supernatural mystery series In/Spectre](https://kodansha.us/book/inspectre/) informed the focus on investigation and negotiation. The societies, individuals and game effects are original to Elyndra.
 
+### Living religion and divine seeds
+
+At a Windholm supper the family sets an empty chair for a carter whose name nobody knows. One child says a god will sit there. Another keeps an eye on the lane in case a real traveller comes. A guest can learn the custom, volunteer to move benches or go home without making a profession of faith. Across a live rift two bells may sound on the same bank. A young god visiting a former home might hear a pause between their mortal and divine names. Whether anyone knows both names depends on the actual witnesses.
+
+**At the table.** Read `peoples.people[].faith` in trusted GM context for the person making a decision. A local account, a private call and a public sign have different audiences. Choose an available option, submit its `actorId`, `intent` and `targetId` through the usual authenticated request, then refresh after any revision. The actor's controller chooses. Never copy costs, strength, knowledge, a proposed result or the whole menu into the command. On transport retry resend the original request unchanged. Compact scenes surface current participation, visible signs, personal calls and urgent control decisions. Keep the rest private.
+
+**Celebrations.** The common meal, court, open road, academy, ancestral order, sanctuary, Divine Heavens, Glassreach and active rifts support different observances. `rite-attend` opens individual participation. A traveller who has witnessed a custom can offer `rite-carry` at a suitable settlement. Bringing a festival abroad creates a visiting gathering. It cannot move an ascended god or open a crossing.
+
+Each person can help once per gathering and local day. `rite-service` uses ordinary labour or an attained path. The first contribution of each kind reduces later participants' costs up to 90 seconds and two stamina in total. Two different volunteers can hold a festival outside the usual first and fifteenth days. Neither attendance nor service awards rank. These actions spend the quoted time and physical effort without a skill check.
+
+| Practice | A concrete service | Time saved | Stamina saved |
+| --- | --- | ---: | ---: |
+| Ordinary | Keep a passage clear between the benches | 15 s | 0 |
+| Martial | Rehearse a change of pole bearers | 30 s | 1 |
+| Arcane | Space lanterns to keep the screens legible | 45 s | 0 |
+| Soul | Leave time in the responses for mourners | 15 s | 1 |
+| Runic | Draw the route in the procession border | 60 s | 0 |
+| Dimensional | Mark the shorter return | 45 s | 1 |
+| Living Transmutation | Refit shoulder pads for different bodies | 15 s | 2 |
+| Spirit Covenant | Teach the answering call and the signal to stop | 30 s | 0 |
+| Divine Mysticism | Separate public responses from vows | 30 s | 1 |
+
+**Prayer and reach.** A person who knows a god can petition where a connection exists. A recipient can withdraw a petition, and a god can ignore it, decline, offer a discreet omen or answer. A personal reply is received separately. Guidance can disclose an actual sanctuary fact known to the god. Public appearances last five minutes after a 90 second action. Witnessing takes 15 seconds and retains the distinction between a visit and a likeness. No automatic audience, conversion, instruction, transport or knowledge for bystanders.
+
+A physically present god can appear without a funded projection. This includes an ascendant who has yet to acquire a divine estate. Remote signs cost 24 DEU for a public appearance, 8 for an answer or 4 for an omen. Allow 6 more through a rift and 4 more through an allied sanctuary. Use the actual direction and remaining lifetime of a crossing, recognised seats, working shrines, held domains or established worlds. A seed offers private contact even in a different realm. It cannot carry a public projection.
+
+**Pantheons.** Two eligible patrons meeting in person can offer and accept reciprocal sanctuary for 8 DEU each. The offer lasts an hour. The agreement lasts a day, or three days if both belong to the same ratified council. Eligible guests get a warmer welcome and the gods can extend their reach through one another. Harm, fear, ambition and conflicting loyalties matter. Either side can decline or dispute terms as applicable. Reconciliation can reopen negotiations. The parties retain their institutions, treasuries and independent decisions.
+
+**Demigods.** From a patron's trusted context, request for example `{"peoples":{"seed":{"recipient":"a","site":"sacred-site-hearth"}}}`. Send only the resulting registration intent and inputs as GM. This registers the four patronage actions in the proposal. It spends nothing and conveys no consent. The donor must be alive and recognised with at least nine proofs, know the site, meet the established relationship rules and pay 1,500 DP and 50,000 DEU. Use a built shrine or an active matching traditional temple. Acceptance is a separate decision by the living mortal or beast at the site. No ancestry, prior discipline or standing appointment is replaced.
+
+* Three sparks belong to the accepted bond. At rest it protects against 8% of one relevant damage channel. The Last Coal, for example, protects against kinetic harm and burns brightest below half health. One spark invokes the ward for 120 seconds. Two channel the gift into one attained path for the same window. A paid vigil at the giving sanctuary restores one spark. A seed conveys neither Godhood nor a new cultivation rank.
+* An eligible contact gains one sixth of the bearer's own paid contribution, with a minimum of one unit for a positive contribution. A stronger overlapping inherited benefit takes precedence. A borrowed array, a partner's energy or a remote stockpile cannot be counted as the bearer's own power.
+* Compare twice the god's earned Firmament rank to the bearer's strongest attained personal path on a 32 point scale. Each beast ascent or completed spirit form counts for six points, up to five. Use the strongest source once. A hybrid's weaker path cannot lower resistance. These are provisional balance values.
+
+| God minus bearer | Authority |
+| --- | --- |
+| −6 or less | Ask for a single guard. Permission expires after 90 seconds. |
+| −5 through +5 | The same request may instead become a revocable one-day guard agreement. |
+| +6 or more | The god can still ask. It may also spend 40 DEU to contest the body. Failure still starts a one-hour cooldown. |
+
+A request lasts ten minutes. Acceptance of the seed itself grants no standing permission. An agreed call costs 4 DEU. A successful call or takeover holds the body for at most 30 seconds and one legal contact. For the director use `attempt` with the actual body action target and `inputs:{"possession":"<offer target ID>"}`. Obtain the available guard from the bond or inspect the director's local actions. Only forced control can additionally use a short, already registered personal guard, strike or reposition. Keep existing resources, injuries, knowledge, range, surrender and custody rules. The director cannot author speech, take vows, transfer property or choose a profession for the bearer.
+
+Use opposing d20s when the outcome is uncertain. Ties favour the bearer. Resistance remains available with no stamina or mana. Cancelling a willing hold is immediate on resolution. Against force, each resistance attempt adds another eight points for that hold. A god can honour the refusal and forgo coercion for a day, call the resistance heresy and suspend willing service for a day, or leave it unresolved. Neither choice automatically revokes the seed.
+
+Deliberately severing an accepted live seed removes its support and causes a single backlash of 25–60% of maximum HP and the same proportion of current mana and stamina. The bearer retains at least one HP. Withdrawing a pending offer or losing the patronage institution does not inflict this wound. Past events remain in history.
+
+**Design references.** The [Metropolitan Museum of Art on mystery cults](https://www.metmuseum.org/essays/mystery-cults-in-the-greek-and-roman-world) informed the distinction between public practice and personal initiation. [Kokugakuin University's entry on shin’yo](https://d-museum.kokugakuin.ac.jp/eos/detail/?id=9632) suggested treating processions as occasions with a route and attendants. [Seven Seas’ introduction to Heaven Official’s Blessing](https://sevenseasentertainment.com/books/heaven-officials-blessing-tian-guan-ci-fu-novel-vol-1/) offered a fantasy example of mortal history remaining relevant after ascension. Elyndra's customs, divine costs, contests and geography use its own setting and rules.
+
 ### Creating a people
 
 Start with the present world’s species entity, place, fact and `mortalSpecies` registration. Keep the original physiological fields. An optional `people` value may look like this.
@@ -242,7 +290,7 @@ Only `origin` is required inside this block. Optional `names` provides other nam
 * The Builder is a conscious runic construct with `paths:["runic"]` and `sustenance:"self-sustaining"`. It may take ordinary professions, learn weapon skills and study other people's traditions. Meals provide no ordinary stamina. Dependents who need food still count, and family obligations endure. The provisional body uses adulthood at 18, typical life of 350, starting age limit 600, 110 base HP and 5% kinetic and 10% environmental protection. A pre-existing custom species with the same key retains its definition.
 * A Beastfolk subtype may identify a registered `wildSpecies` key in `beastOrigin`. Give it the anatomical functions that survive personification. An existing subtype needs no invented beast history. A mixed descendant can express an inherited function. They receive neither a second health pool nor someone else’s evolutionary achievements.
 * Affinity changes the training load per second of relevant native preparation from eight recovery seconds to seven. This is a provisional calibration. Actual payment, elapsed time, native conditions, aptitude, proof, limits, recovery and progress already earned keep their owners. This works for single, sustained and autonomous training. It cannot stack with itself or cross into Godhood. A secondary anatomical expression does not duplicate either parent's affinity.
-* A Divine Seed is independent of ancestry. Use `patronage` targets with `kind:"offer-seed"`, patron, registered shrine site, recipient and seconds. Use `accept-seed`, `decline-seed` and `revoke-seed` with the same patron, offer target ID and seconds. A recognised living patron must meet the existing greater-fortune proof and resource requirement, know the site and pay once. The eligible living recipient must know the built shrine and explicitly accept there. Ordinary faith, temporary blessings and routine NPC aid cannot accept the bond. Only one accepted seed can be held. It assists Divine Mysticism practice where already accessible and never enrols anyone. Revocation or ending patronage removes support. No automatic possession, backlash, extra divine ability or Godhood progression is implemented by this first phase.
+* A Divine Seed is a voluntary bond independent of ancestry. See [Living religion and divine seeds](#living-religion-and-divine-seeds) for patronage offers, consent, gifts, control and the consequences of revocation.
 
 ### Design references
 

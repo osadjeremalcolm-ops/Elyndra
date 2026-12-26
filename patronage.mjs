@@ -1,3 +1,6 @@
+import {applyPhysical} from './physical-health.mjs';
+import {seedStrength} from './seed-influence.mjs';
+import {seedSite} from './seed-proposal.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {seedKinds,patronageKinds} from './patronage-kinds.mjs';
 import {legacyInvestmentIncome,legacyHallPrice} from './patronage-refinement.mjs';
@@ -75,7 +78,7 @@ export function validatePatronageTarget(s,t){const p=t.patronage,d=acct(s,p?.pat
  else if(messageOffer(p.kind))ok=fields(['site','recipient','fact'])&&site(s,p.site)?.patron===p.patron&&s.actors[p.recipient]?.living&&p.recipient!==p.patron&&s.world.facts[p.fact]?.kind==='fact';
  else if(['receive-warning','decline-warning','revoke-warning','receive-dream','decline-dream','revoke-dream'].includes(p.kind)){const w=s.targets[p.offer]?.patronage;ok=fields(['offer'])&&messageOffer(w?.kind)&&p.kind.split('-')[1]===w.kind.split('-')[1]&&w.patron===p.patron&&(p.kind.startsWith('revoke-')||t.location===s.mysticismSites[w.site].location);}
  else if(p.kind==='offer-seed')ok=fields(['site','recipient'])&&id(p.recipient)&&
-  ['mortal','wildlife'].includes(s.actors[p.recipient]?.living?.origin)&&site(s,p.site)?.patron===p.patron;
+  ['mortal','wildlife'].includes(s.actors[p.recipient]?.living?.origin)&&id(p.site)&&seedSite(s,p.patron,p.site);
  else if(seedKinds.includes(p.kind)){
   const x=s.targets[p.offer]?.patronage;
   ok=fields(['offer'])&&id(p.offer)&&x?.kind==='offer-seed'&&x.patron===p.patron&&
@@ -114,8 +117,10 @@ export function applyPatronage(s,q,plan,success=true){const {p,dp,deu}=plan,a=q.
  if(seedKinds.includes(k)){
   const offer=k==='offer-seed'?q.targetId:p.offer;
   const status=({'offer-seed':'offered','accept-seed':'accepted','decline-seed':'declined','revoke-seed':'revoked'})[k];
+  const backlash=k==='revoke-seed'&&s.divineSeeds?.[offer]==='accepted'?
+   seedBacklash(s,g,s.targets[offer].patronage.recipient):undefined;
   (s.divineSeeds??={})[offer]=status;
-  return {kind:k,dpSpent:dp,deuSpent:deu,offer,status};
+  return {kind:k,dpSpent:dp,deuSpent:deu,offer,status,...(backlash?{backlash}:{})};
  }
  if(investmentKinds.includes(k))applyInvestment(s,q,p);else if(blessingKinds.includes(k))applyBlessing(s,q,p);else if(k==='offer-patronage')d.status='offered';else if(k==='recognise-patronage')d.status='recognised';else if(k==='end-patronage'){d.status='ended';endSeeds(s,g);endKingdomServices(s,g);endSeaOffers(s,g);endDivinePoliticalOffers(s,g);endDivineWorldOffers(s,g);for(const [id,w] of Object.entries(s.patronageWarnings??{}))if(s.targets[id].patronage.patron===g&&w.status==='offered')w.status='revoked';for(const [id,b] of Object.entries(s.patronageBlessings??{}))if(blessOffer(s,id).patron===g&&['offered','accepted'].includes(b.status))b.status='revoked';}else if(k==='profess-faith')(s.patronageFaith??={})[a]=g;else if(k==='renounce-faith')delete s.patronageFaith[a];else if(k==='fund-shrine')site(s,p.site).status='funded';else if(k==='build-shrine'){const z=site(s,p.site),stock=s.goods.stocks[d.organisation];for(const [i,n] of Object.entries(z.materials)){stock[i]-=n;if(!stock[i])delete stock[i];}z.status='built';z.builder=a;}else if(messageOffer(k))(s.patronageWarnings??={})[q.targetId]={status:'offered',until:s.time+300};else {s.patronageWarnings[p.offer].status=k.startsWith('receive-')?'received':k.startsWith('decline-')?'declined':'revoked';if(k.startsWith('receive-'))s.actors[a].knowledge.push(s.targets[p.offer].patronage.fact);}
  return {kind:k,dpSpent:dp,deuSpent:deu,...(k.startsWith('receive-')?{learned:s.targets[p.offer].patronage.fact}:{})};}
@@ -320,11 +325,27 @@ function prepareSeed(s,q,plan,pay){
  if(!offering&&(status!=='offered'||a!==x.recipient))return bad;
  if(p.kind==='decline-seed')return plan;
  const v=s.mysticismSites[x.site];
- if(!survivingSite(s,x.site)||site(s,x.site).status!=='built'||!known(s,g,v.fact)||!known(s,x.recipient,v.fact)||
+ if(!seedSite(s,g,x.site,true)||!known(s,g,v.fact)||!known(s,x.recipient,v.fact)||
+    s.reincarnations?.[x.recipient]||s.otherworld?.[x.recipient]?.released||
     !eligible(s,x.recipient,g)||Object.entries(s.divineSeeds??{}).some(([k,v])=>v==='accepted'&&s.targets[k].patronage.recipient===x.recipient))return bad;
  if(!offering)return plan;
  const [dp,deu,,required]=blessingCosts['greater-fortune'];
  return a===g&&status===undefined&&rank(s,g)>=required?pay(dp,deu):bad;
+}
+// Severing an accepted bond injures the bearer once. The strongest
+// attained personal path resists the giver's pressure. Untouched offers
+// and loss of a public charter are not personal attacks by the deity.
+function seedBacklash(s,g,recipient){
+ if(!live(s,recipient)||s.reincarnations?.[recipient]||s.otherworld?.[recipient]?.released)return;
+ const a=s.actors[recipient],h=a.living.health;
+ const {god:pressure,bearer:mastery}=seedStrength(s,g,recipient);
+ const percent=60-Math.min(35,Math.floor(35*mastery/Math.max(1,pressure)));
+ const loss=n=>n?Number((BigInt(n)*BigInt(percent)+99n)/100n):0;
+ const damage=Math.min(h.hp-1,loss(h.maxHp)),mana=loss(a.mana),stamina=loss(h.stamina);
+ const health=applyPhysical(a,{onSuccess:{damage,damageKind:'spiritual'}},true);
+ a.mana-=mana;
+ if(stamina)h.stamina-=stamina;
+ return {recipient,percent,mastery,pressure,...health,manaDelta:0-mana,...(h.stamina!==undefined?{staminaDelta:0-stamina}:{})};
 }
 function seedView(s,a){
  const seeds=[];

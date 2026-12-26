@@ -369,7 +369,7 @@ function readControl(s,index,h,active,ended){
        x.kind==='channel'&&x.takeover&&r.success===false))throw Error('invalid possession start');
   active.set(p.body,{offer:p.offer,director:p.director,until:p.until,revision:p.revision});
  }
- if(has(r,'possessedAction')){
+ if(has(r,'possessedAction')&&order?.seed!==true){
   const target=r.npcAction?.targetId,exchange=r.combat?.exchange;
   let hold=active.get(order?.body);
   // The first entry of a two-contact exchange can end the hold.
@@ -390,7 +390,7 @@ function readControl(s,index,h,active,ended){
 function checkHolds(s,active){
  const participants=new Set();
  for(const [body,a] of Object.entries(s.actors)){
-  if(!has(a,'possession'))continue;
+  if(!has(a,'possession')||s.targets[a.possession?.offer]?.patronage?.kind==='offer-seed')continue;
   const p=active.get(body);
   if(!p||participants.has(body)||participants.has(p.director)||holdBroken(s,body,p)||
      JSON.stringify(canonical(a.possession))!==JSON.stringify(canonical(p)))throw Error('invalid possession');

@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Races, peoples and cultures, Phase VI
+
+[Living religion and divine seeds](README.md#living-religion-and-divine-seeds) connects local festivals, all eight paths of service, mortal ascension, private petitions, witnessed appearances, allied sanctuaries and directed rifts. Accepted seeds grant domain gifts, private contact, power-dependent consent and resistance, individual judgements and deliberate severance. Existing campaigns acquire these opportunities on demand without a migration.
+
 ### 26 December 2026 — Races, peoples and cultures, Phase V
 
 [Supernatural peoples and encounters](README.md#supernatural-peoples-and-encounters) connects ten extensible origins with individual loyalties, earned forms, cultural knowledge, investigation across all eight paths, voluntary truces, protection, restoration, release and personal openings in combat. Existing presences retain their history, independent judgement, territories and Covenant relationships. Divine control remains separate.
