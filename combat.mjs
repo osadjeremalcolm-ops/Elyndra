@@ -1,3 +1,4 @@
+import {unpersonified} from './species.mjs';
 import {giftThroughContact,mightForce} from './combat-ancestry.mjs';
 import {validLink,linked,prepareCombination} from './combat-combinations.mjs';
 import {trainingEvidence} from './skill-practice.mjs';
@@ -10,7 +11,7 @@ import {protectRunicTerrain,interceptRunicThreshold} from './runic.mjs';
 import {embodiedCapability,embodiedDevelopment,embodiedScale,nativeStructuralResistance,steepEmbodiedLaw} from './native-durability.mjs';
 import {architectureCondition,combatNativeFunctionBlocked} from './native-trauma.mjs';
 import {staminaRecovery,naturalRecovery,functionalStaminaCapacity} from './physical-health.mjs';
-import {evolvedAttack} from './biological-evolution.mjs';
+import {evolvedDamage} from './biological-evolution.mjs';
 import {arenaForceLimit} from './academy-arena.mjs';
 // Actor-targeted combat uses the engine's contextual action, roll and health owners.
 import {validatePhysical,preparePhysical} from './physical-health.mjs';
@@ -483,7 +484,7 @@ function validateControl(s,a){
 function prepareFeint(s,q,t,seconds){
  const a=q.actorId,c=t.combat,b=c.opponent,y=s.actors[b],h=s.actors[a].living.health;
  const bad={reason:'combat-feint-unavailable'};
- if(!s.embodiedAscension||!live(s,b)||y.location!==t.location||y.wildlife||
+ if(!s.embodiedAscension||!live(s,b)||y.location!==t.location||unpersonified(y)||
     activeControl(s,a)||activeControl(s,b)||activeSurrender(s,a)||activeSurrender(s,b)||
     h.injuries.some(i=>i.blocks?.includes('reflexes'))||!Number.isSafeInteger(s.time+seconds+3))return bad;
  const approach=contact(s,a,b,{damageKind:'kinetic'},seconds);
@@ -503,7 +504,7 @@ function prepareControl(s,q,t,seconds){
  const a=q.actorId,c=t.combat,b=c.opponent,x=s.actors[a],y=s.actors[b],hold=activeControl(s,a),other=activeControl(s,b);
  const boundPair=hold?.phase==='bound'&&(hold.role==='holder'?hold.victim===b:hold.holder===b);
  const reach=c.mode==='displace-intent'?12:c.mode==='sever-guard'?15:c.mode==='devour-vital'?8:c.mode==='bind-intent'||boundPair&&['escape','release','surrender','spare'].includes(c.mode)?BIND_REACH:2;
- if(!live(s,b)||x.location!==y.location||!position(s,a)||!position(s,b)||distance(position(s,a),position(s,b))>reach||!Object.hasOwn(x.living.health,'stamina')||x.wildlife||y.wildlife)return {reason:'combat-control-capability'};
+ if(!live(s,b)||x.location!==y.location||!position(s,a)||!position(s,b)||distance(position(s,a),position(s,b))>reach||!Object.hasOwn(x.living.health,'stamina')||unpersonified(x)||unpersonified(y))return {reason:'combat-control-capability'};
  const owns=hold?.role==='holder'&&hold.victim===b,held=hold?.role==='held'&&hold.holder===b,phase=hold?.phase??'grappled';
  const base={kind:'control',mode:c.mode,opponent:b};
  if(c.mode==='sever-guard'){
@@ -721,7 +722,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){
  if(linked(c)){
   const a=q.actorId,b=c.opponent;
   if(activeControl(s,a)||activeControl(s,b)||activeSurrender(s,a)||activeSurrender(s,b)||
-     s.actors[a].wildlife||s.actors[b]?.wildlife)return {reason:'combat-combination-unavailable'};
+     unpersonified(s.actors[a])||unpersonified(s.actors[b]))return {reason:'combat-combination-unavailable'};
   link=prepareCombination(s,a,t,plans.committedCombination);
   if(link.reason)return link;
  }
@@ -889,14 +890,14 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
  const carrierForce=closeWeapon?mightForce(gift,embodiedCapability(s,a,offense?.system??null).force)+(reinforcement?.addedForce??0):1;
  const weapon=weaponDelivery(s,a,t,offense,seconds,carrierForce);if(weapon?.reason)return weapon;
  const kit=prepareHunterCounter(s,q,t);if(kit?.reason)return kit;
- const nativeDamage=weapon?.damage??offense?.potentialDamage??Math.min(Number.MAX_SAFE_INTEGER-evolvedAttack(s,a,t),c.damage)+evolvedAttack(s,a,t),releasedForce=offense?.system==='martial'&&plans.technique?.capturedForce?Math.min(plans.technique.capturedForce,offense.potentialDamage,Number.MAX_SAFE_INTEGER-nativeDamage):0,baseDamage=nativeDamage+releasedForce;
+ const nativeDamage=weapon?.damage??offense?.potentialDamage??evolvedDamage(s,a,t,seconds),releasedForce=offense?.system==='martial'&&plans.technique?.capturedForce?Math.min(plans.technique.capturedForce,offense.potentialDamage,Number.MAX_SAFE_INTEGER-nativeDamage):0,baseDamage=nativeDamage+releasedForce;
  const body=embodiedCapability(s,a),unarmed=c.damageKind==='kinetic'&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!offense&&(!native.some(k=>own(t,k))||!!reinforcement);
- if(c.forceCap!==undefined&&(!unarmed||!Object.hasOwn(s.actors[a].living.health,'stamina')||s.actors[a].wildlife))return {reason:'combat-force-capability'};
+ if(c.forceCap!==undefined&&(!unarmed||!Object.hasOwn(s.actors[a].living.health,'stamina')||unpersonified(s.actors[a])))return {reason:'combat-force-capability'};
  if(unarmed&&!reinforcement)reinforcement=activeReinforcement(s,a,seconds);
  if(reinforcement?.until!==undefined&&reinforcement.until-s.time<seconds)return {reason:'combat-reinforcement-expiring'};
  const maximum=(unarmed&&skill?mightForce(gift,body.force):body.force)+(reinforcement?.addedForce??0);
  const nativeForce=offense?nativeBodilyForce(s,a,t,offense.system,carrier,gift):1;
- const limit=unarmed&&!s.actors[a].wildlife&&Object.hasOwn(s.actors[a].living.health,'stamina')?
+ const limit=unarmed&&!unpersonified(s.actors[a])&&Object.hasOwn(s.actors[a].living.health,'stamina')?
   arenaForceLimit(s,q.targetId,c):undefined;
  const forceCap=limit??c.forceCap;
  const force=unarmed?Math.min(maximum,forceCap??maximum):weapon?.bodilyForce??nativeForce;

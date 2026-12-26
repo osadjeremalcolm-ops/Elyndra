@@ -134,6 +134,7 @@ export function statusWindows(v){
   row(label(x.mode),label(x.opponent)+' · '+label(x.tempo)+' · '+x.remaining+'s'))));
  const hold=v.combatHold,surrender=v.combatSurrender,offers=v.combatSurrenderOffers??[],recovery=v.combatRecovery;
  if(hold||surrender||offers.length||recovery||v.bodyControl||v.giftActive||v.pledgeRemaining)out.push(panel('combat-condition','Physical condition',[
+  ...(v.feralRemaining?[row('Feral rush',v.feralRemaining,'s')]:[]),
   ...(v.giftActive?[row(v.giftActive.name,v.giftActive.remaining,'s')]:[]),
   ...(v.pledgeRemaining?[row('Strength lent',v.pledgeRemaining,'s')]:[]),
   ...(v.bodyControl?[row('Bodily control',v.bodyControl.name),row('Control remaining',v.bodyControl.remaining,'s')]:[]),
@@ -141,7 +142,7 @@ export function statusWindows(v){
   ...(surrender?[row('Surrender','Yielded'),row('Surrender remaining',Math.max(0,surrender.until-v.time),'s')]:[]),
   ...offers.flatMap(x=>[row('Surrender offered by',label(x.opponent)),row('Response remaining',Math.max(0,x.until-v.time),'s')]),
   ...(recovery?[row('Recovery',recovery.cause==='stagger'?'Staggered':'Recovering from exertion'),row('Recovery remaining',recovery.remaining,'s')]:[])
- ],[],{tone:v.bodyControl||hold?.role==='held'||recovery?.cause==='stagger'?'warning':'neutral'}));
+ ],[],{tone:v.feralRemaining||v.bodyControl||hold?.role==='held'||recovery?.cause==='stagger'?'warning':'neutral'}));
  if(v.manifestedResistance?.length)out.push(panel('manifested-resistance','Manifested structural reinforcement',v.manifestedResistance.flatMap(x=>[row('Foundation',label(x.foundation)),row(label(x.channel)+' resistance',x.resistance),row('Native reinforcement',x.percent!==undefined?'+'+x.percent+'%':undefined),row('Allocation',x.allocation?label(x.allocation.focus):undefined)])));
  if(v.combatReinforcement){const x=v.combatReinforcement;out.push(panel('sustained-reinforcement','Active native reinforcement',[...reinforcementRows(x),row('Remaining',num(v.time)?Math.max(0,x.until-v.time):undefined,'s'),row('Until',x.until)]));}
  for(const [key,title,field,rankLabel,meters,rows] of systems){
@@ -674,7 +675,10 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  const out=[],rows=[];
  if(r.ancestry){
   const x=r.ancestry;
-  if(x.until)rows.push(row(x.kind==='remember'?'Practised recall':label(x.effect),x.until-x.at,'s'));
+  if(x.kind==='personify')rows.push(row('Personification','Beastfolk'));
+  if(x.kind==='recede')rows.push(row('Beastification','Released'));
+  if(x.feralUntil>x.at)rows.push(row(x.grounded?'Feral rush · familiar rhythm':'Feral rush',x.feralUntil-x.at,'s'));
+  if(x.until)rows.push(row(x.kind==='remember'?'Practised recall':x.kind==='beastify'?'Beastification':label(x.effect),x.until-x.at,'s'));
   if(x.form)rows.push(row('Evolved form',x.form));
   if(x.control)rows.push(row('Gift control',x.control+' / 3'));
   if(x.kind==='restore')rows.push(row('Habitat restored',x.restored));

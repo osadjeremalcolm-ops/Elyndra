@@ -70,7 +70,16 @@ const profiles={
    shelter:'A person may keep the sight lines of a former den even in a rented room.',
    table:'Shared meals often reflect the present household. An animal resemblance does not establish a diet.',
    arts:'A river dance may carry a remembered current or simply be a dance learned from a neighbour.'},
-  horizon:'Beastification. A return of physical power and animal traits can outpace control. Establish the original beast and mastery before adjudicating a change.'}
+  expressions:{
+   martial:'In a Reedwalk drill, turn a change of guard into a swimming stroke. Break the surface without a splash.',
+   arcane:'Draw the same small light twice, once at eye height and once at the height of the old gaze.',
+   soul:'Follow a remembered footfall until it belongs to the same self as the hand on the ground.',
+   runic:'Leave room in a sleeve pattern for a change of girth. A line that closes too soon catches the moving arm.',
+   dimensional:'Measure a familiar threshold from both postures before trusting it as a crossing.',
+   transmutation:'Distinguish the shape that comes back of its own accord from a change that needs living material.',
+   covenant:'Give the second call to a willing partner. Let the silence stand if there is no answer.',
+   mysticism:'At an Elaris shrine, offer a vow that can still be kept in the old shape.'},
+  horizon:'Beastification restores physical expression for a time. A familiar custom can steady the first rush. Use earned control and the present body.'}
 };
 export const seedProfile=()=>({name:'Demigod',origin:'A Divine Seed carried by a person or beast. The giver, gift and bond belong to the bearer’s history, independently of ancestry.',
  horizon:'Divine influence, revocation and backlash are consequential events. A seed never authorises the GM to speak for the player.'});

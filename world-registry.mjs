@@ -64,8 +64,9 @@ import {registerLifecycles,deceased,prepareLifecycleBirthdays,completeBirthdays,
 import {populationCanConverse} from './population.mjs';
 import {ancestralDevelopment} from './ancestral-development.mjs';
 import {cultureContext,cultureEncounter,culturePractice,cultureLesson,validateCultureLesson,cultureLessonBarrier,applyCultureLesson} from './people-cultures.mjs';
-import {divineSeed,seedProfile} from './people-origins.mjs';
-import {raceOf,naturalCapabilities,peopleProfile,beastAncestry,raceView} from './species.mjs';
+import {biologicalBeast} from './biological-evolution.mjs';
+import {divineSeed,seedProfile,personalPaths} from './people-origins.mjs';
+import {unpersonified,raceOf,naturalCapabilities,peopleProfile,beastAncestry,raceView} from './species.mjs';
 import {registerFamilies} from './families.mjs';
 import {expandHistoricalHousehold} from './contextual-household.mjs';
 import {registerOrganisations} from './organisations.mjs';
@@ -222,6 +223,12 @@ export function applyRegistration(s,inputs){
   if(!rec(v)||!v.agency||!v.living||own(v,'career')||own(v,'possession')||own(v,'combatGuard')||own(v,'combatRecovery')||own(v,'combatTeam')||own(v,'combatPosition')||v.living.evidence?.length||v.living.practiceRewards?.length||v.agency.memory?.length||v.agency.consents?.length||v.agency.goals?.some(g=>g.done)||v.knowledge?.some(k=>factId(k)&&!own(s.world.facts,k)))throw Error('invalid new NPC');
   return copy(v);
  });
+ // Already learnt arts and innate beast abilities keep their own owners.
+ // Only fresh personal enrolments require this voluntary change of body.
+ for(const path of personalPaths)for(const actor of Object.keys(inputs[path+'Enroll']??{})){
+  if(unpersonified(s.actors[actor])&&biologicalBeast(s,actor))
+   throw Error('personal enrolment requires personification');
+ }
  if(inputs.checkProfiles)add(s.checkProfiles??={},inputs.checkProfiles,copy);
  add(s.targets,inputs.targets,v=>{if(!rec(v)||v.progress!==0||v.context&&(finiteCivicConvoy(v)?!uint(v.context.uses)||v.context.uses<1||v.context.uses>100:v.context.uses!==1)||v.healthCare?.patient!==undefined&&!own(s.actors,v.healthCare.patient))throw Error('invalid new target');return copy(v);});
  for(const k of inputs.accounts??[]){if(own(s.economy.balances,k)||!own(s.actors,k)&&!own(s.world.entities,k))throw Error('invalid new account');s.economy.balances[k]=0;}

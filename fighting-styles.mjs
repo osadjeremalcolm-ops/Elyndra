@@ -1,3 +1,4 @@
+import {unpersonified} from './species.mjs';
 import {interruptedSince} from './combat-combinations.mjs';
 import {contactSource} from './native-imbuement.mjs';
 // A fighting style is a known authored method. A move's proof and experience
@@ -169,7 +170,7 @@ function availableWeapon(s,a,skill,seconds){
 export function prepareStyle(s,q,t,p,seconds,paid){
  const a=q.actorId,ref=t.combat.style,actor=s.actors[a],h=actor.living?.health;
  const bad={reason:'fighting-style-unavailable'};
- if(!validStyleTarget(s,t)||!actor.knowledge.includes(ref.fact)||actor.wildlife||!h?.stamina)return bad;
+ if(!validStyleTarget(s,t)||!actor.knowledge.includes(ref.fact)||unpersonified(actor)||!h?.stamina)return bad;
  const x=moveOf(school(s,ref.fact),ref.move),e=line(history(s),s,a,ref.fact,x);
  if(!e.proven||h.injuries.some(i=>i.blocks?.includes(x.skill)))return bad;
  if(x.system&&x.system!==(p.offense?.system??p.reinforcement?.system??paid?.system))return {reason:'fighting-style-source'};

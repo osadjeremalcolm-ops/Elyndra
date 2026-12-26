@@ -17,8 +17,11 @@ export function mightForce(gift,force){
 
 // The native planner has established the real debit or committed use.
 // Remote supplies, borrowed rites and other people's work stay separate.
+// At full control the returning anatomy can carry a small part of the
+// wielder's own paid output. Physical force and native output stay separate.
+export const channelsRelease=gift=>gift?.effect==='resonance'||gift?.beast&&gift.control===3;
 export function resonantRelease(s,id,t,p,system,gift,personal){
- if(gift?.effect!=='resonance'||personal<=0n||t.context?.manifestation?.supplyMana)return 0n;
+ if(!channelsRelease(gift)||personal<=0n||t.context?.manifestation?.supplyMana)return 0n;
  let local;
  switch(system){
   case 'martial':local=!p.technique.geography&&!t.martialUse?.scope;break;
@@ -40,7 +43,7 @@ export function resonantRelease(s,id,t,p,system,gift,personal){
   }
  }
  if(!local)return 0n;
- const gain=personal/(gift.evolved?2n:4n);
+ const gain=personal/(gift.beast?8n:gift.evolved?2n:4n);
  return gain||1n;
 }
 

@@ -1,3 +1,4 @@
+import {unpersonified} from './species.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {socialHistory,commitmentHistory} from './campaign-history.mjs';
 import {disclosedPeople,disclosedName} from './character-presentation.mjs';
@@ -96,7 +97,7 @@ export function applyLoanDialogue(s,l){
 export function prepareExchangeDialogue(s,q,npcId,disposition){
  const p=q.inputs;if(p.purpose!=='offer-exchange')return null;
  const a=q.actorId,npc=s.actors[npcId],n=npc.agency,person=n.personality;
- if(npc.wildlife&&!s.creatureTerritories?.[npcId])return {reason:'exchange-capability'};
+ if(unpersonified(npc)&&!s.creatureTerritories?.[npcId])return {reason:'exchange-capability'};
  const giving=p.direction==='give',from=giving?a:npcId,to=giving?npcId:a;
  const reply=(outcome,text,exchange)=>({outcome,dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply:text},...(exchange?{exchange}:{})});
  // Default willingness is deliberately provisional; authenticated GM
@@ -257,7 +258,7 @@ export function dialogueDecision(s,q,npcId,disposition){
  let outcome,reply,topic,delta,completedServices;
  // Ordinary wildlife has no authored speech. Registered intelligent
  // territorial creatures retain their independent conversation capability.
- if(npc.wildlife&&!s.creatureTerritories?.[npcId])return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
+ if(unpersonified(npc)&&!s.creatureTerritories?.[npcId])return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
  if(p.purpose==='ask'){
   // The GM interprets willingness in context; withhold can only restrict disclosure.
   const field=!p.promise&&(p.npcDecision??(disposition>=20&&person.compassion+person.diligence>=100))?partySpiritReport(s,npcId,q.actorId,p.topic):undefined;
@@ -325,6 +326,6 @@ export function dialogueView(s,a){
   return {...x,counterpartyName:nameOf(from===a?to:from)};
  });
  // A conversation opportunity is not a prediction of private willingness.
- const invitations=ordinaryPartyPerson(s,a)&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(ordinaryPartyPerson(s,x.npcId)||s.actors[x.npcId].wildlife)).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=s.actors[x.npcId].wildlife&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
+ const invitations=ordinaryPartyPerson(s,a)&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(ordinaryPartyPerson(s,x.npcId)||unpersonified(s.actors[x.npcId]))).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=unpersonified(s.actors[x.npcId])&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
  return {...(interpreters.length?{interpreterOptions:interpreters}:{}),...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(invitations.length?{partyInvitations:invitations}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(expenses.length?{partyExpenses:expenses}:{}),...(obligations.length?{socialObligations:obligations}:{})};
 }

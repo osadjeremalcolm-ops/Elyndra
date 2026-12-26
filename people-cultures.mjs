@@ -1,3 +1,5 @@
+import {unpersonified} from './species.mjs';
+import {feralRush} from './ancestral-gifts.mjs';
 // The GM selects the occasion. Publication, attending and participating are
 // separate actions. There is no inferred ethnicity, allegiance or permission
 // to pass on a private account. Use native owners for any actual power use.
@@ -141,7 +143,7 @@ export function cultureLessonBarrier(s,t){
  for(const id of [teacher,student]){
   const a=s.actors[id];
   if(a.location!==t.location||!a.living.health.hp||s.lifecycles?.[id]?.death||a.possession||
-     a.wildlife&&!s.creatureTerritories?.[id])return 'cultural-participant-unavailable';
+     feralRush(s,id)||unpersonified(a)&&!s.creatureTerritories?.[id])return 'cultural-participant-unavailable';
  }
  const from=s.actors[teacher],to=s.actors[student];
  if(!canTell(from,fact)||!available(s,teacher).includes(discipline)||

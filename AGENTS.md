@@ -20,6 +20,8 @@ Use [Peoples and cultures](README.md#peoples-and-cultures) for all actors. When 
 
 For [cultural lessons](README.md#passing-on-a-custom), confirm the teller’s knowledge and both participants’ willingness. Respect private accounts. For [ancestral development](README.md#ancestral-gifts-and-evolution), use the individual’s current options for PCs and NPCs alike. An invitation, a pledge, an invocation and a permanent evolution are separate decisions. Let an NPC withdraw, remember where a custom came from and keep any unchosen future forms private. Use the actual native action for any display of power.
 
+For [Personification and Beastification](README.md#personification-and-beastification), consult the individual’s actual morph, anatomy and current options. Never make a transformation automatic. Use real local customs the character knows when a remembered rhythm helps. Treat a feral rush as a loss of precision. Keep the protagonist's thoughts, speech and choice of action with the player. A personified companion keeps their independent identity, relationships and biological path. Check their current authority before applying any old permissions.
+
 ## Local trade and household money
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.

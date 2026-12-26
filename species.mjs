@@ -44,9 +44,13 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!
 const subtypeDefinition=(key,s)=>own(subtypes,key)?subtypes[key]:own(s?.mortalSubtypes,key)?s.mortalSubtypes[key]:undefined;
 // A lineage can remember a registered beast without assigning anyone the
 // animal's history, bond, hp, instincts or position on its evolution path.
+// A personified beast keeps the same ecological actor and biological line.
+// Ordinary Beastfolk may share anatomy without that creature's history.
+export const isPersonified=a=>!!a?.wildlife&&a.living?.origin==='wildlife'&&a.living.race==='beastfolk'&&a.living.beastOrigin===a.wildlife.species;
+export const unpersonified=a=>!!a?.wildlife&&!isPersonified(a);
 export function beastAncestry(l,s){
- const source=subtypeDefinition(l?.subtype,s)?.beastOrigin;
- if(source&&raceOf(l)==='beastfolk')return {species:source,family:s.wildSpecies[source].family};
+ const source=l?.origin==='wildlife'?l.beastOrigin:subtypeDefinition(l?.subtype,s)?.beastOrigin;
+ if(source&&s?.wildSpecies?.[source]&&raceOf(l)==='beastfolk')return {species:source,family:s.wildSpecies[source].family};
 }
 export function ancestryOptions(s){
  return Object.entries({...profiles,builder,...s.mortalSpecies}).map(([id,p])=>({id,name:p.name,paths:[...(p.people?.paths??personalPaths)],affinities:[...(p.people?.affinities??[])],functions:baseFunctions(id,undefined,s),adultYears:p.adultYears,startingAgeLimit:p.startingAgeLimit,
@@ -133,7 +137,13 @@ export function mortalBody(name,race,subtype,mixedHeritage,s){
  const p=racialProfile(race,s);if(typeof name!=='string'||!name.trim()||!p||subtype!==undefined&&!validSubtype(race,subtype,s)||mixedHeritage!==undefined&&!validMixedHeritage(race,subtype,mixedHeritage,s))throw Error('invalid mortal race, subtype or mixed heritage');
  return {name,origin:'mortal',race,...(subtype?{subtype}:{}),...(mixedHeritage?{mixedHeritage:structuredClone(mixedHeritage)}:{}),health:{hp:p.baseHP,maxHp:p.baseHP,injuries:[]}};
 }
-export function validateRace(l,s){if(Object.hasOwn(l,'race')&&(!racialProfile(l.race,s)||l.origin!=='mortal'))throw Error('invalid racial identity');if(Object.hasOwn(l,'subtype')&&(!Object.hasOwn(l,'race')||!validSubtype(l.race,l.subtype,s)))throw Error('invalid racial subtype');if(Object.hasOwn(l,'mixedHeritage')&&(!Object.hasOwn(l,'race')||l.origin!=='mortal'||!validMixedHeritage(l.race,l.subtype,l.mixedHeritage,s)))throw Error('invalid mixed heritage');}
+export function validateRace(l,s){
+ if(Object.hasOwn(l,'beastOrigin')){
+  if(l.origin!=='wildlife'||l.race!=='beastfolk'||!id(l.beastOrigin)||!s?.wildSpecies?.[l.beastOrigin]||
+     Object.hasOwn(l,'mixedHeritage')||Object.hasOwn(l,'subtype'))throw Error('invalid personified identity');
+  return;
+ }
+ if(Object.hasOwn(l,'race')&&(!racialProfile(l.race,s)||l.origin!=='mortal'))throw Error('invalid racial identity');if(Object.hasOwn(l,'subtype')&&(!Object.hasOwn(l,'race')||!validSubtype(l.race,l.subtype,s)))throw Error('invalid racial subtype');if(Object.hasOwn(l,'mixedHeritage')&&(!Object.hasOwn(l,'race')||l.origin!=='mortal'||!validMixedHeritage(l.race,l.subtype,l.mixedHeritage,s)))throw Error('invalid mixed heritage');}
 export function raceView(l,s){
  const id=raceOf(l),p=racialProfile(id,s);
  return p?{race:{id,name:p.name,...(l.subtype?{subtype:l.subtype,subtypeName:subtypeDefinition(l.subtype,s).name}:{}),...(l.mixedHeritage?{mixedHeritage:{...structuredClone(l.mixedHeritage),name:racialProfile(l.mixedHeritage.race,s).name,...(l.mixedHeritage.subtype?{subtypeName:subtypeDefinition(l.mixedHeritage.subtype,s).name}:{})}}:{}),adultYears:p.adultYears,typicalLifespan:p.typicalLifespan,baseHP:p.baseHP,kineticResistance:p.kinetic,environmentResistance:p.environment,naturalCapabilities:naturalCapabilities(l,s)}}:{};
@@ -145,7 +155,9 @@ export function racialProtection(l,plan,success,s,actorId){
  const p=racialProfile(raceOf(l),s),key=success?'onSuccess':'onFailure',x=plan?.[key];
  // An Asura's thickened skin endures between invocations of Wrath.
  const asura=raceOf(l)==='orc'&&x?.damageKind==='kinetic'&&actorId&&s?.ancestralGifts?.[actorId]?.evolved==='Asura';
- const rate=(p?.[x?.damageKind]??0)+(asura?5:0);
+ // An embodied wild creature continues to use its ecology and actual
+ // biological resistance. It cannot also draw the generic folk resistance.
+ const rate=l?.origin==='wildlife'?0:(p?.[x?.damageKind]??0)+(asura?5:0);
  if(!x||!['kinetic','environment'].includes(x.damageKind)||!Number.isSafeInteger(x.damage)||x.damage<=1||!rate)return {plan};
  const absorbed=Math.min(x.damage-1,Math.floor(x.damage*rate/100));if(!absorbed)return {plan};
  return {plan:{...plan,[key]:{...x,damage:x.damage-absorbed}},report:{race:raceOf(l),absorbed,channel:x.damageKind}};

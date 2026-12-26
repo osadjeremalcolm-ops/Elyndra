@@ -1,3 +1,4 @@
+import {unpersonified} from './species.mjs';
 import {application} from './native-imbuement.mjs';
 import {offensiveSystem} from './combat-offense.mjs';
 // Learned physical skills are shared by ordinary people and practitioners.
@@ -31,12 +32,12 @@ export function contactSkill(s,t,item){
 
 export function contactTraining(s,q,skill){
  const a=s.actors[q.actorId],h=a.living?.health;
- if(!skill||a.wildlife||!h||!Object.hasOwn(h,'stamina'))return null;
+ if(!skill||unpersonified(a)||!h||!Object.hasOwn(h,'stamina'))return null;
  return {...closeTraining(s,q.actorId,skill),targetId:q.targetId};
 }
 export function defenceTraining(s,id,skill){
  const a=s.actors[id],h=a.living?.health;
- if(a.wildlife||!h?.stamina||h.injuries.some(i=>i.blocks?.some(k=>[skill,'movement','reflexes',...(skill==='wrestling'?['grip']:[])].includes(k))))return 0;
+ if(unpersonified(a)||!h?.stamina||h.injuries.some(i=>i.blocks?.some(k=>[skill,'movement','reflexes',...(skill==='wrestling'?['grip']:[])].includes(k))))return 0;
  return closeTraining(s,id,skill).bonus;
 }
 

@@ -1,3 +1,4 @@
+import {isPersonified,unpersonified} from './species.mjs';
 import {careerEligible,recordPaidShift} from './career-mobility.mjs';
 import {workshopReady} from './standing-production.mjs';
 import {closedBusiness} from './business-resolution.mjs';
@@ -548,7 +549,7 @@ export function prepareProfession(s,a,t,q){
  if(p.beastTraining){
   const x=p.beastTraining,b=s.actors[x.actor],r=b.agency.relationships[q.actorId],h=b.living.health;
   const bond=partyAgreements(s,q.actorId).find(v=>v.leader===q.actorId&&v.companion===x.actor&&partyCanSupport(s,v.id));
-  if(a.living.origin!=='mortal'||a.wildlife||b.location!==a.location||!h.hp||h.hp*2<h.maxHp||s.lifecycles?.[x.actor]?.death)return {reason:'beast-training-access'};
+  if(a.living.origin!=='mortal'&&!isPersonified(a)||unpersonified(a)||!unpersonified(b)||b.location!==a.location||!h.hp||h.hp*2<h.maxHp||s.lifecycles?.[x.actor]?.death)return {reason:'beast-training-access'};
   const approach=!!x.material&&!x.trial&&!x.feeding;
   if((r?.fear??0)>(approach?40:20)||(r?.trust??0)-(r?.resentment??0)<0||!approach&&(b.wildlife.aggressive||x.trial)&&!bond)return {reason:'beast-training-willingness'};
   if(approach&&partyAgreements(s,x.actor).some(v=>v.companion===x.actor&&v.leader!==q.actorId))return {reason:'beast-training-willingness'};

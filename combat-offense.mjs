@@ -1,5 +1,5 @@
 // Native offensive output is a pre-action calculation, not a second attack or resource owner.
-import {mightForce,resonantRelease} from './combat-ancestry.mjs';
+import {mightForce,resonantRelease,channelsRelease} from './combat-ancestry.mjs';
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
 import {refinedNative,scaleNativeBonus,scaleConcentratedRelease,currentDeliveryLaw,comprehensionContribution} from './native-combat-delivery.mjs';
@@ -231,7 +231,7 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null,gift){
   bonus=energy*(harmony+peerStrength)*regulation/10000n+2n*n(Math.max(0,p.modifier));
   // A partner can make the pact stronger. The wielder’s own communion
   // does not multiply that partner’s contribution or the size of a network.
-  if(gift?.effect==='resonance')personalHarmony=energy*(harmony-12n*n(peers.length))*regulation/10000n;
+  if(channelsRelease(gift))personalHarmony=energy*(harmony-12n*n(peers.length))*regulation/10000n;
   // A fulfilled, finite harmony routes paid personal CRU through the
   // attained nexus rather than merely the early reserve-flow curve.
   // The measured Grade V one-shot (553) previously failed to penetrate

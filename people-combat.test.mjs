@@ -79,6 +79,26 @@ const discharges={
  }
 };
 for(const [path,equip] of Object.entries(discharges)){
+ test(path+' restores bodily force and channels only a paid release at full Beastification control',()=>{
+  const s=yard(),[damageKind,use,plans]=equip(s),snapshot=structuredClone(plans);
+  s.actors.a.living=mortalBody('River runner','beastfolk','river-beastfolk');
+  Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});
+  const c={damageKind,imbue:'unarmed',scaling:'native',requires:['movement','grip']};
+  const base=quote(s,c,use,plans);
+  const g={effect:'might',beastForm:true,control:2,until:s.time+120,feralUntil:s.time};
+  s.ancestralGifts={a:g};
+  const trained=quote(s,c,use,plans);
+  assert.ok(trained.imbuement.physical>base.imbuement.physical);
+  assert.equal(trained.imbuement.native,base.imbuement.native);
+  g.control=3;
+  const mastered=quote(s,c,use,plans);
+  assert.ok(mastered.imbuement.native>trained.imbuement.native);
+  assert.ok(mastered.imbuement.native<=trained.imbuement.native+Math.max(1,Math.floor(trained.imbuement.native/8)));
+  assert.equal(mastered.physical.onSuccess.damage,mastered.imbuement.physical+mastered.imbuement.native);
+  g.until=s.time+3;
+  assert.deepEqual(quote(s,c,use,plans),base);
+  assert.deepEqual(plans,snapshot);
+ });
  test(path+' keeps bodily force and the funded native component separate under either gift',()=>{
   const s=yard(),[damageKind,use,plans]=equip(s),snapshot=structuredClone(plans);
   for(const imbue of ['unarmed','weapon']){

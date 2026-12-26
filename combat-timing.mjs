@@ -1,3 +1,4 @@
+import {feralRush} from './ancestral-gifts.mjs';
 // Combat tempo uses the world clock; no separate round counter or queued attack.
 import {completedCombat} from './combat-routine.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -21,7 +22,7 @@ export function prepareTempo(s,q,t,seconds){
  if(seconds<profile.seconds||s.time>Number.MAX_SAFE_INTEGER-seconds-profile.recovery)return {reason:'combat-tempo'};
  return {tempo:c.tempo,recovery:profile.recovery};
 }
-export function exposedDefence(s,a,seconds){return activeRecovery(s,a,seconds)?3:0;}
+export function exposedDefence(s,a,seconds){return activeRecovery(s,a,seconds)?3:feralRush(s,a)>seconds?2:0;}
 export function commitTempo(s,q,p,harm){
  if(!p.tempo)return null;
  const recovery=[];

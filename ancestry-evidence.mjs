@@ -1,6 +1,6 @@
 // On-demand private deliberation. Read actual attainments and completed
 // activity rather than inferring them from a name, age or aptitude.
-import {raceOf,racialAdultYears,YEAR} from './species.mjs';
+import {raceOf,racialAdultYears,YEAR,isPersonified} from './species.mjs';
 import {personalPaths} from './people-origins.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {familyDependents} from './families.mjs';
@@ -18,7 +18,7 @@ function yearsOf(s,id){
 }
 function activeAdult(s,id){
  const body=s.actors[id]?.living;
- return body?.origin==='mortal'&&body.health.hp>0&&!s.lifecycles?.[id]?.death&&!s.reincarnations?.[id]&&
+ return (body?.origin==='mortal'||isPersonified(s.actors[id]))&&body.health.hp>0&&!s.lifecycles?.[id]?.death&&!s.reincarnations?.[id]&&
   yearsOf(s,id)>=racialAdultYears(body,s);
 }
 
