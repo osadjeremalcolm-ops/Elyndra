@@ -109,6 +109,7 @@ export function civicService(s,id){
   out.preparedUntil=drill.at+term;
   out.assistsLeft=2-drill.workers.length;
  }
+ if(s.livingRecovery?.workers?.[id]===Math.floor(s.time/day))return out;
  const paths=['ordinary'];
  for(const {path,stage} of nativeAttainments(s,id))
   if(stage>0&&allowsPersonalPath(a.living,path,s))paths.push(path);

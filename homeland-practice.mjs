@@ -37,6 +37,7 @@ const forms={
  mysticism:[1800,3,'grievances','ritual-service','ritual','The unpromised lamp',
   'Arrange the lamps for mourning, petition and witness. Leave a place where a visitor can grieve without making a vow.']
 };
+export const workshopIssue=path=>own(forms,path)?forms[path][2]:undefined;
 const sampleId=(place,key,path)=>'fact-culture-workshop-'+createHash('sha256')
  .update(JSON.stringify([place,key,path])).digest('hex').slice(0,32);
 function skill(a,path){

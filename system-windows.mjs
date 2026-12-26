@@ -679,7 +679,11 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  const out=[],rows=[];
  if(r.civic&&r.success){
   const x=r.civic;
-  if(x.kind.startsWith('service-')){
+  if(x.kind==='recovery-prepare'){
+   rows.push(row('Shelter routes',x.capacity+' places prepared'));
+   if(x.lesson)rows.push(row('Drawing on',({workshop:'A practised exercise',archive:'A checked edition',
+    inquiry:'A peer review',story:'A story compared with its source'})[x.lesson.kind]));
+  }else if(x.kind.startsWith('service-')){
    rows.push(row('District work',x.kind==='service-prepare'?'Crew prepared':'Rounds completed'));
    if(x.stability!==x.stabilityBefore)rows.push(row('Stability',x.stabilityBefore+' → '+x.stability));
    if(x.assisted)rows.push(row('Help','Trained crew'));
@@ -1081,6 +1085,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.evolution)out.push(panel('evolution',r.evolution.name,[row('Previous form',r.evolution.previousForm),row('Maximum health',signed(r.evolution.maxHpDelta),'HP'),row('Natural attack bonus',r.evolution.naturalAttackBonus)]));
  if(r.military?.settlement&&r.military.governance){const x=r.military;out.push(panel('civic-update','Settlement administration',[row('Settlement',label(x.settlement)),row('Action',label(x.kind)),row('Coins transferred',x.coinsTransferred,'coins'),row('Coins spent',x.coinsSpent,'coins'),row('Service',label(x.service)),row('Wage',x.wage,'coins'),row('Material consumed',x.consumed),row('Confidence',x.governance.confidence),row('Grievances',x.governance.grievances)]));}
  if(r.military&&!r.military.settlement){const x=r.military;out.push(panel('military-update','Military dispatch',[row('Order',label(x.kind)),
+   ...(x.civilian?.shelter?.sheltered?[row('Sheltered',x.civilian.shelter.sheltered),row('Displaced',x.civilian.displaced)]:[]),
    ...(x.civilian?.defence?[row('Civilian damage prevented',x.civilian.defence.prevented),row('Guard provisions spent',x.civilian.defence.suppliesSpent)]:[]),
    row('Campaign',label(x.campaign)),row('Unit',label(x.unit)),row('Status',label(x.status)),row('Joined campaign',label(x.joined)),row('Observed opposing formations',x.intelligence?.formations),row('Observed native effects',x.intelligence?.nativeSignals),row('Assessed supernatural pressure',label(x.intelligence?.nativeThreat)),row('Attributed opposing institution',label(x.intelligence?.nativeOpponent)),row('Recruited',x.recruited),row('Treasury spent',x.coinsSpent,'coins'),row('Military budget remaining',x.militaryFunds,'coins'),row('Supplies transferred',x.transferred),row('Supplies consumed',x.suppliesSpent),row('Active personnel',x.active),row('Morale',x.morale),row('Remaining supplies',x.supplies),row('Location',label(x.location)),row('Wounded recovered',x.recovered),row('Engagement',typeof x.victory==='boolean'?(x.victory?'Victory':'Unsuccessful'):undefined),row('Formation routed',x.routed===true?'Yes':undefined)]));}
  if(r.cultivationCustom==='restricted')out.push(panel('house-custom','House custom',[row('Personal cultivation','Restricted while titled')]));

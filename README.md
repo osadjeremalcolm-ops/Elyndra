@@ -352,6 +352,60 @@ The listener gains an attributed retelling. The source remains unlearned until i
 
 [US Census Bureau on demographic change](https://www2.census.gov/programs-surveys/international-programs/events/stiph/components-of-demographic-change.pdf#page=1) informed population accounting. [ONS on cohort projections](https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationprojections/methodologies/methodologyusedtoproducethenationalpopulationprojections/pdf#page=2) informed tracking successive age groups through movement. [UNHCR's glossary](https://www.unhcr.org/glossary/) informed the distinction between moving and finding a lasting home. The numbers above are game balance choices. The places, family relationships, powers and available roads come from Elyndra.
 
+### Living-world integration, historical consequences and balance
+
+#### The two hands of Windholm
+
+Suppose a parent tells a child why the copying desk leaves a doubtful reading open. The child hears the parent's version. A visit to the desk and a comparison with the original give that listener a practical way to check a shelter roll. If the listener later chooses to prepare a route, that experience can help a few more people keep their homes. Another worker has to bring their own experience. The parent can refuse to tell the story and the child can refuse to listen.
+
+This example describes possible play. Installing these rules leaves the conversation, personal histories, clock, people and settlement rolls where they are.
+
+#### Finding what changed
+
+Use the trusted GM context selection `{"peoples":{"history":"local"}}` for the current actor's location or `{"peoples":{"history":true}}` to follow events across the world and its registered realms. The answers under `peoples.history` come from existing records.
+
+- `earlier` keeps accounts such as the First Empire, old conflicts and dynastic histories in their own periods. Surviving sites and places that hold readings can be different.
+- `events` orders actual changes by revision. One handover can carry an official notice, succession and several dated arrivals. The local view keeps the original place and the date the news arrived. A household movement links both ends of the road. A military or terrain shock can leave displaced residents even if the attacker failed.
+- `districts` shows the current roll, changes in the anonymous population, local trials and remaining shelter. Named births and deaths stay separate. A damaged ward today cannot establish the death toll of an earlier war.
+
+Ordinary turns skip this survey. `civicLife.remembered` can recall up to three local accounts that the individual already knows. A checked telling still belongs to its teller. Private notes and official totals stay out of other people's recollections. Let a scene draw on information that has reached those present.
+
+#### How a community prepares
+
+At a populated district under its founding authority, find `recovery-prepare` in the participant's existing `civilisation.options`. Submit the quoted target as an ordinary `attempt`. The actor must be free to work, on site and able to finish within the civil day. Daily service and shelter work share a shift. A hybrid uses a single method. Guarded sites, occupation, destroyed ground or missing infrastructure block preparation. A volunteer can still help through other available relief channels under their own rules.
+
+| Practice | What the crew rehearses | Best fit | Minutes | Stamina | Base places |
+| --- | --- | --- | ---: | ---: | ---: |
+| Ordinary | Paired doorways | Neighbourhood rounds | 55 | 7 | 7 |
+| Martial | Changing litter bearers on stairs | Damage | 40 | 10 | 8 |
+| Arcane | Reading ration marks in ward glare | Provisions | 45 | 6 | 7 |
+| Soul | Private roll calls | Grievances | 48 | 5 | 7 |
+| Runic | Access around broken seals | Damage | 51 | 8 | 8 |
+| Dimensional | Detours around closed thresholds | Displacement | 44 | 8 | 8 |
+| Living Transmutation | Separating stores for different bodies | Provisions | 49 | 7 | 8 |
+| Spirit Covenant | Finding another entrance with willing companions | Displacement | 42 | 6 | 6 |
+| Divine Mysticism | A refuge signal across shrines | Grievances | 52 | 4 | 7 |
+
+The native forms require actual attainment and permission to use that path. These exercises use trained observation and physical work. They spend time and tracked stamina, require no skill roll, confer no advancement and invoke no supernatural power or divine assent. Godhood remains separate.
+
+A match to the current district need adds two places. A worker who can draw on an earlier lesson adds one quarter of their own adjusted places, rounded down. The most recent matching source counts once.
+
+- A workshop pupil can carry an exercise across borders when it fits the need. Knowing its name or having hosted the table is insufficient.
+- A reader can use a checked edition where they read it, using the edition's method. A researcher can use their own peer-checked field method at the site.
+- A listener who also studied a factual source can use their comparison in its place of origin. A disputed tradition remains a belief.
+
+The first shift opens seven days of coverage. Up to three different workers can contribute once each, with no extension for late arrivals. Each contributes ten percentage points of coverage. On a front the watch spends its own supplies first. Shelter can then prevent up to the covered share of residual displacement, limited by the remaining places. Small fractions carry into the next incident in that term. Used places stay spent. The same rule covers regional and world damage where the ground and some infrastructure survive.
+
+For example, with 34 exposed residents and two contributors, six can stay housed on the first incident if six places remain. The other 28 become displaced. Damage, political grievances, lost provisions, military casualties and deaths retain their own outcomes. Existing displaced families still need actual aid, travel or rehousing. All durations, percentages, effort values and crew limits are provisional balance choices.
+
+#### Independent responses
+
+NPCs may answer a visiting table proposal, sponsor someone they know, check a proposed memorial or consider a trial. Actual hardship, a trial or a trusted volunteer already at work can prompt a response. Local ties, available evidence, trust, resentment, energy and other commitments matter. A treasury officer can prioritise rehousing over a volunteer shift. Only the action the planner selects is charged. Inspecting a place or advancing the date grants no shifts and answers no invitations.
+
+#### Design references for Phase VI
+
+[UNESCO on living heritage](https://ich.unesco.org/en/safeguarding-00012) informed the distinction between keeping a record and passing on a practice people can use. [UNDRR on the Sendai Framework](https://www.undrr.org/implementing-sendai-framework/what-sendai-framework) informed the separation between community preparation, public authority and response after damage. Elyndra supplies the histories, native laws and game values.
+
 ## Peoples and cultures
 
 A body, a school and a home answer different questions. A river Beastfolk child brought up by a Stonecourt surveyor might know the ridge signals without being able to climb the path. A Builder who studies the signals can teach their meaning without learning the surveyor’s personal power. People who grow up together can disagree about who deserves credit for keeping the pass open.

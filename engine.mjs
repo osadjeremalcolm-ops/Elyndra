@@ -1,5 +1,6 @@
 import {fieldPlan,fieldTarget} from './legacy-expeditions.mjs';
 import {officePlan,officeTarget,officeResponses,validateAccession} from './national-succession.mjs';
+import {pressureReports} from './living-recovery.mjs';
 import {civicPlan,civicResponses,civicTarget,settleCivic,validateCivic} from './civilisation.mjs';
 export {civilisationContext} from './civilisation.mjs';
 import {faithPlan,faithTarget,settleFaith,validateFaith} from './faith.mjs';
@@ -417,7 +418,7 @@ function checkState(s,reading=false){
   if(formWorking(t.context?.manifestation)&&!t.context.uses)formActions++;
  }
  const usedChecks=validateRegistry(s);
- const civicChanges=[],faithChanges=[],otherworldChanges=[],beastChanges=[],ancestral=[],arts=[],checks=[],pursuits=[],links=[],styleRows=[],rows=historyView(s,arts,checks,reading);
+ const civicChanges=[],incidents=[],faithChanges=[],otherworldChanges=[],beastChanges=[],ancestral=[],arts=[],checks=[],pursuits=[],links=[],styleRows=[],rows=historyView(s,arts,checks,reading);
  let invalidSpan=false;
  for(const id of historyIds(s)){
   const h=s.history[id];
@@ -426,6 +427,8 @@ function checkState(s,reading=false){
   if(Object.hasOwn(r,'ancestry'))ancestral.push(r);
   if(Object.hasOwn(r,'beastRise'))beastChanges.push(r);
   if(Object.hasOwn(r,'civic'))civicChanges.push(r);
+  if(r.military?.civilian||r.techniqueUse?.terrainEffect||r.arcaneCultivation?.terrainEffect)
+   for(const hit of pressureReports(r))if(hit.shelter)incidents.push({revision:r.revision,hit});
   if(r.political?.kind==='accept-succession')validateAccession(s,r);
   if(Object.hasOwn(r,'faith')||r.possessedAction?.seed===true)faithChanges.push(r);
   if(Object.hasOwn(r,'otherworld'))otherworldChanges.push(r);
@@ -464,7 +467,7 @@ function checkState(s,reading=false){
  }
  validateOtherworld(s,otherworldChanges,absent);
  validateFaith(s,faithChanges);
- validateCivic(s,civicChanges);
+ validateCivic(s,civicChanges,incidents);
  if(absent.size)throw Error('missing dismissed body');
  validateGifts(s,ancestral);
  validateBeastDevelopment(s,beastChanges);

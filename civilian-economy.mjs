@@ -18,6 +18,7 @@ import {jurisdictionAt} from './political-geography.mjs';
 import {housingAvailable} from './settlement-development.mjs';
 import {ownerAt,isCurrentFront} from './military-territory.mjs';
 import {defendCivilians} from './defence-pressure.mjs';
+import {shelterResidents} from './living-recovery.mjs';
 import {facilitiesAt,effectiveFacilityProperty} from './material-creation.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
@@ -297,7 +298,11 @@ export function civilianPressureAt(s,location,amount,front){
  const defence=c&&s.territorialDefence&&front&&s.militaryFronts?.[front]?.location===location&&isCurrentFront(s,front)
   ?defendCivilians(s,settlement,amount):undefined;
  const damage=c?Math.min(c.infrastructure,Math.max(0,amount))-(defence?.prevented??0):0;
- const moved=c?Math.min(c.resident,Math.ceil(c.resident*damage/200)):0;
+ // A watch protects structures first. Practised escape routes only
+ // reduce the remaining displacement, never damage or loss of life.
+ const exposed=c?Math.min(c.resident,Math.ceil(c.resident*damage/200)):0;
+ const shelter=exposed&&s.livingRecovery?shelterResidents(s,location,exposed,damage):undefined;
+ const moved=exposed-(shelter?.sheltered??0);
  if(c){localShift(c,Math.floor(s.time/DAY),moved,'uprooted');c.infrastructure-=damage;c.stability=Math.max(0,c.stability-damage);c.resident-=moved;c.displaced+=moved;c.revision=s.revision;civicChange(s,c,-damage,damage);}
  const facilityDamage=[];
  // The same resolved pressure damages individual structures in the affected
@@ -308,7 +313,7 @@ export function civilianPressureAt(s,location,amount,front){
   if(wear)facilityDamage.push(spendEquipmentWear(s,{item,wear}));
  }
  if(!c&&!facilityDamage.length&&!runicDamage.length)return null;
- return {...(c?{settlement,infrastructureLoss:damage,displaced:moved}:{location}),...(defence?{defence}:{}),...(facilityDamage.length?{facilityDamage}:{}),...(runicDamage.length?{runicDamage}:{})};
+ return {...(c?{settlement,infrastructureLoss:damage,displaced:moved}:{location}),...(defence?{defence}:{}),...(shelter?{shelter}:{}),...(facilityDamage.length?{facilityDamage}:{}),...(runicDamage.length?{runicDamage}:{})};
 }
 // Anonymous residents are an ordinary exposed cohort, not a second copy
 // of named actors or allocated military personnel. Only an actual lethal

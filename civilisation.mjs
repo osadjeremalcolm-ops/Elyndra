@@ -1,4 +1,8 @@
 import {populationResponses} from './population-responses.mjs';
+import {livingDecisions} from './living-decisions.mjs';
+import {knownHistory} from './living-history.mjs';
+import {recoveryView,settleRecovery,validateRecovery} from './living-recovery.mjs';
+import {validateLessons} from './living-lessons.mjs';
 // GM-only context. The atlas is never copied into character knowledge.
 // Price civic actions from the same revision at which they will be paid.
 import {createHash} from 'node:crypto';
@@ -26,13 +30,13 @@ import {generationView,settleGeneration,validateGeneration} from './generation-l
 import {migrationSupport,settleSupport,validateSupport} from './migration-support.mjs';
 import {migrationRoutes,settleMigration,validateMigration} from './migration-routes.mjs';
 
-const handlers=new Map([['generation',settleGeneration],['migration',settleMigration],['welcome',settleSupport],
+const handlers=new Map([['recovery',settleRecovery],['generation',settleGeneration],['migration',settleMigration],['welcome',settleSupport],
  ['legacy',settleLegacy],['remembrance',settleWarMemory],['inquiry',settleInquiry],['steward',settleCare],
  ['nation',settleReading],['archive',settleNational],
  ['homeland',settleTerritory],['belong',settleBelonging],['workshop',settlePractice],
  ['hearth',settleHome],['memory',settleMemory],['service',settleService]]);
 const handler=k=>typeof k==='string'&&handlers.get(k.split('-')[0]);
-const reads={generation:generationView,migration:migrationRoutes,welcome:migrationSupport,
+const reads={recovery:recoveryView,generation:generationView,migration:migrationRoutes,welcome:migrationSupport,
  legacy:legacyReading,remembrance:warMemory,inquiry:legacyInquiry,steward:stewardship,
  nation:nationalReading,archive:nationalService,homeland:territoryContext,belong:homelandBelonging,workshop:homelandPractice,
  hearth:civicHomes,memory:settlementMemory,service:civicService};
@@ -64,7 +68,7 @@ export function civicPlan(s,q){
  if(option)return priced(s,option);
 }
 export function civicResponses(s,actorId){
- return populationResponses(s,actorId).flatMap(({action,motive,priority})=>{
+ return [...populationResponses(s,actorId),...livingDecisions(s,actorId)].flatMap(({action,motive,priority})=>{
   const option={...action,actorId,intent:'attempt'},targetId=target(s.revision,option);
   if(Object.hasOwn(s.targets,targetId))return [];
   const {target:t}=priced(s,{...option,targetId});
@@ -87,7 +91,7 @@ export function settleCivic(s,o,r){
  }
  return x;
 }
-export function validateCivic(s,results){
+export function validateCivic(s,results,incidents){
  results.sort((a,b)=>a.revision-b.revision);
  for(const r of results){
   const x=r.civic,t=s.targets[x?.targetId],c=t?.context;
@@ -111,6 +115,8 @@ export function validateCivic(s,results){
  validateGeneration(s,results);
  validateSupport(s,results);
  validateMigration(s,results);
+ validateRecovery(s,results,incidents);
+ validateLessons(s,results);
 }
 export function civicScene(s,id){
  const member=s.homelandBelonging?.members[id],a=s.actors[id];
@@ -126,8 +132,10 @@ export function civicScene(s,id){
  const story=invitation?.fact&&invitation.site===a?.location&&invitation.until>s.time&&
   s.actors[invitation.teller]?.location===a.location?generationView(s,id).options.filter(o=>
    o.kind==='generation-hear'||o.kind==='generation-refuse'):[];
- if(!s.civilHomes&&!member&&!local.length&&!studied.length&&!past.length&&!story.length)return {};
+ const remembered=knownHistory(s,id);
+ if(!s.civilHomes&&!member&&!local.length&&!studied.length&&!past.length&&!story.length&&!remembered.length)return {};
  const {roll,home,tables,options}=civicHomes(s,id),out={};
+ if(remembered.length)out.remembered=remembered;
  if(story.length)out.story=story.map(o=>({description:o.description,intent:'attempt',
   targetId:target(s.revision,{...o,actorId:id})}));
  if(past.length)out.legacies=past;
