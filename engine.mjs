@@ -10,7 +10,8 @@ import {otherworldPlan,otherworldEncounters,otherworldBarrier,settleOtherworld,v
 import {otherworldAccord} from './otherworld-society.mjs';
 export {otherworldEncounters};
 export {otherworldArrival} from './otherworld-arrival.mjs';
-import {beastDevelopment,beastPlan,settleBeast,validateBeastDevelopment,independentBeastAction} from './beast-advancement.mjs';
+import {expertiseRegistration,priorExpertise} from './prior-expertise.mjs';
+import {beastDevelopment,beastPlan,settleBeast,validateBeastDevelopment,independentBeastAction,applyBeastHistory} from './beast-advancement.mjs';
 export {beastDevelopment};
 import {ancestralDevelopment,giftStatus,giftPlan,combatGiftPlan,settleGift,validateGifts} from './ancestral-development.mjs';
 export {ancestralDevelopment} from './ancestral-development.mjs';
@@ -425,7 +426,7 @@ function checkState(s,reading=false){
   if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
   const r=h.result,p=r.gameplaySpan;
   if(Object.hasOwn(r,'ancestry'))ancestral.push(r);
-  if(Object.hasOwn(r,'beastRise'))beastChanges.push(r);
+  if(Object.hasOwn(r,'beastRise')||Object.hasOwn(r.world??{},'beastHistory'))beastChanges.push(r);
   if(Object.hasOwn(r,'civic'))civicChanges.push(r);
   if(r.military?.civilian||r.techniqueUse?.terrainEffect||r.arcaneCultivation?.terrainEffect)
    for(const hit of pressureReports(r))if(hit.shelter)incidents.push({revision:r.revision,hit});
@@ -5552,8 +5553,9 @@ function applyHistoricalTraining(existingActors,state,plans,world,principal){
 // historical native records; normal enrollment retains generated aptitude
 // and inheritance, and normal validators retain the native prerequisites.
 // No training rolls, live actions, borrowed permissions or edits to an
-// already established person. The registration itself is the provenance.
-function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=false){
+// existing native record. A previously omitted path can be established
+// once via priorExpertise, exclusively on a fresh, checked enrollment.
+function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=false,firstEnrollment=false){
  if(!record(plans)||!Object.keys(plans).length)throw Error('invalid historical attainment');
  const records={},beforeByActor={},owners={martial:'martial',arcane:'arcane',soul:'souls',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
  // These personal initialization fields are durable attainment only.
@@ -5572,7 +5574,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
  };
  for(const [id,p] of Object.entries(plans)){
   const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
-  const newNpc=!existingActors.has(id)&&world.registered.actors.includes(id)&&actor?.controller==='world'&&!!actor.agency;
+  const newNpc=(firstEnrollment||!existingActors.has(id)&&world.registered.actors.includes(id))&&actor?.controller==='world'&&!!actor.agency;
   const newPlayer=genesisPlayer&&id==='a'&&actor?.controller==='player'&&!actor.agency;
   if(!validId(id)||!(newNpc||newPlayer)||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock','coins','career'].includes(k)&&!(newNpc&&['manifestations','personalArts'].includes(k)))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||p.native!==undefined&&!record(p.native)||!Object.keys(p.native??{}).length&&p.stock===undefined&&p.coins===undefined&&p.career===undefined||p.career!==undefined&&(!newNpc||!record(p.career)||!Object.keys(p.career).length||Object.hasOwn(actor,'career')||!world.accounts.includes(id)||Object.values(p.career).some(c=>!record(c)||Object.keys(c).some(k=>!['cp','skills','qualifications','reputation','mastery'].includes(k)))))throw Error('invalid historical attainment actor');
   const before={...s,actors:{...s.actors,[id]:structuredClone(actor)}};
@@ -5612,6 +5614,19 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
    if(!current)throw Error('historical native enrollment required');
    before[owner]={...s[owner],[id]:structuredClone(current)};
    s[owner][id]={...current,...structuredClone(patch)};
+   if(firstEnrollment){
+    // A pre-existing practitioner may have a rested personal reserve.
+    // No shared pool or previously registered path is touched.
+    const m=s[owner][id];
+    if(system==='martial'&&input.vital===undefined)m.vital=martialCapacity(s,id,m);
+    if(system==='soul'&&input.su===undefined)m.su=soulView(s,id).soul.capacity;
+    if(system==='dimensional'&&input.sru===undefined)m.sru=dimensionalView(s,id).dimensional.resonance.capacity;
+    if(system==='transmutation'){
+     const body=transmutationView(s,id).transmutation;
+     if(input.gcu===undefined)m.gcu=body.charge.capacity;
+     if(input.metabolic===undefined)m.metabolic=body.metabolic.capacity;
+    }
+   }
   }
   if(p.mana!==undefined){if(!uint(p.mana)||!s.arcane?.[id]||!Object.hasOwn(p.native,'arcane'))throw Error('invalid historical mana');actor.mana=p.mana;}
   // No opening stock grants to existing actors, no fabricated crafted item.
@@ -6045,10 +6060,20 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
   let world;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
-  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'priorPractice')){
+  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'priorExpertise')){
+   const {priorExpertise:plans,...inputs}=q.inputs;
+   expertiseRegistration(inputs);
+   world=register(n,inputs);
+   world.priorExpertise=priorExpertise(n,plans,world,
+    records=>applyHistoricalAttainment(n,records,world,new Set(Object.keys(s.actors)),false,true));
+  }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'priorPractice')){
    const {priorPractice,facts,...extra}=q.inputs;
    if(unpublished||Object.keys(extra).length)throw Error('prior practice only accepts private facts');
    world=register(n,{facts});recordPriorPractice(n,priorPractice,world,principal);
+  }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'beastHistory')){
+   const {beastHistory,...inputs}=q.inputs;
+   if(Object.keys(inputs).some(k=>k!=='facts'))throw Error('beast history only accepts private facts');
+   world=register(n,inputs);world.beastHistory=applyBeastHistory(n,beastHistory,q.requestId);
   }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'npcDevelopment')){
    const {npcDevelopment,...inputs}=q.inputs;
    if(unpublished||Object.keys(inputs).some(k=>!['facts','entities'].includes(k)))throw Error('invalid NPC development registration');
@@ -6062,8 +6087,8 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
   }else world=reflection?reflect(n,q.actorId,q.inputs):q.intent==='gm-register'?register(n,q.inputs):applyReveal(n,q.inputs);
   if(!unpublished&&q.intent==='gm-register')deferredPlayerInheritance(s,n,q.inputs);
   const invalid=currentOnly?currentRulesReason(n):null;if(invalid)return reject(invalid);
-  if(world.historicalAttainment||world.npcDevelopment){
-   const declarations=q.inputs.historicalAttainment??q.inputs.npcDevelopment;
+  if(world.historicalAttainment||world.npcDevelopment||world.priorExpertise){
+   const declarations=q.inputs.historicalAttainment??q.inputs.npcDevelopment??q.inputs.priorExpertise;
    for(const [actorId,p] of Object.entries(declarations))if(Object.hasOwn(p,'personalArts')){
     const entries=prepareHistoricalArts(n,actorId,p,principal);
     (world.personalArts??=[]).push(...entries);

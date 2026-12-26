@@ -1302,9 +1302,11 @@ function readBiography(s,index,h,hash){
  for(const row of entries){
   const {owner,discipline,id:key,design,maturity,mastered}=row;
   const opening=r.world.historicalAttainment?.[owner],later=r.world.npcDevelopment?.[owner];
-  const prior=r.world.priorPractice?.[owner],origin=opening??later??prior,actor=s.actors[owner];
+  const earlier=r.world.priorExpertise?.[owner];
+  const prior=r.world.priorPractice?.[owner]??earlier,origin=opening??later??prior,actor=s.actors[owner];
   const documented=prior
-   ? !opening&&!later&&!row.from&&prior.systems.includes(discipline)&&r.world.registered?.facts.includes(prior.fact)&&
+   ? !opening&&!later&&!row.from&&prior.systems?.includes(discipline)&&r.world.registered?.facts.includes(prior.fact)&&
+     (!earlier||r.world.registered[discipline+'Enroll']?.includes(owner))&&
      s.world.entities[s.world.facts[prior.fact]?.entityId]?.links.some(l=>l.kind==='actor'&&l.id===owner)
    : opening?r.world.registered?.actors.includes(owner)&&opening.systems.includes(discipline)&&!row.from
    : later?.kind==='authored'&&later.seconds>0;

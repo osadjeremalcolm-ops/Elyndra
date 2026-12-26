@@ -1,4 +1,5 @@
 import {seedProtection} from './seed-gifts.mjs';
+import {isDeepStrictEqual} from 'node:util';
 import {offeredShelter,otherworldBody} from './otherworld-gifts.mjs';
 import {beastBand,beastStages} from './beast-ranks.mjs';
 import {beastScale,beastBranch} from './native-durability.mjs';
@@ -182,6 +183,31 @@ export function biologicalBeast(s,a){
  const actor=s.actors[a],family=s.wildSpecies?.[actor?.wildlife?.species]?.family;
  return !!family&&actor?.living?.origin==='wildlife'&&!otherNatures.has(family)&&!s.spirits?.[a]&&!s.wildSpecies[actor.wildlife.species].otherworld;
 }
+// One biographical record establishes the actual line of descent of a
+// mature form. Its parents share that record, never synthetic trial rolls.
+export function historicalBeastLineage(s,a,form,band,receipt,revision){
+ const actor=s.actors[a],w=actor.wildlife,forms=speciesBiologicalForms(w.species,s);
+ if(!forms.length&&form===undefined)return {hp:0};
+ if(!forms.includes(form)||!eligible(actor,form,s)||band>=2&&forms.some(k=>formSpec(k,s).parent===form))
+  throw Error('invalid historical beast form');
+ let prior,hp=0;
+ const path=[];
+ for(let key=form;key;key=formSpec(key,s).parent){
+  if(!forms.includes(key)||path.includes(key)||!w.anatomy.includes(formSpec(key,s).ability.part))
+   throw Error('invalid historical beast lineage');
+  path.push(key);
+ }
+ for(const key of path.reverse()){
+  hp+=formSpec(key,s).hp;
+  prior={form:key,historical:true,receipt,revision,...(prior?{prior}:{})};
+ }
+ return {morph:prior,hp};
+}
+function historicalMorphMatches(s,a,x){
+ const r=s.history?.[x.receipt]?.result,p=r?.world?.beastHistory?.[a];
+ return p&&p.form===x.form&&id(x.receipt)&&biologicalBeast(s,a)&&r.revision===x.revision&&r.status==='committed'&&
+  isDeepStrictEqual(x,historicalBeastLineage(s,a,p.form,p.band,x.receipt,x.revision).morph);
+}
 function demonstratedAbility(s,a){
  for(const h of Object.values(s.history??{})){
   const r=h.result,x=r?.evolvedAbility;
@@ -199,6 +225,11 @@ export function personificationEvidence(s,a){
  let depth=0;
  for(let link=x;link;link=link.prior){
   const r=s.history?.[link.receipt]?.result;
+  if(link.historical){
+   if(!historicalMorphMatches(s,a,link)){depth=0;break;}
+   for(let ancestor=link;ancestor;ancestor=ancestor.prior)depth++;
+   break;
+  }
   if(!matches(s,a,formSpec(link.form,s))||r?.status!=='committed'||!r.success||r.revision!==link.revision||
      r.evolution?.actor!==a||r.evolution.form!==link.form){depth=0;break;}
   depth++;
@@ -225,6 +256,10 @@ export function validateEvolution(s){
  if(own(s,'biologicalForms')&&!rec(s.biologicalForms))throw Error('invalid biological forms');
  function validateRecord(a,x){
   const f=formSpec(x?.form,s),receipt=s.history?.[x?.receipt]?.result,t=s.targets[x?.targetId];
+  if(x?.historical){
+   if(!historicalMorphMatches(s,a,x))throw Error('invalid historical beast form');
+   return;
+  }
   if(!only(x,['form','receipt','targetId','revision','prior'])||!f||!matches(s,a,f)||!id(x.receipt)||!Number.isSafeInteger(x.revision)||x.revision<1||x.revision>s.revision||t?.biologicalEvolution?.actor!==a||t.biologicalEvolution.form!==x.form||t.context.uses!==0||!receipt?.success||receipt.revision!==x.revision||receipt.evolution?.actor!==a||receipt.evolution?.form!==x.form||!eligible(s.actors[a],x.form,s)||!f.proofs.every(k=>proved(s,a,x.form,k)))throw Error('invalid biological evolution receipt');
   if(f.parent){if(!rec(x.prior)||x.prior.form!==f.parent||!Number.isSafeInteger(x.prior.revision)||x.prior.revision>=x.revision)throw Error('invalid biological lineage');validateRecord(a,x.prior);}
   else if(own(x,'prior'))throw Error('invalid biological lineage');
@@ -321,10 +356,16 @@ export function evolutionView(s,a){
  for(const record of [heritage,nature])if(slight&&record?.resistances){
   for(const k of Object.keys(record.resistances))record.resistances[k]=physicalRate(record.resistances[k],k,true);
  }
- const beastPower={species:w.species,...(beastBand(s,a)?{attainment:beastStages[beastBand(s,a)],branch:s.beastAscents[a].branch}:{}),stage:f?.name??s.world?.entities[w.species]?.name??w.species,
+ const territory=s.creatureTerritories?.[a],breath=territory?.breath&&s.targets[territory.breath];
+ const beastPower={species:w.species,...(biologicalBeast(s,a)?{attainment:beastStages[beastBand(s,a)]}:{}),
+  ...(s.beastAscents?.[a]?.branch?{branch:s.beastAscents[a].branch}:{}),stage:f?.name??s.world?.entities[w.species]?.name??w.species,
   utilities:utilityView(s,a),...(manifestation?{manifestation}:{}),...(nature?{nature}:{}),
   ...(heritage?{heritage:{...heritage,ability:ability(heritage.ability)}}:{}),
   ...(threat?{threat,powerRank:threat.powerRank}:{}),...(spec?{ability:ability(spec.ability)}:{})};
+ // The original territorial breath uses its own cost and recovery owner.
+ if(breath)beastPower.ability={name:'Auroral Breath',damage:evolvedDamage(s,a,breath,breath.context.seconds),
+  channel:breath.combat.damageKind,part:'breath-organ',cost:breath.context.cost,recovery:territory.recovery,
+  readyAt:s.creatureBreaths?.[a]?.readyAt??0};
  if(!x)return {...aptitude,beastPower};
  return {...aptitude,beastPower,biologicalForm:{id:x.form,name:f.name,naturalAttackBonus:attackBonus(f.attack,slight),
   ...(f.resistance?{kineticResistance:physicalRate(f.resistance,'kinetic',slight)}:{}),
