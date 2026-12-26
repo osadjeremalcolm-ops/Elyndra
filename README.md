@@ -1577,6 +1577,14 @@ Start with what actually changes on release and why someone in the scene would c
 
 For a new NPC, put supported native `manifestations` or open `personalArts` in that person's `historicalAttainment` alongside the fact and native training. Each open entry names its `discipline` and uses the same design with responses described below. Historical `maturity` and `mastered` response IDs can establish earlier practice. For later development use `npcDevelopment` with the existing elapsed anchor and a new fact. Use `from` with the personal foundation ID when advancing an existing design. The history creates no live uses, demonstrations, active guard or consent. A funded activation or growth trial still goes through ordinary play.
 
+### History and aims
+
+Select the relevant `actorIds` in trusted `gm-context`. A person's `direction` brings together known private records and any generated first move. A pending ambition grants no result. A missed opportunity can still matter in a different scene. A discovery belongs to the person who made it. Public introductions remain separate.
+
+Where the journal establishes historical training and the native course is available, `practiceContext` gives the actual grouped aptitudes, current attainment, age at the dated biography or registration, a conventional preparation estimate and a generous reference for part-time practice. Recorded later cultivation is shown separately. This comparison cannot reconstruct every hour or prove what a character knew at birth. Exceptional training, personal opportunities, otherworldly conditions and specific gifts can explain unusual lives. Check the record before asserting any of them. A flag has no effect on advancement.
+
+New era specialists have individual apprenticeships. Generated starting practice uses the relevant native requirements and available instruction even when an old school provides a shorter syllabus. A separate personal pursuit can compete with work through the existing NPC planner. Contextual checks own the time, outcome and private discoveries. Real powers still use native designs, including separate Martial guard, stride and blade expressions. The GM can author any other biography or personal design through ordinary registration. No existing character is redrawn on load.
+
 ### Beast techniques and higher attainments
 
 Instinct, Awakened, Elder, Sovereign, Mythic and Primordial keep their existing order. Worldheart, Starborne and Empyrean extend that path. A solitary Elder can establish its readiness by trials at home. From Primordial onward, two, three and then four distinct personal trials precede the two demonstrations and a deliberate rise. Use `beastDevelopment(state,id)` for available actions, bodily requirements and costs. A failed attempt still consumes time and resources. Recovery into new capacity takes separate action. No creature changes stage when a save opens.

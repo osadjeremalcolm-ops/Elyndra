@@ -3,7 +3,7 @@ import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // WGEN-01: generation into existing native, history, population and faith owners.
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
-import {drawPopulation,populationName} from './population.mjs';
+import {drawPopulation,populationName,addPersonalOutlook} from './population.mjs';
 import {eraTalent,eraCulture,eraAt,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute,conventionalCovenantCurriculum,conventionalMysticismCurriculum,specialistStudy,specialistBiography} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
@@ -25,7 +25,7 @@ export function seededPopulationBatches(s,seed,h,era){
  const towns=Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map(k=>k+'-town');
  const out=[],year=365*86400,realm='divine-heavens';
  const aptitude=loc=>eraTalent(rng,eraAt(s,seed,era,loc));
- const traits=()=>Array.from({length:5},()=>25+draw(51));
+ const traits=()=>Array.from({length:5},()=>2*draw(51));
  const origin=()=>pool.splice(draw(pool.length),1)[0];
  const nativeGoal=(b,a,system,targetId,priority,repeat=false)=>b.actors[a].agency.goals.push({id:targetId,intent:'cultivate-'+system,targetId,motive:'growth',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})});
  // Copy the existing, validated native action payload only; no existing
@@ -71,6 +71,7 @@ export function seededPopulationBatches(s,seed,h,era){
   actor.knowledge.push(f,begin);actor.agency.shareable.push(f,begin);
   b.backgrounds[a].events=[{fact:begin,ageSeconds:start*year},{fact:f,ageSeconds:settled*year},{fact:bio,ageSeconds:age*year}].sort((x,y)=>x.ageSeconds-y.ageSeconds);
   b.backgrounds[a].careers[job].fact=begin;
+  addPersonalOutlook(b,a,seed);
   return {motive:preferred,priority:65+d(26)};
  }
  for(const [i,[system,job,skill,focus]] of paths.entries()){

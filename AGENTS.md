@@ -138,6 +138,10 @@ Follow [Finish the person before the encounter](NARRATIVE_STANDARD.md#finish-the
 
 For an inherited cast, use [earlier lives](README.md#earlier-lives) to distinguish an omitted biography from an established beginner. Check actual title custom, individual instruction, prior actions and skill evidence. For a named opponent use private GM context with `combat:true` and `actorIds`. Read the body, guards, natural move, current costs, proven repertoire and any unavailable responses. A field rank describes a species. Use the individual's embodied power and live combat planner to judge a confrontation. Keep an apprentice's proposed technique an ambition until earned.
 
+## 26 December — Character histories and independent plans
+
+When a named person matters, inspect their private [history and aims](README.md#history-and-aims) and apply the character guidance in NARRATIVE_STANDARD.md. Keep established actions and player knowledge intact. A surprising attainment merits a look at real training and access. An unsupported rank in a legacy campaign needs a candid explanation to the GM before any change to canon.
+
 ## 26 December — Independent beast development
 
 Check the individual’s body, attained form, branch and actual reserves before judging a threat. Read `beastDevelopment` for trials and `combatPreparation.beastOptions` for ready choices. Respect the creature’s motives, wounds and recovery. Solitary beasts can develop without political office. A field rating, title or passage of time grants no stage. Keep private information in GM context.

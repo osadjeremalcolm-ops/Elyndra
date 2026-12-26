@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Character histories and independent plans
+
+[History and aims](README.md#history-and-aims) connects native preparation, apprenticeship and the existing NPC planner. Selected GM records include a comparison for historical practice and the status of private opportunities. Legacy saves retain their records.
+
 ### 26 December 2026 — Beast techniques and higher attainments
 
 [Individual beast development](README.md#beast-techniques-and-higher-attainments) extends the path through Empyrean, supports solitary trials and connects anatomical attacks, practice, defensive actions, retreat and recovery to shared combat. Existing attainments retain their meaning on load.
