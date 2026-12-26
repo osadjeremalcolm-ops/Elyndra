@@ -3,6 +3,7 @@ import {standingProcurement} from './production-networks.mjs';
 import {closedBusiness,managedBusiness} from './business-resolution.mjs';
 import {businessCanBuy} from './enterprise-finance.mjs';
 import {routeOpen,standingRoute} from './commercial-freight.mjs';
+import {scarcityRelief} from './settlement-development.mjs';
 import {retailMarket,retailTotal,standingQuote} from './market-circulation.mjs';
 import {finishedGradeView,knownAppraisals} from './creation-grades.mjs';
 import {targetValues} from './validation-targets.mjs';
@@ -59,6 +60,7 @@ export function marketPrice(s,p,estimate='local',stockOwner){
   // while unique manufactured objects still contribute one each.
   const stock=(p.creationSupply?creationSupplyItems(s,p).reduce((sum,k)=>sum+BigInt(s.goods.stocks[p.vendor][k]),0n):BigInt(s.goods.stocks[p.vendor][p.item]??0))+(p.kind==='sell'?BigInt(p.quantity):0n),limit=2n*BigInt(stockTarget);
   pct=Number(200n-100n*(stock>limit?limit:stock)/BigInt(stockTarget));
+  if(pct>100&&market.location&&s.settlementDevelopment)pct=Math.max(100,pct-scarcityRelief(s,market.location));
  }
  // Value the actual selected specimen, not a generic recipe output.
  // The declared reference is a local commercial benchmark, not a grade ladder.

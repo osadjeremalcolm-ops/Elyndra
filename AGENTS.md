@@ -18,6 +18,46 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Political change and public history
+
+Use [political change and public history](README.md#political-change-and-public-history) alongside the existing court, diplomacy, military and charter systems. A house can request a new sovereign. Its people can testify. Recheck the three seats, current officers, institutional votes and charter before any handover. A protection compact leaves internal authority intact. Reserve real defence funding for an accepted appeal.
+
+Read `annals` or `allegiance` only when relevant. Let characters encounter public events through local postings, transmission, personal discovery and existing knowledge. Distinguish availability to read from actual awareness. Private hearings, unratified offers and undisclosed supernatural abilities stay private. Never announce an unscripted transfer or treaty on activation.
+
+## War and conquest
+
+Use [war and conquest](README.md#war-and-conquest) when enabled. Check real local options, authority, hearing, delivery, commitments and current control. Keep private votes, rosters and unseen native feats out of other characters' decisions. A formal demand leaves time for diplomacy. Do not volunteer a lord's company, a cultivator or the player by implication.
+
+Resolve accepted military orders once through existing targets. A march, breached wall, capture, sustained occupation, peace and legal succession are separate outcomes. Carry over injuries, unpaid costs, displacement and prior control. Give civilians and occupied courts their own choices. Request the optional war window only when relevant.
+
+## Territorial defence
+
+Use [territorial defence](README.md#territorial-defence) wherever enabled. Read the actor's actual local options before discussing recruitment or paid service. Check current authority, civilian surplus, restricted military funds, assembly, occupation and the existing personnel ledger. Keep named characters separate from anonymous companies. Local duty is voluntary and age follows species law. A specialist's proven experience can guide routine work. Spellcasting, spirit commands, manifestations and divine interventions still require their own actions.
+
+A threat can prompt an independent response. A rivalry alone need not raise an army. Keep precise readiness and funding within authorised views. Use the optional defence window for administration and the ordinary compact action result when something changes. Preserve the player's choices.
+
+## Sovereign diplomacy
+
+Use [sovereign diplomacy](README.md#sovereign-diplomacy) for players and independent actors. Ask the local desk for actual options. A civil extract can introduce a foreign court. A carrier must possess lawful passage and actually travel. Keep negotiations private until the receiving court has the offer. Preserve each government's independent vote, final consent and right to refuse. Use the existing treaty, treasury and military records for effects. A defensive pact leaves coalition service voluntary.
+
+Check local conditions, patronage, institutional standing and academy distinctions only through what the actor can observe or substantiate. Keep a personal safe conduct personal. Use the optional foreign relations window on request or in administration. Keep ordinary conversation free of administrative panels.
+
+## Civil courts and government
+
+Use [civil courts and government](README.md#civil-courts-and-government) for public business. Check who administers the actual site, which bodies can speak, whether an order is still possible and who can sign. Preserve independent speech and decisions at every step. Keep private petitions in transit, identities, account balances and individual votes out of public reports. A civil petition neither creates a criminal case nor determines a trial. Use the court record for relevant requests. Never assume the protagonist attends a hearing, files, votes, reads the register or accepts an appointment. Ordinary conversations keep their usual presentation.
+
+## Estate charters
+
+Use [estate charters](README.md#estate-charters) for local rights, paid road work, house obligations and succession. The charter binds offices. Preserve the actor’s actual mandate, family law, presence and knowledge. Let each nominated heir respond and each worker opt in. Village stores, personal purses, service pay and government treasuries have distinct owners. Consult the estates record when relevant. Keep private petitions, terms and succession decisions out of public conversation. Never infer war, eviction, a personal levy or a military call from an unpaid term.
+
+## Settlement development
+
+Use [settlement development](README.md#settlement-development) for all participants where enabled. Check the local record when describing change. A civilian cohort can cover only one district. Preserve established titles and distinguish displacement from death. Public projects require available supplies, authority and completed work. Leave participation to each worker. A new territorial claim needs an established charter and willing settlers. Keep undiscovered sites private and avoid civic reports during unrelated conversations.
+
+## Political geography
+
+In participating campaigns use [political geography](README.md#political-geography) for residents, visitors and independent travellers. Consult the current location, civil administration and actual control before describing an order. Preserve chartered rights, local courts, accounts and undisclosed paths. No faction gains land by proximity. Report a crossing or wait when it affects the journey. Keep geography out of unrelated dialogue. The movement quote already includes any inspection.
+
 ## Political economy
 
 Use [political economy](README.md#political-economy) wherever enabled. Local fiscal authority follows the controlling organisation and treasury role. Apply policy to everyone trading or working there, including visitors. Let officials, carriers, workers, suppliers and auditors make separate decisions. Check the current offer before committing an expenditure. A licence grants access only. Keep private bids, means tests, savings and motives private. Use the economy record for local public notices on request. Avoid policy announcements during unrelated scenes.

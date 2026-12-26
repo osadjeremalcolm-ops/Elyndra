@@ -158,3 +158,20 @@ test('a sponsor needs a real local carrier and a willing, independent official t
  grant.time+=7*86400;
  assert.deepEqual(picks(grant),[]);
 });
+test('a sovereign treaty protects trade through a locally administered district without transferring the till',()=>{
+ const s=town(),n=step(s,law(s,rate)),b=step(n,law(n,embargo));
+ const c=step(b,{...scope(b),intent:'gm-register',inputs:{politicalGeography:{version:1,provinces:{
+  lands:{name:'Farmlands',seat:'yard',locations:['yard'],administration:'farm',sovereign:'guild'},
+  harbour:{name:'Harbour',seat:'port',locations:['port'],sovereign:'council'}
+ }}}});
+ const p=c.targets.freight.goods;
+ assert.equal(freightPermitted(c,'a','freight'),false);
+ c.politics={treaties:{accord:{kind:'trade',status:'active',from:'council',to:'guild'}}};
+ assert.equal(freightPermitted(c,'a','freight'),true);
+ assert.equal(importCharge(c,p),undefined);
+ assert.equal(tradeView(c,'b','council').routes[0].status,'treaty');
+ c.politics.treaties.accord.status='ended';assert.equal(freightPermitted(c,'a','freight'),false);
+ c.politics.treaties.accord={kind:'alliance',status:'active',from:'farm',to:'council'};
+ assert.equal(freightPermitted(c,'a','freight'),true);
+ assert.deepEqual(c.economy.balances,b.economy.balances);
+});

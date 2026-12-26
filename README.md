@@ -23,6 +23,264 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Political change and public history
+
+With war and conquest enabled, the GM can register `{"geopolitics":{"version":1}}` once. It starts an empty index of public events and territorial proceedings. It does not manufacture earlier events or change current laws, recognition, alliances, offices, charters, troops or borders. Existing and future actors share the same local rules.
+
+### How a border can change
+
+The head of a locally administered province can request a new sovereign with `enterprise` inputs `{kind:'request-transfer', province, to}`. The district needs a populated seat, an actual neighbouring government, public roads, usable courts and a clear title. A capital cannot be given away by its governor. A chartered house must answer directly to its current capital, have no dependent grant, and settle current obligations, service, relief and renegotiation first. Active fighting and unresolved local claims block the handover.
+
+Use the returned `settlement` and `round` on `support-transfer`, `oppose-transfer`, `seal-transfer` or `reject-transfer`. The conditions for each decision are specific to the seat.
+
+| Hearing | Authority and timing |
+| --- | --- |
+| Local seat | The local head opens a day of testimony. Adults at the seat may express their view. Only authorised institutional delegates can cast binding votes. |
+| Current sovereign | After delivery to the existing capital, its officers hear the request for at least one hour. They can refuse to release the district. |
+| Receiving sovereign | A second public dispatch takes the sealed proposal to the new capital. After at least one hour, the final signer must still have authority, as must the previous signers. |
+
+Each assembly and confederacy needs at least two supporting institutions and a positive majority. A person cannot speak for two bodies. Testimony influences independent decisions, with no forced agreement. A hearing lapses fourteen days after arrival. Renewals wait thirty days after failure or a year after a transfer.
+
+On ratification, the province changes sovereign. Its local house, hereditary title, employees, civilian founder, finances and charter schedule continue. Future obligations pass to the new court. Obsolete inspections retire and the ordinary border and trade rules apply to subsequent crossings. The signed record preserves earlier wars, possession and fortifications. Postwar orders cannot be reactivated through a change in title.
+
+### Protection and emergency funding
+
+A `draft-accord` with `term:'protection'` petitions another government for protection under the existing alliance system. The requester retains internal authority, and both parties retain their right to leave. Each court can have one protector. Circular compacts are invalid. A known pact can discourage aggression. Signing does not commit anyone's troops.
+
+During a local emergency or an attack, a signatory can `invoke-protection` using the mission and round. The appeal follows public routes and remains open for fourteen days after delivery. A treasury officer with signing power can `honour-protection` by transferring six copper from spendable public funds into the applicant's restricted military account. It is an institutional credit. No shipment, soldier or equipment appears. The treasury reserve stays protected. Appeals are limited to one per applicant per ninety days, even if the court changes protectors. An unanswered request can motivate departure.
+
+### What people remember
+
+The `annals` record shows up to five notices relevant to the actor. A local posting or a delivered copy allows `read-annals` with the offered `entry`. Two minutes of reading puts that fact into the actor's individual knowledge once. Existing agency, priorities and temperament govern independent readers. A record can outlive the people who experienced the event. The first year's personal memory of aggression, restraint, cooperation and aid can change negotiations, escalation and allegiance. Keep the date and public outcome available after that influence fades.
+
+War, changes of control, peace, succession, transferred authority, compacts, aid and meaningful settlement growth or decline use actual results. Long intervals report supported net change at observation time. The index has no private ballot list, covert mission or speculative event. Use the optional `allegiance` record at a hearing. Ordinary conversation remains unchanged.
+
+Elyndra's political decisions can draw on demonstrated wards, public service, known rift danger, working watches, displaced families, recognised schools and temples, and personal relationships to a culture or patron. An official can know the same regional custom as a student while having different reasons to support a treaty. No belief, discipline, divine rank, consent or allegiance is inferred from proximity.
+
+Historical design references include the [Swiss Federal Charter of 1291](https://www.admin.ch/en/federal-charter-1291) on assistance between communities and [Kiel University's account of the Schleswig votes](https://www.uni-kiel.de/en/details/news/german-danish-border) on divided local opinion and the long aftermath of a border change. Elyndra's votes, legal effects, costs and times are game rules.
+
+## War and conquest
+
+Phase VII extends territorial defence and sovereign diplomacy. The GM can enable it once with `{"conquest":{"version":1}}` in world registration. All existing and future actors use the same local options, knowledge, institutions and military resources. Enabling the rules creates an empty register. It starts no crisis and changes no one's allegiance.
+
+### A contested frontier
+
+Inspect the actor's local actions. Use `enterprise` with the returned inputs at the local desk, first `{kind:'press-claim', home, target}` for two civilian district IDs and then `{kind, war}` for that claim. The scope is a pair of adjacent districts with public walking routes in both directions, two recognised governments and a working diplomatic channel. Check treaties, competing claims, prior fronts, live control and current roads. The government needs a legitimate seat, an informed officer and, where appropriate, an institutional majority.
+
+| Decision | What changes |
+| --- | --- |
+| `press-claim`, `support-claim`, `oppose-claim` | Open a private hearing for up to fourteen days. A binding assembly or confederacy requires at least two supporting bodies and more support than opposition. Count only eligible voices. A signer cannot vote their own measure through. |
+| `issue-ultimatum`, `cancel-claim` | After at least one hour, a signer may send a demand through the public post. An existing rivalry remains public. The recipient learns a new one on arrival. A signer may withdraw before hostilities. A truce settles outstanding demands. |
+| `commit-company`, `recall-pledge` | The actual local commander chooses service and can recall a pledge before war. The defender needs notice. A district house may serve its sovereign without acquiring a permanent alliance. The company keeps its commander, personnel and supplies. |
+| `declare-war` | Allow a day for reply after delivery. Recheck current support and an available, provisioned home company. Demands lapse fourteen days after delivery. The two fronts preserve previous terrain and occupation history. |
+| `secure-hold`, `concede-front` | A day after actual capture, a local commander with a ready force can pay a garrison ration. The defeated government may then concede while a ready force still holds the district. Concession ends this campaign. |
+| `abandon-offensive`, `restore-control` | An attacker can withdraw its claim while the original frontier is intact. After hostilities, the controlling government may give the district back. Record the transfer in the same occupation history. |
+
+### Command and consequences in Elyndra
+
+Use returned `attempt` targets to march, scout, assemble, fight, breach, repair walls, capture and withdraw. A fortified position needs a breach. Movement uses real travel time, stores, borders and current conditions. A new war supersedes its own earlier fronts and invalidates stale orders. Commanders can regroup or stay home. No automatic levy of named practitioners, spirits or independent allies follows a declaration.
+
+Rulers may reconsider a claim after learning of a rival's demonstrated battlefield protection or empowerment. The evidence comes from a successful native action attributed to the beneficiary, or fresh military reconnaissance. An undisclosed display, hidden reserve or cultivation rank gives no such evidence. Existing discipline-specific actions, costs, formation support and wards still resolve through the original combat system. A pledged district company can protect its sovereign's fort. Creature territories, damaged terrain and restricted crossings still constrain the route. A rift is no substitute for a public march between neighbouring districts.
+
+Physical control affects recruitment, access and recovery. Civil founders and hereditary titles survive occupation. An occupied seat may exchange truce letters specifically with its opponent under the usual delivery, delegate and signature rules. Other business stays restricted. Local relief uses `enterprise` with the district and the exact unit or material offered. `shelter-work` spends an hour and light effort for a copper from available local funds. `share-provisions` uses real stores or a company's surplus. After fighting ends, `repair-district` uses materials and `return-households` uses housing and provisions. Respect public reserves, displaced residents, daily limits, terrain and market access. For a local report request `records:['war']`. Ordinary conversations keep their existing windows.
+
+Design references include [English Heritage on medieval siege warfare](https://www.english-heritage.org.uk/learn/story-of-england/medieval/siege-warfare/) for fortifications and [the ICRC on occupation](https://www.icrc.org/en/law-and-policy/occupation) for separating effective control from sovereignty. Durations, resources and political choices are Elyndra game rules.
+
+## Territorial defence
+
+Enable once through GM registration with `{"territorialDefence":{"version":1}}` in a surveyed campaign using political economy. Each civilian district, including one registered later, can organise defence. No army, budget, war, oath or employment contract appears at registration. A province can exist without an enumerated recruitment pool. Its people retain the ordinary rules and can participate on reaching an eligible district.
+
+### Raising and maintaining a company
+
+Use current local `enterprise` options with the actual district ID. The civil founder keeps its charter. An occupying force blocks access to local recruitment and stores. Authority follows the existing roles, age rules and physical presence. A person authorised to command or appoint may issue orders. A treasury officer controls appropriations. These may be different people.
+
+| Order | Effect |
+| --- | --- |
+| `open-defence`, `close-defence` | Authorise seven days of recruiting and voluntary work, or close the notice early. Existing service and funds retain their own terms. |
+| `fund-defence`, `release-defence` | Transfer an explicit copper amount between the organisation's treasury and its shared military fund. Preserve the treasury reserve. The local release option requires a closed notice. |
+| `raise-company` | Muster at least five volunteers. Confidence, grievances, shortages, public stability, infrastructure and earlier allocations restrict turnout. One copper per recruit and a week of food must be available. The district retains three days of civilian food. |
+| `supply-company` | Move a stated amount of actual surplus food to the home unit, up to fourteen days of provisions. Field units still use depots and convoys. |
+| `drill-company`, `train-guardians` | A commander spends an hour, stamina and rations on training. A daily drill raises training by five up to 60. With training 45, morale 65, five personnel and further funding, infantry can specialise as guardians. The existing battle rules apply their terrain and resistance benefits. |
+| `post-watch` | Post a capable home company for a day within its paid service. Civilian protection depends on active personnel, training, morale and real provisions. |
+| `rally-company`, `tend-company` | Spend provisions to recover morale or care for wounded soldiers through the usual military rules. |
+| `renew-company`, `recall-company` | Pay for a further week of duty where service has continued, or recall an existing reserve with pay and provisions. Returning reservists keep their training. |
+| `stand-down` | Return available home personnel to civilian work in peace and transfer spare rations back within storage limits. Recruits who replace a released cohort begin with basic training. |
+| `assume-command` | A qualified, unassigned officer can take a vacant local command. Existing orders bound to a named commander must remain valid. |
+
+The roster uses the ordinary military unit, command, civilian allocation, custody, casualties, morale and supply records. A person can command only one formation. At the end of peaceful home duty, active soldiers move into reserve. They remain allocated until released. A long interval splits food use at expiry, including continued care for the wounded. Deployments, captivity and active war follow their existing rules. A ratified truce now also closes eligible campaigns through the common peace settlement.
+
+On an ordinary front incident a posted home guard can shelter civilians, spending stores above one day's food. The watch cannot cancel damage to walls, runes, facilities or terrain. It cannot absorb world destruction. Occupation, assembly elsewhere, custody and surrender take precedence. Battlefield practitioners, independent aid, native wards and exceptional fighters retain their own actions and resources.
+
+### Named volunteers and Elyndra's disciplines
+
+An eligible adult may choose one paid hour per day through `watch-defence` or `support-defence`. The first shares the public safety duty slot. The second helps a distressed district stabilise and reduces grievances. Both debit a real copper from military funds and record earned wages. One worker cannot fill both posts or collect again by crossing into a different district. Named actors retain their own bodies, locations, plans, relationships and affiliations.
+
+Specialised help requires actual demonstrated knowledge. Martial pacing, Arcane spell recognition and Runic inscription checks aid the watch. A trained Dimensional observer needs a known local anchor and unstable opening. The far shore stays private. Soul grounding, Living Transmutation triage, Spirit Covenant precautions and Divine Mysticism worship support households. This is practical advice drawn from experience. Any use of power still belongs to its original system.
+
+Independent officers use known dangers, local trust, food, rivalry, current conflict, disclosed native pressure and personality. Deliberation and civilian commitments continue during preparations. A defence warrant creates no war or automatic alliance obligation. The `defence` record shows local opportunities and public protection. Command and treasury details are restricted to appropriate roles. Dialogue remains uncluttered.
+
+The [Soldier in Later Medieval England project](https://www.medievalsoldier.org/) informed the separation of musters, personnel and pay. [English Heritage on medieval garrisons](https://www.english-heritage.org.uk/learn/story-of-england/medieval/siege-warfare/) informed the role of preparation and stored provisions. The numeric thresholds are Elyndra gameplay choices.
+
+## Sovereign diplomacy
+
+Once the [civil courts](#civil-courts-and-government) exist, the GM can link one direct seat per sovereign with a single additive registration. The keys are existing organisation IDs and the values are province IDs. This example uses two existing sovereigns in a test world.
+
+```json
+{"diplomacy":{"version":1,"capitals":{"house":"manor","crown":"court"}}}
+```
+
+Registration grants no knowledge, title, money, alliance or passage and advances no time. Further registrations may add sovereigns. Domestic administration and effective military control remain separate. A playable envoy can be an ordinary traveller. A local noble needs actual authority to sign for a kingdom.
+
+### From contact to a treaty
+
+1. Consult the public register in person. A reader can use `introduce-court` at another capital. The sovereign can also know a neighbour through a public crossing, personal knowledge or existing relations. The court receives no private route or destination facts.
+2. Use the local personal desk's `enterprise` choices. An empowered officer can `draft-accord` with `other` and `term`. Use the exact `mission` and `round` returned for subsequent actions. One unresolved text per pair prevents conflicting negotiations. Each side has fourteen days to handle a local text, with at least one hour for deliberation. Representatives can `support-accord` or `oppose-accord`. Binding councils require two distinct current institutional votes and a positive majority. Other governments hear advisory votes.
+3. An authorised officer can `send-accord`. Dispatch time follows the quickest available directed public walking route, road maintenance, inspection rules and physical conditions at departure. A sealed letter in transit gives its destination no advance knowledge. Where no public service exists, a willing traveller with an extract from the destination may `carry-accord`, travel by ordinary authorised actions, then `deliver-accord` there. The seal supplies no rift key, invitation or safe conduct. Undelivered personal dispatches lapse in fourteen days.
+4. A recipient may `accept-accord`, `decline-accord` or `counter-accord` with a different article. A counteroffer reverses direction, clears signatures and votes and requires another dispatch. The third text is final. The proposer can `withdraw-accord`. Acceptance rechecks the original signer's authority, the local decision, independent signatories and treaty compatibility. Only then does the existing politics ledger enact the agreement. Either sovereign can `end-accord`. A new negotiation respects a seven-day interval from the last change.
+5. Check the optional `diplomacy` window for published local agreements. Only authorised local participants see deliberations. NPCs weigh their own dispositions, known native pressure, local conditions, distress, reserves, institutional connections and existing relations. Willing couriers can accompany an independently chosen journey. Calendar notices let distant courts respond during elapsed play.
+
+| Article | Effect once ratified |
+| --- | --- |
+| `trade` | Protect qualifying freight and lift bilateral inspection delays under existing law. |
+| `alliance` | Add the existing right to decide whether to join an eligible coalition. Each government retains its decision. |
+| `truce` | Remove bilateral rivalries and suspend hostility under the military rules. Ending the truce does not recreate the rivalry. |
+| `exchange` | Trade terms plus a study allowance for an eligible visiting practitioner. All eight native disciplines use their own enrolment records. A divine firmament remains distinct. |
+| `refuge` | Alliance terms plus relief for a visiting civilian with less than two copper and no savings. |
+
+A visitor must have read the other signatory's register and cannot be a member of either government. `claim-allowance` transfers two copper from the host's available treasury, preserving its reserve. A visitor can collect once in ninety days for the same pair and programme, including after crossing back or replacing the treaty. No tuition, advancement or discipline is granted.
+
+### Elyndra connections across the territories
+
+- **Provinces and roads.** The public post excludes private gates, personal powers, occupied seats, impassable terrain and guarded sites. Rift warnings require knowledge of both the rift and its local anchor. A warning never reveals the far shore.
+- **Settlements.** Territorial guardians can halt civic crews and interrupt market access. A public watch can secure markets for the day on damaged land. It cannot restore a habitat or extend one traveller's permission to a workforce. Cautious officers can prioritise reserves around known risks.
+- **Estates.** A house officer who issued a sponsorship may present one accepted, achieved and paid academy distinction against one current term of dues. The sovereign may refuse. Filing consumes the proof across holdings, even if the petition lapses. Ordinary hardship has its own grounds.
+- **Government.** A recognised institution's interests, personally known prestige, verified academy awards and known patron ties can shape judgement. They create no rank, extra votes or automatic approval.
+
+For design background, [medieval diplomatic representation](https://cliothemis.com/Between-private-and-public-law-The.html) informed the distinction between a messenger and an authorised representative. The [UN treaty glossary](https://treaties.un.org/Pages/Overview.aspx?path=overview%2Fglossary%2Fpage1_en.xml) informed the separation of negotiation, amendment and final consent. Elyndra's own court forms and game clock determine play.
+
+## Civil courts and government
+
+A surveyed province can constitute its existing government through authenticated `gm-register`. Require an enabled political economy. The following example assumes that the seat, guild and observance already exist and that both bodies have an eligible officer physically present. New seats can be registered later. Established constitutions cannot be silently replaced.
+
+```json
+{
+  "courtGovernment": {
+    "version": 1,
+    "seats": {
+      "quay": {"form": "assembly", "delegations": ["harbour-guild", "observance"]}
+    }
+  }
+}
+```
+
+The province's administration or sovereign retains the existing offices. For `crown`, `house` and `council`, representatives advise the authorised signer. For `assembly` and `confederacy`, approvals require at least two institutional votes and a strict majority in favour. Each institution can speak once through a qualified officer. No vote counts twice through different affiliations. Vacancies, incapacitation, loss of office, occupation and departure matter. No title, treasury, vote, introduction, verdict or payment follows from registration.
+
+### Petitions and replies
+
+Use the local personal `enterprise` actions offered by the engine. The same actions apply to autonomous actors. An outlying petition needs a public walking route in both directions. Delivery and reply use their own travel times. The seven-day response window starts on arrival. Ordinary actions take five minutes, statements three minutes. An urgent hearing allows a decision after ten minutes, an ordinary one after an hour. No skill check is needed.
+
+1. A visitor or resident chooses `file-petition` with `province` and `subject`. A government officer cannot sign their own request. Each locality has one current file per subject. An open case can be withdrawn by its author at the seat.
+2. Use the offered `ref` from that filing for subsequent acts. A qualified officer or commissioned delegate opens the hearing with `hear-petition`. Speakers can choose `support-petition` or `oppose-petition` once. Public testimony and institutional votes are counted separately. Neither the petitioner nor the final signer can vote on their own case.
+3. The officer chooses `grant-petition` or `deny-petition`. A signature requires the current mandate, control, funds and the underlying policy's own permission. The order settles once with the decision. Officials cannot bypass a pending decision through another menu. Binding refusals last to the end of the original session. Refusal of an actionable emergency with at least two supporting voices and a supporting majority can increase local grievances and reduce confidence. Expiry never grants consent.
+4. View `{"records":["court"]}` for local public information. Unrelated dialogue omits the record. The court communicates totals and decisions without naming petitioners or revealing individual votes. Public records do not grant access to private routes, confidential terms or undiscovered laws.
+
+| Subject | Ruling and limits |
+| --- | --- |
+| `records` | Open the civil register for 14 days. A separate `consult-register` gives the reader a dated extract of public offices and neighbouring administrations reached by public roads. A remote copy opens on delivery. |
+| `duty` | Cut the local stall duty by up to five percentage points under the fiscal rules. |
+| `works` | Authorise paid public work. Only completed shifts earn wages. |
+| `relief` | Open relief during real distress against the existing surplus. Each claim is still assessed separately. |
+| `grant` | Use protected government funds for a distressed district. Respect the independence of a separately administered district by using the existing sponsorship process. |
+| `passage` | Review an actual inspection delaying public arrivals. A later inspection needs its own review. |
+
+### Delegated hearings
+
+An appointing officer may use `offer-mandate` for an eligible known local member. The recipient may `accept-mandate` or `decline-mandate` within three days. A 30-day commission can end through `resign-mandate` or `recall-mandate`. A commissioned representative may hear and advise. Signing, spending, command and succession remain governed by existing roles. An empty office does not invent an eligible candidate.
+
+Historical inspiration comes from [Parliament's account of private and common petitions](https://www.parliament.uk/about/living-heritage/evolutionofparliament/originsofparliament/birthofparliament/overview/lawmakers/) and [the role of intermediaries and councillors](https://committees.parliament.uk/committee/326/petitions-committee/news/99211/sir-thomas-felton-and-the-first-petition-addressed-to-the-commons). Voting procedure, time windows and the choice of governments are Elyndra rules.
+
+## Estate charters
+
+Authenticated `gm-register` can connect an established noble administration to a senior seat under the same sovereign. A charter needs political geography, copper accounts and economic mobility. Here `manor` and `court` are existing province keys. Both keys can represent territorial administrations at different levels. Every chain must reach its own sovereign. Duplicate grants, self-dealing loops, retroactive dates and unearned credits are rejected.
+
+```json
+{
+  "estateCharters": {
+    "version": 1,
+    "grants": {
+      "manor": {"liege": "court", "amount": 5, "firstDays": 30, "termDays": 90}
+    }
+  }
+}
+```
+
+Use the existing local `enterprise` actions with `kind` and `province`. Decisions cost five minutes unless a shift is stated. The engine quotes costs and derives the account, term and authority. The same options feed NPC livelihood decisions.
+
+- `pay-estate` pays as many whole accrued terms as available house funds and the recipient account allow, oldest first. Preserve operating reserves. There is no automatic debit. A 14-day grace period precedes arrears. Arrears suspend new settlement charters, leaving titles and existing settlements intact. Occupation or loss of either seat pauses the obligation clock, including deadlines for replies.
+- `commission-service` also takes the offered public walking target as `route`. A funded local house can open two voluntary one-hour shifts for seven days. Each completed `estate-service` shift pays one copper and costs light exertion. Completion settles one term and saves 10% of base walking time in both directions for 30 days. Inspections still take their full time. A missed deadline preserves earned pay and leaves the term outstanding. Construction and maintenance windows use elapsed world time.
+- `petition-estate` presents a verified shortage, displacement or arrears. A separate officer has 14 active days to choose `aid-estate` from their own treasury, `remit-estate` for one outstanding term or `decline-estate`. A house can file once per term-length interval. An active work commission protects the same term from payment and remission.
+- After a term has been settled and the account is current, `reduce-dues` (house) or `increase-dues` (liege) proposes a one-copper change for future terms. The other office chooses `accept-dues` or `refuse-dues`. Both need appointment and treasury powers. One offer per settled term, a 14-day response period and a fresh mandate check prevent unilateral or retroactive changes. A new relief petition supersedes an unresolved offer.
+- Through the normal political actions, a head can nominate an eligible heir. The heir accepts or rejects independently. A death creates a seniority vacancy only where existing law allows it. A tie remains disputed. Personal inheritance and the obligations of office are separate. An heir who takes office inherits the house account and its existing deadlines.
+- Select `{"records":["estates"]}` for the local charter and public work notice. Authorised officers at the estate or senior court can also see the corresponding obligations and pending decisions. Dialogue and ordinary turns keep their existing panels.
+
+The design takes inspiration from reciprocal duties in [Fulbert of Chartres](https://sourcebooks.fordham.edu/source/fulbert1.asp) and the treatment of payment in lieu of service in [The National Archives](https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/medieval-early-modern-soldiers/). The rates, work benefits and deadlines are Elyndra game rules.
+
+## Settlement development
+
+In a world using [political geography](#political-geography), a GM can enable development with `gm-register` input `{"settlementDevelopment":{"version":1}}`. The same registration may establish the geography. This starts observation at the current date. No earlier births, disasters, buildings or payments are inferred. New civilian districts join automatically, including those that emerge in another realm. The map can describe a city without creating a population for it.
+
+**Local record.** Request `records: ["settlement"]` for the present location. It is also available during exploration and administration. Visitors see local conditions, public roads, accessible shops and current project terms. The existing administration record governs treasury and supply reports. The number of civilians can represent a ward, a relief district or a whole settlement. Named people remain independent. No census of a capital is inferred from a relief office.
+
+**Growth and decline.** A cohort starts with neutral prosperity and an assumed 10% housing margin, rounded up with at least two places, subject to the population ceiling. The existing civilian calendar owns food consumption. Stability, infrastructure, usable land, control, displacement, grievances, net production and a protected three-day supply determine whether a day supports growth. Every 180 qualifying days a settled population of at least two can grow by about one percent, subject to housing, food and storage limits. If space is full, at most 179 days carry forward. A loss of security interrupts growth. After 30 consecutive days without sufficient food, five percent of the remaining residents, rounded up, are displaced. They still need provisions. Relief breaks the hunger streak. Event forecasts and military plans use the same supply and displacement rules.
+
+**Recovery and work.** A local treasury officer can arrange homes for displaced households through `resettle-households` where there is no existing resettlement programme. The usual civilian order checks authority, conditions and costs. Displaced newcomers can receive emergency shelter even at capacity. A voluntary permanent move requires room. Existing migration orders still require their own mandate and provisions.
+
+**Investment.** Economic mobility supplies the personal enterprise actions. Use an offered `commission-project` with its district and project, followed by `build-project` shifts chosen by eligible people at the site. A local officer must have the relevant mandate. The official cannot claim their own shifts. The project must protect three days of food. Each planned shift consumes one provision per fifty initial civilians, rounded up, for the local workforce at commissioning. At most one hour of named labour can finish in each 24-hour interval. A fiscal district pays one copper per completed shift from above its reserve. Communities without a treasury can use voluntary labour. An unfinished project expires in fourteen days. Completion starts a thirty-day interval before another project.
+
+| Project | Shifts | Result |
+|---|---:|---|
+| Housing | 4 | Adds a quarter of the initial population in housing places, with at least ten |
+| Irrigation | 4 | Adds two productivity points within the existing limit |
+| Granary | 3 | Adds storage space, with no free grain |
+| Market | 5 | Opens a square serving a supplied, connected community |
+
+**Service and rank.** An active community below fifty residents has hamlet-scale services. A settlement with at least a hundred residents, sufficient stability, prosperity of 65, a market square and a usable public road can support a market town. City-scale service also requires two thousand residents, two roads, infrastructure of 80, prosperity of 85 and two other completed improvements. Working markets reduce only the local scarcity markup, by ten or fifteen percentage points respectively. Shortages, damage or occupation can disrupt service. Legal title, the established place name, fixed contracts and actual inventory remain separate.
+
+**Territorial expansion.** For an established, willing founding party add `"charter":{"origin":"district-id","province":"province-id"}` to a civic `gm-expand` order. The hub must be the origin. The current civic founder must also be the provincial administrator or sovereign, with a safe site, protected supplies and productive surplus. The party can comprise up to one quarter of resident civilians. The original community must still be able to feed itself. The existing exchange supplies initial merchandise, provisions and money. The GM registration moves the party, creates the settlement and extends the province together. Fresh named residents use normal generation. An ordinary historical introduction grants no territorial claim. Neither action reveals the new destination to an uninformed traveller.
+
+## Political geography
+
+An authenticated GM can register existing territory through `gm-register`. Use the actual identifiers of organisations and places already established in that world. An example input follows.
+
+```json
+{
+  "politicalGeography": {
+    "version": 1,
+    "provinces": {
+      "uplands": {
+        "name": "Upper March",
+        "kind": "province",
+        "sovereign": "crown",
+        "administration": "march-house",
+        "seat": "hillfort",
+        "locations": ["hillfort", "east-village"]
+      }
+    },
+    "unclaimed": ["outer-commons"]
+  }
+}
+```
+
+A jurisdiction has one seat inside its own territory. Its kind can be `province` (the default), `district`, `estate`, `city-state` or `frontier`. Administration defaults to the sovereign. Existing settlements retain their own civic institutions. Register additional provinces or use `{"politicalGeography":{"version":1,"extend":{"uplands":["new-site"]}}}` to place a previously unassigned site. The GM must establish the basis for the assignment. Duplicate claims and provinces spanning distinct known physical worlds are refused. Unassigned sites can still have inhabitants, customs, gods and creature territories.
+
+**Reading the map.** The GM's local context includes the civil authority and current controller. A scene request with `records: ["geography"]` gives the actor a local public record. Only known legal codes show courts. A change in military control affects the site, leaving the province's historical affiliation intact. Administration grants no automatic title, tax power, office, custody right or access to a private ledger. A new arrival uses the same rules as an established inhabitant.
+
+**Travel and trade.** Directed public roads define neighbouring jurisdictions. Movement previews and receipts distinguish internal travel, provincial boundaries, international crossings, occupation and the edge of mapped authority. Hidden roads, knowledge gates, special passages and rifts keep their own requirements. The trade system honours active trade agreements and alliances between governing powers alongside agreements between local authorities. Installing the map issues no orders, starts no rivalries and sets no rates.
+
+**Border orders.** With economic mobility enabled, a sovereign officer with appointment or command authority at an operative seat may take an offered personal enterprise action. `inspect-border` and `restore-passage` identify a destination `province` and the neighbouring foreign province `from`. Either action takes five minutes. An inspection adds five minutes to each inbound public crossing for up to three days. Reverse traffic is independent. No fee or check applies. Occupation, impassable terrain or an applicable trade agreement, alliance or truce suspends enforcement. Public travel, mounted travel, NPC routing, freight, marches, convoys and civilian relocations account for the delay once. Cargo, speed and group size cannot multiply it.
+
+Independent officers can respond to rivalries or hostilities and lift inspections. During a wait, an eligible distant official can also finish a chosen political action on the shared calendar. The engine checks it again when due. This neither supplies a player's answer nor broadcasts distant activity.
+
 ## Political economy
 
 After [economic mobility](#economic-mobility), an authenticated GM can register the following input once. It opens local decisions in every existing fiscal district and in new fiscal settlements as they register. It preserves the campaign clock, established rights, budgets, stock, existing duty rate and previous transactions.

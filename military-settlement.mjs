@@ -70,6 +70,12 @@ export function prepareSettlement(s,q,t){
  }
  return {p,certain:true};
 }
+export function returnToReserve(u){
+ const count=u.active;
+ u.reserve+=count;u.active=0;
+ delete u.assembly;delete u.nativeSupport;delete u.nativeWard;
+ return count;
+}
 export function applySettlement(s,q,z){
  const p=z.p,u=s.militaryUnits[p.unit],v=s.militaryUnits[p.opponent],r={kind:p.kind,campaign:p.campaign,unit:p.unit};
  if(p.kind==='offer-surrender'){
@@ -89,8 +95,7 @@ export function applySettlement(s,q,z){
   const c=u.custody;r.released=captiveCount(u);r.returnedSupplies=c.supplies??0;
   u.reserve+=c.active;u.wounded+=c.wounded;u.supplies+=r.returnedSupplies;delete u.custody;
  }else if(p.kind==='demobilize'){
-  r.demobilized=u.active;u.reserve+=u.active;u.active=0;
-  delete u.assembly;delete u.nativeSupport;delete u.nativeWard;
+  r.demobilized=returnToReserve(u);
  }else if(p.kind==='requisition'){
   const stock=s.goods.stocks[p.depot],item=u.supplyItem,left=stock[item]-p.amount;
   if(left)stock[item]=left;else delete stock[item];

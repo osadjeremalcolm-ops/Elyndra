@@ -4,7 +4,7 @@ import {formationOccupant} from './runic-grand.mjs';
 // Institutional operating agreements, local warehouse stock and paid logistics.
 import {prepareRecipeBatch,applyRecipeBatch} from './goods.mjs';
 import {hasCredential} from './professions.mjs';
-import {prepareTravel} from './travel-law.mjs';
+import {prepareTravel,roadPassage} from './travel-law.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,ks)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
@@ -72,7 +72,10 @@ export function prepareEnterprise(s,q,t,l,metrics,capacity){const a=q.actorId,p=
  if(!manager(s,org,a))return bad;
  if(k==='enterprise-withdraw')return fits(s,p.subject,a,p.item,p.amount)?{...plan,from:p.subject,to:a}:{reason:'stock'};
  if(k==='enterprise-buy'||k==='enterprise-sell'){if(!vendor(s,p.other,t.location))return bad;const buy=k==='enterprise-buy',from=buy?p.other:p.subject,to=buy?p.subject:p.other,payer=buy?org:p.other,payee=buy?p.other:org;if(!fits(s,from,to,p.item,p.amount))return {reason:'stock'};if(!money(s,payer,payee,p.price))return {reason:'funds'};return {...plan,from,to,payer,payee,price:p.price};}
- if(k==='enterprise-freight'){const dest=facility(s,p.other);if(!active(dest)||dest.v.enterprise.organisation!==org||!fits(s,p.subject,p.other,p.item,p.amount))return {reason:'stock'};if(dest.site.location===z.site.location)return {...plan,from:p.subject,to:p.other};const route=s.targets[p.route];if(!route||!only(route,['location','progress','travel','secret'])||route.location!==z.site.location||route.travel?.to!==dest.site.location||p.seconds!==route.travel.seconds+2)return {reason:'route-unknown'};const leg=prepareTravel(s.actors[a],route);if(leg.reason)return leg;return {...plan,from:p.subject,to:p.other,travel:{to:leg.to},action:{...plan.action,cost:leg.action.cost}};}
+ if(k==='enterprise-freight'){const dest=facility(s,p.other);if(!active(dest)||dest.v.enterprise.organisation!==org||!fits(s,p.subject,p.other,p.item,p.amount))return {reason:'stock'};if(dest.site.location===z.site.location)return {...plan,from:p.subject,to:p.other};const route=s.targets[p.route];if(!route||!only(route,['location','progress','travel','secret'])||route.location!==z.site.location||route.travel?.to!==dest.site.location||p.seconds!==route.travel.seconds+2)return {reason:'route-unknown'};const leg=prepareTravel(s.actors[a],route);if(leg.reason)return leg;
+  const passage=roadPassage(s,route),seconds=p.seconds+(passage?.inspectionSeconds??0);
+  if(!Number.isSafeInteger(seconds))return {reason:'overflow'};
+  return {...plan,from:p.subject,to:p.other,travel:{to:leg.to,...passage},action:{...plan.action,seconds,cost:leg.action.cost}};}
  return bad;}
 export function applyEnterprise(s,q,plan,success){const a=q.actorId,p=plan.p,k=p.kind,v=facility(s,p.subject).v,result={kind:k,success,order:s.runic?.[a]?.order??0,consumed:[],site:p.subject};
  if(k==='enterprise-produce'){v.charge-=plan.charge;v.integrity-=plan.wear;const items=applyRecipeBatch(s,a,plan.batch,success,p.subject);if(success)moveMoney(s,plan.org,a,plan.wage);return {...result,organisation:plan.org,recipe:p.other,units:p.amount,items,chargeDelta:-plan.charge,integrityDelta:-plan.wear,coinDelta:success?plan.wage:0};}

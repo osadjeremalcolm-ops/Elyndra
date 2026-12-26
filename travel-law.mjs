@@ -1,3 +1,4 @@
+import {maintainedRoad} from './estate-service.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {commissionedNative} from './native-commission.mjs';
 import {localCalendarDate} from './immersion.mjs';
@@ -11,6 +12,8 @@ import {evolvedProtection} from './biological-evolution.mjs';
 import {prepareSacredTraversal} from './mysticism-middle.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {regionAt,terrainCondition,annihilatedLocation} from './world-scope.mjs';
+import {publicBorderRoad,crossingView} from './political-geography.mjs';
+import {inspectionSeconds} from './border-policy.mjs';
 // Natural public passage is opt-in at the originating source. Bind the
 // route to its real directed endpoints, disclosure, cost and duration.
 // A route cannot turn a native-only or private spatial law into free travel.
@@ -92,7 +95,19 @@ export function applyJourney(s,actorId,journey){
  const shelterIntegrity=journey.shelterProtection?spendOrdinaryUse(s,journey.shelter):null;
  return {supplies,...(protection?.length?{clothingProtection:protection}:{}),...(journey.spiritProtection?{spiritProtection:journey.spiritProtection}:{}),...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(shelterIntegrity?{shelterIntegrity,shelterProtection:journey.shelterProtection}:{}),...(health?{health}:{})};
 }
-export function prepareTravel(a,t,s,{provisionPreview=false}={}){
+// Price only a public leg at departure. The queue is fixed elapsed time,
+// separate from speed, luggage, and the number of people travelling.
+export function roadInspection(s,t){
+ return publicBorderRoad(s,t)?inspectionSeconds(s,t.location,t.travel.to):0;
+}
+export function roadPassage(s,t){
+ if(!publicBorderRoad(s,t))return;
+ const crossing=crossingView(s,t.location,t.travel.to);
+ if(!crossing)return;
+ const delay=inspectionSeconds(s,t.location,t.travel.to);
+ return {crossing,...(delay?{inspectionSeconds:delay}:{})};
+}
+export function prepareTravel(a,t,s,{provisionPreview=false,manifested=false}={}){
  const r=t.travel;if(!r)return {reason:'unsupported'};
  if(r.knowledge&&!a.knowledge.includes(r.knowledge))return {reason:'route-unknown'};
  if(r.requiresCompletion!==undefined&&(!validRouteCompletion(s,t)||s.targets[r.requiresCompletion].progress<1))return {reason:'route-obstructed'};
@@ -103,7 +118,13 @@ export function prepareTravel(a,t,s,{provisionPreview=false}={}){
  if(a.living?.health.hp===0||r.requires?.length&&(!a.living||a.living.health.injuries.some(i=>i.blocks?.some(k=>r.requires.includes(k)))))return {reason:'physical-capability'};
  const journey=r.journey?journeyQuote(s,a,t):null;
  if(journey){if(!a.living?.health.hp)return {reason:'physical-capability'};if(journey.weather?.closed)return {reason:'weather-closed'};if(journey.seconds===null)return {reason:'overflow'};if(!provisionPreview&&Object.keys(journey.missing).length)return {reason:'journey-supplies'};if(journey.exposure>=a.living.health.hp)return {reason:'journey-exposure'};if(journey.fatigue>(a.living.health.stamina??0))return {reason:'stamina'};}
- return {to:r.to,action:{cost:r.cost,seconds:journey?.seconds??r.seconds,dc:0},...(journey?{journey}:{})};
+ // A manifestation may have removed an obstacle from a private copy of
+ // the leg. That copy cannot turn a special passage into a public road.
+ const passage=manifested?undefined:roadPassage(s,t);
+ const roadSecondsSaved=!manifested&&s?.estateCharters&&maintainedRoad(s,t)?Math.floor(r.seconds/10):0;
+ const seconds=(journey?.seconds??r.seconds)-roadSecondsSaved+(passage?.inspectionSeconds??0);
+ if(passage?.inspectionSeconds&&!Number.isSafeInteger(seconds))return {reason:'overflow'};
+ return {to:r.to,action:{cost:r.cost,seconds,dc:0},...(journey?{journey}:{}),...passage,...(roadSecondsSaved?{roadSecondsSaved}:{})};
 }
 
 
@@ -152,7 +173,7 @@ export function prepareManifestedTravel(a,t,s,options){
  if(!form)return ordinary;
  const {requiresCompletion,...unblocked}=t.travel;
  if(form.capability==='bridge'&&!validRouteCompletion(s,t))return ordinary;
- const route=prepareTravel(a,{...t,travel:form.capability==='bridge'?unblocked:{...t.travel,natural:t.travel.natural.filter(k=>k!==form.capability)}},s,options);
+ const route=prepareTravel(a,{...t,travel:form.capability==='bridge'?unblocked:{...t.travel,natural:t.travel.natural.filter(k=>k!==form.capability)}},s,{...options,manifested:true});
  if(!route.reason&&s.mysticism[form.source??actorId].manifestation.until-s.time<route.action.seconds)return ordinary;
  return route.reason?route:{...route,sacredTraversal:form};
 }

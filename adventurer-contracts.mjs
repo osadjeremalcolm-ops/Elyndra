@@ -459,11 +459,14 @@ function mountCapability(s,rider,bond){
 }
 function mountFeasibility(s,rider,bond,routeId){
  const b=s.actors[bond.companion],a=s.actors[rider],t=s.targets[routeId],p=mountCapability(s,rider,bond);if(p.reason)return p;
- if(!t?.travel||t.location!==a.location||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||t.travel.rift||t.travel.natural?.length||prepareTravel(a,t,s).reason||prepareTravel(b,t,s).reason)return {reason:'mount-route'};
+ if(!t?.travel||t.location!==a.location||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||t.travel.rift||t.travel.natural?.length)return {reason:'mount-route'};
+ const leg=prepareTravel(a,t,s);if(leg.reason||prepareTravel(b,t,s).reason)return {reason:'mount-route'};
  const relocation=wildlifeRelocation(s,bond.companion,t.travel.to);if(relocation?.reason)return relocation;
  const seconds=Number((BigInt(t.travel.seconds)*BigInt(p.secondsPercent)+99n)/100n);
  const cargo=mountedCargo(s,rider,bond.companion,Math.max(1,seconds),p.cargoKg);if(cargo?.reason)return cargo;
- return {beast:bond.companion,cost:p.manaCost,seconds:Math.max(1,seconds)+(cargo?.extraSeconds??0),agreement:bond.id,...(cargo?{cargo}:{}),...(relocation?{relocation}:{})};
+ const duration=Math.max(1,seconds)+(cargo?.extraSeconds??0)+(leg.inspectionSeconds??0);
+ if(!Number.isSafeInteger(duration))return {reason:'overflow'};
+ return {beast:bond.companion,cost:p.manaCost,seconds:duration,agreement:bond.id,...(cargo?{cargo}:{}),...(relocation?{relocation}:{})};
 }
 // An unmounted creature follows only a witnessed departure through its
 // independently selected existing NPC action.

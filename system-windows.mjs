@@ -260,7 +260,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice','administrative-orders','capital-market']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','defence','war','annals','allegiance','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market']};
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
@@ -415,7 +415,7 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
  if(native)native.sections=(v.combatOptions??[]).filter(x=>x.system&&x.ready).map(x=>({title:x.description,rows:[row('Before-defence output',x.delivery?.kind==='output'||x.delivery?.kind==='aggregate-output'?x.delivery.amount:undefined),row('Counter capacity',x.delivery?.kind==='counter-capacity'?x.delivery.amount:undefined),row('Current funding ceiling',x.funding?.uses),row('Renewal required',x.renewalRequired?.map(label).join(' · ')),...(x.expenditure??[]).map(e=>row(label(e.resource),e.amount))].filter(r=>r.value!==undefined&&r.value!=='')}));
  const routes=(localOptions??[]).filter(x=>x.intent==='move'||['observation','survey','contextual-task'].includes(x.kind)||x.intent==='gather');
  const action=x=>({targetId:x.targetId,intent:x.intent,...(x.inputs?{inputs:x.inputs}:{})});
- add('local-journey','Known local opportunities',routes.map(x=>row(x.name,x.seconds,'s')),routes.map(action),routes.map(x=>({title:x.name,rows:[row('Journey or work time',x.seconds,'s'),row('Mana cost',x.mana),row('Closes at',x.closesAt),row('Tools',amounts(x.requirements?.tools)),row('Supplies',amounts(x.requirements?.supplies))].filter(r=>r.value!==undefined)})));
+ add('local-journey','Known local opportunities',routes.map(x=>row(x.name,x.seconds,'s')),routes.map(action),routes.map(x=>({title:x.name,rows:[row('Journey or work time',x.seconds,'s'),...passageRows(x),row('Mana cost',x.mana),row('Closes at',x.closesAt),row('Tools',amounts(x.requirements?.tools)),row('Supplies',amounts(x.requirements?.supplies))].filter(r=>r.value!==undefined)})));
  const offers=(localOptions??[]).filter(x=>x.kind==='institution-response');
  add('institution-offers','Offers awaiting your reply',offers.map(x=>row(x.name,x.seconds,'s')),offers.map(action),
   offers.map(x=>({title:x.name,rows:[row('Duration',x.seconds,'s'),row('Mana cost',x.mana),row('Joining bonus',x.bonus,'coins'),row('Wage',x.wage,'coins')].filter(r=>r.value!==undefined)})));
@@ -424,12 +424,80 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
   const quotes=[...(administration.charters??[]).map(x=>({title:label(x.kind)+' charter',rows:[row('Required capital',x.minimumCapital,'coins'),row('Filing fee',x.fee,'coins')]})),...(administration.premisesMarket??[]).map(x=>({title:x.name,rows:[row('Seller',label(x.seller)),row('Asking price',x.price,'coins')]}))];
   if(quotes.length)add('capital-market','Local capital and property quotations',quotes.flatMap(x=>x.rows),[],quotes);
  }
- add('administrative-orders','Authorised local orders',orders.map(x=>row(x.description??x.name??label(x.kind??x.intent),x.seconds,'s')),orders.map(action),orders.map(x=>({title:x.description??x.name??label(x.kind??x.intent),rows:[row('Action',label(x.kind??x.intent)),row('Duration',x.seconds,'s'),row('Amount',x.amount),row('Coins',x.coins,'coins'),row('Wage',x.wage,'coins'),row('Price',x.price,'coins'),row('Tuition',x.tuition,'coins'),row('Mana cost',x.mana)].filter(r=>r.value!==undefined)})));
+ add('administrative-orders','Authorised local orders',orders.map(x=>row(x.description??x.name??label(x.kind??x.intent),x.seconds,'s')),orders.map(action),orders.map(x=>({title:x.description??x.name??label(x.kind??x.intent),rows:[row('Action',label(x.kind??x.intent)),row('Duration',x.seconds,'s'),...passageRows(x),row('Amount',x.amount),row('Coins',x.coins,'coins'),row('Wage',x.wage,'coins'),row('Price',x.price,'coins'),row('Tuition',x.tuition,'coins'),row('Mana cost',x.mana)].filter(r=>r.value!==undefined)})));
 }
-export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,purchasingPower,administration}={}){
+function registerRows(g){
+ if(!g)return [];
+ return [row('Civil seat',g.seat),row('Local administration',g.government),row('Office',g.office),
+  row('Sovereign authority',g.sovereign),...g.neighbours.map(n=>row(n.place,n.government))];
+}
+function courtRows(c){
+ const rows=[row(c.name,c.government),row('Proceedings',c.active?(c.binding?'Council consent required':'Advisory hearing'):'Suspended')];
+ if(c.delegations?.length)rows.push(row('Represented institutions',c.delegations.join(' · ')));
+ if(c.mandate)rows.push(row('Hearing appointment',label(c.mandate.status)));
+ for(const p of c.petitions){
+  rows.push(row(p.title+(p.district?' · '+p.district:'')+(p.own?' · yours':''),label(p.status)));
+  if(p.remaining)rows.push(row('Hearing closes in',Math.ceil(p.remaining/3600),'hours'));
+  if(p.decisionIn)rows.push(row('Deliberation remaining',Math.ceil(p.decisionIn/60),'min'));
+  if(p.yes!==undefined)rows.push(row('Council',p.yes+' for · '+p.no+' against'),row('Public statements',p.support+' for · '+p.opposition+' against'));
+ }
+ if(c.records){
+  rows.push(row('Public register',c.records.open?'Open':'Closed'));
+  if(c.records.guide)rows.push(row('Personal extract',c.records.guide.place),...registerRows(c.records.guide));
+ }
+ return rows;
+}
+function passageRows(x){
+ const c=x.crossing;
+ return [...(c&&c.kind!=='domestic'?[row('Crossing',label(c.kind)),row('Destination jurisdiction',c.to)]:[]),
+  ...(x.roadSecondsSaved?[row('Road maintenance saved',x.roadSecondsSaved,'s')]:[]),
+  ...(x.inspectionSeconds?[row('Inspection included',x.inspectionSeconds,'s')]:[])];
+}
+export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,purchasingPower,administration,jurisdiction,community,estates,court,diplomacy,territory,defence,war,annals,settlementHearing}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const selected=records??[...sceneRecords[scene],'combat-condition','justice-condition','institution-offers'],personal=selected.includes('personal');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
+ if(settlementHearing?.length)all.push(panel('allegiance','Territorial hearing',settlementHearing.map(x=>row(x.label,x.value))));
+ if(annals?.length)all.push(panel('annals','Public annals',annals.map(x=>row(x.label,x.value))));
+ if(war?.length)all.push(panel('war','War and occupation',war.map(x=>row(x.label,x.value))));
+ if(defence?.length)all.push(panel('defence','Territorial defence',defence.map(x=>row(x.label,x.value))));
+ if(diplomacy?.length)all.push(panel('diplomacy','Foreign relations',diplomacy.map(x=>row(x.label,x.value))));
+ if(court)all.push(panel('court',court.form,courtRows(court)));
+ if(estates?.length)all.push(panel('estates','Landed houses',estates.flatMap(e=>{
+  const a=e.account,w=e.notice;
+  return [row(e.name,e.house+(e.office?' · '+e.office:'')),row('Liege',e.liege),
+   ...(!e.active?[row('Charter','Suspended')]:[]),
+   ...(w?.remaining?[row(w.name,w.paused?'Paused':w.remaining+' shifts · '+w.wage+' copper each')]:[]),
+   ...(w?.maintainedUntil?[row(w.name,'Maintained')]:[]),
+   ...(a?[row('Obligation',a.amount+' copper every '+a.termDays+' days'),row('Standing',a.standing),
+    row('Terms due',a.due),row('Next term in',Math.ceil(a.nextSeconds/86400),'days'),
+    row('Settled',a.paid+' paid · '+a.served+' served · '+a.remitted+' remitted')]:[]),
+   ...(a?.offer?[row('Proposed terms',a.offer.rate+' copper · '+Math.ceil(a.offer.remainingSeconds/86400)+' days left')]:[]),
+   ...(a?.relief?[row('Petition',label(a.relief.reason)+' · '+Math.ceil(a.relief.remainingSeconds/86400)+' days left')]:[])];
+ })));
+ if(community){
+  const c=community,w=c.project;
+  const rows=[row('Site',label(c.kind)),row('Local services',c.service),row('Condition',c.condition),
+   row('Public roads',c.roads),row('Supplied public shops',c.outlets),
+   ...(c.district?[row('Resident civilians',c.resident),row('Displaced',c.displaced),row('Housing places',c.capacity),
+     ...Object.entries(c.improvements).filter(([,value])=>value>0).map(([k,v])=>row(label(k),v)),
+     ...(c.relief?[row('Scarcity markup reduction',c.relief,'points')]:[])]:[]),
+   ...(w?[row('Public works',label(w.kind)),row('Shifts remaining',w.remaining),
+    row('Next shift in',!w.paused&&w.nextShift>v.time?w.nextShift-v.time:undefined,'s'),row('Terms',w.paused?'Paused':w.wage?w.wage+' copper per hour':'Volunteer')]:[])];
+  all.push(panel('settlement',c.district??'Local settlement',rows));
+ }
+ if(jurisdiction){
+  const j=jurisdiction;
+  const rows=j.kind==='unassigned'?[row('Civil jurisdiction','Unassigned')]:[
+   row(label(j.kind).replace(/^./,c=>c.toUpperCase()),j.name),row('Sovereign authority',j.sovereign),
+   ...(j.administration!==j.sovereign?[row('Administration',j.administration)]:[]),
+   ...(j.seat?[row('Administrative seat','Here')]:[]),
+   ...(j.occupied?[row('Occupying authority',j.controller)]:[]),
+   ...(j.district?[row('Local district',j.district),row('Civic authority',j.civic)]:[]),
+   ...(j.courts??[]).map(name=>row('Known court',name))];
+  for(const note of territory??[])rows.push(row('Local conditions',note));
+  all.push(panel('geography','Local jurisdiction',rows));
+ }
  if(base){
   const rows=base.rows.filter(x=>!['Mana','Coins','Injuries','Attained lifespan expectancy'].includes(x.label));
   for(const c of v.career??[])rows.push(row('Profession',c.title));
@@ -682,7 +750,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(threshold?.signals?.some(x=>x.outbound))rows.push(row('Return threshold','Outward crossing recorded'));
  if(threshold?.returned)rows.push(row('Return threshold','Return crossing stopped'));
  if(r.combat?.soulChorus?.direction)rows.push(row('Soul relay',label(r.combat.soulChorus.direction)));
- if(r.movement)rows.push(row('Arrived',label(r.movement.to)));if(r.movement?.sacredTraversal)rows.push(row('Sacred passage',r.movement.sacredTraversal.name),row('Remaining manifested uses',r.movement.sacredTraversal.remaining));
+ if(r.movement)rows.push(row('Arrived',label(r.movement.to)),...passageRows(r.movement));if(r.movement?.sacredTraversal)rows.push(row('Sacred passage',r.movement.sacredTraversal.name),row('Remaining manifested uses',r.movement.sacredTraversal.remaining));
  if(r.movement?.mount?.cargo){const x=r.movement.mount.cargo;rows.push(row('Mounted cargo',x.knownKg+' / '+x.capacityKg+' kg'),row('Unmeasured cargo units',x.unknownUnits),row('Additional travel time',x.extraSeconds,'s'));}
  if(r.movement?.carriedLoad){const x=r.movement.carriedLoad;rows.push(row('Carried mass',x.knownKg,'kg'),row('Additional travel time',x.extraSeconds,'s'),row('Burden exertion',-x.stamina,'stamina'));}
  if(r.movement?.journey){const j=r.movement.journey;rows.push(row('Journey supplies consumed',amounts(j.supplies)));if(j.shelter)rows.push(row('Shelter',j.sheltered?'Protected':'Exposed'));if(j.shelterIntegrity)rows.push(row(label(j.shelter)+' integrity',j.shelterIntegrity.remaining+'/'+j.shelterIntegrity.maximum),row('Shelter protection',j.shelterProtection,'HP'));if(j.clothingProtection?.length)rows.push(...j.clothingProtection.map(x=>row(label(x.item)+' protection',x.prevented,'HP')));if(j.spiritProtection?.absorbed)rows.push(row('Spiritual environmental resistance',j.spiritProtection.absorbed,'HP'));if(j.health)rows.push(row('Exposure damage',j.health.hpDelta,'HP'));if(j.weather)rows.push(row('Weather',j.weather.condition),row('Visibility',label(j.weather.visibility)));if(j.fatigue)rows.push(row('Journey fatigue',-j.fatigue,'stamina'));}
@@ -870,7 +938,9 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.evolvedAbility)out.push(panel('natural-ability',r.evolvedAbility.name,[row('Manifestation',r.evolvedAbility.utility),row('Recovery until',r.evolvedAbility.readyAt),row('Active until',r.evolvedAbility.until)]));
  if(r.evolution)out.push(panel('evolution',r.evolution.name,[row('Previous form',r.evolution.previousForm),row('Maximum health',signed(r.evolution.maxHpDelta),'HP'),row('Natural attack bonus',r.evolution.naturalAttackBonus)]));
  if(r.military?.settlement&&r.military.governance){const x=r.military;out.push(panel('civic-update','Settlement administration',[row('Settlement',label(x.settlement)),row('Action',label(x.kind)),row('Coins transferred',x.coinsTransferred,'coins'),row('Coins spent',x.coinsSpent,'coins'),row('Service',label(x.service)),row('Wage',x.wage,'coins'),row('Material consumed',x.consumed),row('Confidence',x.governance.confidence),row('Grievances',x.governance.grievances)]));}
- if(r.military&&!r.military.settlement){const x=r.military;out.push(panel('military-update','Military dispatch',[row('Order',label(x.kind)),row('Campaign',label(x.campaign)),row('Unit',label(x.unit)),row('Status',label(x.status)),row('Joined campaign',label(x.joined)),row('Observed opposing formations',x.intelligence?.formations),row('Observed native effects',x.intelligence?.nativeSignals),row('Assessed supernatural pressure',label(x.intelligence?.nativeThreat)),row('Attributed opposing institution',label(x.intelligence?.nativeOpponent)),row('Recruited',x.recruited),row('Treasury spent',x.coinsSpent,'coins'),row('Military budget remaining',x.militaryFunds,'coins'),row('Supplies transferred',x.transferred),row('Supplies consumed',x.suppliesSpent),row('Active personnel',x.active),row('Morale',x.morale),row('Remaining supplies',x.supplies),row('Location',label(x.location)),row('Wounded recovered',x.recovered),row('Engagement',typeof x.victory==='boolean'?(x.victory?'Victory':'Unsuccessful'):undefined),row('Formation routed',x.routed===true?'Yes':undefined)]));}
+ if(r.military&&!r.military.settlement){const x=r.military;out.push(panel('military-update','Military dispatch',[row('Order',label(x.kind)),
+   ...(x.civilian?.defence?[row('Civilian damage prevented',x.civilian.defence.prevented),row('Guard provisions spent',x.civilian.defence.suppliesSpent)]:[]),
+   row('Campaign',label(x.campaign)),row('Unit',label(x.unit)),row('Status',label(x.status)),row('Joined campaign',label(x.joined)),row('Observed opposing formations',x.intelligence?.formations),row('Observed native effects',x.intelligence?.nativeSignals),row('Assessed supernatural pressure',label(x.intelligence?.nativeThreat)),row('Attributed opposing institution',label(x.intelligence?.nativeOpponent)),row('Recruited',x.recruited),row('Treasury spent',x.coinsSpent,'coins'),row('Military budget remaining',x.militaryFunds,'coins'),row('Supplies transferred',x.transferred),row('Supplies consumed',x.suppliesSpent),row('Active personnel',x.active),row('Morale',x.morale),row('Remaining supplies',x.supplies),row('Location',label(x.location)),row('Wounded recovered',x.recovered),row('Engagement',typeof x.victory==='boolean'?(x.victory?'Victory':'Unsuccessful'):undefined),row('Formation routed',x.routed===true?'Yes':undefined)]));}
  if(r.cultivationCustom==='restricted')out.push(panel('house-custom','House custom',[row('Personal cultivation','Restricted while titled')]));
  if(r.legacy?.businesses?.length){
   out.push(panel('estate-business','Business inheritance',r.legacy.businesses.map(x=>row(x.name,[
@@ -883,6 +953,37 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
    ...(x.item?[row(x.item,'× '+x.quantity)]:[]),...(x.coinDelta?[row('Coins',signed(x.coinDelta))]:[]),
    ...(x.counterparty?[row('Counterparty',x.counterparty)]:[]),
    ...(x.stake?[row('Stake',x.stake+'%'),row('Sale price',x.price,'coins')]:[]),
+   ...(x.kind==='read-annals'?[row('Account',x.account)]:[]),
+   ...(['invoke-protection','seal-transfer'].includes(x.kind)&&x.delivery?[row('Courier time',Math.ceil(x.delivery/60),'minutes')]:[]),
+   ...(x.aid?[row('Defence aid',x.aid.amount,'copper')]:[]),
+   ...(x.kind==='secure-hold'?[row('Garrison supplies spent',x.suppliesSpent)]:[]),
+   ...(x.kind==='share-provisions'?[row('Provisions delivered',x.transferred)]:[]),
+   ...(x.kind==='return-households'?[row('Residents housed',x.resettled),row('Provisions used',x.provisionsConsumed)]:[]),
+   ...(x.kind==='repair-district'?[row('Infrastructure restored',x.rebuilt),row('Materials used',x.materialConsumed)]:[]),
+   ...(['shelter-work','share-provisions','return-households','repair-district'].includes(x.kind)&&x.stabilityDelta?
+    [row('Stability',signed(x.stabilityDelta))]:[]),
+   ...(x.kind==='resettle-households'?[row('Resettled',x.resettled),row('Still displaced',x.displaced),row('Provisions used',x.provisionsConsumed)]:[]),
+   ...(['commission-project','build-project'].includes(x.kind)?[row('Project',label(x.project)),
+    row('Provisions used',x.provisionsConsumed),row('Shifts remaining',x.remaining),row('Completion',x.completed?'Finished':undefined),
+    row('Housing places',x.capacity),row('Storage',x.storage),row('Productivity',x.productivity),
+    row('Market squares',x.markets)]:[]),
+   ...(x.guide?registerRows(x.guide):[]),
+   ...(x.unit&&x.active!==undefined?[row('On duty',x.active),row('Company supplies',x.supplies),row('Training',x.training)]:[]),
+   ...(x.militaryFunds!==undefined?[row('Military funds',x.militaryFunds,'copper')]:[]),
+   ...(['support-defence','watch-defence'].includes(x.kind)?[row('Stability',signed(x.stabilityDelta)),row('Grievances',signed(x.grievanceDelta))]:[]),
+   ...(x.endedWars?.length?[row('Campaigns ended',x.endedWars.length)]:[]),
+   ...(x.kind==='file-petition'?[row('Delivery',x.delivery?'Dispatched':'Filed at seat'),row('Response window',7,'days')]:[]),
+   ...(x.outcome&&x.subject?[row('Ruling',label(x.outcome))]:[]),
+   ...(x.order&&x.subject?[row('Order',x.order.name??label(x.order.kind)),row('New duty',x.order.percent,'%'),
+    row('Shifts authorised',x.order.shifts),row('Funding',x.order.contribution??x.order.amount,'copper')]:[]),
+   ...(x.impact?[row('Civic confidence',signed(x.impact.confidenceDelta)),row('Grievances',signed(x.impact.grievanceDelta))]:[]),
+   ...(['pay-estate','aid-estate'].includes(x.kind)?[row('Treasury transfer',x.amount,'copper')]:[]),
+   ...(x.terms&&x.kind==='pay-estate'?[row('Terms paid',x.terms)]:[]),
+   ...(x.kind==='remit-estate'?[row('Term forgiven',x.term)]:[]),
+   ...(x.kind==='petition-estate'?[row('Grounds',label(x.grounds))]:[]),
+   ...(['commission-service','estate-service'].includes(x.kind)?[row('Shifts remaining',x.remaining),
+    row('Road service',x.completed?'Completed · one term settled':'Open')]:[]),
+   ...(x.kind==='inspect-border'?[row('Inspection per crossing',x.inspectionSeconds,'s'),row('Expires at',x.expires)]:[]),
    ...(x.kind==='set-stall-duty'?[row('Stall duty',x.percent+'%')]:[]),
    ...(x.kind==='open-relief'?[row('Relief budget',x.amount,'coins')]:[]),
    ...(x.kind==='open-works'?[row('Shifts',x.shifts),row('Hourly pay',x.wage,'coins')]:[]),

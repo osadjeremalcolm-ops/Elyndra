@@ -52,7 +52,7 @@ export function localDesk(s,id){
  if(!enabled(s)||!a||annihilatedLocation(s,a.location))return;
  if(typeof a.location==='string'){const key=purseKey(a.location);if(s.targets[key]?.enterprise?.personal)return key;}
 }
-function present(s,id){
+export function present(s,id){
  const a=s.actors[id];
  return own(s.actors,id)&&a.living?.health.hp>0&&!a.wildlife&&!a.possession&&!absentBody(a)&&
   !s.lifecycles?.[id]?.death&&!s.reincarnations?.[id]&&own(s.economy.balances,id)&&

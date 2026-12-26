@@ -1,7 +1,7 @@
 import {targetValues} from './validation-targets.mjs';
 // A finite event is an actual condition and a response, not a separate quest inventory.
 import {riftDisrupted,riftWindow} from './rift-window.mjs';
-import {dailyCivilian,grievanceWindows} from './civilian-economy.mjs';
+import {dailyCivilian,grievanceWindows,displacementDay,civilianReserveAfter} from './civilian-economy.mjs';
 import {ownerAt} from './military-territory.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b,MAX=Number.MAX_SAFE_INTEGER;
 // A relief order can depend on the loss of a particular charted route.
@@ -256,12 +256,26 @@ function eventBoundary(s,end,actor){
      // An improving settlement may have recovered before the rift closes.
      if(Number.isSafeInteger(at)&&at<=limit){
       const days=Math.floor(at/day)-base;
-      const projected=BigInt(stock)+BigInt(delta)*BigInt(days);
+      const projected=c.development?BigInt(civilianReserveAfter(s,l.settlement,days)):BigInt(stock)+BigInt(delta)*BigInt(days);
       if(projected>BigInt(l.threshold))at=Infinity;
      }
     }
    }else if(stock>l.threshold)at=next;
-   else if(delta>0&&c.storage>l.threshold)at=(base+Math.ceil((l.threshold+1-stock)/delta))*day;
+   else if(c.development&&delta>=0&&c.storage>l.threshold){
+    // Growth may improve the net harvest during the call. Its reserve
+    // cannot shrink in this phase, so find the first day above threshold.
+    let low=1,high=Math.floor(limit/day)-base;
+    if(high>0&&civilianReserveAfter(s,l.settlement,high)>l.threshold){
+     while(low<high){
+      const mid=Math.floor((low+high)/2);
+      if(civilianReserveAfter(s,l.settlement,mid)>l.threshold)high=mid;else low=mid+1;
+     }
+     at=(base+low)*day;
+    }
+   }else if(delta>0&&c.storage>l.threshold)at=(base+Math.ceil((l.threshold+1-stock)/delta))*day;
+  }else if(civic(l)&&condition(l)==='displacement'){
+   const start=Math.max(eligibleAt,(base+displacementDay(s,l.settlement,l.threshold))*day);
+   if(start<=limit)at=firstDisruption(s,l,start);
   }else if(civic(l)&&condition(l)==='grievances'){
    for(const [first,last] of grievanceWindows(s,l.settlement,l.threshold)){
     const start=Math.max(eligibleAt,(base+first)*day);

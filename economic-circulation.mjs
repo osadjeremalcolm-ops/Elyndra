@@ -185,7 +185,7 @@ export function spendingPower(s,id,options=[]){
  if(!budget)return;
  const wages=[],offers=[];
  for(const o of options){
-  if(o.intent==='enterprise'&&o.inputs?.kind==='work-project'&&o.coinDelta>0)wages.push({name:o.name,wage:o.coinDelta,seconds:o.seconds});
+  if(o.intent==='enterprise'&&['work-project','build-project','estate-service'].includes(o.inputs?.kind)&&o.coinDelta>0)wages.push({name:o.name,wage:o.coinDelta,seconds:o.seconds});
   if(o.intent==='work'&&o.wage>o.fee&&o.seconds>0)wages.push({name:o.name,wage:o.wage-o.fee,seconds:o.seconds});
   if(o.intent==='buy'&&o.price>0&&o.quantity>0&&shopTrade(s,o.targetId))offers.push({name:o.name,quantity:o.quantity,price:o.price});
  }
@@ -198,5 +198,5 @@ export function spendingPower(s,id,options=[]){
   ...(e?.political?{policy:economicPolicyView(s,id)}:{}),
   ...(e?.mobility?{finances:financialView(s,id),career:mobilityCareerView(s,id),strain:strainView(s,id),ventures:ventureView(s,id)}:{}),
   ...(e?.networks?{auctions,procurement:procurementView(s,id),freight:freightNotices(s,id)}:{}),
-  capital:options.filter(o=>o.intent==='enterprise'&&!o.inputs?.district&&!['save-coins','draw-savings','family-support','request-support'].includes(o.inputs?.kind)).map(({name,coinDelta})=>({name,coinDelta}))};
+  capital:options.filter(o=>o.intent==='enterprise'&&!o.inputs?.province&&!o.inputs?.district&&!['save-coins','draw-savings','family-support','request-support'].includes(o.inputs?.kind)).map(({name,coinDelta})=>({name,coinDelta}))};
 }

@@ -19,7 +19,14 @@ const localFront=(s,location)=>currentFront(s,location)?.[0];
 const presentAt=(u,location)=>!!u&&u.location===location&&u.active>0&&!u.custody;
 // A fortification is the existing territorial object, not its garrison.
 // All physically present owner formations may provide their paid protection.
-const guardingUnits=(s,f)=>Object.values(s.militaryUnits??{}).filter(u=>u.org===f.owner&&presentAt(u,f.location));
+// A district company can guard its sovereign's fort without owning it.
+function guards(s,f,u){
+ if(u.org===f.owner)return true;
+ const k=s.territorialDefence?.districts[u.sourceSettlement]?.unit;
+ return !!s.conquest?.wars[f.campaign]?.pledges[k]&&s.militaryUnits[k]===u&&
+  militaryAllied(s,s.militaryCampaigns[f.campaign],u.org,f.owner);
+}
+const guardingUnits=(s,f)=>Object.values(s.militaryUnits??{}).filter(u=>guards(s,f,u)&&presentAt(u,f.location));
 export function validBattlefield(s,t){
  const c=t.combat,w=s.militaryCampaigns?.[c.campaign],f=s.militaryFronts?.[c.front],u=s.militaryUnits?.[c.unit];
  if(!only(c,['kind','mode','campaign','front','unit','org','damageKind','scaling','damage','requires','repeatable','investment','fatal','independent','consent'])||!['disrupt','protect','empower','breach'].includes(c.mode)||!kinds.includes(c.damageKind)||!['native','patronage'].includes(c.scaling)||c.damage!==1||t.context.seconds<2)return false;
@@ -102,13 +109,13 @@ export function prepareBattlefield(s,q,t,seconds,plans){
  if(!Number.isSafeInteger(s.time+seconds+WINDOW))return {reason:'overflow'};
  const projected=projectedMilitary(s,seconds),u=projected.militaryUnits?.[c.unit],f=projected.militaryFronts?.[c.front];
  // A personal breach is directed at the actual local fortification, not at
- // an institution's rival. The guarding formation must belong to its current
+ // an institution's rival. The formation must be serving its current
  // owner; political hostility is required only for an institutional order.
  const personalBreach=c.independent===true&&c.mode==='breach';
  const present=presentAt(u,t.location);
  // Fortifications persist after their guarding formation leaves or demobilizes.
  // An optional owner-linked unit is a legacy reference, not a required target body.
- if((!personalBreach&&!present)||c.mode==='breach'&&((personalBreach?!!u&&u.org!==f.owner:!militaryHostile(s,w,c.org,f.owner))||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
+ if((!personalBreach&&!present)||c.mode==='breach'&&((personalBreach?!!u&&!guards(projected,f,u):!militaryHostile(s,w,c.org,f.owner))||!(f.fortification>0)))return {reason:'battlefield-unavailable'};
  if(['protect','empower'].includes(c.mode)&&u.surrenderOffer?.until>projected.time)return {reason:'battlefield-unavailable'};
  if(['protect','empower'].includes(c.mode)&&fieldEffects(projected,u,c.mode,c.front).some(x=>fieldActor(s,x)===a))return {reason:'battlefield-effect-active'};
  if(c.fatal&&s.embodiedAscension!==true)return {reason:'battlefield-lethal-unavailable'};

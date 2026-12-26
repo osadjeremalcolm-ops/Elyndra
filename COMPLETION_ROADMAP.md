@@ -4,6 +4,38 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Political and territorial expansion, Phase VIII
+
+[Political change and public history](README.md#political-change-and-public-history) ties institutional consent and local testimony to negotiated changes of sovereignty, charter continuity, conditional protection, funded emergency aid and public memory. The existing map, diplomacy, chronology, regional culture, native evidence, civic development, knowledge and military histories carry the consequences. Only completed events can become records. The register is prospective.
+
+### 26 December 2026 — Political and territorial expansion, Phase VII
+
+[War and conquest](README.md#war-and-conquest) connects contested district claims, court consent, formal demands, voluntary companies and campaign orders. Public roads and defended positions constrain operations. Recorded native battlefield achievements and intelligence influence escalation. Capture, paid occupation, concession, truce, restoration and civilian recovery use the existing military, political and settlement records. The opt-in register starts empty. Political title and practical control remain separate.
+
+### 26 December 2026 — Political and territorial expansion, Phase VI
+
+[Territorial defence](README.md#territorial-defence) gives civilian districts a route into the existing army, treasury and logistics systems. Recruitment, reserve duty, trained guardians, command succession, civilian protection and voluntary specialist shifts all use the shared calendar. Existing fronts, casualties, independent practitioners, wards, settlement needs and treaties retain their own consequences. A truce accepted through diplomacy can close an active campaign. The next scheduled political phase addresses war and conquest.
+
+### 26 December 2026 — Political and territorial expansion, Phase V
+
+[Sovereign diplomacy](README.md#sovereign-diplomacy) connects court authority, public records, negotiation, real dispatch routes, personal delivery and bilateral decisions to existing trade, borders, military relations and treasuries. Reciprocal study and sanctuary allowances use the host's actual funds. Earlier phases now account for guarded territories, known unstable rifts, damaged habitats, local watches, verified sponsorship awards, recognised prestige and patronage. Registration leaves existing negotiations, campaign history and characters intact.
+
+### 24 December 2026 — Political and territorial expansion, Phase IV
+
+[Civil courts and government](README.md#civil-courts-and-government) connect provincial seats, recognised institutions, voluntary appointments, public hearings, political testimony and binding decisions to the existing fiscal, employment, border and civilian systems. Couriers and local records respect geography and disclosure. The world calendar can bring a petition before independent representatives during an elapsed wait. Existing criminal courts retain their own jurisdiction and evidence rules.
+
+### 24 December 2026 — Political and territorial expansion, Phase III
+
+[Estate charters](README.md#estate-charters) connect houses and sovereigns through dated obligations, paid public service, verified relief and negotiated terms. Civilian expansion follows charter standing. Occupation pauses duties and independent succession decisions preserve existing accounts. The same local rules and travel benefits serve players, NPCs and later arrivals. Courts and government follow in Phase IV.
+
+### 24 December 2026 — Political and territorial expansion, Phase II
+
+The civilian calendar now handles bounded growth, prosperity, displacement, housing, recovery and timely responses to supply changes. Real work and local reserves support housing, irrigation, granaries and markets. Effective service can grow or lapse while titles persist. An explicit civic charter can extend a province by transferring existing settlers and funding a new site. The next phase covers estates and vassal obligations.
+
+### 24 December 2026 — Political and territorial expansion, Phase I
+
+Provinces and local jurisdictions now bind existing sites to governments and administrators, with separate civic accounts, known courts and effective military control. Directed public roads connect real border policy to movement, commerce, civilian movement and military supply. Sovereign agreements protect trade alongside local accords. Distant officials can finish their chosen political work during a wait. No government is inferred for an undocumented site. Settlement growth and changes of rank remain later work.
+
 ### 24 December 2026 — Economic expansion, Phase VI
 
 [Political economy](README.md#political-economy) connects local taxation, public relief, paid clean-up work, freight duties, embargoes, exclusive trading rights, institutional sponsorship, procurement and corruption inquiries. Districts use existing budgets, governments and civic conditions. Authenticated registration enables the decisions for players, autonomous NPCs and later arrivals without replaying prior transactions. The package remains on the open economic expansion branch pending release approval.

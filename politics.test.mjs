@@ -1056,7 +1056,13 @@ test('Tidehaven customs interrupts the buyer only for personal decisions and pre
  const treasury=s.economy.balances[court];
  for(const g of s.actors[worker].agency.goals)if(g.targetId!==sale)g.priority=0;
  const schedule=(...ids)=>{
-  for(const [id,a] of Object.entries(s.actors))if(a.agency?.routine)a.agency.routine.nextAt=ids.includes(id)?s.time:s.time+86400;
+  // This fixture explicitly replaces the schedule. A partial job on the
+  // old schedule cannot start before its new earliest availability.
+  for(const [id,a] of Object.entries(s.actors))if(a.agency?.routine){
+   const r=a.agency.routine;
+   r.nextAt=ids.includes(id)?s.time:s.time+86400;
+   delete r.pending;delete r.study;
+  }
  };
  const commit=(q,principal='player')=>{
   const r=resolve(s,q,principal);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;
@@ -1142,4 +1148,20 @@ test('Tidehaven customs interrupts the buyer only for personal decisions and pre
  const again=lockedGameplayOperation(s,collect,'player',budget);assert.equal(again.state,s);
  assert.deepEqual(again.result.action,paid.action);assert.deepEqual(again.result.activity,paid.activity);
  assert.equal(s.economy.balances.a,9);assert.equal(s.economy.balances[court],treasury+6);
+});
+
+test('distant leaders make separate treaty decisions within elapsed waits without disclosing private goals',async()=>{
+ const {lockedGameplayOperation}=await import('./gameplay.mjs');
+ let s=joined(true);s.actors.a.location='hills';
+ for(const [id,intent,targetId,status] of [['b','propose-treaty','offer','offered'],['c','ratify-treaty','ratify','active']]){
+  setGoal(s,id,intent,targetId);
+  const q=req(s,'wait','wait-120'),options={worldTurns:1,maxSeconds:120};
+  const out=lockedGameplayOperation(s,q,'player',options);
+  assert.equal(out.result.status,'committed');assert.equal(out.state.time,s.time+120);
+  assert.equal(out.state.politics.treaties.accord.status,status);
+  assert.equal(out.state.actors[id].mana,s.actors[id].mana-1);
+  assert.doesNotMatch(JSON.stringify(out.result.action.windows),/Mutual training access|accord|political-goal/);
+  assert.equal(lockedGameplayOperation(out.state,q,'player',options).state,out.state);
+  s=out.state;
+ }
 });
