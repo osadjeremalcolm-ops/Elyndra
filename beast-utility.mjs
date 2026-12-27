@@ -235,20 +235,23 @@ function displacement(s,id,p){
  return Math.abs(to.x)<=1000000&&Math.abs(to.y)<=1000000?{from,to}:null;
 }
 const intentOf=p=>p.kind==='rest'?'rest':p.kind==='move'?'move':'attempt';
-export function beastUtilityChoices(s,id,gm=false){
- const a=s.actors[id],out=[],known=new Set();
- if(!a?.wildlife||!a.agency||!gm&&beastScale(s,id)===1)return out;
+// Peaceful suggestions retain one ordinary action per role. A threatened
+// animal may compare all viable organs, including a second one when the
+// usual limb is damaged. The GM can inspect the same alternatives.
+export function beastUtilityChoices(s,id,mode=false){
+ const a=s.actors[id],out=[],known=new Set(),defence=mode==='combat',gm=mode===true;
+ if(!a?.wildlife||!a.agency||!mode&&beastScale(s,id)===1)return out;
  const slot=p=>p.kind==='guard'?p.mode:p.kind;
  for(const [targetId,target] of Object.entries(s.targets)){
   if(target.beastUtility?.actor!==id||target.location!==a.location||own(anatomy,target.beastUtility.key))continue;
   const p=utilitySpec(target.beastUtility.key,s);
   if(!p||!attained(s,id,p))continue;
   known.add(slot(p));
-  if(gm)out.push({targetId,target:structuredClone(target),name:p.name,intent:intentOf(p),priority:89});
+  if(gm||defence&&p.kind==='manifest'&&!a.agency.goals.some(g=>g.targetId===targetId))out.push({targetId,target:structuredClone(target),name:p.name,intent:intentOf(p),priority:89});
  }
  if(beastScale(s,id)===1||!Object.values(s.worldScopes??{}).some(r=>r.kind==='region'&&r.locations.includes(a.location)))return out;
  for(const [key,p] of Object.entries(anatomy)){
-  if(known.has(slot(p))||!matching(s,id,p)||!attained(s,id,p)||p.kind==='manifest'&&!delivers(s,id,p))continue;
+  if(!mode&&known.has(slot(p))||!matching(s,id,p)||!attained(s,id,p)||p.kind==='manifest'&&!delivers(s,id,p))continue;
   const motion=p.kind==='reposition'?displacement(s,id,p):null;
   if(p.kind==='reposition'&&!motion)continue;
   const targetId='beast-skill-'+createHash('sha256').update(JSON.stringify([id,a.location,key,motion])).digest('hex').slice(0,32);
@@ -268,8 +271,8 @@ export function beastUtilityChoices(s,id,gm=false){
   // A raised maximum after evolution is not itself a wound. Do not spend
   // the creature's reserves topping off superficial damage after practice.
   const urgent=p.kind!=='rest'||h.hp<h.maxHp/2&&h.maxHp-h.hp>=Math.min(h.maxHp/4,effectivePower(s,id,p).hp/2);
-  const affordable=p.kind==='rest'||!Object.hasOwn(h,'stamina')?a.mana>=p.cost:h.stamina>=p.cost;
-  if(gm||p.kind!=='manifest'&&affordable&&urgent&&(!motion||h.hp<=h.maxHp/3)&&!prepareBeastUtility(s,{actorId:id,intent},choice.target))out.push(choice);
+  const affordable=p.kind==='rest'||p.kind==='manifest'||!Object.hasOwn(h,'stamina')?a.mana>=p.cost:h.stamina>=p.cost;
+  if(gm||(defence||p.kind!=='manifest')&&affordable&&urgent&&(!motion||h.hp<=h.maxHp/3)&&!prepareBeastUtility(s,{actorId:id,intent},choice.target))out.push(choice);
  }
  return out;
 }

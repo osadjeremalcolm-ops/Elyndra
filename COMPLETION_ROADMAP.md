@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — Combat decisions under pressure.** [Tactical choices](README.md#combat-decisions-under-pressure) connect reactions outside work routines, observed wounds, recovery costs, beast choices and paid defence. Focused encounters cover all eight personal disciplines and all nine beast stages. The 72 crossed cases exercise one dragon's breath against braced practitioners. Longer fights across other anatomies and terrain remain useful for tuning.
+
 **26 December 2026 — NPC readiness and beast bodies.** The connected package covers opening reserves, peaceful recovery choices across eight disciplines, reconciliation of older embodied maxima, and individual physiology across nine beast stages. Natural attacks use a diminishing return at extreme outputs. Den rest spends real time on the existing calendar. The numerical tuning is provisional. No save changes on load. Use the explicit [GM correction](README.md#personal-reserves-and-peaceful-routines) only for authorised historical cases. Existing action receipts, injuries, stage proofs and story outcomes stand.
 
 Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d237b3686b676e0d96`. Executable head `3c9bda6` passed 195/195 in Actions 50391340962, including all eighteen earned Soul transformations and 268 structures. The preceding Runic apex and Martial inheritance passed at 6725f72; world-scale 13/13 at be53c59. All identified regression failures resolved in successive targeted runs, not an exhaustive all-matchup qualification.

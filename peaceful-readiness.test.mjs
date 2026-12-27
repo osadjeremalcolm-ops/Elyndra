@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,resolveCurrent,resolveWithinTime,validate} from './engine.mjs';
+import {inspectNpcCombatPreparation,resolve,resolveCurrent,resolveWithinTime,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
 import {historicalArcane} from './arcane.mjs';
@@ -149,4 +149,71 @@ test('safety work respects native headroom and pays from the practitioner’s ow
  assert.equal(replenished.state.runicArtifacts.stone.charge,1);
  assert.equal(turn(replenished.state,'runic').action.runic.kind,'charge-core');
  validate(s);
+});
+
+// A background occupation can have a long routine interval. Only a
+// witnessed assault creates a combat decision inside that interval.
+function challenged(key,policy,controlled=false){
+ const s=structuredClone(setup()),id=who(key),a=s.actors[id];
+ if(key==='arcane'){
+  const before=structuredClone(s);
+  Object.assign(s.arcane[id],historicalArcane(s,id,{circle:1,learnedSpells:['academy-flame-lance']}));
+  growEndurance(before,s,id);growEmbodiedHealth(before,s,id);a.mana=nativeCapacity(s,id,key);
+ }
+ a.agency.routine={interval:3600,nextAt:s.time+3600};
+ if(policy!==undefined)a.agency.combatTactics=policy;
+ s.actors.a.location=a.location;
+ s.targets.challenge={location:a.location,progress:0,
+  context:{actorId:'a',description:'A sudden lunge at the crossing',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'strike',opponent:id,damageKind:'kinetic',damage:5,...(controlled?{forceCap:1}:{})}};
+ const attack={...scope(s,'challenge'),actorId:'a',intent:'attempt',targetId:'challenge'};
+ const o=resolveCurrent(s,attack,'player');
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result).slice(0,250));
+ assert.equal(o.state.actors[id].agency.memory.at(-1).actorId,'a');return o.state;
+}
+const respond=(s,id)=>({...scope(s,'answer-'+s.revision),actorId:id,intent:'npc-turn',targetId:id});
+for(const key of systems)test(key+' can defend itself between shifts without a standing combat policy',()=>{
+ const s=challenged(key),id=who(key),q=respond(s,id),snap=JSON.stringify(s);
+ assert.equal(s.actors[id].agency.combatTactics,undefined);
+ const preview=inspectNpcCombatPreparation(s,id,'gm').tactics;
+ assert.ok(preview?.preferred);
+ const {state:t,result:r}=resolveCurrent(s,q,'world');
+ assert.equal(r.status,'committed',JSON.stringify(r).slice(0,240));
+ assert.equal(t.time-s.time,preview.preferred.seconds);
+ const target=t.targets[r.npcAction.targetId];
+ assert.equal(preview.preferred.kind,target.combat?.kind??target[key]?.kind);
+ assert.equal(t.actors[id].agency.combatTactics,undefined);
+ assert.equal(JSON.stringify(s),snap);
+ assert.deepEqual(resolveCurrent(t,q,'world').result,r);
+ const next=resolveCurrent(t,respond(t,id),'world');
+ if(key==='runic'){
+  assert.equal(target.runic.kind,'charge-core');
+  assert.equal(next.result.status,'committed');
+  assert.ok(next.result.combat);
+  const u=next.state;
+  assert.equal(resolveCurrent(u,respond(u,id),'world').result.reason,'routine-not-due');
+  validate(u);
+ }else assert.equal(next.result.reason,'routine-not-due');
+ validate(t);
+});
+test('a disabled combat policy and a stale assault do not interrupt the routine',()=>{
+ const id=who('martial'),s=challenged('martial',false);
+ assert.equal(inspectNpcCombatPreparation(s,id,'gm').tactics,undefined);
+ assert.equal(resolveCurrent(s,respond(s,id),'world').result.reason,'routine-not-due');
+ const old=challenged('martial');old.time+=91;
+ assert.equal(inspectNpcCombatPreparation(old,id,'gm').tactics,undefined);
+ assert.equal(resolveCurrent(old,respond(old,id),'world').result.reason,'routine-not-due');
+});
+
+test('a deliberately measured blow remains a memory without authorising an unrestricted response',()=>{
+ const id=who('martial'),s=challenged('martial',undefined,true);
+ assert.ok(['attacked-hit','attacked-miss'].includes(s.actors[id].agency.memory.at(-1).outcome));
+ assert.equal(inspectNpcCombatPreparation(s,id,'gm').tactics,undefined);
+ assert.equal(resolveCurrent(s,respond(s,id),'world').result.reason,'routine-not-due');
+ s.actors[id].agency.routine.nextAt=s.time;
+ assert.equal(inspectNpcCombatPreparation(s,id,'gm').tactics,undefined);
+ const {state,result}=resolveCurrent(s,respond(s,id),'world');
+ assert.equal(result.status,'committed');
+ assert.equal(result.combat,undefined);
+ validate(state);
 });

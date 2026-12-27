@@ -292,7 +292,7 @@ export function matchedNativeTracking(t,system,channel){
  if(system==='godhood')return ['magical','spiritual'].includes(channel)&&['anchor','authority','manifestation','personal-law'].includes(t.godhoodUse?.mode)&&!t.godhoodUse.source;
  return false;
 }
-export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seconds=0){
+export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seconds=0,{passiveOnly=false,follow=0}={}){
  const hp=s.actors[a]?.living?.health;if(!hp?.hp)return 0;
  const candidates=[0],condition=Math.max(50,Math.floor(100*hp.hp/hp.maxHp));
  // Apply matched tracking only to the defence it actually follows. A
@@ -301,7 +301,16 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
  // Exceptional sight remains useful when ordinary learned evasion reaches
  // its ceiling. Raise only that apparatus's ceiling by the actual intact
  // inherited perception; the sight is already present in value, not added twice.
- const add=(system,value,active=0,innateSight=0)=>candidates.push(Math.max(0,Math.min(30+Math.min(18,Math.floor(innateSight*condition/100)),Math.floor(value*condition/100))+Math.floor(active*condition/100)-(system===incomingSystem?tracking:0)));
+ // A release can follow an opponent's natural movement. A paid
+ // expression still protects the defender, and its own defensive bonus
+ // cannot also serve as the attacker's aim. Resolve this per apparatus
+ // before taking the best one, including on hybrid bodies.
+ const add=(system,value,active=0,innateSight=0,form=false)=>{
+  const trained=Math.min(30+Math.min(18,Math.floor(innateSight*condition/100)),Math.floor(value*condition/100));
+  const passive=form?0:trained,paid=form?trained:Math.floor(active*condition/100);
+  const followed=system===incomingSystem?tracking:follow;
+  candidates.push(Math.max(0,passive-followed)+(passiveOnly?0:paid));
+ };
  if(kind==='kinetic'){
   const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
   if((!onlySystem||onlySystem==='martial')&&l?.refinementLaw&&m.awake){
@@ -312,7 +321,7 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
   }
   const g=s.transmutation?.[a],law=s.transmutationLaws?.[g?.law];
   if((!onlySystem||onlySystem==='transmutation')&&law?.refinementLaw&&g.form?.remaining>0&&g.form.kind==='resilience'&&g.form.until>s.time&&g.form.until>=s.time+seconds&&g.strain<law.strain){
-   add('transmutation',Math.floor(architectureCondition(s,a,'transmutation')/100*((proofCount(g)+count(g,k=>['skeletal','muscular'].includes(law.positions[k].axis))/10)*apt(s,a,'transmutation','genesis-adaptation')/200)));
+   add('transmutation',Math.floor(architectureCondition(s,a,'transmutation')/100*((proofCount(g)+count(g,k=>['skeletal','muscular'].includes(law.positions[k].axis))/10)*apt(s,a,'transmutation','genesis-adaptation')/200)),0,0,true);
   }
  }else if(kind==='magical'){
   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];

@@ -1011,19 +1011,22 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  const matched=bodilyTracking||trackingSystem==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)||trackingSystem==='arcane'&&c.damageKind==='magical'&&t.arcaneUse&&!t.arcaneUse.field&&!t.arcaneUse.origin&&!t.arcaneUse.manifestation&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||trackingSystem==='soul'&&c.damageKind==='spiritual'&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&!t.soulAccess.trait||trackingSystem==='transmutation'&&c.damageKind==='kinetic'&&t.transmutationUse?.application==='metamorphic'||trackingSystem==='dimensional'&&c.damageKind==='magical'&&['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority||matchedNativeTracking(t,trackingSystem,c.damageKind);
  // A native release can track its own channel, not borrow a stronger
  // foreign discipline's evasion or erase a different type of defence.
- const tracking=matched?Math.min(nativeEvasion(s,b,c.damageKind,trackingSystem,trackingSystem,0,seconds),nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem,0,seconds)):0;
+ // Follow only passive movement. Paid evasion is defensive and cannot
+ // be converted into extra offensive tracking, even between peers.
+ const tracking=matched?nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem,0,seconds,{passiveOnly:true}):0;
  const incoming=bodilyTracking?'martial':offense?.system;
- let evasion=nativeEvasion(s,b,c.damageKind,incoming,undefined,tracking,seconds);
- // Earned targeting can follow passive native movement on a paid natural
- // strike. It cannot remove a guard, ignore a paid response or add a hit
- // bonus against an ordinary target with no supernatural evasion.
- if(naturalDelivery(s,q.actorId,t)&&!offense)evasion=Math.max(0,evasion-Math.floor(2*Math.log2(beastScale(s,q.actorId))));
+ // A natural technique follows the usable beast body through contact.
+ // A stronger personal discipline cannot substitute its own force.
+ const natural=naturalDelivery(s,q.actorId,t)&&!offense;
+ const follow=natural?Math.floor(2*Math.log2(embodiedCapability(s,q.actorId,'beast',seconds).force)):0;
+ const evade=system=>nativeEvasion(s,b,c.damageKind,incoming,system,tracking,seconds,{follow});
+ let evasion=evade();
  // Channel-matched paid magical/spiritual concentration improves its
  // own defensive execution, just as paid bodily control aids reactions.
  // Competing native evasions remain alternatives, not cumulative bonuses.
  const reactiveControl=reactive?.system==='dimensional'&&incoming==='dimensional'?Math.max(0,(reactive.compression??1)-1):reactive?.addedReflexes??0;
  if(c.damageKind!=='kinetic'&&reactive?.allocation&&reactive.channel===c.damageKind&&reactiveControl>0){
-  const ownEvasion=nativeEvasion(s,b,c.damageKind,incoming,reactive.system,tracking,seconds);
+  const ownEvasion=evade(reactive.system);
   evasion=Math.max(evasion,ownEvasion+Math.min(reactive.system==='arcane'?8:12,reactiveControl));
  }
  let reaction=0;

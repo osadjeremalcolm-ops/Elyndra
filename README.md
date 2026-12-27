@@ -1624,6 +1624,16 @@ The private `beastPower.physiology` view explains the body behind an attack. Rea
 
 A beast at any of the nine stages may rest at home. A half hour can restore up to 25 mana to the species allowance, with health and stamina handled by the ordinary recovery rules. A remote, unoccupied beast can choose this during a wait. A break in a wait keeps only checked elapsed time. Recheck the beast's decision, location, dangers and costs before granting a result.
 
+### Combat decisions under pressure
+
+A trained person can answer an attack between ordinary shifts. In an embodied campaign the engine can recognise attained personal training on an older NPC whose combat policy was left unspecified. An explicit opt-out still stands. A recent attack must involve the person, and the aggressor must still be present. A controlled demonstration alone does not trigger this privilege. After one response, successful paid native preparation can allow a separate combat decision while the threat remains. Each action must still be legal when taken.
+
+When several threats remain, visible preparation and injuries the defender actually suffered can outweigh the most recent light blow. A successful contact clears the incentive to escalate a previously blocked application. For a depleted technique, the planner checks what a recovery would make affordable, including the time left on the relevant spell, charge or permission. Considering an action spends nothing. Only its resolution charges the actor.
+
+A beast weighs the power, effort, recovery and reach of usable attacks alongside defence, movement and care. An injured wing or depleted reserve can change the choice. For a new autonomous manifestation the beast needs a matching attack it can afford and deliver before the opening closes. Reconsider the attack on the next turn. In contact, tracking can overcome passive movement. Paid active evasion retains its own effect, and a defensive manifestation supplies no extra aim to its owner.
+
+Use the GM's `inspectNpcCombatPreparation` view for the current preference, alternatives and any observed cues in `tactics.evidence`. A preview commits no action. Recheck after a change of position, injury, expenditure or surrender. Keep the fighter's inference private unless the scene gives someone else a way to notice it.
+
 ### Personal reserves and peaceful routines
 
 An established NPC can prepare for trouble between encounters. Check local means, individual motives, current demands, funds and condition. Martial practitioners circulate Vital Force, mages tend mana and stability, and Soul practitioners meditate. Runic work needs an actual proven core. Dimensional practitioners recover resonance and integrity. Living Transmutation distinguishes metabolic nourishment, strain and charge. Spirit Covenant practitioners tend their own resonance and strain. Divine Mysticism requires a legal rite. Ordinary rest, paid work, urgent duties and combat still compete for the person's time. A cautious practitioner can stop a voluntary training block early to keep a margin.
