@@ -1,13 +1,14 @@
 // Ordinary wildlife has no human combat policy. Compare only its own
 // actionable motions against recent local assailants. The same goal list
 // still admits authored duties, flight, independent healing and refusal.
-import {combatAwareness,threatPriority} from './npc-combat.mjs';
+import {combatAwareness,threatPriority,setbacks} from './npc-combat.mjs';
 import {activeBeastManifestation,utilitySpec,retreatValue} from './beast-utility.mjs';
 import {beastMethod} from './beast-techniques.mjs';
 import {innateBeastAbility,biologicalForm,naturalDelivery} from './biological-evolution.mjs';
 import {inheritedSpec} from './beast-heritage.mjs';
 import {beastBranch} from './native-durability.mjs';
 
+const horizon=90;
 const limit=v=>Math.max(-40,Math.min(40,Math.round(v)));
 function recovery(s,id,targetId,key){
  if(s.creatureTerritories?.[id]?.breath===targetId)return s.creatureTerritories[id].recovery;
@@ -46,12 +47,55 @@ function obstruction(s,history,o,output){
  return {penalty:penalty+Math.max(0,misses+blocked-1)*10,blocked};
 }
 
+// Judge pressure separately for each assailant. Two cuts even from
+// a patient hunter can warrant a much greater effort. Do not infer a
+// rival's health, hidden strength or reserves from this animal's wounds.
+function pressure(s,alert,h,opponent){
+ if(!alert.threats.has(opponent))return 0;
+ const wounds=(alert.incoming.get(opponent)??[]).filter(x=>x.loss>0&&!x.controlled);
+ let stopped=0;
+ for(const e of alert.history){
+  if(e.opponent!==opponent)continue;
+  if(e.strikeContact?.delivered!==0)break;
+  if(++stopped===2)break;
+ }
+ if(wounds.length<2&&stopped<2)return 0;
+ const loss=wounds.reduce((total,x)=>total+x.loss*(1-(s.time-x.time)/horizon),0);
+ // Preserve the option to escape or heal when already badly hurt.
+ const safety=Math.min(1,Math.max(0,5*(h.hp/h.maxHp-0.35)));
+ return safety*Math.min(1,Math.max(stopped===2?0.75:0,loss*18/h.hp));
+}
+
+// A second useful release is an opportunity, never a reservation. Only
+// consider prices and reach that the planner could establish now. Sharing
+// a natural clock delays another technique, not territorial breath.
+function followThrough(actor,shots,peak,remaining){
+ const useful=shots.filter(x=>!x.blocked&&x.output>=peak/2&&x.o.target.combat.repeatable);
+ if(!useful.length)return;
+ for(const x of shots){
+  x.funded=useful.some(y=>{
+   const same=x.o.targetId===y.o.targetId;
+   if(same&&x.o.authored&&!x.o.repeat)return false;
+   const shared=x.o.target.combat.naturalForm&&y.o.target.combat.naturalForm;
+   const delay=Math.max(x.exertion,same||shared?x.wait:0,same?x.o.cooldown??0:0);
+   return x.seconds+delay+y.seconds<=remaining&&x.cost+y.cost<=actor.mana&&
+    x.effort+y.effort<=(actor.living.health.stamina??0);
+  });
+ }
+ return shots.some(x=>x.funded);
+}
+
 // A guard has its own price and precludes several natural abilities during
 // recovery. Compare the last attempt to what actually reached this body.
 // A new foe or a successful intervening action invites a fresh decision.
 function guardExperience(s,id,alert){
- const a=s.actors[id],e=a.agency.memory.findLast(x=>x.actorId===id);
- if(!e||s.time-e.time>90)return;
+ const a=s.actors[id];
+ // A failed attack or a brief pause to recover does not erase the
+ // failure of the last guard. A different successful tactic does.
+ const e=a.agency.memory.findLast(x=>x.actorId===id&&
+  !['combat-miss','combat-suppressed','combat-countered'].includes(x.outcome)&&
+  s.targets[x.targetId]?.combat?.kind!=='recover');
+ if(!e||s.time-e.time>horizon)return;
  const t=s.targets[e.targetId],c=t?.combat;
  if(t?.location!==a.location||c?.kind!=='guard'||!t.beastUtility)return;
  const mode=c.mode;
@@ -78,7 +122,7 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
   const t=s.targets[g.targetId];
   if(!t||t.location!==actor.location||g.done||g.nextAt>s.time||g.requiresKnowledge&&!actor.knowledge.includes(g.requiresKnowledge))continue;
   if(t.beastUtility?.actor===id||t.combat?.kind==='strike'&&opponents.includes(t.combat.opponent)&&t.context?.actorId===id)
-   options.push({targetId:g.targetId,target:t,intent:g.intent,authored:true});
+   options.push({targetId:g.targetId,target:t,intent:g.intent,authored:true,repeat:g.repeat,cooldown:g.cooldown});
  }
  for(const o of options){
   const t=o.target,u=t.beastUtility&&utilitySpec(t.beastUtility.key,s);
@@ -90,26 +134,45 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
   if(u)utilities.push(quote);
   else if(t.combat?.kind==='strike'){
    const output=plan.combat?.physical?.onSuccess?.damage;
-   if(output>0)shots.push({...quote,output});
+   if(output>0){
+    const wait=recovery(s,id,o.targetId,t.combat.naturalForm);
+    shots.push({...quote,output,wait,exertion:plan.combat.tempo?.recovery??0,...obstruction(s,alert.history,o,output)});
+   }
   }
  }
- const best=Math.max(1,...shots.map(x=>x.output));
  const urgency=1-health+caution/100,guard=guardExperience(s,id,alert);
  const stopped=new Set();
- for(const {o,seconds,strain,output} of shots){
-  const c=o.target.combat;
-  const wait=recovery(s,id,o.targetId,c.naturalForm),ready=naturalDelivery(s,id,o.target);
-  const {penalty,blocked}=obstruction(s,alert.history,o,output);
-  if(blocked)stopped.add(o.targetId);
-  // Compare impacts relative to this body. A star's greater output
-  // competes with a much faster short strike and the next opening.
-  let bid=12+Math.log2(output/best)*(10+ambition/10)
-   -seconds*(urgency+(branch==='pursuit'?1:0))-wait*(0.04+urgency/12)
-   -strain*(20+caution/2);
-  if(raised&&ready&&raised.channel===c.damageKind&&raised.until>=s.time+seconds)bid+=16;
-  bid-=penalty;
-  if(!n.combatTactics)bid+=threatPriority(s,id,alert,c.opponent);
-  preferences.set(o.targetId,limit(bid));
+ for(const opponent of opponents){
+  const choices=shots.filter(x=>x.o.target.combat.opponent===opponent);
+  if(!choices.length)continue;
+  const best=Math.max(...choices.map(x=>x.output));
+  const danger=pressure(s,alert,h,opponent);
+  // An elusive opponent need not be resistant. After two misses on
+  // the same line prefer another means of reaching them, not simply
+  // more force. A hit by any method ends this incentive.
+  const misses=setbacks(alert,opponent).slice(0,2);
+  const elusive=health>=0.5&&misses.length===2&&misses.every(x=>x.outcome==='combat-miss'&&x.kind===misses[0].kind)
+   ?misses[0].kind:null;
+  const remaining=(alert.threats.get(opponent)?.time??-Infinity)+horizon-s.time;
+  const continuation=remaining>0&&followThrough(actor,choices,best,remaining);
+  for(const {o,seconds,strain,output,wait,penalty,blocked,funded} of choices){
+   const c=o.target.combat;
+   if(blocked)stopped.add(o.targetId);
+   // After repeated wounds or stopped impacts, trade some preference
+   // for speed and a short recovery for immediate force. The chance to
+   // preserve another meaningful release still matters under pressure.
+   const force=output/best;
+   const delay=seconds*(urgency+(branch==='pursuit'?1:0))+wait*(0.04+urgency/12);
+   let bid=12+Math.log2(force)*(10+ambition/10)
+    +danger*force*(14+ambition/10)-delay*(1-danger/2)
+    -strain*(20+caution/2)*(1-danger/2);
+   if(elusive&&elusive!==c.damageKind&&!blocked)bid+=(18+diligence/5)*(1-strain/2);
+   if(continuation&&!funded)bid-=(6+caution/6)*(1-danger/2);
+   if(raised&&raised.channel===c.damageKind&&raised.until>=s.time+seconds&&naturalDelivery(s,id,o.target))bid+=16;
+   bid-=penalty;
+   if(!n.combatTactics)bid+=threatPriority(s,id,alert,c.opponent);
+   preferences.set(o.targetId,limit(bid));
+  }
  }
  const openings=new Set();
  for(const {o,u,seconds,cost,effort,strain} of utilities){
@@ -120,7 +183,7 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
    const duration=u.duration-u.recovery;
    const follows=shots.filter(x=>naturalDelivery(s,id,x.o.target)&&x.o.target.combat.damageKind===u.channel&&
     x.seconds<=duration&&x.cost+cost<=actor.mana&&x.effort+effort<=(h.stamina??0)&&
-    alert.threats.get(x.o.target.combat.opponent)?.time+90>=s.time+seconds+u.recovery);
+    alert.threats.get(x.o.target.combat.opponent)?.time+horizon>=s.time+seconds+u.recovery);
    const aligned=hits.some(x=>x.kind===u.channel)&&u.resistance>0;
    const resisted=follows.some(x=>stopped.has(x.o.targetId));
    if(!follows.length||health<0.4||!aligned&&!resisted)continue;

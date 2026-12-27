@@ -3,6 +3,7 @@ import {speakingBeast,willingBeast} from './beast-speech.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {regionAt,untrackedPopulation} from './world-scope.mjs';
+import {expeditionWitnesses} from './combat-team.mjs';
 import {wildlifeWitnesses} from './wildlife-instincts.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
 import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals,prepareDirectChildSupport} from './families.mjs';
@@ -495,7 +496,9 @@ export function observeCombat(s,defender,attacker,targetId,hit,health,guard,proj
  // A recipient who attacks has declined the offer. A third party cannot
  // reject it on the recipient's behalf, and a failed blow still counts.
  if(s.actors[defender]?.combatSurrender?.recipient===attacker)delete s.actors[defender].combatSurrender;
- for(const a of partyWitnesses(s,defender))if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});
+ const witnesses=new Set([...partyWitnesses(s,defender),...expeditionWitnesses(s,defender)]);
+ for(const a of witnesses)if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');
+ const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});
  const trained=personalDefender(s,defender),guarded=trained||s.embodiedAscension===true&&s.actors[defender].wildlife;
  remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss',guarded&&['brace','evade','counter'].includes(guard)?{mode:guard,damage:Math.max(0,-(health?.hpDelta??0))}:undefined,trained?projectionContact:undefined);
  const t=s.targets[targetId],c=t?.combat;

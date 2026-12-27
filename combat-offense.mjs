@@ -81,7 +81,11 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null,gift){
   },0)/(10*meridians.length))):0;
   const structure=100+Math.min(400,m.open.length*2+refined*5+(m.depth?.sea?25:0)+(m.mc01?.chambers.length??0)*10+(m.mc01?.core?40:0))+depthBonus;
   const grade=martialGrade(s,a,{kind:'study-technique'})??baseGrade(s,a,'martial');
-  const energy=n(nominal)*investment>n(p.cost)?n(nominal)*investment:n(p.cost);
+  // Apex circulation increases the amount paid to deliver an art.
+  // Feeding that overhead into both the ordinary and concentrated
+  // terms gave a realm 24 contact a second 33-fold multiplier.
+  const conducted=n(p.cost)/n(p.circulationFactor??1);
+  const energy=n(nominal)*investment>conducted?n(nominal)*investment:conducted;
   bonus=energy*n(structure)*n(motor[grade]??100)/10000n+2n*n(Math.max(0,p.modifier));
   // External force, Intent and Manifestation conduct paid energy through
   // the attained Martial anatomy. The old capped conduit bonus alone

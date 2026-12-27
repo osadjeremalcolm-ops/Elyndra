@@ -1644,6 +1644,20 @@ For beasts, compare the active clocks in `inspectNpcCombatPreparation(...).recov
 
 A beast can change how it attacks after a stopped blow, reconsider a breached guard, catch its breath or move clear of several known threats. Check the defensive manifestation's stated channel against the incoming attack. In the GM preview, similar braces and evasions share space so an available attack can also be seen.
 
+#### Sustained fights and party support
+
+A miss tells a fighter little about armour. A solid hit that caused no injury gives them a reason to try a different method or commit more force. Compare the delivered attack with the last one that failed, the reserve left afterwards and the time before the next opportunity. A beast may keep enough stamina or mana for its next response. A stronger cooperative Covenant discharge needs a fresh proposal and a separate decision by the spirit.
+
+At the highest Martial realms the cost of circulating Vital Force still comes out of the user's reserve. Only the part conducted into the technique feeds its power. A practitioner can spend more on a deliberate release, and the target still applies its own protection. A Runic practitioner must distinguish wear from charge. Repairing an exhausted inscription leaves it exhausted.
+
+A willing party or expedition companion can respond to an attack they personally witnessed against their leader. Check their knowledge, position, movement, agreement and inclinations again when they act. An instinctive beast needs a bond. An awakened beast can join as a willing traveller. A companion who can speak for themselves keeps the same right to leave as any other party member.
+
+- **Cover.** Look for an exposed attack channel before duplicating a guard. The helper pays the bodily effort of a brace. For up to 30 seconds, one matching contact can lose a quarter of its damage, capped at the helper's committed physical impact. Use the lesser of the force paid for and the force still available. Ordinary cover retains its limit of 12.
+- **Opening.** A helper can set up a known, single-use strike against the observed assailant. The ally decides whether to use it and pays separately.
+- **Withdrawal.** Repeated hits can prompt a companion to protect a known route. The leader chooses whether to take it. Losing the agreement ends the benefit.
+
+Use the GM combat preview again after each intervention. The exchange clock tracks costs and recovery. Leave the duration of the larger fight, pauses and changes of objective to the scene.
+
 ### Personal reserves and peaceful routines
 
 An established NPC can prepare for trouble between encounters. Check local means, individual motives, current demands, funds and condition. Martial practitioners circulate Vital Force, mages tend mana and stability, and Soul practitioners meditate. Runic work needs an actual proven core. Dimensional practitioners recover resonance and integrity. Living Transmutation distinguishes metabolic nourishment, strain and charge. Spirit Covenant practitioners tend their own resonance and strain. Divine Mysticism requires a legal rite. Ordinary rest, paid work, urgent duties and combat still compete for the person's time. A cautious practitioner can stop a voluntary training block early to keep a margin.

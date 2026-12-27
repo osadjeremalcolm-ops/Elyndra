@@ -20,6 +20,8 @@ Use [combat decisions under pressure](README.md#combat-decisions-under-pressure)
 
 Read physical, natural and breath recovery separately in the GM view. Use only ground the actor knows about. Recheck the attacker, range and time left after a move to cover or a flank.
 
+For [sustained fights and party support](README.md#sustained-fights-and-party-support), distinguish a miss from a stopped contact. Check what a companion witnessed and which attacks are already covered. Resolve the helper's effort separately and leave the ally's strike, flight or continued engagement to them. A stronger pact proposal still needs the spirit's own decision.
+
 ## Reserves and beast bodies
 
 Read [personal reserves and peaceful routines](README.md#personal-reserves-and-peaceful-routines) before judging a depleted NPC. Compare the recorded opening, actual spending, local recovery options and competing duties. Use ordinary paid actions for current deficits. Only an explicitly authorised older campaign correction may change historical allocations. Preserve authored balances, injuries, and all recorded outcomes. Runic cores remain external. For a beast compare the attained body and usable anatomy in [beast techniques](README.md#beast-techniques-and-higher-attainments), then inspect actual contact, costs and responses before judging a matchup.

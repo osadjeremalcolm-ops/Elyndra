@@ -153,6 +153,12 @@ export function covenantMethodProven(s,a,id){
  const root=s.targets[id+'-prove'],manual='fact-'+id,proof=manual+'-proven';
  return !!(root?.context?.actorId===a&&validCooperativeMethod(s,root)&&known(s,a,manual)&&known(s,a,proof)&&Object.entries(s.targets).some(([key,x])=>key.startsWith(id+'-')&&x.context?.actorId===a&&x.covenantUse?.method===id&&validCooperativeMethod(s,x)&&x.context.successFacts.includes(proof)&&x.progress>0&&x.context.uses===0));
 }
+// Personal side of a single proposed or authorised pact application.
+// The partner's independent permission and costs are a separate action.
+export function cooperativeLoad(mode,focus=0){
+ return {cru:(mode==='cooperative'?10:mode==='projection'?14:18)+2*focus,
+  strain:(mode==='cooperative'?4:mode==='projection'?5:6)+focus};
+}
 function methodFocus(s,t,m){
  const p=t.covenantUse;if(!own(p,'method')&&!own(p,'focus'))return 0;
  if(!validCooperativeMethod(s,t)||rank(m)<({cooperative:7,projection:8,embodiment:9}[p.mode])&&!(p.mode==='projection'&&naturalProjection(s,t.context.actorId,lawFor(s,t.context.actorId),m)))return null;
@@ -216,7 +222,8 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
   const protection=l.studyRequirements?.communication>=28800?Math.ceil(capacity*remaining/8):0;
   const cost=Math.max(18+(p.guardian.enduring?12:0),protection)+(remote?6:0);
   return spend(cost,(remote?8:6)+(p.guardian.enduring?3:0),{pactId,consumePermission:true,guardian:{target:q.targetId,until,remaining,capacity,...(remote?{source:x.source}:{})}});}
- return spend((mode==='cooperative'?10:mode==='projection'?14:18)+2*focus,(mode==='cooperative'?4:mode==='projection'?5:6)+focus,{pactId,consumePermission:true,manifestation:mode,modifier:plan.modifier+2*focus+(mode==='cooperative'?6:mode==='projection'?8:10)+(m.transformation===pactId&&mFor(s,spirit)?.aspect?.pact===pactId?3:0),proof:conventional&&r===n-1?middleProofs[n-6]:null});}
+ const load=cooperativeLoad(mode,focus);
+ return spend(load.cru,load.strain,{pactId,consumePermission:true,manifestation:mode,modifier:plan.modifier+2*focus+(mode==='cooperative'?6:mode==='projection'?8:10)+(m.transformation===pactId&&mFor(s,spirit)?.aspect?.pact===pactId?3:0),proof:conventional&&r===n-1?middleProofs[n-6]:null});}
  return bad;
 }
 export function consumeMiddlePermission(s,p){if(p.consumePermission)delete s.covenantPacts[p.pactId].state.permission;}

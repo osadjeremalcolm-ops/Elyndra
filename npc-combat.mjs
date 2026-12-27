@@ -467,6 +467,43 @@ function preparationRisk(s,a,g,p){
  }
  return Math.floor(failures*(n.personality.caution+n.personality.diligence)/5);
 }
+// A paid release can be worth concentrating, but a more expensive
+// version is not necessarily stronger. Compare the same practitioner's
+// observed method and channel with its current, fully priced output.
+// Returning null keeps the original handling for an untried method,
+// a journal without contact figures or an authored combat routine.
+function releaseJudgement(s,a,c,p,awareness,trial,output){
+ const foe=awareness.threats.get(c.opponent);
+ if(!foe||!trial||!Number.isSafeInteger(output)||output<=0||
+    !p.combat?.offense||['godhood','patronage'].includes(p.combat.offense.system)||
+    c.outputCap!==undefined||c.forceCap!==undefined)return null;
+ const previous=s.targets[trial.targetId]?.combat;
+ if(previous?.forceCap!==undefined||previous?.outputCap!==undefined)return null;
+ const {ambition,caution,diligence}=s.actors[a].agency.personality,extra=(c.investment??1)-1;
+ // A miss is evidence about delivery, not a reason to spend yet
+ // more of a scarce reserve on the same attempt.
+ if(trial.outcome==='combat-miss')return -Math.floor(extra*(diligence+caution)/6);
+ const hit=trial.strikeContact;
+ if(!hit)return null;
+ const advance=clamp((output-hit.output)/hit.output,0,1);
+ if(hit.delivered*2<=hit.output){
+  // A real breakthrough attempt, as distinct from paying more for a
+  // release that cannot exceed the contact already stopped.
+  if(advance>0)return Math.floor(advance*(diligence+ambition)/4);
+  return -Math.floor(extra*(diligence+caution)/6);
+ }
+ // Do not read the other combatant's health. A visible recovery
+ // interval only matters if this very application can finish in it.
+ const finish=s.time+p.action.seconds;
+ const opening=!foe.preparing&&foe.time+(tempoProfile(foe.tempo)?.recovery??0)>=finish||
+  trial.outcome==='combat-staggered'&&trial.time+4>=finish;
+ if(opening||underPressure(s,a,awareness,c.opponent))
+  return Math.floor(advance*(ambition+diligence)/5);
+ // Preserve a working cadence after effective delivery, particularly
+ // for a careful operator or where a heavier release gives little gain.
+ return -Math.floor(extra*(diligence+caution)*(2-advance)/8);
+}
+
 export function tacticalAdjustment(s,a,g,p,awareness){
  return contextualTacticalAdjustment(s,a,g,p,awareness)+personalStyleAdjustment(s,a,g,awareness)-preparationRisk(s,a,g,p);
 }
@@ -487,7 +524,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   if(wounds.length<2)return 0;
   return Math.min(100,Math.floor(100*wounds.reduce((sum,d)=>sum+d.damage,0)/h.maxHp)+Math.min(30,5*(wounds.length-1)));
  };
- let score=0;
+ let score=0,judgement=null;
  if(g.tactic==='pursuit')return traits.ambition-caution-hurt+20-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  // A paid geometric preparation competes with direct action; do not
  // activate or move a projection when a cautious caster prefers safety.
@@ -785,7 +822,8 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   if(foe){score+=25+Math.floor((rel?.resentment??0)/4)+threatPriority(s,a,awareness,c.opponent);
    if(open)score+=Math.floor(defensivePressure(c.opponent)*Math.max(0,traits.ambition-caution)/100);
    const until=foe.time+(tempoProfile(foe.tempo)?.recovery??0);
-   if(!foe.preparing&&until>=s.time+p.action.seconds){
+   if(!foe.preparing&&until>=s.time+p.action.seconds&&
+      (!open||!steepEmbodiedLaw(s,a)||preparedCombatAlternative(awareness,s.targets[g.targetId],p))){
     // Actual observed openings plus earned reflexes, not a free earlier
     // turn. Initiative depends on motive; a hesitant actor may decline.
     const body=embodiedCapability(s,a);
@@ -794,7 +832,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
     // Value an earned opening after successive wounds, only if this
     // actual response can land in time. Caution, exhaustion and a failed
     // approach still count against pressing the advantage.
-    if(open&&!exhausted&&underPressure(s,a,awareness,c.opponent)&&preparedCombatAlternative(awareness,s.targets[g.targetId],p))
+    if(open&&!exhausted&&underPressure(s,a,awareness,c.opponent))
      score+=Math.floor((traits.diligence+traits.ambition)/5);
    }
   }
@@ -878,17 +916,18 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
     score+=Math.floor(resolveWeight/5);
    }
   }
+  if(open&&steep&&method&&recentAttempt?.method===method)judgement=releaseJudgement(s,a,c,p,awareness,recentAttempt,output);
   const ownUse=s.targets[g.targetId].martialUse;
   // A failed quick contact can justify a committed or heavy delivery.
   // Compare the actor's own past attempts, not the rival's hidden defences.
-  if(s.embodiedAscension===true&&p.combat?.offense?.system==='martial'&&ownUse&&!['projection','intent','manifestation'].includes(ownUse.application)&&!c.weapon){
+  if(judgement===null&&s.embodiedAscension===true&&p.combat?.offense?.system==='martial'&&ownUse&&!['projection','intent','manifestation'].includes(ownUse.application)&&!c.weapon){
    const weight=tempo=>({quick:1,committed:2,heavy:3})[tempo]??1;
    const stopped=throughLastBreakthrough(awareness.history,c.opponent,c.damageKind);
    const previous=Math.max(0,...stopped.map(e=>{const t=s.targets[e.targetId];return t?.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)&&!t.combat.weapon?weight(t.combat.tempo):0;}));
    if(previous>0&&weight(c.tempo)>previous)score+=Math.floor(25+(traits.ambition+traits.diligence)/6);
   }
 
-  if(s.embodiedAscension===true&&p.combat?.offense?.system==='martial'&&['projection','intent','manifestation'].includes(ownUse?.application)){
+  if(judgement===null&&s.embodiedAscension===true&&p.combat?.offense?.system==='martial'&&['projection','intent','manifestation'].includes(ownUse?.application)){
    const stopped=throughLastBreakthrough(awareness.history,c.opponent,c.damageKind);
    const previous=stopped.map(e=>{
     const u=s.targets[e.targetId]?.martialUse;
@@ -902,7 +941,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   }
   // All other native methods can also concentrate a known failed release.
   // Only the actor's own observed method and investment enter this choice.
-  if(s.embodiedAscension===true&&method&&p.combat?.offense?.system&&p.combat.offense.system!=='martial'){
+  if(judgement===null&&s.embodiedAscension===true&&method&&p.combat?.offense?.system&&p.combat.offense.system!=='martial'){
    const stopped=throughLastBreakthrough(awareness.history,c.opponent,c.damageKind,e=>e.method===method);
    const attempted=Math.max(0,...stopped.map(e=>e.investment)),funding=c.investment??1;
    if(attempted>0)score+=funding>attempted?Math.min(45,10+Math.floor((funding-attempted)*(traits.ambition+traits.diligence)/10)):-Math.floor((traits.diligence+traits.caution)/12);
@@ -912,7 +951,8 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   if(c.tempo==='quick'&&threat)score+=Math.floor(stress/3);
   score-=Math.floor(hurt*caution/150);
  }
- if((c.investment??1)>1){const extra=c.investment-1;score+=extra*(Math.floor((traits.ambition-caution)/12)+(threat?4:-8));}
+ if(judgement!==null)score+=judgement;
+ else if((c.investment??1)>1){const extra=c.investment-1;score+=extra*(Math.floor((traits.ambition-caution)/12)+(threat?4:-8));}
  return clamp(score,-150,200)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
 }
 // The existing strike receipt gives the actor its own prepared release

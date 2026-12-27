@@ -124,7 +124,12 @@ test('embodied frontier grazer is reserved once, independently feeds and defends
  const encounter=view(s,'a','player').frontierEncounters[0];assert.equal(encounter.creature,creature);assert.equal(encounter.disposition,'wary');
  const strike=encounter.strike;assert.ok(strike);
  const request=()=>({...q(s,'npc-turn',creature),actorId:creature});
- const idle=resolve(s,request(),'world');assert.equal(idle.result.status,'rejected');assert.equal(idle.state,s);
+ // With no provocation the animal can use its den to replenish its
+ // starting reserve. Branch the assault from the same pre-rest state.
+ const idle=resolve(s,request(),'world');
+ assert.equal(idle.result.status,'committed');assert.equal(idle.result.beastRise?.kind,'den-rest');
+ assert.equal(idle.result.combat,undefined);assert.ok(idle.result.manaDelta>0);
+ assert.equal(idle.state.actors.a.living.health.hp,s.actors.a.living.health.hp);
  const attack=act(s,'attempt',strike);s=attack.state;assert.equal(attack.result.success,true);
  const before=s.actors.a.living.health.hp,mana=s.actors[creature].mana;
  const response=resolve(s,request(),'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));s=response.state;

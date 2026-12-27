@@ -74,6 +74,17 @@ function runes(s,a,p,output,extra){
  if(p.latticeSupply)return circuit(s,a,p.latticeSupply,p.latticeSupply.site,'charge',output-localOutput,extra);
  return {};
 }
+function resonancePrice(paid,base,flow,channels){
+ return floorCost(paid,base,Math.max(0,flow-4)*channels,16);
+}
+// A pledge is still only a proposal. Before suggesting extra streams,
+// allow for the maximum concentration loss without predicting a grant,
+// taking a discount or inspecting the spirit's resources.
+export function canRaisePactOffer(s,a,load,streams){
+ const m=s.covenant[a],l=s.covenantLaws[m.law],paid=load.cru*streams;
+ const price=resonancePrice(paid,paid,covenantAscension(s,l,m),3);
+ return price!==null&&m.cru>=price+Math.floor(price*(streams-1)/5)&&m.strain+load.strain*streams<=l.maxStrain;
+}
 export function priceCombatDischarge(s,a,t,c,p,output=0n){
  if(t.combat?.scaling!=='native'||!['strike','area','guard'].includes(c?.kind))return {};
  const system=c.offense?.system??c.counter?.system;
@@ -138,7 +149,7 @@ export function priceCombatDischarge(s,a,t,c,p,output=0n){
   if(q.proof)return {};
   const channels=q.networkUse?4:q.consumePermission?3:2;
   const base=q.networkUse?Math.min(q.cru,28*investor):q.cru;
-  const price=floorCost(q.cru,base,Math.max(0,flow-4)*channels,16);
+  const price=resonancePrice(q.cru,base,flow,channels);
   return debit(q,'cru',m.cru,'covenant-resonance',concentrated(price,output,extra,14,5),'CRU');
  }
  if(system==='mysticism'){

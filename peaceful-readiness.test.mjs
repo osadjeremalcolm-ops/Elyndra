@@ -217,3 +217,34 @@ test('a deliberately measured blow remains a memory without authorising an unres
  assert.equal(result.combat,undefined);
  validate(state);
 });
+
+for(const key of systems)test(key+' can pay to shield an accepted party leader between shifts',()=>{
+ const start=structuredClone(setup()),id=who(key),ally=start.actors[id],place=ally.location;
+ const enemy=who(key==='arcane'?'soul':'arcane');
+ start.actors.a.location=place;
+ ally.agency.personality.compassion=72;
+ ally.agency.relationships.a={trust:80,respect:50,affection:30,fear:0,resentment:0,loyalty:40,dependence:0,compatibility:40};
+ ally.living.health.hp=ally.living.health.maxHp;
+ start.targets.invitation={location:place,progress:0,social:{npc:id,kind:'greet',seconds:2}};
+ start.targets.volley={location:place,progress:0,context:{actorId:enemy,description:'A hail of sparks',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'strike',opponent:'a',damageKind:'magical',damage:36,repeatable:true}};
+ const invited=resolveCurrent(start,{...scope(start,'invite'),actorId:'a',intent:'interact',targetId:'invitation',
+  inputs:{purpose:'invite-party',utterance:'Will you walk with me?'}},'player');
+ assert.equal(invited.result.social?.party?.kind,'accepted',JSON.stringify(invited.result).slice(0,180));
+ const shot=s=>resolveCurrent(s,{...scope(s,'attack-'+s.revision),actorId:enemy,intent:'attempt',targetId:'volley'},'gm');
+ const first=shot(invited.state);
+ assert.equal(first.result.status,'committed',first.result.reason);
+ const s=first.state,preview=inspectNpcCombatPreparation(s,id,'gm').tactics?.preferred;
+ assert.equal(preview?.mode,'cover');
+ const q=respond(s,id),{state:t,result:r}=resolveCurrent(s,q,'world');
+ assert.equal(r.status,'committed',r.reason);
+ assert.equal(r.combat.ally,'a');assert.equal(r.combat.against,'magical');
+ assert.ok(r.staminaDelta<0||r.manaDelta<0);
+ assert.equal(t.actors.a.mana,s.actors.a.mana);
+ assert.deepEqual(resolveCurrent(t,q,'world').result,r);
+ const hit=shot(t);
+ assert.equal(hit.result.combat.coordination.cover,id);
+ assert.equal(hit.result.combat.coordination.absorbed,9);
+ assert.equal(hit.state.actors[id].combatTeam,undefined);
+ validate(hit.state);
+});

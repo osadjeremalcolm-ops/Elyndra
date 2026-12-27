@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — Sustained fights and party support.** [Paid releases and group responses](README.md#sustained-fights-and-party-support) now account for stopped contacts, follow-up reserves, independent permission and witnessed threats. The eight final-rank builds face the same Empyrean leviathan in separate encounters. Party tests cover every personal discipline and all nine beast stages. The next useful comparison is sustained combat between mixed groups with active defences, manifestations and opportunities to disengage. The scripted duels alone cannot establish matchup balance.
+
 **27 December 2026 — Repeated exchanges.** [Combat after the opening](README.md#after-the-opening-exchange) now uses recent damage, failed guards, disclosed terrain and separate recovery clocks. Ten multi-turn pairings cover the eight disciplines and nine beast stages across five species. Six disciplines deliver paid native attacks in these scenarios. The other two test Covenant permission and Mysticism's shrine restrictions. Group fights and extended contests between apex opponents still need tuning.
 
 **27 December 2026 — Combat decisions under pressure.** [Tactical choices](README.md#combat-decisions-under-pressure) connect reactions outside work routines, observed wounds, recovery costs, beast choices and paid defence. Focused encounters cover all eight personal disciplines and all nine beast stages. The 72 crossed cases exercise one dragon's breath against braced practitioners.

@@ -61,7 +61,7 @@ export function combatDelivery(plan){
  // The resolved delivery may differ from raw native potential: a controlled
  // release, weapon or returning captured force changes the actual contact.
  // Quote the prepared physical impact, not the unconstrained energy estimate.
- if(c?.kind==='strike'&&c.offense&&positive(c.physical?.onSuccess?.damage))return {kind:'output',amount:c.physical.onSuccess.damage,scope:'before-defence'};
+ if(c?.kind==='strike'&&(c.offense||plan.t?.combat?.naturalForm)&&positive(c.physical?.onSuccess?.damage))return {kind:'output',amount:c.physical.onSuccess.damage,scope:'before-defence'};
  if(c?.kind==='area'&&c.offense&&positive(c.offense.potentialDamage))return {kind:'aggregate-output',amount:c.controlledOutput?.output??c.offense.potentialDamage,scope:'before-defence'};
  if(c?.kind==='strike'&&positive(c.bodilyOutput))return {kind:'output',amount:c.bodilyOutput,scope:'before-defence'};
  if(c?.kind==='guard'&&positive(c.counter?.capacity))return {kind:'counter-capacity',amount:c.counter.capacity,scope:'before-channel-limit'};

@@ -63,7 +63,7 @@ const cases={
   b.soulEnroll={adept:{law:'watch',talent:talent('soul','spirit')}};
   n.soul={stage:10,manifestationAnchors:{projection:'anchor-1',incarnation:'anchor-2'}};
   const presence=(kind,subject,su)=>({location:'yard',progress:0,soul:{law:'watch',kind,subject,seconds:4,dc:1,cost:1,su}});
-  b.targets={meditate:{location:'yard',progress:0,soul:{law:'watch',kind:'meditate',effort:10,seconds:30,cost:1,dc:1,su:0}},
+  b.targets={meditate:{location:'yard',progress:0,soul:{law:'watch',kind:'meditate',effort:10,seconds:10,cost:1,dc:1,su:0}},
    project:presence('project-soul','anchor-1',6),incarnate:presence('incarnate-soul','anchor-2',8)};
   return [{soulLaws:{watch:withSoulRefinement(candidateSoulLaw(2))}},{soulCast:{...contact,form:'incarnation'}}];
  },
@@ -143,9 +143,18 @@ function yard(system,warded=false){
  // Prior attainment alone supplies no active presence. Resolve each
  // preparation, including the patron's separate reply, through the engine.
  if(system==='soul'){
-  s=preparePresence(s,system,'meditate');
+  // The veteran starts at capacity. Spend SU on projection first and
+  // meditate briefly enough to incarnate while that projection lasts.
+  const opening=s.souls.adept.su;
   s=preparePresence(s,system,'project');
+  const spent=s.souls.adept.su;
+  assert.equal(opening-spent,s.targets.project.soul.su);
+  s=preparePresence(s,system,'meditate');
+  const recovered=s.souls.adept.su;
+  assert.ok(recovered>spent&&recovered<=opening);
   s=preparePresence(s,system,'incarnate');
+  assert.equal(recovered-s.souls.adept.su,s.targets.incarnate.soul.su);
+  assert.ok(s.time<=s.souls.adept.manifestations.projection.until);
  }
  if(system==='transmutation')s=preparePresence(s,system,'change');
  if(system==='mysticism'){
