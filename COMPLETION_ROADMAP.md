@@ -1,10 +1,10 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — [Battlefield evacuation](README.md#battlefield-evacuation).** After [#121](https://github.com/osadjeremalcolm-ops/Elyndra/pull/121), a party member can carry one incapacitated companion down a known road. The same approach, consent, burden, interception and withdrawal rules apply to all eight disciplines and nine beast stages. A damaging early strike can stop the lift. A companion covering the exit can protect it. The casualty keeps their condition on arrival. The current scope ends at ordinary roads. Provisioned journeys and special passages still require their own treatment.
+
 **27 December 2026 — [Changing the objective in a fight](README.md#changing-the-objective-in-a-fight).** A companion can approach an ally, cover a chosen exit or withdraw their cooperation. A screen protects the departure. Each traveller still pays for their own route. The eight personal disciplines exercised the Tidevault roads and all nine beast stages were checked for fresh contact on return. A separate mixed encounter kept the remaining attacker active after the other left.
 
 A trial using copies of Ren's campaign exposed a rest decision the engine had missed. Briin chose half an hour of rest in Lythria and recovered 2,752,080 HP. Rest left his Vital Force at 202,853. A separate circulation action restored 1,304. No trial events entered the campaign.
-
-**Remaining boundary.** The rescue response reaches an ally who can still decide how to withdraw. Transport of an incapacitated person through contested ground requires separate handling of carrying capacity, authority to assist, interrupted movement and where both bodies end up.
 
 **27 December 2026 — Individual applications and tactical adaptation.** After [#120](https://github.com/osadjeremalcolm-ops/Elyndra/pull/120), the [private company brief](README.md#developing-an-individual-response) recognises repeated arts and points to the bearer’s own practice. A different application can earn its own appearance and principle without rewriting the existing foundation. [Tactical memory](README.md#changing-tactics-after-misses) distinguishes repeated misses by delivery and opponent. A matched comparison of five heavy exchanges found the same balances for a personal strike and its underlying Martial technique at equal investment. No general damage adjustment follows from that example.
 

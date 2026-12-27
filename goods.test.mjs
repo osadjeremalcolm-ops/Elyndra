@@ -2,7 +2,7 @@ import {heritageFoundation} from './starting-world-heritage.mjs';
 import {spellPracticeRequired} from './arcane.mjs';
 import {patternPracticeRequired} from './runic-refinement.mjs';
 import {moneyText} from './currency.mjs';
-import {storageTargetId} from './storage-items.mjs';
+import {storageTargetId,carriedTravel,evacuationLoad} from './storage-items.mjs';
 import {test} from 'node:test';
 import {actionWindows,contextualWindows} from './system-windows.mjs';
 import assert from 'node:assert/strict';
@@ -2805,4 +2805,46 @@ test('new effects follow the known work, independent of the author, proof status
  assert.equal(x.reason,'The fold now crosses otherwise impassable boundaries.');
  assert.deepEqual(s.world.facts[work],{...entry,revision:s.world.facts[work].revision});
  assert.equal(s.world.facts[work].method,undefined);
+});
+
+test('evacuation prices both travellers and their baggage once, preserving ownership and size after injury',()=>{
+ const s=currentFixture();
+ s.actors.a.living=ordinaryHuman('Carrier');
+ const patient=ordinaryHuman('Traveller');
+ patient.race='halfling';patient.health.hp=0;
+ s.actors.b={...structuredClone(s.actors.a),living:patient};
+ s.goods={items:{
+  pack:{name:'Sling',kind:'container',massKg:1,functionalProperties:{'storage-unit-capacity':4,'storage-carried-content-percent':50}},
+  brick:{name:'Brick',kind:'material',massKg:4},cord:{name:'Cord',kind:'tool'}
+ },stocks:{a:{brick:2},b:{pack:1,cord:1},pack:{brick:3}}};
+ const quote=()=>evacuationLoad(s,'a','b',20);
+ const before=structuredClone(s);
+ assert.equal(carriedTravel(s,'a',20),null);
+ assert.deepEqual(quote(),{frame:'compact',bodyKg:35,knownKg:'50',unknownUnits:'1',capacityKg:50,
+  percent:100,overloaded:false,extraSeconds:15,stamina:3});
+ assert.deepEqual(s,before);
+ assert.equal(evacuationLoad(s,'a','b',Number.MAX_SAFE_INTEGER).reason,'overflow');
+ s.goods.stocks.b.brick=1;
+ assert.equal(quote().reason,'evacuation-load');
+ delete s.goods;
+ assert.equal(quote().bodyKg,35);
+ patient.health.hp=patient.health.maxHp;
+ assert.equal(quote().bodyKg,35);
+ patient.race='human';
+ assert.equal(quote().reason,'evacuation-load');
+ delete patient.race;patient.origin='spirit';
+ assert.equal(quote().reason,'evacuation-body');
+});
+
+test('a returned beast form must last through the lift and inspection as well as the loaded road',()=>{
+ const s=currentFixture(),a=s.actors.a;
+ a.living=Object.assign(ordinaryHuman('Ebb'),{origin:'wildlife',race:'beastfolk',beastOrigin:'tideclaw'});
+ a.wildlife={species:'tideclaw',anatomy:['claw']};
+ s.beastAscents={a:{band:2,branch:'pursuit',form:'tideclaw'}};
+ s.actors.b={living:ordinaryHuman('Guard')};
+ s.ancestralGifts={a:{beastForm:true,effect:'might',until:s.time+24}};
+ const quote=fixed=>evacuationLoad(s,'a','b',20,fixed);
+ assert.ok(quote(3).capacityKg>quote(4).capacityKg);
+ assert.equal(quote(4).capacityKg,quote(5).capacityKg);
+ assert.equal(quote(Number.MAX_SAFE_INTEGER).reason,'overflow');
 });

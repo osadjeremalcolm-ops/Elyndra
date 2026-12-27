@@ -6,7 +6,7 @@ import {disclosedName} from './character-presentation.mjs';
 // Guild fieldwork uses existing careers, inventory, payment, knowledge and
 // combat. No separate quest ledger, experience pool or encounter simulator.
 import {beastSenseSignal} from './beast-utility.mjs';
-import {prepareTravel} from './travel-law.mjs';
+import {knownLocalRoute,prepareTravel} from './travel-law.mjs';
 import {mountedCargo} from './storage-items.mjs';
 import {managedBreedingReady} from './families.mjs';
 import {wildlifeRelocation} from './world-scope.mjs';
@@ -143,7 +143,8 @@ export function expeditionWithdrawalWilling(s,agreementId){
  const a=s.actors[p.npc],leader=s.actors[p.leader],r=a.agency.relationships[p.leader],h=a.living.health;
  return a.location===leader.location&&h.hp>0&&leader.living.health.hp>0&&(h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20);
 }
-const activePerson=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.otherworld?.[a]?.released&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
+const presentPerson=(s,a)=>!!s.actors[a]?.living?.health&&!s.otherworld?.[a]?.released&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
+const activePerson=(s,a)=>presentPerson(s,a)&&s.actors[a].living.health.hp>0;
 const naturalSpirit=(s,a)=>!!s.spirits?.[a]?.lineage&&!s.spirits[a].artifact;
 // A free spirit is an independent party member, not a beast or a host.
 export function ordinaryPartyPerson(s,a){return activePerson(s,a)&&(s.actors[a].wildlife&&speakingBeast(s,a)&&!handleableBeast(s,a)||!s.actors[a].wildlife&&(s.actors[a].living.origin==='mortal'||naturalSpirit(s,a)));}
@@ -242,7 +243,7 @@ export function partyEntry(s,id){
  const r=s.history?.[id]?.result,p=r?.social?.party;
  return r?.success===true&&p?.kind==='accepted'&&p.id===id&&p.revision===r.revision?p:undefined;
 }
-export function partyAgreements(s,a){
+export function standingParties(s,a){
  const active=[],ended=new Set();
  for(const [id,h] of partyHistory(s)){
   const p=h.result?.social?.party;if(h.result?.success!==true||!p||![p.leader,p.companion].includes(a))continue;
@@ -258,12 +259,91 @@ export function partyAgreements(s,a){
   }
   else if(p.kind==='left'){const entry=partyEntry(s,p.id);if(entry?.leader===p.leader&&entry.companion===p.companion&&h.result.revision>entry.revision&&[p.leader,p.companion].includes(p.by))ended.add(p.id);}
  }
+ return active.filter(p=>!ended.has(p.id));
+}
+export function partyAgreements(s,a){
  // The companionship and its history survive awakening or personification. Prior
  // permission for handling, riding or managed breeding does not.
- return active.filter(p=>!ended.has(p.id)&&activePerson(s,p.leader)&&activePerson(s,p.companion)).map(p=>{
+ return standingParties(s,a).filter(p=>activePerson(s,p.leader)&&activePerson(s,p.companion)).map(p=>{
   if(!p.beastBond||handleableBeast(s,p.companion))return p;
   const {beastBond,...agreement}=p;return agreement;
  });
+}
+// A collapse suspends ordinary support. For rescue only, keep the exact
+// original cooperation until it ends. Never create a new party, replace
+// care consent, or treat a lethal outcome as an incapacitation.
+function evacuationWilling(s,p,carrier,patient){
+ if(!activePerson(s,carrier)||!presentPerson(s,patient)||!together(s,p)||
+    s.actors[carrier].possession||s.actors[patient].possession||
+    handleableBeast(s,p.companion)&&!p.beastBond)return false;
+ const h=s.actors[carrier].living.health,conscious=s.actors[patient].living.health.hp>0;
+ if(p.companion===carrier&&h.hp*2<h.maxHp)return false;
+ for(const [self,other] of [[patient,carrier],[carrier,patient]]){
+  const n=s.actors[self].agency;
+  if(!n)continue;
+  const r=n.relationships[other],standing=(r?.trust??0)-(r?.resentment??0);
+  // The ordinary speech check requires two conscious participants for
+  // an otherworld visitor. At collapse, rely on established cooperation
+  // and the same fear and violence evidence without eliciting a reply.
+  if(conscious&&!willingBeast(s,self,other)||standing<0||(r?.fear??0)>40)return false;
+  const contact=n.memory.findLast(m=>m.actorId===other&&
+   ['attacked-hit','attacked-miss','accepted-apology'].includes(m.outcome));
+  if(contact&&contact.outcome!=='accepted-apology')return false;
+  // A player has no NPC journal. The escort's own committed aggression
+  // still invalidates an earlier agreement, even when the player fell.
+  if(self===carrier&&!s.actors[patient].agency&&n.memory.some(m=>{
+   if(m.revision<=p.revision||m.actorId!==self||m.intent!=='attempt'||m.outcome.startsWith('arena-'))return false;
+   const c=s.targets[m.targetId]?.combat;
+   return partyAttack(c)&&c.forceCap===undefined&&c.outputCap===undefined&&
+    (c.opponent===patient||c.opponents?.includes(patient));
+  }))return false;
+  if(self===patient&&(n.carePolicy==='never'||n.carePolicy==='trusted'&&
+     standing<20+Math.floor(n.personality.caution/4)))return false;
+ }
+ return true;
+}
+// One timed consent belongs to one pair, direction and road. A later
+// refusal, departure or completed transport supersedes that decision.
+// An interrupted attempt does not consume the unused permission.
+function evacuationPermission(s,p,carrier,patient){
+ const h=s.actors[patient]?.living?.health;
+ if(!h||h.hp>0&&!h.injuries.some(i=>i.blocks?.some(k=>k==='movement'||k==='walk'))||
+    !evacuationWilling(s,p,carrier,patient))return;
+ let decision;
+ for(const [,entry] of partyHistory(s)){
+  const r=entry.result,v=r?.social?.party;
+  if(r?.success&&v?.kind==='evacuation'&&v.agreement===p.id&&v.carrier===carrier&&v.patient===patient&&
+     r.revision>p.revision&&r.revision>(decision?.revision??0))decision=r;
+ }
+ if(!decision){
+  // Standing aid applies only to an unresponsive, willing world member.
+  // A player must have chosen their own evacuation in advance.
+  return h.hp===0&&s.actors[patient].agency&&s.actors[patient].controller==='world'?{}:undefined;
+ }
+ const v=decision.social.party;
+ if(decision.social.outcome!=='accepted'||v.expiresAt<=s.time||
+    !knownLocalRoute(s,carrier,v.route)||!knownLocalRoute(s,patient,v.route))return;
+ for(const {result:r} of Object.values(s.history)){
+  if(r.revision<=decision.revision||!r.movement)continue;
+  if([r.departure?.actorId,r.movement.mount?.beast,r.movement.evacuation?.patient].some(id=>id===patient||id===carrier))return;
+ }
+ return {route:v.route};
+}
+export function evacuationPartners(s,carrier){
+ const out=[];
+ for(const p of standingParties(s,carrier)){
+  const patient=p.leader===carrier?p.companion:p.leader;
+  const grant=evacuationPermission(s,p,carrier,patient);
+  if(grant)out.push({patient,agreement:p.id,...grant});
+ }
+ return out;
+}
+export function evacuationAgreement(s,carrier,patient,agreement,route){
+ const p=standingParties(s,carrier).find(x=>x.id===agreement&&
+  (x.leader===carrier?x.companion===patient:x.leader===patient));
+ if(!p||carrier===patient)return;
+ const grant=evacuationPermission(s,p,carrier,patient);
+ if(grant&&(!grant.route||grant.route===route))return p;
 }
 function partyWithdrawalWilling(s,p){
  const a=s.actors[p.companion],r=a.agency.relationships[p.leader],h=a.living.health;
@@ -292,8 +372,18 @@ function fieldConfidence(s,leader,companion){
 }
 export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,b=s.actors[npcId];
- if(!['invite-party','bond-beast','leave-party','share-party-expense','read-beast-signals','request-mount','request-combat-mount','plan-beast-breeding'].includes(p?.purpose))return null;
+ if(!['invite-party','bond-beast','request-evacuation','leave-party','share-party-expense','read-beast-signals','request-mount','request-combat-mount','plan-beast-breeding'].includes(p?.purpose))return null;
  const reply=(outcome,text,party)=>({outcome,...(party?{party}:{}),dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,...(text?{reply:text}:{})}});
+ if(p.purpose==='request-evacuation'){
+  const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.leader===a&&x.companion===npcId&&x.targetId===q.targetId);
+  if(!x||!together(s,x)||![a,npcId].includes(p.patient)||!knownLocalRoute(s,a,p.route))return {reason:'evacuation-agreement'};
+  const patient=p.patient,carrier=patient===a?npcId:a;
+  const accepted=knownLocalRoute(s,npcId,p.route)&&evacuationWilling(s,x,carrier,patient);
+  if(s.time>Number.MAX_SAFE_INTEGER-seconds-120)return {reason:'overflow'};
+  const grant={kind:'evacuation',agreement:x.id,leader:a,companion:npcId,patient,carrier,route:p.route,
+   ...(accepted?{expiresAt:s.time+seconds+120}:{})};
+  return reply(accepted?'accepted':'declined',undefined,grant);
+ }
  if(p.purpose==='plan-beast-breeding'){
   const other=s.actors[p.partner],law=s.wildSpecies?.[b.wildlife?.species]?.breeding;
   if(!law||!trainedInterpreter(s.actors[a])||!other?.wildlife||!managedBreedingReady(s,npcId,p.partner,law)||s.actors[a].location!==law.nursery)return {reason:'breeding-capability'};

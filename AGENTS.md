@@ -24,6 +24,8 @@ For [sustained fights and party support](README.md#sustained-fights-and-party-su
 
 When [changing the objective](README.md#changing-the-objective-in-a-fight), distinguish a call for an exit from a paid screen and from each traveller's decision to leave. A distant helper needs a real approach. On return, use new observations and the resources actually left. Check rest separately from native replenishment.
 
+For [battlefield evacuation](README.md#battlefield-evacuation), establish who fell, who saw it, who agreed to the route and who can actually lift them. Honour a player's own decision. Use the chosen companion's approach, cover and carrying costs. On interruption keep both bodies at the origin. On arrival preserve injuries and resolve any treatment separately.
+
 When [sustaining a defence](README.md#sustaining-a-defence), check remaining capacity, contacts, anatomy and time. Record the chosen personal expression with its single underlying payment. A companion's opening can expose one opponent in one channel without deciding which technique the leader uses.
 
 For [longer fights and coordinated offensives](README.md#longer-fights-and-coordinated-offensives), judge exposure from the blows the actor has experienced. A companion needs to witness both the attack against their leader and the damaging reply to follow through. Recheck willingness and resolve each action separately. Use the linked contacts to narrate the exchange without spending the same reserve twice or assuming continued pursuit.

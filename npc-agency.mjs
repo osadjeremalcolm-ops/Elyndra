@@ -14,7 +14,7 @@ import {careMedicine,naturalRecovery} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
 import {ordinaryDialogue,speechOnly,dialogueDecision,prepareLoanDialogue,applyLoanDialogue,applyHouseholdSupport,prepareExchangeDialogue,applyExchangeDialogue,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
-import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals,preparePartyDialogue,partyWitnesses,partyAgreements,partyAftermath,canWitnessParty} from './adventurer-contracts.mjs';
+import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals,preparePartyDialogue,standingParties,partyWitnesses,partyAgreements,partyAftermath,canWitnessParty} from './adventurer-contracts.mjs';
 import {circleCompetitionGoals} from './academy-circle-contests.mjs';
 import {arenaGoals,isArenaTarget} from './academy-arena.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
@@ -503,6 +503,8 @@ export function applyInteraction(s,q,p){
  if(p.delta)adjust(n,q.actorId,p.delta);
  if(p.interpreter){const i=s.actors[p.interpreter.actor];remember(s,i.agency,q.actorId,q.targetId,q.intent,p.interpreter.accepted?(p.outcome==='shared'?'interpreted':'interpretation-declined-by-speaker'):'interpreter-declined');if(p.topic&&!i.knowledge.includes(p.topic))i.knowledge.push(p.topic);}
  if(!p.directProvision&&(!p.interpreter||p.interpreter.accepted))remember(s,n,p.decisionActor??q.actorId,q.targetId,q.intent,p.outcome);
+ if(p.party?.kind==='evacuation'&&p.outcome==='accepted'&&p.party.carrier===p.npcId)
+  remember(s,n,q.actorId,q.targetId,q.intent,'evacuation-request');
  return {npcId:p.npcId,outcome:p.outcome,...(p.interpreter?{interpreter:p.interpreter}:{}),...(p.expedition?{expedition:true,expeditionRecord:{agreement:q.targetId,leader:s.targets[q.targetId].social.leader,companion:p.npcId,time:s.time}}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.exchange?{exchange:p.exchange}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{}),...(p.mentorship?{mentorship:p.mentorship}:{}),...(p.party?{party:p.party}:{}),...(p.mount?{mount:p.mount}:{}),...(p.beastBreeding?{beastBreeding:p.beastBreeding}:{})};
 }
 
@@ -517,6 +519,16 @@ export function observeCombat(s,defender,attacker,targetId,hit,health,guard,proj
  // A recipient who attacks has declined the offer. A third party cannot
  // reject it on the recipient's behalf, and a failed blow still counts.
  if(s.actors[defender]?.combatSurrender?.recipient===attacker)delete s.actors[defender].combatSurrender;
+ // At zero HP the usual party view is already suspended. The standing
+ // agreement identifies witnesses here, without restoring ordinary support
+ // or exposing the assailant, the patient's sheet or a private attack.
+ if(hit&&health?.hpDelta<0&&s.actors[defender].living.health.hp===0&&!s.targets[targetId]?.secret){
+  for(const p of standingParties(s,defender)){
+   const other=p.leader===defender?p.companion:p.leader,observer=s.actors[other];
+   if(other!==attacker&&observer?.agency&&observer.location===s.actors[defender].location&&canWitnessParty(s,other))
+    remember(s,observer.agency,defender,defender,'attempt','party-collapse');
+  }
+ }
  const witnesses=new Set([...partyWitnesses(s,defender),...expeditionWitnesses(s,defender)]);
  for(const a of witnesses)if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');
  // A companion may see a reply glance off or miss. Never copy the

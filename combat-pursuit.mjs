@@ -11,7 +11,7 @@ const WINDOW=60;
 export function combatDeparture(a,e){
  if(e.intent!=='move')return;
  if(e.outcome==='combat-departure'||e.outcome==='combat-trail'||e.outcome==='party-departure'||
-    e.actorId===a&&e.outcome==='success')return e.actorId;
+    e.actorId===a&&['success','evacuated'].includes(e.outcome))return e.actorId;
 }
 // Only the principals can settle their contact. Party observations carry
 // different outcomes, and cannot stand down a third person's opponent.

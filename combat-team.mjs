@@ -190,7 +190,7 @@ function withdrawalOffer(actor,a,leader,agreement,mission,priority){
 // personally registered corridors that end in contact. Native access,
 // stamina, actual arrival (including thresholds) and timing stay with
 // the movement planner. Reassess before spending anything on cover.
-function rescueRoutes(s,a,leader,pressure){
+export function rescueRoutes(s,a,leader,pressure){
  const actor=s.actors[a],from=actor.combatCoordinates,ally=s.actors[leader].combatCoordinates;
  const hit=pressure.find(x=>x.hit);
  if(!from||!ally||!hit||s.time-hit.time>=WINDOW||actor.agency.personality.compassion<40)return [];

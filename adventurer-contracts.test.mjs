@@ -254,3 +254,106 @@ test('a travelling pair can part locally beyond the invitation town and a distre
   validate(state);
  }
 });
+
+import {currentFixture,resolveCurrent} from './engine.mjs';
+import {emptyWorld} from './world-registry.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {evacuationPartners,evacuationAgreement} from './adventurer-contracts.mjs';
+function rescuePair(){
+ const s=currentFixture('reach');s.world=emptyWorld('gm');
+ s.actors.a.living=ordinaryHuman('Ash');
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',living:ordinaryHuman('Tamar'),agency:{
+  personality:{ambition:60,diligence:60,caution:50,compassion:80,sociability:70},
+  relationships:{a:{trust:75,respect:45,affection:35,fear:0,resentment:0,loyalty:20,dependence:0,compatibility:35}},
+  goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted'}};
+ s.targets.ask={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:2}};
+ s.targets.pass={location:'yard',progress:0,travel:{to:'shelter',cost:1,seconds:5}};
+ s.targets.back={location:'shelter',progress:0,travel:{to:'yard',cost:1,seconds:5}};
+ s.targets.stairs={location:'yard',progress:0,travel:{to:'shelter',cost:1,seconds:2}};
+ const act=(v,inputs,targetId='ask')=>{
+  const q={campaignId:v.campaignId,rulesVersion:v.rulesVersion,expectedRevision:v.revision,requestId:'aid-'+v.revision,
+   actorId:'a',intent:inputs?'interact':'move',targetId,...(inputs?{inputs}:{})};
+  const out=resolveCurrent(v,q,'player');
+  if(out.result.status==='committed'){
+   validate(out.state);assert.deepEqual(resolveCurrent(out.state,q,'player').result,out.result);
+  }else assert.equal(out.state,v);
+  return out;
+ };
+ const start=act(s,{purpose:'invite-party',utterance:'Shall we take the ridge together?'});
+ assert.equal(start.result.social?.party?.kind,'accepted');
+ const agreement=start.result.social.party.id;
+ const ask=patient=>({purpose:'request-evacuation',patient,agreement,route:'pass',utterance:'If it comes to that, we use the pass.'});
+ return {base:start.state,agreement,act,ask};
+}
+
+test('evacuation permission is personal, specific to one road and consumed by departure',()=>{
+ const {base,agreement,act,ask}=rescuePair();
+ const grant=act(base,ask('a'));
+ assert.equal(grant.result.social?.outcome,'accepted',grant.result.reason);
+ assert.equal(grant.result.elapsed,2);assert.equal(grant.result.social.party.expiresAt,grant.state.time+120);
+ assert.deepEqual(evacuationPartners(grant.state,'b'),[]);
+ const injured=structuredClone(base);
+ injured.actors.a.living.health.injuries.push({id:'leg',site:'leg',description:'A broken ankle',blocks:['walk']});
+ assert.deepEqual(evacuationPartners(injured,'b'),[]);
+ const accepted=act(injured,ask('a')).state;
+ assert.deepEqual(evacuationPartners(accepted,'b'),[{patient:'a',agreement,route:'pass'}]);
+ assert.equal(evacuationAgreement(accepted,'b','a',agreement,'stairs'),undefined);
+ assert.equal(evacuationAgreement(accepted,'a','b',agreement,'pass'),undefined);
+ const fallen=structuredClone(grant.state);fallen.actors.a.living.health.hp=0;
+ assert.equal(evacuationAgreement(fallen,'b','a',agreement,'pass').id,agreement);
+ fallen.time+=120;
+ assert.deepEqual(evacuationPartners(fallen,'b'),[]);
+ const returned=act(act(grant.state,undefined,'stairs').state,undefined,'back').state;
+ returned.actors.a.living.health.hp=0;
+ assert.deepEqual(evacuationPartners(returned,'b'),[]);
+ const unasked=structuredClone(base);unasked.actors.a.living.health.hp=0;
+ assert.deepEqual(evacuationPartners(unasked,'b'),[]);
+});
+
+test('a party can help a collapsed NPC without inventing care consent or reviving a refusal',()=>{
+ const {base,agreement,act,ask}=rescuePair();
+ const down=s=>{const n=structuredClone(s);n.actors.b.living.health.hp=0;return n;};
+ const emergency=down(base);
+ assert.deepEqual(partyAgreements(emergency,'a'),[]);
+ assert.deepEqual(evacuationPartners(emergency,'a'),[{patient:'b',agreement}]);
+ assert.equal(evacuationAgreement(emergency,'a','b',agreement,'pass').revision,base.revision);
+ assert.equal(evacuationAgreement(emergency,'a','b','unrelated','pass'),undefined);
+ for(const change of [
+  x=>x.actors.b.location='shelter',
+  x=>x.actors.b.agency.carePolicy='never',
+  x=>x.actors.b.agency.relationships.a.trust=0,
+  x=>x.actors.b.agency.relationships.a.fear=85,
+  x=>x.lifecycles={b:{death:{revision:x.revision}}}
+ ]){
+  const n=structuredClone(emergency);change(n);assert.deepEqual(evacuationPartners(n,'a'),[]);
+ }
+ const parted=act(base,{purpose:'leave-party',agreement,utterance:'Travel safely.'}).state;
+ assert.deepEqual(evacuationPartners(down(parted),'a'),[]);
+ const wounded=structuredClone(base);
+ wounded.actors.b.living.health.injuries.push({id:'leg',site:'leg',description:'A broken shin',blocks:['movement']});
+ assert.deepEqual(evacuationPartners(wounded,'a'),[]);
+ const permitted=act(wounded,ask('b')).state;
+ assert.deepEqual(evacuationPartners(permitted,'a'),[{patient:'b',agreement,route:'pass'}]);
+ const unwilling=structuredClone(permitted);unwilling.actors.b.agency.carePolicy='never';
+ assert.equal(act(unwilling,{...ask('b'),npcDecision:true}).result.status,'rejected');
+ const refusal=act(unwilling,ask('b'));
+ assert.equal(refusal.result.social?.outcome,'declined');
+ const later=down(refusal.state);later.actors.b.agency.carePolicy='open';
+ assert.deepEqual(evacuationPartners(later,'a'),[]);
+ assert.deepEqual(later.actors.b.agency.consents,[]);
+});
+
+test('an assailant cannot collect the player on the strength of an earlier promise to rescue them',()=>{
+ const {base,act,ask}=rescuePair();
+ base.actors.b.attribute=125;
+ base.targets.betrayal={location:'yard',progress:0,
+  context:{actorId:'b',description:'Strike from behind.',cost:1,dc:1,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'strike',opponent:'a',damageKind:'kinetic',damage:200}};
+ const agreed=act(base,ask('a')).state;
+ const q={requestId:'betrayal',campaignId:agreed.campaignId,rulesVersion:agreed.rulesVersion,
+  expectedRevision:agreed.revision,actorId:'b',intent:'attempt',targetId:'betrayal'};
+ const attack=resolveCurrent(agreed,q,'gm');
+ assert.equal(attack.result.status,'committed',attack.result.reason);
+ assert.equal(attack.state.actors.a.living.health.hp,0);
+ assert.deepEqual(evacuationPartners(attack.state,'b'),[]);
+});

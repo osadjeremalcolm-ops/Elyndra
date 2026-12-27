@@ -1678,6 +1678,36 @@ A witnessed departure ends the old exchange against that person. A pursuer needs
 
 A wounded NPC can weigh the healing available from local rest against other plans once the threat has passed. Ordinary rest uses attained physiology and elapsed time. Circulation, pact renewal, treatment of structural wounds and other specialist recovery still have their own requirements.
 
+#### Battlefield evacuation
+
+A travelling companion can carry a party member who has collapsed or whose injury prevents walking. Use the original party greeting to discuss a specific route while both can answer. The leader can offer to carry the companion or ask to be carried. For example, the leader can ask in advance with these interaction inputs.
+
+```js
+const inputs = {
+  purpose: 'request-evacuation', agreement, patient: leader, route,
+  utterance: 'If I fall, get me down the scree path.'
+}
+```
+
+An accepted answer gives this pair 120 seconds to start the lift. The journey may take longer. A refusal, departure or ended agreement invalidates permission. The player must personally agree even if they later lose consciousness. A conscious casualty needs a specific agreement. In the absence of a prior decision a collapsed world character can receive emergency help from an existing travelling partner, subject to their care policy, trust, fear and prior aggression. An ordinary invitation gives no authority over an unwilling companion.
+
+Check the combat or aftermath window, or read `evacuationOptions` in the carrier's view or GM combat preparation. Submit the selected move once.
+
+```js
+const action = {
+  actorId: carrier, intent: 'move', targetId: route,
+  inputs: { evacuate: { patient, agreement } }
+}
+```
+
+A witness can interrupt their routine to approach and help. With tactical positions in use, the carrier must reach within two metres. A distant helper first needs a feasible approach. Without an agreed exit a helper acting independently needs one unambiguous public road. The GM can weigh other known routes, injuries, personality, threats and available cover.
+
+The lift takes three seconds. All eight disciplines and nine beast stages use the carrier's actual bodily capacity. Both travellers' gear counts once. Current frame allowances are provisional estimates of 35, 75, 300, 3,000 and 30,000 kg for compact through colossal bodies. Unweighed items stay visible as an uncertainty. Temporary strength must last through the lift, burden delay and any road inspection. The ordinary road cost and carrying effort belong to the carrier.
+
+An established interception can stop the lift. In an encounter, a known hostile may land an earlier strike during that window. A damaging hit interrupts the rescue. An absorbed blow still uses time. A third companion can cover that exit through the existing withdrawal action. On interruption both stay in place and the road remains unspent. On success both arrive together with the patient's injuries and reserves intact. Resolve pursuit, care and recovery separately.
+
+The current move covers one patient on an ordinary known road. It respects territory, custody and physical restrictions. Mounts, rifts, gates, personal passages and journeys that require provisioning retain their own permissions and costs.
+
 #### Longer fights and coordinated offensives
 
 An NPC can judge whether there is time to catch their breath from the spacing of three recent damaging hits by the same attacker in the same channel. A feint is less attractive if the fighter cannot afford to exploit it or keeps failing to do so. A tired beast can spend ten seconds breathing under pressure. That restores stamina while the fight continues. It grants no mana and leaves each technique's own recovery in force. After repeated failed strikes a beast can turn on another attacker it has actually seen.
