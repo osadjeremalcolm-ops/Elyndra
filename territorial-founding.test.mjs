@@ -105,3 +105,32 @@ test('a landed house can found during grace but loses expansion rights while in 
  assert.equal(provinceAt(n,w.settlement),'uplands');assert.deepEqual(n.estateCharters,base.estateCharters);
  base.time++;refuse(base);
 });
+
+test('a new charter receives built housing only after a builder travels and spends real stock at the new site',async()=>{
+ const {settlementProfile}=await import('./settlement-development.mjs');
+ const s=ready();
+ s.economy.professions.joiner={skills:['joinery'],qualifications:[],levels:[{cp:0,title:'Builder'}]};
+ s.actors.a.attribute=80;
+ s.actors.a.career={joiner:{cp:0,skills:['joinery'],qualifications:[],reputation:0,mastery:{joinery:80}}};
+ s.goods.items.oak={name:'Oak beams',kind:'material',material:{grade:2,rarity:'common',purity:100,condition:100,origin:'Haven',form:'beam',properties:{strength:90},traits:[]}};
+ s.goods.items.saw={kind:'tool',name:'Wood saw'};
+ s.goods.stocks.crown={oak:5,saw:1};
+ const {n,w}=act(s,'gm-expand',inputs()),location=w.settlement,site='ford';
+ const planning={architecture:{site,officer:'a',title:{name:'Ford houses',owner:'crown',location,units:10,fact:'fact-deed'},
+  rooms:{homes:{name:'Settlers’ Row',units:5,batch:5,profession:'joiner',skill:'joinery',challenge:30,structure:'strength',
+   inputs:{oak:1},tools:{saw:1},roles:['chair'],service:'housing',district:w.civilianSettlement}}}};
+ const known=register(n,{facts:{'fact-deed':{entityId:location,kind:'fact',discovery:'narrative',text:'The charter sets aside the ford for the first five homes.'}}});
+ const disclosed=act(known,'gm-reveal',{actorId:'a',facts:['fact-deed','fact-'+location]}).n;
+ assert.equal(resolveCurrent(disclosed,command(disclosed,'gm-register',planning),'gm').result.status,'rejected');
+ const go=(state,intent,targetId)=>{
+  const q={...command(state,intent),actorId:'a',targetId};delete q.inputs;
+  const done=resolveCurrent(state,q,'player');
+  assert.ok(done.result.success,JSON.stringify(done.result).slice(0,260));validate(done.state);return done.state;
+ };
+ const arrival=go(disclosed,'move',location+'-enter'),plan=register(arrival,planning);
+ const built=go(plan,'craft','build-ford-homes');
+ assert.equal(settlementProfile(built,location).capacity,settlementProfile(arrival,location).capacity+5);
+ assert.equal(built.goods.stocks.crown.oak,undefined);
+ assert.equal(built.civilianSettlements[w.civilianSettlement].resident,20);
+ assert.equal(built.civilianSettlements.district.resident,76);
+});

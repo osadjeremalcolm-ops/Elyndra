@@ -112,7 +112,7 @@ export function livingHistory(s,site){
  }
  for(const [id,c] of entries(s.civilianSettlements)){
   if(!matches(site,c.location))continue;
-  const row={id,site:c.location,...districtBalance(c),stability:c.stability,infrastructure:c.infrastructure};
+  const row={id,site:c.location,...districtBalance(c,false,s),stability:c.stability,infrastructure:c.infrastructure};
   const trial=s.legacyCare?.districts[id],crew=s.livingRecovery?.districts[id];
   if(trial)row.trial={...stamp(trial),issue:trial.issue,until:trial.until,remaining:trial.remaining,
    state:!trial.remaining?'spent':trial.until<=s.time?'expired':'open'};

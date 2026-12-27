@@ -4,6 +4,8 @@ Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered pa
 
 ## Contextual GM judgement — 27 December 2026
 
+Use [Building a place](NARRATIVE_STANDARD.md#building-a-place) and [Free Creation for architecture](README.md#free-creation-for-architecture) for any home, guild compound, district or settlement project. Ground the design in the setting. Price and preview before committing player resources. A registered plan grants no finished benefit. Read the standing building and the action that uses it.
+
 Follow [Personal manifestations in play](NARRATIVE_STANDARD.md#personal-manifestations-in-play) in creation, training, combat and returning profiles. One bearer has at most one manifestation per personal discipline. Use the grouped record and preserve each form’s exact action, costs, mastery, access and history. Apply the same distinction to earned beast releases at all nine stages.
 
 Apply [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play) across all campaigns, including returning characters. Make routine creative and tactical decisions independently. Use the engine once for each consequential action and preserve the result. Keep the player's choices open. The private `gmGuide` is a reminder for the GM. Never print it in a player panel.

@@ -253,7 +253,7 @@ function civicRecords(v,personal=false){
  add('treasury','Authorised fiscal records',[...treasuries.flatMap(x=>[row(x.name,x.coins,'coins'),row('Institutional reserve',x.reserveCoins,'coins'),row('Military budget',x.militaryFunds,'coins')]),...settlements.filter(x=>x.fiscal).flatMap(x=>[row(x.name,x.fiscal.coins,'coins'),row('Protected reserve',x.fiscal.reserveCoins,'coins'),row('Levy',x.fiscal.levyPercent,'%'),row('Daily cap',x.fiscal.dailyCap,'coins')])]);
  return out;
 }
-function specialisedRecords(v,academies){
+function specialisedRecords(v,academies,structures,grouped){
  const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
  add('fighting-styles','Fighting styles',(v.fightingStyles??[]).flatMap(m=>m.moves.map(x=>
@@ -270,7 +270,8 @@ function specialisedRecords(v,academies){
  add('artifacts','Works and facilities',[
   ...(v.workGrades??[]).flatMap(x=>[row('Work',x.name),...gradeRows(x)]),
   ...(v.inventory??[]).filter(x=>x.creation||x.inscriptions?.length||x.integrity).flatMap(x=>[row(x.name,x.quantity),...gradeRows(x.creation)]),
-  ...(v.facilities??[]).flatMap(x=>[row('Facility',x.name),...gradeRows(x),row('Location',label(x.location))])]);
+  ...(v.facilities??[]).flatMap(x=>structures.has(x.item)?
+   grouped?[]:[row('Facility',x.name),...gradeRows(x)]:[row('Facility',x.name),...gradeRows(x),row('Location',label(x.location))])]);
  add('research','Research opportunities',(v.researchOptions??[]).flatMap(x=>[row(x.description,x.seconds,'seconds'),row('Mana cost',x.cost),row('Required tools',amounts(x.tools)),row('Required samples',amounts(x.samples)),...(x.language?[row('Required linguistic competence',Object.entries(x.language.mastery).map(([k,n])=>label(k)+' '+n).join(' · ')),row('Comprehension',x.languageReady?'Ready':'Requires study')]:[])]),{options:options((v.researchOptions??[]).filter(x=>x.languageReady!==false),'attempt')});
  add('interpreters','Local interpreters',(v.interpreterOptions??[]).flatMap(x=>[row('Speaker',x.speaker),row('Interpreter',x.interpreter),row('Duration',x.seconds,'seconds')]),{options:options(v.interpreterOptions??[],'interact')});
  add('realm-atlas','Known realms',(v.knownRealms??[]).flatMap(x=>[row(x.name,[x.stratum,x.category,...(x.categories??[])].map(label).filter(Boolean).join(' · ')),row('Aether',label(x.aether)),row('Fabric',label(x.fabric)),...(x.local?[row('Current realm','Present')]:[])]));
@@ -298,7 +299,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','field-aid','battlefield-evacuation','triage','clinic','medical-supply','native-recovery','ordinary-recovery'],combat:['resources','injuries','field-aid','battlefield-evacuation','combat-position','combat-openings','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['fighting-styles','martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','defence','war','annals','allegiance','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market','triage','medical-supply']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','field-aid','battlefield-evacuation','triage','clinic','medical-supply','native-recovery','ordinary-recovery'],combat:['resources','injuries','field-aid','battlefield-evacuation','combat-position','combat-openings','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','architecture','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts','architecture'],training:['fighting-styles','martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','defence','war','annals','allegiance','settlement','architecture','estates','treasury','military','politics','justice','administrative-orders','capital-market','triage','medical-supply']};
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
@@ -344,6 +345,34 @@ const formNames={
  procession:'Spirit procession',sacred:'Sacred form',votive:'Sacred votive',inscription:'Inscription',
  method:'Technique',benediction:'Benediction',communion:'Communion'
 };
+// Use only the rooms disclosed at this site. A room name, unlike a target
+// or title ID, is part of the authorised description.
+const roomUses={custom:'Specialised facility',quarters:'Living quarters',housing:'Housing',works:'Public works',market:'Market',
+ workshop:'Workshop',production:'Production',training:'Training',hall:'Hall',road:'Road or bridge',rampart:'Defensive works'};
+const roomStates={planned:'Planned',building:'Under construction',complete:'Complete',damaged:'Damaged',ruined:'Ruined',blocked:'Blocked'};
+const shiftTime=n=>n%3600===0?n/3600+' h':n%60===0?n/60+' min':n+' s';
+function constructionPanel(plots,facilities){
+ const rows=[],sections=[];
+ for(const site of plots){
+  rows.push(row(site.name,site.built*10+' m² built · '+site.planned*10+' m² planned · '+site.units*10+' m² total'));
+  if(site.fee)rows.push(row('Site fee on first successful shift',site.fee,'coins'));
+  for(const r of site.rooms){
+   const pending=r.completed<r.shifts;
+   sections.push(section((plots.length>1?site.name+' · ':'')+r.name+' · '+roomStates[r.status],[
+    row('Purpose',r.purpose??roomUses[r.service]),row('Floor area',r.units*10,'m²'),
+    row('Access',r.access==='public'?'Public':'Private'),
+    row('Shifts completed',r.completed+' / '+r.shifts),
+    ...(pending?[row('Next shift',r.available===undefined?undefined:r.available?'Available':'Unavailable'),
+      row('Each shift',shiftTime(r.seconds)),
+      row('Materials per shift',r.materials?.map(x=>x.quantity+' × '+x.name).join(' · ')),
+      row('Requires',r.requires?.join(' · '))]:[]),
+    row('Integrity',r.integrity?r.integrity.remaining+' / '+r.integrity.maximum:undefined),
+    ...gradeRows(facilities.get(r.item)??r),row('Workmanship',r.quality,'%')
+   ]));
+  }
+ }
+ return panel('architecture','Sites and buildings',rows,[],{sections});
+}
 const expressionRow=(kind,name)=>({...row(kind,name),expression:true});
 function disciplineDetails(all,v,{noble,expanded=true,patternsOnly}){
  const attach=(kind,sections)=>{if(expanded)attachSections(all,kind,sections);};
@@ -622,6 +651,9 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const selected=records??[...sceneRecords[scene],'combat-condition','justice-condition','institution-offers'],personal=selected.includes('personal');
  const raw=baseStatusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
+ const plots=v.architecture?.filter(p=>p.location===v.location)??[];
+ const structures=new Set(plots.flatMap(p=>p.rooms.map(r=>r.item).filter(Boolean)));
+ if(plots.length)all.push(constructionPanel(plots,new Map((v.facilities??[]).filter(x=>structures.has(x.item)).map(x=>[x.item,x]))));
  if(settlementHearing?.length)all.push(panel('allegiance','Territorial hearing',settlementHearing.map(x=>row(x.label,x.value))));
  if(annals?.length)all.push(panel('annals','Public annals',annals.map(x=>row(x.label,x.value))));
  if(war?.length)all.push(panel('war','War and occupation',war.map(x=>row(x.label,x.value))));
@@ -645,6 +677,9 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   const rows=[row('Site',label(c.kind)),row('Local services',c.service),row('Condition',c.condition),
    row('Public roads',c.roads),row('Supplied public shops',c.outlets),
    ...(c.district?[row('Resident civilians',c.resident),row('Displaced',c.displaced),row('Housing places',c.capacity),
+     ...(c.architecture?[row('From public housing',c.architecture.places||undefined),
+      row('Sound market halls',c.architecture.markets||undefined),
+      row('Qualifying civic buildings',c.architecture.improvements||undefined)]:[]),
      ...Object.entries(c.improvements).filter(([,value])=>value>0).map(([k,v])=>row(label(k),v)),
      ...(c.relief?[row('Scarcity markup reduction',c.relief,'points')]:[])]:[]),
    ...(w?[row('Public works',label(w.kind)),row('Shifts remaining',w.remaining),
@@ -747,7 +782,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  if(!noble&&Object.keys(v.arcane?.principles??{}).length)all.push(panel('arcane-principles','Studied magical principles',Object.entries(v.arcane.principles).map(([k,n])=>row(label(k),v.arcane.principleRequirements?.[k]===undefined?n:n+' / '+v.arcane.principleRequirements[k]))));
  if(!noble&&Object.keys(v.runic?.study??{}).length)all.push(panel('runic-glyphs','Glyph comprehension',Object.entries(v.runic.study).map(([k,n])=>row(label(k),v.runic.studyRequirements?.[k]===undefined?n:n+' / '+v.runic.studyRequirements[k]))));
  if(!noble&&Object.keys(v.runic?.patterns??{}).length)all.push(panel('runic-patterns','Inscription practice',Object.entries(v.runic.patterns).flatMap(([k,x])=>[row(label(k),x.requiredPractice===undefined?x.practice:x.practice+' / '+x.requiredPractice),row('Minimum order',x.minimum)])));
- all.push(...specialisedRecords(v,academies));
+ all.push(...specialisedRecords(v,academies,structures,selected.includes('architecture')||hidden?.includes('architecture')));
  recordDetails(all,v,actorId,noble,!personal&&selected.includes('runic-patterns')&&!selected.includes('runic'));
  contextualActivityRecords(all,v,localOptions,administration,noble);
  const usable=all.filter(x=>x.rows.length||x.meters.length||x.sections?.length||x.options?.length||x.dialogue||x.lineage?.edges.length);
@@ -1030,6 +1065,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.sustained)rows.push(row('Sustained sessions',r.sustained.sessions+' / '+r.sustained.requested));
  if(num(r.manaDelta)&&r.manaDelta)rows.push(row('Mana',signed(r.manaDelta)));
  if(num(r.staminaDelta)&&r.staminaDelta)rows.push(row('Stamina',signed(r.staminaDelta)));
+ if(r.health?.quarters)rows.push(row('From '+r.health.quarters.name,r.health.quarters.stamina,'stamina included'));
  if(num(r.maxStaminaDelta)&&r.maxStaminaDelta)rows.push(row('Stamina capacity',signed(r.maxStaminaDelta)));
  if(num(r.maxHpDelta)&&r.maxHpDelta)rows.push(row('Health capacity',signed(r.maxHpDelta),'HP'));
  if(num(r.health?.hpDelta)&&r.health.hpDelta&&!r.health.medicineConsumed)rows.push(row('Health',signed(r.health.hpDelta),'HP'));
@@ -1075,6 +1111,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.movement?.journey){const j=r.movement.journey;rows.push(row('Journey supplies consumed',amounts(j.supplies)));if(j.shelter)rows.push(row('Shelter',j.sheltered?'Protected':'Exposed'));if(j.shelterIntegrity)rows.push(row(label(j.shelter)+' integrity',j.shelterIntegrity.remaining+'/'+j.shelterIntegrity.maximum),row('Shelter protection',j.shelterProtection,'HP'));if(j.clothingProtection?.length)rows.push(...j.clothingProtection.map(x=>row(label(x.item)+' protection',x.prevented,'HP')));if(j.spiritProtection?.absorbed)rows.push(row('Spiritual environmental resistance',j.spiritProtection.absorbed,'HP'));if(j.health)rows.push(row('Exposure damage',j.health.hpDelta,'HP'));if(j.weather)rows.push(row('Weather',j.weather.condition),row('Visibility',label(j.weather.visibility)));if(j.fatigue)rows.push(row('Journey fatigue',-j.fatigue,'stamina'));}
  if(r.death)rows.push(row('Condition','Death recorded'));
  if(r.discovery?.learned?.length)rows.push(row('New facts',r.discovery.learned.length));
+ if(r.discovery?.facility){const f=r.discovery.facility;rows.push(row('Facility',f.name),row('Integrity',f.remaining+' / '+f.maximum));}
  if(r.discovery?.supplies)rows.push(row('Supplies consumed',amounts(r.discovery.supplies)));
  if(r.discovery?.samples)rows.push(row('Samples consumed',amounts(r.discovery.samples)));
  if(r.discovery?.reward)rows.push(row('Task reward',r.discovery.reward.coins,'coins'));
@@ -1171,9 +1208,13 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.gameplayIncoming?.length)out.push(panel('incoming-combat','Incoming attacks',r.gameplayIncoming.flatMap((x,i)=>[row('Attack '+(i+1),x.hit?'Contact made':'Missed'),row('Damage received',x.damage,'HP'),row('Returned damage',x.reflection?.damage,'HP'),row('Injury',x.injury?'Sustained':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)]),[],{tone:'warning'}));
  if(r.combat?.hunterKit)out.push(panel('hunter-kit',r.combat.hunterKit.name,[row('Channel',r.combat.hunterKit.channel),row('Consumed',r.combat.hunterKit.consumed)]));
  if(r.inventory&&r.manifestationForm?.archive?.kind!=='study'){
-  const x=r.inventory,c=x.creation,m=x.appraisal?.material,title=c?.work?.title??c?.serving?.name??c?.mechanism?.name;
+  const x=r.inventory,c=x.creation,m=x.appraisal?.material,build=x.architecture;
+  const title=build?.name??c?.work?.title??c?.serving?.name??c?.mechanism?.name;
   const review=c?.work?.assessment??x.reading?.assessment;
-  out.push(panel('inventory-change',c?.facility?'Construction completed':c?'Creation completed':m?'Material appraised':x.reading?'Manuscript studied':'Inventory transaction',[
+  const result=build?(build.built?'Construction completed':r.success===false?'Construction setback':'Construction progress'):undefined;
+  out.push(panel('inventory-change',result??(c?.facility?'Construction completed':c?'Creation completed':m?'Material appraised':x.reading?'Manuscript studied':'Inventory transaction'),[
+   ...(build?[row('Site',build.site),row(roomUses[build.service],build.name),...(build.fee?[row('Site fee paid',build.fee,'coins')]:[]),row('Floor area',build.units*10,'m²'),
+    row('Shifts completed',build.completed+' / '+build.shifts)]:[]),
    row('Action',label(x.kind)),...(x.reading?[row('Manuscript',x.reading.title??label(x.reading.item)),row('Edition',x.reading.edition),...(x.reading.excerpt?[row('Copy','Extract')]:[]),row('Passages learned',x.learned?.length??0)]:[]),row('Coins',num(x.coinDelta)&&x.coinDelta?signed(x.coinDelta):undefined),
    ...(x.tariff?[row('Import duty paid by buyer',x.tariff,'coins')]:[]),
    ...Object.entries(x.items??{}).filter(([,v])=>num(v)&&v!==0).map(([item,v])=>row(item===c?.item&&title?title:label(item),signed(v))),
@@ -1183,7 +1224,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
     row('Original contributions',review.originalContributions||undefined),row('Linked depth',review.depth||undefined),
     row('Methods',review.teaching.methods||undefined)]:[]),
    ...(c?.mechanism?c.mechanism.stages.map((stage,i)=>row('Stage '+(i+1)+(stage.limiting?' · limiting':''),stage.capacity)):[]),
-   ...(c?[...(title?[]:[row('Creation',label(c.item))]),...(c.work?[row('Edition',c.work.edition),row('Sections',c.work.sections),row('Passages',c.work.passages)]:[]),...(c.facility?[row('Site',label(c.facility.location))]:[]),row('Design',title?undefined:label(c.design)),...gradeRows(c),row('Workmanship',c.quality,'%'),...Object.entries(c.properties??{}).map(([k,v])=>row(label(k),v)),...Object.entries(c.contributors??{}).map(([slot,v])=>row('Contributor · '+label(slot),label(v.maker)))]:[]),
+   ...(c?[...(title?[]:[row('Creation',label(c.item))]),...(c.work?[row('Edition',c.work.edition),row('Sections',c.work.sections),row('Passages',c.work.passages)]:[]),...(c.facility&&!build?[row('Site',label(c.facility.location))]:[]),row('Design',title?undefined:label(c.design)),...gradeRows(c),row('Workmanship',c.quality,'%'),...Object.entries(c.properties??{}).map(([k,v])=>row(label(k),v)),...Object.entries(c.contributors??{}).map(([slot,v])=>row('Contributor · '+label(slot),label(v.maker)))]:[]),
    ...(m?[row('Material',label(x.appraisal.item)),row('Category',label(m.category)),row('Grade',m.grade),row('Rarity',label(m.rarity)),row('Purity',m.purity,'%'),row('Condition',m.condition,'%'),row('Origin',label(m.origin)),row('Source',label(m.source)),...Object.entries(m.properties??{}).map(([k,v])=>row(label(k),v))]:[])
   ],[],{tone:r.success===false?'warning':'neutral'}));
  }

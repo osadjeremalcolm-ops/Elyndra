@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — [Free Creation for architecture](README.md#free-creation-for-architecture).** Named, expandable plots now support paid construction through the existing crafting system. Personal rooms, headquarters, functional workshops, roads and public facilities use the same stock, workmanship, title, damage and repair records. Civic works affect the existing district and its services. No campaign migration is required.
+
 **27 December 2026 — [One manifestation per discipline](README.md#designing-a-personal-manifestation-in-play).** Actor panels, GM briefs, training and combat preparation group earned expressions under one power across all eight disciplines and nine beast stages. Native actions retain their own costs, permissions and proof. Existing campaigns use the same grouping on load.
 
 **27 December 2026 — [A life beyond the power](NARRATIVE_STANDARD.md#a-life-beyond-the-power).** The contextual GM draws on private character motives, independent interests and plain descriptions of powers in new and returning casts across all eight disciplines and nine beast stages. Existing knowledge and native rules still govern disclosure and action.

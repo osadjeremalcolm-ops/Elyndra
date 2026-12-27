@@ -1,3 +1,7 @@
+import {architectureView} from './architecture.mjs';
+import {facilityOwner} from './facility-title.mjs';
+import {spendEquipmentWear} from './crafted-equipment.mjs';
+import {effectiveFacilityProperty} from './material-creation.mjs';
 import {companyProfile} from './company-practice.mjs';
 import {practiceContexts} from './practice-context.mjs';
 import {privateDirection} from './personal-pursuits.mjs';
@@ -476,7 +480,8 @@ export function gmContext(s,principal,actorId,selection={}){
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));
  const civic=Object.fromEntries(Object.entries(s.civilianSettlements??{}).filter(([,c])=>c.location===location));
  const relatedPolitics={treaties:Object.fromEntries(Object.entries(s.politics?.treaties??{}).filter(([,t])=>own(organisations,t.from)||own(organisations,t.to))),rivalries:(s.politics?.rivalries??[]).filter(t=>own(organisations,t.from)||own(organisations,t.to))};
- return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,...(jurisdiction?{jurisdiction}:{}),...(community?{community}:{}),politics:relatedPolitics,routes,recentDialogue:dialogue,...(culture?{culture}:{}),...(combatGuide?{combatGuide}:{}),...(tasks?{contextualTasks:tasks}:{}),...(s.calendars?{date:localCalendarDate(s,location)}:{})});
+ const architecture=architectureView(s,actorId);
+ return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,...(architecture.length?{architecture}:{}),location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,...(jurisdiction?{jurisdiction}:{}),...(community?{community}:{}),politics:relatedPolitics,routes,recentDialogue:dialogue,...(culture?{culture}:{}),...(combatGuide?{combatGuide}:{}),...(tasks?{contextualTasks:tasks}:{}),...(s.calendars?{date:localCalendarDate(s,location)}:{})});
 }
 // Context-specific attempts use the original hybrid d20 owner, not a generic power law.
 // Finite contextual work uses the ordinary opportunity capacity rather than
@@ -754,8 +759,14 @@ function validArtGrant(s,t,b){
  // existing professional credentials. Shared work requires a finite offer.
  if(own(c,'requirements')){
   const x=c.requirements,stockMap=m=>rec(m)&&Object.keys(m).length<=16&&Object.entries(m).every(([k,n])=>own(s.goods?.items,k)&&Number.isSafeInteger(n)&&n>0&&!s.goods.items[k].creationRecord);
-  if(!only(x,['tools','supplies','credential'])||!stockMap(x.tools)||!stockMap(x.supplies)||!Object.keys(x.tools).length&&!Object.keys(x.supplies).length&&!own(x,'credential')||!only(t,['location','progress','context','physical','opportunity','affiliation',...commission])||c.publicNotice||c.sharedJustice||c.research||c.siteSurvey||c.riftSurvey||!own(c,'actorId')&&!t.opportunity||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k)))throw Error('invalid contextual requirements');
+  if(!only(x,['tools','supplies','credential','facility'])||!stockMap(x.tools)||!stockMap(x.supplies)||!Object.keys(x.tools).length&&!Object.keys(x.supplies).length&&!own(x,'credential')&&!own(x,'facility')||!only(t,['location','progress','context','physical','opportunity','affiliation',...commission])||c.publicNotice||c.sharedJustice||c.research||c.siteSurvey||c.riftSurvey||!own(c,'actorId')&&!t.opportunity||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k)))throw Error('invalid contextual requirements');
   if(own(x,'credential'))validateCredential(s,x.credential);
+  if(own(x,'facility')){
+   const u=x.facility,b=s.goods?.items[u?.item]?.creationRecord;
+   if(!only(u,['item','property','minimum'])||!id(u.item)||b?.facility?.location!==t.location||
+      !s.goods.recipes[b.design].creation.facility.durability||!id(u.property)||!own(b.properties,u.property)||
+      !Number.isSafeInteger(u.minimum)||u.minimum<1||c.culturalLesson)throw Error('invalid facility requirement');
+  }
  }
  if(own(c,'publicNotice')&&(c.publicNotice!==true||!only(t,['location','progress','context'])||!only(c,['publicNotice','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'])||c.dc!==1||c.cost!==0||c.uses!==1||c.requiresKnowledge.length||!c.successFacts.length||c.successFacts.some(k=>s.world.facts[k].discovery!=='narrative'||s.world.facts[k].kind!=='fact')))throw Error('invalid public notice');
  if(own(c,'research')){
@@ -807,6 +818,14 @@ export function prepareContext(a,t,q,s){
  const reward=c.reward;
  if(reward){const balances=s.economy?.balances;if(!own(balances,q.actorId)||balances[reward.payer]<reward.coins)return {reason:'funds'};if(balances[q.actorId]>Number.MAX_SAFE_INTEGER-reward.coins)return {reason:'overflow'};}
  const requirements=c.requirements;
+ // Open-ended local functions still require a particular physical work,
+ // a real material property and current access. A description grants none.
+ const use=requirements?.facility;
+ if(use){
+  const v=s.goods.items[use.item],f=s.goods.recipes[v.creationRecord.design].creation.facility,owner=facilityOwner(v);
+  if(f.access!=='public'&&owner!==q.actorId&&!own(s.organisations?.[owner]?.members,q.actorId)||
+     effectiveFacilityProperty(s,use.item,use.property)<use.minimum)return {reason:'facility-unavailable'};
+ }
  if(requirements?.credential&&!hasCredential(a,requirements.credential))return {reason:'professional-capability'};
  if(requirements){const stock=s.goods?.stocks[q.actorId]??{};for(const k of new Set([...Object.keys(requirements.tools),...Object.keys(requirements.supplies)]))if((stock[k]??0)-(requirements.supplies[k]??0)<(requirements.tools[k]??0))return {reason:'contextual-materials'};}
  const x=c.research;
@@ -814,7 +833,7 @@ export function prepareContext(a,t,q,s){
  if(x){const stock=s.goods?.stocks[q.actorId]??{};for(const k of new Set([...Object.keys(x.tools),...Object.keys(x.samples)]))if((stock[k]??0)-(x.samples[k]??0)<(x.tools[k]??0))return {reason:'research-materials'};}
  const check=c.check?prepareCheck(s,t):null;
  if(check?.reason)return check;
- return {action:{cost:c.cost,seconds:c.seconds,dc:c.dc??null},...(check?{check}:!own(c,'dc')?{routine:true}:{}),successFacts:c.successFacts,...(x?{samples:Object.fromEntries(Object.entries(x.samples).map(([k,n])=>[k,-n]))}:{}),...(requirements?{supplies:Object.fromEntries(Object.entries(requirements.supplies).map(([k,n])=>[k,-n]))}:{}),...(reward?{reward}:{})};
+ return {action:{cost:c.cost,seconds:c.seconds,dc:c.dc??null},...(check?{check}:!own(c,'dc')?{routine:true}:{}),successFacts:c.successFacts,...(x?{samples:Object.fromEntries(Object.entries(x.samples).map(([k,n])=>[k,-n]))}:{}),...(use?{facility:use.item}:{}),...(requirements?{supplies:Object.fromEntries(Object.entries(requirements.supplies).map(([k,n])=>[k,-n]))}:{}),...(reward?{reward}:{})};
 }
 export function applyContext(s,q,plan,success){
  if(!sharedContextWork(s.targets[q.targetId])&&!s.targets[q.targetId].context.research&&s.targets[q.targetId].context.sharedSurvey!==true&&s.targets[q.targetId].context.sharedJustice!==true&&s.targets[q.targetId].context.publicNotice!==true&&!(s.targets[q.targetId].warfare&&s.targets[q.targetId].militaryRoutine===true)&&s.targets[q.targetId].combat?.repeatable!==true&&!repeatableBeastManifestation(s.targets[q.targetId],s)&&!repeatableGuardian(s,s.targets[q.targetId])&&s.targets[q.targetId].martialTrial?.training!==true&&s.targets[q.targetId].wildlifeInstinct?.kind!=='feed'&&(!s.targets[q.targetId].biologicalEvolution||success))s.targets[q.targetId].context.uses--;
@@ -835,8 +854,10 @@ export function applyContext(s,q,plan,success){
   for(const id of witnesses)if(!s.actors[id].knowledge.includes(fact))s.actors[id].knowledge.push(fact);
   skillAttainment={fact,actor:q.actorId,target:q.targetId,witnesses};
  }
- if(plan.routine&&!supplies)return null;
- return {learned,...(samples?{samples}:{}),...(supplies?{supplies}:{}),...(reward?{reward}:{}),...(skillAttainment?{skillAttainment}:{}),...(success&&s.targets[q.targetId].context.sharedSurvey===true?{survey:{actor:q.actorId,target:q.targetId}}:{})};
+ const item=plan.facility,building=item&&s.goods.items[item];
+ const facility=building&&{name:building.name,...spendEquipmentWear(s,{item,wear:s.goods.recipes[building.creationRecord.design].creation.facility.durability.wear})};
+ if(plan.routine&&!supplies&&!facility)return null;
+ return {learned,...(facility?{facility}:{}),...(samples?{samples}:{}),...(supplies?{supplies}:{}),...(reward?{reward}:{}),...(skillAttainment?{skillAttainment}:{}),...(success&&s.targets[q.targetId].context.sharedSurvey===true?{survey:{actor:q.actorId,target:q.targetId}}:{})};
 }
 // Local known methods only: outcome facts remain private until resolved.
 export function researchOptions(s,actorId){

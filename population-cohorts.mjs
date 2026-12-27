@@ -1,3 +1,4 @@
+import {housingCapacity} from './architecture-district.mjs';
 import {shiftCommunity,moveCommunity} from './community-rolls.mjs';
 // A district is an anonymous provisioning roll. Newly recorded birth days
 // travel with the household. No age, ancestry or death date is inferred
@@ -130,12 +131,12 @@ export function validateCohorts(s){
  for(const r of Object.values(global))
   if(r.arrived!==r.departed||r.youngIn!==r.youngOut||r.displacedIn!==r.displacedOut)invalid();
 }
-export function districtBalance(c,history=false){
+export function districtBalance(c,history=false,s){
  const g=c.generations,home=dependentCount(c),away=dependentCount(c,'displaced'),due=nextMajority(c);
- const roll=c.resident+c.displaced+c.allocated;
+ const roll=c.resident+c.displaced+c.allocated,capacity=c.development&&housingCapacity(s,c);
  const out={roll,resident:c.resident,displaced:c.displaced,allocated:c.allocated,
   supported:home+away,supportedDisplaced:away,...(Number.isFinite(due)?{nextMajorityDay:due}:{}),
-  ...(c.development?{housing:c.development.capacity,freeHomes:Math.max(0,c.development.capacity-roll)}:{})};
+  ...(c.development?{housing:capacity,freeHomes:Math.max(0,capacity-roll)}:{})};
  if(!g)return out;
  const v=totals(g);
  out.sinceDay=g.since;out.opening=g.opening;

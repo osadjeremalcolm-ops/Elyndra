@@ -1,3 +1,4 @@
+import {housingCapacity} from './architecture-district.mjs';
 // Relief follows the current front, including wars authored before conquest
 // orders existed. Only the civilian owner changes an anonymous cohort.
 import {isDeepStrictEqual} from 'node:util';
@@ -100,7 +101,7 @@ function plan(s,id,x,settle=false){
    // jurisdiction. Neither departure nor relocation to another town occurs.
    if(!c.displaced||territorialConditions(n,c.location,id).unstable||c.development&&c.founder===org||c.governance&&
       (confidence(c,org)<40||c.governance.grievances>=60))return;
-   const places=c.development?c.development.capacity-c.resident-c.allocated:c.displaced;
+   const places=c.development?housingCapacity(n,c)-c.resident-c.allocated:c.displaced;
    const count=Math.min(10,c.displaced,places);
    if(count<1||food-3*need<Math.ceil(count/10))return;
    Object.assign(order,{kind:'resettle',count});

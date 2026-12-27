@@ -39,7 +39,7 @@ export function populationSurvey(s){
   return places.get(site);
  };
  for(const [id,c] of Object.entries(s.civilianSettlements??{})){
-  const {where,all}=at(c.location),d=c.development,b=districtBalance(c,true);
+  const {where,all}=at(c.location),d=c.development,b=districtBalance(c,true,s);
   const {need,production}=dailyCivilian(c,s),stock=s.goods.stocks[id][c.food]??0;
   const pressure=[];
   if(c.displaced)pressure.push('displacement');

@@ -1,3 +1,4 @@
+import {equipmentCondition} from './crafted-equipment.mjs';
 // Political jurisdiction overlaps physical regions. It cannot alter terrain,
 // a family's title, a district's purse, or a creature's range. Provinces
 // describe civil law. Effective control remains with the territorial front.
@@ -42,7 +43,7 @@ export function jurisdictionAt(s,location){
 // concealed path nor a dimensional crossing publishes a frontier road.
 export function publicBorderRoad(s,t){
  const p=t?.travel;
- return !!s?.politicalGeography&&!!p&&!!t.location&&!!p.to&&p.to!==t.location&&
+ return !!s?.politicalGeography&&!!p&&(!p.builtRoad||!!equipmentCondition(s,p.builtRoad)?.remaining)&&!!t.location&&!!p.to&&p.to!==t.location&&
   !t.secret&&!t.opportunity&&!t.dimensionalGateAccess&&!t.treatyAccess&&!t.beastUtility&&!t.wildlifeInstinct&&
   !t.martialAccess&&!p.knowledge&&!p.rift&&!p.natural&&!p.requiresCompletion&&!p.concealed;
 }

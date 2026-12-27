@@ -1,3 +1,4 @@
+import {equipmentCondition} from './crafted-equipment.mjs';
 import {maintainedRoad} from './estate-service.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {commissionedNative} from './native-commission.mjs';
@@ -148,6 +149,7 @@ export function knownLocalRoute(s,a,targetId){
 }
 export function prepareTravel(a,t,s,{provisionPreview=false,manifested=false,provisioner}={}){
  const r=t.travel;if(!r)return {reason:'unsupported'};
+ if(r.builtRoad&&(!s||!equipmentCondition(s,r.builtRoad)?.remaining))return {reason:'route-obstructed'};
  if(r.knowledge&&!a.knowledge.includes(r.knowledge))return {reason:'route-unknown'};
  if(r.requiresCompletion!==undefined&&(!validRouteCompletion(s,t)||s.targets[r.requiresCompletion].progress<1))return {reason:'route-obstructed'};
  if(s&&(annihilatedLocation(s,r.to)||annihilatedLocation(s,t.location)&&!r.rift&&!t.dimensionalGateAccess&&!r.natural?.includes('flight')))return {reason:'world-annihilated'};
