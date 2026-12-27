@@ -1832,6 +1832,10 @@ For example, a leviathan strikes the expedition leader. The leader's reply cuts 
 
 #### Individual company brief
 
+Begin with [A life beyond the power](NARRATIVE_STANDARD.md#a-life-beyond-the-power). Read `gm-context` before portraying new or returning individuals. Its `people[].portrayal` includes the reason behind a wish (`motive`), a part of life beyond the main theme (`beyond`) and, where useful, a plain reading of the power (`expression`). This also accompanies a peoples lookup. Explicit recall places these private notes in `portrayals` by actor ID, separate from the viewpoint's memories. Look to later events and actual capabilities first if circumstances change.
+
+Use ordinary `gm-register` narrative facts on the linked person entity for durable details. The keys are `fact-motive-<actor>`, `fact-beyond-<actor>` and `fact-expression-<actor>`. Write only what fits the individual. A missing entry calls for GM judgement. These notes grant no knowledge, technique, success, agreement or action. Keep disclosure separate and use existing knowledge and history for subsequent developments. Never reveal a whole private note merely to display a habit. For the player use only their established preferences and choices.
+
 For independent travellers, let each reader spend the posted time on a local public notice with `attempt`. A witness to a departure still needs their own route knowledge. On a local greeting, `invite-party` lets two independent people agree or decline. Either can use `leave-party` with the active agreement and original greeting. Invitations do not move anyone, transfer control or teach the route.
 
 Use `request-service` or `promise-service` for a registered spirit ward or restoration naming that exact pair. By default the actor answering decides whether to agree. The authenticated GM can supply a contextual `npcDecision`. Either side can end the promise through `withdraw-promise` or `release-promise` as appropriate. The spirit must still earn the ability and commit the application separately. A travel agreement gives no permission to use a spirit service.

@@ -16,7 +16,21 @@ A ferryman may cut the mooring line when he sees the wounded arrive. Decide why 
 
 A new situation is an invitation to exercise judgement. A missing label, a failed attempt or a lawful refusal is no reason to stop play or propose a new system. If an otherwise legitimate consequence genuinely cannot be resolved or recorded, leave that outcome open, describe the precise limitation briefly and continue whatever is independent of it. Keep development to demonstrated defects, missing capabilities and expansions the user asks for. Keep this guidance private.
 
+### A life beyond the power
+
+Apply this to first appearances, returning characters, profiles and play, including older records. It covers Martial, Arcane, Soul, Runic, Dimensional, Living Transmutation, Spirit Covenant and Divine Mysticism, hybrids, all nine beast stages, ordinary people, spirits and divine figures. Each keeps their own laws.
+
+Start with the individual. Read their history and private [portrayal](README.md#individual-company-brief). Imagine them on a day when their profession, power and great ambition are all out of reach. What could still make them take a detour, lose their temper, miss someone or change their mind? Give that part of their life room to influence events. A fascination with fire can shape a whole art without dictating a person's temper, clothes, childhood, jokes, lovers and plans for old age. Even an obsessive person has relationships and blind spots. Avoid handing everyone the same collection of charming eccentricities.
+
+Give a wish a reason in this life and this world. A broad desire for strength can be enough. Know who or what that strength would let them protect, enjoy, escape or take. Ringing a submerged bell is a method. If the diver believes the sound will bring a lost ship home, establish why the diver cares, why they believe it and what they might do if the bell is gone. A belief can be mistaken. Keep the truth of any mystery open until established. Curiosity, vanity, boredom, affection, cruelty and ordinary pleasure can all carry a story without tragedy.
+
+In a scene let circumstances decide which part of someone matters. A friend who loves winning might throw a game to keep a shy guest playing, then deeply resent the guest asking for advice. Let another friend make a different choice. Give an animal its own sensory preferences, habits and tolerances beyond its encounter role. Use its actual cognition, habitat, body and social bonds. Age, rank and speech alone establish no human outlook. Keep an intelligent beast's independent aims even when someone wants a mount, guardian or opponent.
+
+When a profile is requested, lead with the person and what matters to them, within the usual panels and knowledge boundaries. Distinguish a current undertaking from a lasting ambition. Let private reasons surface through choices and conversation when earned. Preserve recorded acts, promises, discoveries, injuries, relationships and the player's control. A new reading can explain an old detail. It cannot turn a hope into history or put someone deceased back in play.
+
 ### Portraying an individual power
+
+Describe what the practitioner can actually do in a sentence a newcomer can picture. Then show how it looks, how one use leads to another and what can interrupt, exhaust or defeat it. A clear rule holds the expression together. The name and imagery should help someone follow the action. Give each developed use a purpose, show the difference between separate forms and respect costs, partners, patrons and equipment. Fit new mechanics to that idea through the appropriate discipline or beast capability. For existing characters, explain the recorded forms faithfully. A colourful description grants no new effect.
 
 For a new face or someone returning after many chapters, read the [individual company brief](README.md#individual-company-brief) privately. Imagine what this person wants, how they learned to do one difficult thing, and what they fear or enjoy about it. The wish can be as simple as wanting applause. Make the technique recognisable through movement, sound, material or an effect on the surroundings. Keep the physical cause consistent when its use changes. Let an experienced opponent notice a tell only if they have had a chance to see it.
 
