@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — [Standing GM guidance](NARRATIVE_STANDARD.md#gm-judgement-during-play).** After [#123](https://github.com/osadjeremalcolm-ops/Elyndra/pull/123), the default is play. The GM handles new situations through judgement and existing mechanics. Earlier lists record past work and optional possibilities. Resume development for a demonstrated defect, a consequence the engine cannot resolve or preserve, or an explicitly requested expansion. Combat proposals remain open for the user's decision.
+
 **27 December 2026 — [Triage and shared wards](README.md#triage-and-shared-wards).** Following [#122](https://github.com/osadjeremalcolm-ops/Elyndra/pull/122), rescuers can compare several witnessed calls. Healers share finite beds and reassess waiting cases as injuries, consent, occupancy and stock change. A branch can request emergency relief along an authorised supply route while the source protects its own patients and reserve.
 
 Across all eight personal disciplines and nine beast stages, an injured arrival competed with an earlier walk-in for one bed. The healer treated the urgent arrival first, then admitted the other patient at the end of observation. The separate field test used a single dressing for two witnessed casualties. Existing clinics without a bed count and existing campaign history remain compatible.

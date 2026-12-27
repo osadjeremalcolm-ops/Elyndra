@@ -2,6 +2,8 @@
 
 Persistent fantasy RPG engine (Node.js 22+, Linux for local transaction locking). Run only relevant named tests, e.g. `node --test engine.test.mjs`, plus the existing small smoke coverage as appropriate. Whole-engine regression is explicitly retired; see [AGENTS.md](AGENTS.md).
 
+For play, start with [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play). The private `gmGuide` in `gm-scene`, `gm-context` and committed GM batch results reminds the GM to make creative decisions, use existing rules and preserve consequences. It stays outside campaign state and player panels.
+
 ## Civilisations and living history
 
 **Phase I covers settlements, civic homes and public memory.** A boat pilot from Highmere can be counted among the people standing in Windholm Ward, keep a home on the river and know very little about the Three Fires. The ward's provision district still has the same number of mouths to feed. Each record answers a different question.

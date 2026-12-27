@@ -1,7 +1,7 @@
 import {civicScene} from './civilisation.mjs';
 import {faithScene} from './faith.mjs';
 import {resistanceView} from './contextual-checks.mjs';
-import {resumeMemory,narrationGrounding} from './scene-memory.mjs';
+import {resumeMemory,narrationGrounding,gmGuide} from './scene-memory.mjs';
 import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {withParsedHistory} from './campaign-history.mjs';
 // Trusted local GM batching. Existing engine remains the only resolver/save owner.
@@ -100,7 +100,7 @@ export function compactScene(s,actorId,selection={}){
  if(selection.scene==='training')scene.practiceGuide='For mixed exercises name each participating NPC and their target in step.practiceWith. Only standing goals on the same exercise join automatically. Check practiceReview before describing progress.';
  // Keep the active scene in front of long offer lists and record windows
  // even when a host bounds the amount of text it can display.
- return structuredClone({revision:s.revision,time:s.time,location:v.location,...(v.date?{date:v.date}:{}),
+ return structuredClone({revision:s.revision,time:s.time,location:v.location,gmGuide,...(v.date?{date:v.date}:{}),
   ...narrationGrounding(s,actorId,selection),...scene,...recall,...faithScene(s,actorId),...civicScene(s,actorId),
   ...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
@@ -224,7 +224,7 @@ export function runGmBatch(s,batch){
   return (r.gameplayActivity?.steps??[requestId]).map(k=>n.history[k]);
  });
  return {state:n,result:{status:n===s?'rejected':'committed',stop,...scope(n),location:actor.location,
-  ...(n!==s?narrationGrounding(n,batch.actorId,{},practice):{}),steps,facts}};
+  ...(n!==s?{gmGuide,...narrationGrounding(n,batch.actorId,{},practice)}:{}),steps,facts}};
 }
 // Read back only exact committed requests. Never infer the reason an
 // uncommitted suffix stopped, or claim the latest scene is the old scene.

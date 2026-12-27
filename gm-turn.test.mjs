@@ -9,6 +9,26 @@ import {runGmBatch,compactScene,executeGmBatch,reconcileGmBatch} from './gm-turn
 const world=()=>{const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');return s;};
 const step=(id,targetId)=>({principal:'player',action:{requestId:id,campaignId:'alpha',actorId:'a',rulesVersion:'b02b',intent:'wait',targetId},options:{worldTurns:0}});
 const batch=(steps)=>({campaignId:'alpha',actorId:'a',expectedRevision:0,steps});
+test('standing GM guidance stays private across scene changes and successful turns',()=>{
+ const s=world();s.world=emptyWorld('gm');
+ const opening=JSON.stringify(s),snap={text:opening},guide=compactScene(s,'a').gmGuide;
+ assert.match(guide,/GM judgement/);assert.match(guide,/once through existing rules/);
+ for(const scene of ['ordinary','training','combat']){
+  const view=compactScene(s,'a',{scene}),player=inspectScene(snap,'alpha','player','a',{scene});
+  assert.equal(view.gmGuide,guide);assert.deepEqual(view.status,player.status);
+  assert.equal(JSON.stringify(player).includes('gmGuide'),false);
+ }
+ for(const selection of [{},{combat:true},{recall:{actorIds:['a']}}])
+  assert.equal(inspectGmContext(snap,'alpha','gm','a',selection).gmGuide,guide);
+ assert.throws(()=>gmContext(s,'player','a'),/unauthorized/);
+ assert.equal(JSON.stringify(s),opening);
+ const b=batch([step('rest','wait-60')]),out=runGmBatch(s,b);
+ assert.equal(out.result.status,'committed');assert.equal(out.result.gmGuide,guide);
+ assert.equal(JSON.stringify(out.state).includes('gmGuide'),false);
+ assert.equal(out.state.time,60);assert.equal(out.state.revision,1);
+ assert.equal(runGmBatch(out.state,b).state,out.state);
+});
+
 test('batch retains exact ordinary results and refuses replay',()=>{
  const s=world(),b=batch([step('one','wait-60'),step('two','wait-120')]),out=runGmBatch(s,b);
  let ordinary=s;for(const x of b.steps)ordinary=lockedGameplayOperation(ordinary,{...x.action,expectedRevision:ordinary.revision},x.principal,x.options).state;
