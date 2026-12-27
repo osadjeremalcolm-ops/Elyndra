@@ -803,3 +803,56 @@ test('beast forms appear only in the selected earned repertoire, with no active 
  assert.doesNotMatch(JSON.stringify(contextualWindows(v,{records:['personal'],hidden:['beast-manifestation']})),/Sun Wing|Dawn Wing/);
  assert.deepEqual(read().windows.find(x=>x.kind==='beast-utilities').rows,[{label:'Nest',value:'4 HP'}]);
 });
+
+test('private play finds the active venue, linked work and people without teaching the viewpoint',()=>{
+ const start=world();start.world=emptyWorld('gm');
+ const gm=(requestId,intent,inputs)=>({principal:'gm',action:{campaignId:'alpha',rulesVersion:'b02b',requestId,intent,inputs}});
+ const fact=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+ const place=(name,...links)=>({kind:'site',name,summary:name,links:links.map(id=>({kind:'entity',id}))});
+ const entities={yard:place('Yard'),stage:place('River Lantern Hall','yard'),rail:place('Wings','yard','stage'),
+  player:{kind:'person',name:'Eda',summary:'Stage hand',links:[{kind:'actor',id:'b'}]}};
+ entities.rail.links.push({kind:'actor',id:'b'},{kind:'target',id:'read-bill'});
+ const facts={'fact-scene':{...fact('yard','Waiting for the procession in River Lantern Hall.'),scene:true},
+  'fact-rail':fact('rail','There is a loose pin behind the painted door.'),
+  'fact-motive-b':fact('player','Saving for a loom.'),'fact-post':fact('stage','The house opens at four.')};
+ const targets={'read-bill':{location:'yard',progress:0,context:{publicNotice:true,description:'Read the small handwritten bill.',dc:1,cost:0,seconds:45,uses:1,requiresKnowledge:[],successFacts:['fact-post']}}};
+ const out=runGmBatch(start,batch([gm('stage','gm-register',{entities,actors:{b:sceneNpc('Eda')},facts,targets}),gm('watch','gm-reveal',{actorId:'a',facts:['fact-scene']})]));
+ assert.equal(out.result.stop,'complete',JSON.stringify(out.result));
+ const s=out.state,before=JSON.stringify(s),read=()=>inspectGmContext({text:before},'alpha','gm','a',{play:{}});
+ const {play}=read();
+ assert.deepEqual(play.lastObservation,{fact:'fact-scene',secondsAgo:0});
+ assert.deepEqual(play.places.map(p=>p.id),['stage','rail']);
+ assert.equal(play.people[0].via,'rail');assert.equal(play.people[0].portrayal.motive,'Saving for a loom.');
+ assert.deepEqual(play.sources.find(f=>f.fact==='fact-rail').knownBy,[]);
+ assert.equal(play.leads[0].targetId,'read-bill');
+ assert.deepEqual(play,gmContext(s,'gm','a').play);
+ for(const v of [compactScene(s,'a'),inspectScene({text:before},'alpha','player','a'),out.result.grounding,play.grounding])
+  assert.doesNotMatch(JSON.stringify(v),/loose pin|Saving for a loom/);
+ assert.throws(()=>gmContext(s,'player','a',{play:{}}),/unauthorized/);
+ assert.throws(()=>gmContext(s,'gm','a',{play:{extra:1}}));
+ assert.throws(()=>gmContext(s,'gm','a',{play:{topics:[' ']}}));
+ assert.throws(()=>gmContext(s,'gm','a',{play:{actorIds:['b']}}));
+ play.places.length=0;assert.equal(read().play.places.length,2);assert.equal(JSON.stringify(s),before);
+});
+
+test('old terms and later corrections stay with the right speakers and do not become an appointment',()=>{
+ const start=world();start.world=emptyWorld('gm');
+ const tell=(requestId,intent,inputs)=>({principal:'gm',action:{campaignId:'alpha',rulesVersion:'b02b',requestId,intent,inputs}});
+ const fact=text=>({entityId:'yard',text,kind:'fact',discovery:'narrative'});
+ const terms='fact-tide',change='fact-delay',filler=Array.from({length:16},(_,i)=>'fact-meal-'+i);
+ const facts={[terms]:fact('We agreed to the north ferry after the races.'),[change]:fact('The north ferry was cancelled after the storm.'),
+  ...Object.fromEntries(filler.map(k=>[k,fact('We shared breakfast at home.')])),
+  'fact-last':{...fact('A bell is ringing near the hostel.'),scene:true}};
+ const {state:s,result}=runGmBatch(start,batch([
+  tell('bank','gm-register',{entities:{yard:{kind:'place',name:'Quay',summary:'The strand',links:[]}},facts}),
+  tell('hear','gm-reveal',{actorId:'a',facts:Object.keys(facts)})
+ ]));
+ assert.equal(result.stop,'complete',JSON.stringify(result));
+ const selection={exchange:'Did we agree to the north ferry?'};
+ const g=compactScene(s,'a',selection).grounding;
+ assert.deepEqual(new Set(g.earlierTerms),new Set([terms,change]));
+ assert.deepEqual(g,gmContext(s,'gm','a',{play:selection}).play.grounding);
+ assert.equal(g.facts[0].id,'fact-last');
+ assert.deepEqual(g.facts.find(f=>f.id===change).knownBy,['a']);
+ assert.equal(s.time,0);
+});

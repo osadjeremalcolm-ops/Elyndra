@@ -1498,6 +1498,18 @@ Use [compact engraved receipts](PANEL_STANDARD.md#compact-practice-and-work-rece
 
 ## Scene memory and recall
 
+### Private scene read
+
+Use the authenticated GM context before play and on a subject change. For a focused read, send `{"actorId":"a","selection":{"play":{"exchange":"What did the ferryman promise?"}}}` to `node gm-turn.mjs DIRECTORY CAMPAIGN context` or pass that selection to `gm-context`. Use `{"play":{}}` when resuming. The unfiltered GM context also includes `play`. Supply up to six distinct known local `actorIds` or six short `topics` inside `play` to narrow the subject. Omit the cast for automatic selection. An explicit empty cast suppresses speaker selection. A linked person can still appear as a private location reference.
+
+Read the observation's age and the latest exchange first. The ordinary GM scene and committed batch also foreground `grounding.earlierTerms` with the actual known accounts and their holders. A phrase match is a search hint. Check corrections and use focused recall for missing evidence. A remembered plan can go unfulfilled.
+
+Keep `play` private. The focused response puts the viewpoint evidence under `grounding`. It joins named places to linked records, people to their private portrayals and pending goals, and local offers to the original target IDs. It includes current settlement conditions and open local calls when present. `via` distinguishes the source of a lead. `sources[].knownBy` covers the selected people only. Links do not establish attendance. A local call's source may be familiar even if the call itself is news. `leads[].missing` includes detected knowledge prerequisites. Use actual action preparation for availability and all other requirements. The read makes no decisions, creates no facts and spends no time.
+
+Follow [Filling the world during play](NARRATIVE_STANDARD.md#filling-the-world-during-play). When creating a venue, link the new entity to its location and existing neighbours with entity links, to staff with actor links and to work with target links. A later record can point back to the older venue. Keep the original identities and history intact.
+
+### Viewpoint and dialogue
+
 The trusted `gm-scene` command and local `scene` read include `memory` in addition to the existing local facts. The last twelve facts learned by the viewpoint character follow them between places. Optional `selection.topics` searches earlier known text for up to six more, sharing space across topics. This leaves the existing `factIds` and `allFacts` controls intact. The usual conversation list is local availability, never a list of witnesses.
 
 Read `grounding` with the latest chat. The active scene, local evidence and personal discoveries precede older callbacks and lengthy mechanical listings. The projection uses existing knowledge and dialogue and neither spends time nor writes history. An exact reconciliation reports original receipts only. Reuse a current read while it covers the same situation.

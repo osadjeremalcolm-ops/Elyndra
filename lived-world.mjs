@@ -11,6 +11,7 @@ const display=/\b(?:demonstrat\w*|perform\w*|display\w*|exhibit\w*|public)\b/i;
 // Connect the activity to a local use even when a visitor and a resident
 // describe it differently. These labels are search facets, never events.
 const activities={
+ performance:/\b(?:theatres?|stages?|puppets?|puppeteers?|plays?|troupes?|audiences?|performances?|performers?|benches|tales?)\b/i,
  travel:/\b(?:travel|journey|ride|transport|carriers?|carts?|caravans?|boats?|ferr(?:y|ies)|roads?|streets?|ports?|bridges?|portals?)\b/i,
  craft:/\b(?:craft\w*|workshops?|artificers?|tools?|forge|metal\w*|smith\w*|inscrib\w*|inscriptions?|weaving|weave)\b/i,
  trade:/\b(?:markets?|traders?|merchants?|shops?|stalls?|buy|sell|goods)\b/i,
@@ -63,8 +64,11 @@ export function livedWorld(s,viewer,{known,people,topic,recent,include}){
   if(f.discovery==='resolved'&&!distinct.has(e.kind)&&!landscape.has(e.kind))continue;
   const custom=culturalRecord(f.id),social=surroundings.test(f.text);
   const material=marks.test(f.text);
-  if(!distinct.has(e.kind)&&!material&&
-     !((institution||social&&/\b(?:trade|goods|lineage|perform\w*|demonstrat\w*)\b/i.test(f.text))&&/\b(?:cultivation|martial)\b/i.test(f.text)))continue;
+  // A workshop, ordinary market or playhouse is evidence in its own
+  // right. Require a subject match to avoid padding the street with lore.
+  const ordinary=!distinct.has(e.kind)&&!material&&
+   !((institution||social&&/\b(?:trade|goods|lineage|perform\w*|demonstrat\w*)\b/i.test(f.text))&&/\b(?:cultivation|martial)\b/i.test(f.text));
+  if(ordinary&&(e.kind==='person'||!['local','regional'].includes(origin)))continue;
   // The actor's entire journal can be linked to their home town. It is
   // personal history, not evidence about what happens in the street.
   if(e.kind==='person'&&e.links.some(l=>l.kind==='actor'&&l.id===viewer))continue;
@@ -84,6 +88,7 @@ export function livedWorld(s,viewer,{known,people,topic,recent,include}){
   // scene. Ask what this place does with the activity instead.
   const activity=e.kind==='person'||facet==='telling'?undefined:business.find(key=>activities[key].test(f.text));
   const uses=activity?Math.min(2,[...words].filter(w=>activities[activity].test(w)).length):0;
+  if(ordinary&&!activity&&matches.length<2&&!(focus.size===1&&matches.length))continue;
   if(facet==='account'&&matches.length<2)continue;
   if(personalAccount&&!custom&&!spirit&&!witness){
    if(places.has(f.entityId)||!matches.length)continue;
@@ -99,6 +104,20 @@ export function livedWorld(s,viewer,{known,people,topic,recent,include}){
    (distinct.has(e.kind)?5:0)+(custom?2:0)+(social?2:0)+(institution?2:0)+
    (witness?Math.min(nearby,5)*2:personalAccount?-8:0)+(material?3:0);
   rows.push({f,facet,origin,score,matches,words,activity,uses});
+ }
+ // On resumption, an unrelated old display should not displace the
+ // current encounter. Local colour is optional when there is no match.
+ if(recent.length){
+  const pairs=text=>{
+   const keys=[...terms(text)].filter(k=>!personal.has(k)&&!names.has(k));
+   return keys.slice(1).map((w,i)=>keys[i]+' '+w);
+  };
+  const at=new Set(pairs(recent[0].text));
+  for(let i=rows.length-1;i>=0;i--){
+   const row=rows[i];
+   if(!row.matches.length&&!row.activity&&row.origin!=='cast'&&
+      !pairs(row.f.text).some(k=>at.has(k)))rows.splice(i,1);
+  }
  }
  if(!rows.length)return;
  rows.sort((a,b)=>b.score-a.score||b.matches.length-a.matches.length||b.f.revision-a.f.revision||a.f.id.localeCompare(b.f.id));
