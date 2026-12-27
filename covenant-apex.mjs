@@ -72,13 +72,26 @@ function validPassage(s,f){const p=f.passage;return f.mode==='resonant'&&s.embod
 // A local field conducts the same ledger only while its owner, scope and network
 // still match the anchor. Rival replacement or silence cuts that route off.
 function passageAt(s,region){const f=s.covenantFields?.[region],n=network(s,f?.network);if(f?.mode!=='resonant'||!n)return null;const anchor=regionAt(s,n.location),source=s.covenantFields?.[anchor];return source?.passage&&source.mode==='resonant'&&source.owner===f.owner&&source.network===f.network&&source.scope===f.scope?{region:anchor,field:source}:null;}
-export function prepareCovenantPassage(s,a,targetId,t){
+export function prepareCovenantPassage(s,a,targetId,t,through,travellers=1){
  const ledger=passageAt(s,regionAt(s,t.location)),f=ledger?.field,p=f?.passage,n=f&&network(s,f.network),actor=s.actors[a];
- if(!p||!passageRoutes(p).includes(targetId)||!p.remaining||p.crossings===MAX||p.until<=s.time||!live(s,a)||actor.location!==t.location||!validPassage(s,f)||s.targets[targetId]!==t||s.targets[t.travel.requiresCompletion].progress>0||!operational(s,n,s.time+t.travel.seconds)||p.until-s.time<t.travel.seconds||passageAt(s,regionAt(s,t.travel.to))?.region!==ledger.region)return null;
+ if(!p||!passageRoutes(p).includes(targetId)||!int(travellers,1,2)||p.remaining<travellers||p.crossings>MAX-travellers||p.until<=s.time||!live(s,a)||actor.location!==t.location||!validPassage(s,f)||s.targets[targetId]!==t||s.targets[t.travel.requiresCompletion].progress>0||!operational(s,n,s.time+t.travel.seconds)||p.until-s.time<t.travel.seconds||passageAt(s,regionAt(s,t.travel.to))?.region!==ledger.region)return null;
  const {requiresCompletion,...route}=t.travel,travel=prepareTravel(actor,{...t,travel:route},s,{manifested:true});if(travel.reason||p.until-s.time<travel.action.seconds||!operational(s,n,s.time+travel.action.seconds))return null;
- return {...travel,covenantPassage:{region:ledger.region,network:f.network,route:targetId,name:p.applications?.find(x=>x.route===targetId)?.name??p.name}};
+ // A procession spends one crossing for each person. Its spirits and field
+ // must support the whole loaded trip, including the initial lift.
+ if(through!==undefined&&(!int(through,1,MAX-s.time)||p.until-s.time<through||!operational(s,n,s.time+through)))return null;
+ return {...travel,covenantPassage:{...(travellers===2?{travellers}:{}),region:ledger.region,network:f.network,route:targetId,name:p.applications?.find(x=>x.route===targetId)?.name??p.name}};
 }
-export function consumeCovenantPassage(s,receipt){const f=s.covenantFields[receipt.region],p=f.passage;p.remaining--;p.crossings++;if(p.mission){const record=passageHistory(s,f);record.crossings++;record.routes[receipt.route]=(record.routes[receipt.route]??0)+1;}return {...receipt,remaining:p.remaining,crossings:p.crossings,...(p.mission?{manifestation:processionRoot(s,f.owner,p.mission),approvedDesign:p.mission,routeDemonstrations:passageHistory(s,f).routes[receipt.route]}:{})};}
+export function consumeCovenantPassage(s,receipt){
+ const f=s.covenantFields[receipt.region],p=f.passage,count=receipt.travellers??1;
+ if(!int(count,1,2)||p.remaining<count||p.crossings>MAX-count)throw Error('covenant passage exhausted');
+ p.remaining-=count;p.crossings+=count;
+ if(p.mission){
+  const record=passageHistory(s,f);
+  record.crossings+=count;
+  record.routes[receipt.route]=(record.routes[receipt.route]??0)+count;
+ }
+ return {...receipt,remaining:p.remaining,crossings:p.crossings,...(p.mission?{manifestation:processionRoot(s,f.owner,p.mission),approvedDesign:p.mission,routeDemonstrations:passageHistory(s,f).routes[receipt.route]}:{})};
+}
 export function covenantManifestationPresence(s,a,seconds=0){const m=s.covenant?.[a],f=passageAt(s,regionAt(s,s.actors[a]?.location))?.field,p=f?.passage;if(!m||f?.owner!==a||!p?.remaining||p.until<=s.time||p.until-s.time<seconds||!validPassage(s,f)||m.integration!==f.network||!operational(s,network(s,f.network),s.time+seconds)||!m.cru)return null;const mature=p.crossings>0;return {foundation:p.name,control:mature?4:2,strainRelief:mature?2:1,outputPercent:mature?12:6,...(p.ward?{ward:p.ward}:{}),until:p.until};}
 export function covenantField(s,loc){const region=regionAt(s,loc);return worldAnnihilated(s,region)?undefined:s.covenantFields?.[region];}
 // Sovereign amplification belongs to the actual conducting scope, not the

@@ -258,7 +258,7 @@ test('a travelling pair can part locally beyond the invitation town and a distre
 import {currentFixture,resolveCurrent} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {evacuationPartners,evacuationAgreement,fieldAidPartners,fieldAidAgreement,preparePartyDialogue,evacuationClinic,clinicConsent} from './adventurer-contracts.mjs';
+import {evacuationMounts,prepareMountedTravel,evacuationPartners,evacuationAgreement,fieldAidPartners,fieldAidAgreement,preparePartyDialogue,evacuationClinic,clinicConsent} from './adventurer-contracts.mjs';
 function rescuePair(){
  const s=currentFixture('reach');s.world=emptyWorld('gm');
  s.actors.a.living=ordinaryHuman('Ash');
@@ -494,4 +494,115 @@ test('an emergency carry cannot manufacture, transfer or renew treatment permiss
   const v=structuredClone(s);change(v,v.history.delivery.result);
   assert.equal(clinicConsent(v,'healer','ward'),undefined,String(change));
  }
+});
+
+import {ready,recruit,accepted} from './tidevault-fixture.mjs';
+test('a bonded mount must separately accept the named casualty and support the entire load',()=>{
+ const beast='wildlife-elaris',patient='warden',route='stagroad',site='wild-elaris-rest';
+ let s=ready('martial');
+ const animal=s.actors[beast],a=s.actors.a,location=animal.location;
+ a.location=location;
+ a.career??={};
+ a.career['beast-training']={cp:10,skills:['handling'],qualifications:[],mastery:{handling:65},reputation:1};
+ a.combatCoordinates={location,x:0,y:0};
+ animal.combatCoordinates={location,x:0,y:0};
+ animal.agency.relationships.a={trust:90,respect:65,affection:55,fear:0,resentment:0,loyalty:50,dependence:0,compatibility:50};
+ assert.equal(s.wildSpecies[animal.wildlife.species].mount.cargoKg,100);
+ s.worldScopes[animal.wildlife.region].locations.push(site);
+ s.targets[route]={location,progress:0,travel:{to:site,cost:1,seconds:100,requires:['walk']}};
+ s=recruit(s);
+ const agreement=partyAgreements(s,'a').find(p=>p.companion===patient).id;
+ const ask=(v,inputs,targetId='greet-'+beast)=>accepted(v,{actorId:'a',intent:'interact',targetId,inputs},'player');
+ s=ask(s,{purpose:'bond-beast',utterance:'Will you come with us?'}).state;
+ const bond=partyAgreements(s,'a').find(p=>p.companion===beast);
+ assert.equal(bond.beastBond,true);
+ const solo={purpose:'request-mount',route,utterance:'May I ride you down the hill?'};
+ const request={...solo,patient,agreement,utterance:'Will you carry Mirren as well as me?'};
+ assert.equal(validDialogue(request),true);
+ assert.equal(validDialogue({...solo,patient}),false);
+ assert.equal(validDialogue({...solo,agreement}),false);
+ assert.equal(validDialogue({...request,purpose:'request-combat-mount'}),false);
+ const ride=ask(s,solo);
+ assert.equal(ride.result.social.outcome,'accepted');
+ const permission=v=>Object.keys(v.history).find(k=>v.history[k].result.revision===v.revision);
+ const alone=permission(ride.state);
+ s=ask(ride.state,{purpose:'request-evacuation',patient,agreement,route,utterance:'Shall I take you down the hill?'},'greetWarden').state;
+ s.actors[patient].living.health.injuries.push({id:'knee',site:'leg',description:'A knee that cannot bear weight.',blocks:['walk']});
+ s.goods.items.roll={name:'Woollen roll',kind:'tool',massKg:2};
+ for(const id of [beast,'a',patient]){s.goods.stocks[id]??={};s.goods.stocks[id].roll=1;}
+ const unapproved=structuredClone(s);
+ unapproved.actors[patient].agency.carePolicy='never';
+ assert.equal(ask(unapproved,request).result.social.outcome,'declined');
+ const boarding=ask(s,request);
+ assert.equal(boarding.result.social.outcome,'accepted');
+ const n=boarding.state,mount=permission(n),evacuate={patient,agreement};
+ const q={actorId:'a',intent:'move',targetId:route,inputs:{mount,evacuate}};
+ const options=v=>evacuationMounts(v,'a',patient,agreement,route);
+ assert.deepEqual(options(n),[mount]);
+ const planned=prepareMountedTravel(n,q);
+ assert.equal(planned.cargo.knownKg,'81');
+ assert.equal(planned.cargo.extraSeconds,31);
+ assert.equal(planned.seconds,86);
+ assert.equal(prepareMountedTravel(n,{...q,inputs:{mount}}).reason,'mount-permission');
+ assert.equal(prepareMountedTravel(n,{...q,inputs:{mount:alone,evacuate}}).reason,'mount-permission');
+ assert.equal(prepareMountedTravel(n,{...q,inputs:{mount,evacuate:{patient:beast,agreement:bond.id}}}).reason,'mount-permission');
+ const loaded=structuredClone(n);loaded.goods.stocks[patient].roll+=10;
+ assert.equal(prepareMountedTravel(loaded,q).reason,'mount-load');
+ assert.deepEqual(options(loaded),[]);
+ const fear=structuredClone(n);
+ fear.actors[beast].agency.relationships[patient]={...animal.agency.relationships.a,fear:80};
+ assert.deepEqual(options(fear),[]);
+ const expired=structuredClone(n);expired.time+=120;
+ assert.deepEqual(options(expired),[]);
+ const awakened=structuredClone(n);awakened.beastAscents??={};awakened.beastAscents[beast]={band:1};
+ assert.deepEqual(options(awakened),[]);
+ const wounded=structuredClone(n);wounded.actors[beast].living.health.injuries.push({id:'hock',site:'legs',description:'A lame hock.',blocks:['legs']});
+ assert.deepEqual(options(wounded),[]);
+ const quote=view(n,'a','player').evacuationOptions.find(x=>x.inputs.mount===mount);
+ assert.deepEqual(quote.inputs,q.inputs);
+ assert.equal(quote.mount.cargo.knownKg,'81');assert.equal(quote.mount.cost,5);
+ const attempt={...q,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,requestId:'mount-rescue'};
+ const distant=structuredClone(n);distant.actors[beast].combatCoordinates.x=10;
+ for(const [source,inputs,reason] of [[distant,q.inputs,'mount-route'],[loaded,q.inputs,'mount-load'],
+   [n,{mount},'mount-permission'],[n,{mount:alone,evacuate},'mount-permission']]){
+  const blocked=resolveCurrent(source,{...attempt,inputs},'player');
+  assert.equal(blocked.state,source);assert.equal(blocked.result.reason,reason);
+ }
+ const out=resolveCurrent(n,attempt,'player'),after=out.state;
+ assert.equal(out.result.status,'committed',out.result.reason);
+ const replay=resolveCurrent(after,attempt,'player');
+ assert.equal(replay.state,after);assert.deepEqual(replay.result,out.result);
+ assert.equal(out.result.elapsed,89);
+ assert.equal(out.result.movement.mount.cargo.knownKg,'81');
+ assert.equal(after.actors[beast].mana,n.actors[beast].mana-5);
+ for(const id of ['a',beast,patient]){
+  assert.equal(after.actors[id].location,site);
+  assert.deepEqual(after.goods.stocks[id],n.goods.stocks[id]);
+ }
+ assert.deepEqual(after.actors[patient].living.health,n.actors[patient].living.health);
+ // On an expedition the rider provisions three. Weather changes the
+ // leg before riding speed, cargo delay and the one fixed lift.
+ const trek=structuredClone(s),path=trek.targets[route].travel;
+ path.knowledge=trek.targets['highmere-survey-out'].travel.knowledge;
+ path.journey={supplies:{'drinking-water':1},fatigue:2,
+  weather:[{from:0,until:s.time+600,condition:'Sleet',visibility:'poor',durationPercent:150,extraExposure:2,closed:false}]};
+ for(const id of ['a',patient,beast])trek.actors[id].knowledge.push(path.knowledge);
+ const mountHealth=trek.actors[beast].living.health;
+ Object.assign(mountHealth,{stamina:50,maxStamina:50});
+ trek.goods.stocks.a['drinking-water']=2;
+ assert.equal(ask(trek,request).result.social.outcome,'declined');
+ trek.goods.stocks.a['drinking-water']=3;
+ const consent=ask(trek,request).state,pass=permission(consent);
+ const rideQuote=view(consent,'a','player').evacuationOptions.find(x=>x.inputs.mount===pass);
+ assert.equal(rideQuote.journey.supplies['drinking-water'],3);
+ assert.equal(rideQuote.seconds,83+rideQuote.mount.cargo.extraSeconds+3);
+ const crossing=accepted(consent,{...q,inputs:rideQuote.inputs},'player');
+ assert.equal(crossing.result.elapsed,rideQuote.seconds);
+ const receipt=crossing.result.movement.journey;
+ assert.deepEqual(receipt.supplies,{'drinking-water':-3});
+ assert.equal(receipt.animal.staminaDelta,-2);
+ assert.equal(crossing.state.actors[beast].living.health.stamina,48);
+ assert.equal(crossing.state.actors[patient].living.health.stamina,consent.actors[patient].living.health.stamina);
+ for(const id of [beast,'a',patient])assert.equal(crossing.state.actors[id].living.health.hp,consent.actors[id].living.health.hp-2);
+ assert.deepEqual(options(after),[]);
 });

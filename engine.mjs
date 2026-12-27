@@ -94,7 +94,7 @@ import {cooperativeLoad,sameGuardianPolicy,guardianRenewals,covenantMethodProven
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
 import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady,contributorDesign,covenantCalibrationTarget} from './creation-convergence.mjs';
-import {knownLocalRoute,localNaturalRoutes,prepareManifestedTravel,applyJourney,journeyOptions,journeyProvisionGoals} from './travel-law.mjs';
+import {prepareEvacuationJourney,knownLocalRoute,localNaturalRoutes,prepareManifestedTravel,applyJourney,journeyOptions,journeyProvisionGoals} from './travel-law.mjs';
 import {consumeSacredTraversal,sacredRadiance,vesselAt} from './mysticism-middle.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {tempoProfile} from './combat-timing.mjs';
@@ -108,7 +108,7 @@ import {beastMethods,methodTarget} from './beast-techniques.mjs';
 import {beastCareTarget,beastUtilityChoices} from './beast-utility.mjs';
 import {biologicalBeast,validateEvolution,prepareEvolution,applyEvolution,evolutionView,applyEvolvedAbility,evolvedProtection,naturalEncounterAttacks} from './biological-evolution.mjs';
 import {feralRush} from './ancestral-gifts.mjs';
-import {isPersonified,unpersonified,ancestralGift,racialProtection,validateMortalSpecies,racialAdultYears,allowsPersonalPath} from './species.mjs';
+import {naturalCapabilities,isPersonified,unpersonified,ancestralGift,racialProtection,validateMortalSpecies,racialAdultYears,allowsPersonalPath} from './species.mjs';
 import {validateAcademicAssessments,assessmentView} from './academy-assessments.mjs';
 import {validateCircleContests,prepareCirclePrize,applyCirclePrize,recordCircleFinish,circleContestView} from './academy-circle-contests.mjs';
 import {circleView} from './academy-circles.mjs';
@@ -137,7 +137,7 @@ import {commitTempo,activeRecovery} from './combat-timing.mjs';
 import {applyGroup,groupView,rescueRoutes,abandonWithdrawal,positionResponses,clearGroupMovement,withdrawalSupport,interceptionSupport,companionResponses,recentTeamContact,alliedContact,publicPartyStrike} from './combat-team.mjs';
 import {observeDeparture,observePursuitArrival,applyTracking} from './combat-pursuit.mjs';
 import {freeToTend,observeCombat,observePartyDeparture,observePartyAftermath,aftermathCare,rememberQuarter} from './npc-agency.mjs';
-import {clinicConsent,evacuationClinic,fieldAidAgreement,fieldAidPartners,evacuationAgreement,evacuationPartners,prepareMountedTravel,prepareBondedRelocation,partyAgreements,ordinaryPartyPerson,canWitnessParty,partyAttack} from './adventurer-contracts.mjs';
+import {evacuationMounts,clinicConsent,evacuationClinic,fieldAidAgreement,fieldAidPartners,evacuationAgreement,evacuationPartners,prepareMountedTravel,prepareBondedRelocation,partyAgreements,ordinaryPartyPerson,canWitnessParty,partyAttack} from './adventurer-contracts.mjs';
 import {firmamentTrainingOptions,godhoodIntent,validateGodhood,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
 import {retainCovenantSpirit,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {mysticismIntent,validateMysticism,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
@@ -4877,6 +4877,8 @@ function npcAgreement(s,q,t){
     !p)return false;
  // Either traveller can end this exact agreement. The companion's
  // own greeting is the original handle, as in autonomous withdrawal.
+ if(p.purpose==='request-mount'&&p.patient&&p.agreement&&t.location===s.actors[a].location)
+  return partyAgreements(s,a).some(x=>x.beastBond&&x.leader===a&&x.companion===other&&x.targetId===q.targetId);
  if(p.purpose==='request-evacuation')return partyAgreements(s,a).some(x=>
   x.id===p.agreement&&x.targetId===q.targetId&&x.leader===a&&x.companion===other&&
   s.actors[a].location===s.actors[other].location);
@@ -4930,6 +4932,8 @@ function contextualInstitution(s,q,principal,portable){
   // Public notices have a closed, validated schema. The local reader
   // learns only the posted narrative facts and pays the ordinary time.
   if(q.intent==='attempt'&&t.context?.publicNotice===true)return 'research';
+  if(q.intent==='attempt'&&t.context?.riftSurvey&&t.context.sharedSurvey===true&&
+     localSurveyOptions(s,q.actorId).some(x=>x.targetId===q.targetId))return 'rift-survey';
   if(shrineApproach(s,q,t))return 'research';
   if(q.intent==='attempt'&&q.targetId===a.agency.companyPractice?.field&&t.context?.actorId===q.actorId&&
      t.context.uses>0&&t.context.check&&t.context.requiresKnowledge.includes(a.agency.companyPractice.source)&&Object.keys(t).every(k=>['location','context','progress'].includes(k)))return 'research';
@@ -6501,12 +6505,12 @@ function applyManifestationChoice(n,q,context,result,interrupted){
  }
  result.manifestationLink=receipt;
 }
-// A carry is one ordinary road move, with one responsible traveller.
-// It is never a mount, a free passenger through a personal gate, a
-// treatment or an implicit order to another actor.
+// One move owns the whole trip. A ride needs its own named permission.
+// The client supplies neither a price nor an exemption from route law.
 function evacuationInput(q){
  const x=q.inputs?.evacuate;
- return q.intent==='move'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&
+ return q.intent==='move'&&record(q.inputs)&&
+  (Object.keys(q.inputs).length===1||Object.keys(q.inputs).length===2&&validId(q.inputs.mount))&&
   record(x)&&Object.keys(x).length===2&&validId(x.patient)&&validId(x.agreement);
 }
 // A portable dose keeps its ordinary timing, inventory and potency.
@@ -6539,41 +6543,84 @@ function fieldAidOptions(s,actorId,principal){
  return out;
 }
 const liftSeconds=3;
-function prepareEvacuation(s,q,t,travel,gateTravel){
+function prepareEvacuation(s,q,t,travel,gateTravel,remaining){
  const {patient,agreement}=q.inputs.evacuate,id=q.actorId,carrier=s.actors[id],ally=s.actors[patient];
- if(!evacuationAgreement(s,id,patient,agreement,q.targetId))return {reason:'evacuation-agreement'};
+ const {mount,journey,covenantPassage,sacredTraversal}=travel;
+ const explicit=!!(mount||journey||gateTravel||t.travel.rift||covenantPassage||sacredTraversal);
+ if(!evacuationAgreement(s,id,patient,agreement,q.targetId,{explicit}))return {reason:'evacuation-agreement'};
  if(!withinContact(s,id,patient)||!canWitnessParty(s,id))return {reason:'evacuation-reach'};
  const h=carrier.living.health;
  if(!Number.isSafeInteger(h.stamina)||h.injuries.some(i=>i.blocks?.some(k=>['grip','walk','movement','exertion'].includes(k)))||
     activeRecovery(s,id)||activeControl(s,patient)||activeSurrender(s,id)||activeSurrender(s,patient)||
     absentBody(ally))return {reason:'evacuation-unavailable'};
- if(!knownLocalRoute(s,id,q.targetId)||travel.to===carrier.location||gateTravel||t.dimensionalGateAccess||
-    t.travel.rift||travel.covenantPassage||travel.sacredTraversal||travel.mount||travel.journey||
+ // Carrying replaces locomotion. It cannot confer membership or a personal right of entry.
+ if(!knownLocalRoute(s,id,q.targetId)||travel.to===carrier.location||
+    t.travel.natural?.includes('compact-frame')&&!naturalCapabilities(ally.living,s).includes('compact-frame')||
+    prepareTreatyAccess(s,t,patient)?.reason||prepareMartialAccess(s,t,patient)?.reason||
+    prepareKinship(s,t,patient)?.reason||prepareAffiliation(s,t,patient)?.reason||
     mobileArtifact(s,patient)||mobileArtifact(s,id)||!spatialTravelAllowed(s,patient,ally.location,travel.to)||
     otherworldBarrier(s,{actorId:patient,targetId:q.targetId,intent:'move'},t)||
     unpersonified(ally)&&!scopeContains(s,ally.wildlife.region,travel.to))return {reason:'evacuation-route'};
  // A collapse cannot be used to carry a captive out of legal custody.
  if(Object.values(s.justiceCases??{}).some(c=>c.suspect===patient&&c.custody&&!c.custody.departure&&
     c.custody.location===ally.location&&c.custody.until>s.time))return {reason:'judicial-custody'};
- const load=evacuationLoad(s,id,patient,travel.action.seconds-(travel.inspectionSeconds??0),liftSeconds+(travel.inspectionSeconds??0));
+ if(mount){
+  const beast=mount.beast,animal=s.actors[beast];
+  if(!withinContact(s,id,beast)||absentBody(animal)||activeControl(s,beast)||activeSurrender(s,beast)||
+     activeRecovery(s,beast)||!custodyRouteAllowed(s,beast,q.targetId)||
+     otherworldBarrier(s,{actorId:beast,targetId:q.targetId,intent:'move'},t)||
+     prepareTreatyAccess(s,t,beast)?.reason||prepareMartialAccess(s,t,beast)?.reason||
+     prepareKinship(s,t,beast)?.reason||prepareAffiliation(s,t,beast)?.reason)return {reason:'mount-route'};
+ }
+ if(journey){
+  const provisioned=prepareEvacuationJourney(s,id,patient,t,journey,mount);
+  if(provisioned.reason)return provisioned;
+  travel={...travel,journey:provisioned};
+ }
+ // The rider lifts the patient. Only the mount bears the combined baggage on the road.
+ const inspection=travel.inspectionSeconds??0;
+ const load=mount?evacuationLoad(s,id,patient,0,liftSeconds):
+  evacuationLoad(s,id,patient,travel.action.seconds-inspection,liftSeconds+inspection);
  if(load.reason)return load;
  const seconds=travel.action.seconds+load.extraSeconds+liftSeconds;
- if(!Number.isSafeInteger(seconds))return {reason:'overflow'};
+ // Both bodies cross a spatial threshold. The carrier supplies the mana.
+ const cost=travel.action.cost*(t.travel.rift||gateTravel?2:1);
+ if(!Number.isSafeInteger(seconds)||!Number.isSafeInteger(cost))return {reason:'overflow'};
+ const duration=remaining??seconds;
+ if(covenantPassage){
+  const paired=prepareCovenantPassage(s,id,q.targetId,t,duration,2);
+  if(!paired)return {reason:'covenant-passage-unavailable'};
+  travel={...travel,covenantPassage:paired.covenantPassage};
+ }
+ if(sacredTraversal&&s.mysticism[sacredTraversal.source??id].manifestation.until-s.time<duration)
+  return {reason:'manifestation-expiring'};
  const {bodyKg,frame,capacityKg,unknownUnits,extraSeconds,stamina}=load;
  const clinic=evacuationClinic(s,id,patient,agreement,q.targetId);
- return {...travel,action:{...travel.action,seconds},
-  evacuation:{patient,agreement,bodyKg,frame,capacityKg,unknownUnits,extraSeconds,stamina,liftSeconds,...(clinic?{clinic}:{})}};
+ return {...travel,action:{...travel.action,seconds,cost},
+  evacuation:{patient,agreement,...(t.travel.rift?{rift:t.travel.rift}:{}),bodyKg,frame,capacityKg,unknownUnits,extraSeconds,stamina,liftSeconds,...(clinic?{clinic}:{})}};
+}
+function rescueInputs(s,id,patient,agreement,targetId,route){
+ const evacuate={patient,agreement};
+ const rides=route?evacuationMounts(s,id,patient,agreement,targetId):[];
+ return [...rides.map(mount=>({evacuate,mount})),{evacuate}];
 }
 function evacuationOptions(s,actorId,principal){
  const out=[];
  for(const {patient,agreement,route} of evacuationPartners(s,actorId)){
-  const inputs={evacuate:{patient,agreement}};
   for(const targetId of route?[route]:Object.keys(s.targets)){
    if(!knownLocalRoute(s,actorId,targetId))continue;
-   const p=planAction(s,{actorId,targetId,intent:'move',inputs},principal);
-   if(p.reason)continue;
-   out.push({targetId,intent:'move',inputs,to:p.travel.to,seconds:p.action.seconds,
-    expenditure:combatExpenditure(p),evacuation:p.travel.evacuation});
+   for(const inputs of rescueInputs(s,actorId,patient,agreement,targetId,route)){
+    const p=planAction(s,{actorId,targetId,intent:'move',inputs},principal);
+    if(p.reason)continue;
+    const {to,evacuation,journey,mount,sacredTraversal,covenantPassage}=p.travel;
+    out.push({targetId,intent:'move',inputs,to,seconds:p.action.seconds,expenditure:combatExpenditure(p),evacuation,
+     ...(journey?{journey:{supplies:journey.supplies,fatigue:journey.fatigue,exposure:journey.exposure,
+      passengerExposure:journey.passenger.exposure,sheltered:journey.sheltered}}:{}),
+     ...(mount?{mount:{beast:mount.beast,cost:mount.cost,cargo:mount.cargo,
+      ...(mount.leg?{stamina:mount.leg.fatigue,exposure:mount.leg.exposure}:{})}}:{}),
+     ...(p.gateTravel?{gate:{fee:p.gateTravel.fee,travellers:p.gateTravel.travellers}}:{}),
+     ...(covenantPassage?{covenantPassage}:{}),...(sacredTraversal?{sacredTraversal}:{})});
+   }
   }
  }
  return out;
@@ -6763,8 +6810,8 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
  if(profession?.reason)return fail(profession.reason);
  if(t.travel&&!moveIntent||moveIntent&&!t.travel)return fail('unsupported');
  if(t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,q.intent)))return fail('opportunity-unavailable');
- const gateTravel=moveIntent?prepareGateTravel(s,q.actorId,t):null;if(gateTravel?.reason)return fail(gateTravel.reason);
- let travel=moveIntent?prepareManifestedTravel(a,t,s):warfare?.travel??covenant?.travel??dimensional?.travel??runic?.travel??null;
+ let gateTravel=moveIntent?prepareGateTravel(s,q.actorId,t):null;if(gateTravel?.reason)return fail(gateTravel.reason);
+ let travel=moveIntent?prepareManifestedTravel(a,t,s,q.inputs?.evacuate):warfare?.travel??covenant?.travel??dimensional?.travel??runic?.travel??null;
  if(moveIntent&&travel?.reason==='route-obstructed')travel=prepareCovenantPassage(s,q.actorId,q.targetId,t)??travel;
  if(travel?.reason)return fail(travel.reason);
  // A carrier or practitioner taking a registered route leaves by the same
@@ -6774,11 +6821,11 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
   if(route&&!custodyRouteAllowed(s,q.actorId,route))return fail('judicial-custody');
  }
  const mount=moveIntent?prepareMountedTravel(s,q):null;if(mount?.reason)return fail(mount.reason);
- if(mount&&(travel.covenantPassage||travel.sacredTraversal||travel.journey))return fail('mount-route');
+ if(mount&&(travel.covenantPassage||travel.sacredTraversal||travel.journey&&!q.inputs?.evacuate))return fail('mount-route');
  if(mount){if(!spatialTravelAllowed(s,mount.beast,a.location,travel.to))return fail('mount-route');travel={...travel,action:{...travel.action,seconds:mount.seconds},mount};delete travel.roadSecondsSaved;}
  if(q.inputs?.evacuate){
   if(!evacuationInput(q)||!s.embodiedAscension)return fail('evacuation-unavailable');
-  travel=prepareEvacuation(s,q,t,travel,gateTravel);if(travel.reason)return fail(travel.reason);
+  travel=prepareEvacuation(s,q,t,travel,gateTravel,remaining);if(travel.reason)return fail(travel.reason);
  }else if(moveIntent&&a.living?.health.hp&&!mount&&!t.travel.rift&&!t.dimensionalGateAccess&&!gateTravel&&!travel.covenantPassage&&!travel.sacredTraversal){
   const burden=carriedTravel(s,q.actorId,travel.action.seconds-(travel.inspectionSeconds??0));if(burden?.reason)return fail(burden.reason);
   if(burden){travel={...travel,burden,action:{...travel.action,seconds:travel.action.seconds+burden.extraSeconds}};}
@@ -6796,8 +6843,11 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
  if(travel?.covenantPassage&&(screen||interception||travel.relocation||mobileArtifact(s,q.actorId)))return fail('covenant-passage-contested');
  if(travel?.sacredTraversal&&(screen||interception||travel.relocation||mobileArtifact(s,q.actorId)))return fail('sacred-traversal-contested');
  if(moveIntent&&mobileArtifact(s,q.actorId)){if(travel.mount)return fail('artifact-spirit-bound');runicUse=prepareMobileRunicTravel(s,q.actorId,travel.action.seconds);if(runicUse.reason)return fail(runicUse.reason);}
- if(moveIntent&&t.travel.rift&&!canCrossRift(s.dimensionalRifts[t.travel.rift],s.time,travel.action.seconds))return fail('rift-closed');
- if(gateTravel&&prepareGateTravel(s,q.actorId,t,travel.action.seconds)?.reason)return fail('dimensional-gate-access');
+ if(moveIntent&&t.travel.rift&&!canCrossRift(s.dimensionalRifts[t.travel.rift],s.time,remaining??travel.action.seconds))return fail('rift-closed');
+ if(gateTravel){
+  gateTravel=prepareGateTravel(s,q.actorId,t,remaining??travel.action.seconds,travel.evacuation?.patient);
+  if(gateTravel.reason)return fail(gateTravel.reason);
+ }
  if(travel&&!spatialTravelAllowed(s,q.actorId,a.location,travel.to,dimensional))return fail('dimensional-access');
  if(!socialIntent&&t.social||!careIntent&&!socialIntent&&(t.healthCare||!challengeIntent&&t.nativeChallenge&&!t.nativePractice))return fail('unsupported');
  const clinic=t.healthCare?.clinic;
@@ -8441,7 +8491,7 @@ function rescueCue(s,id){
  if(!rows?.length)return;
  for(let i=rows.length-1;i>=0&&s.time-rows[i].time<120;i--){
   const e=rows[i];
-  if(e.actorId===id&&!['party-approach','party-field-aid'].includes(e.outcome))return;
+  if(e.actorId===id&&!['party-approach','party-field-aid','party-rescue-mount'].includes(e.outcome))return;
   if(e.outcome==='party-collapse'||e.outcome==='evacuation-request'){
    const partner=evacuationPartners(s,id).find(p=>p.patient===e.actorId);
    const aid=fieldAidPartners(s,id).find(p=>p.patient===e.actorId);
@@ -8470,9 +8520,11 @@ function rescueChoices(s,id,cue){
  if(med&&(s.goods.stocks[id]?.[item]??0)>(n.livelihood?.stock?.[item]??0))
   choices.push({id:med,source:'combat',targetId:med,intent:'treat',inputs:{fieldAid:{patient,agreement}},
    motive:'survival',priority:underAttack?50:100,repeat:false,done:false});
- if(cue.carry&&roads.length===1)
-  choices.push({id:roads[0],source:'combat',targetId:roads[0],intent:'move',inputs:{evacuate:{patient,agreement}},
-   motive:'survival',priority:route?(med&&!underAttack?90:100):65+Math.floor(n.personality.compassion/3),repeat:false,done:false});
+ if(cue.carry&&roads.length===1){
+  for(const inputs of rescueInputs(s,id,patient,agreement,roads[0],route))
+   choices.push({id:roads[0],source:'combat',targetId:roads[0],intent:'move',inputs,
+    motive:'survival',priority:route?(med&&!underAttack?90:100):65+Math.floor(n.personality.compassion/3),repeat:false,done:false});
+ }
  return choices;
 }
 // The receiving healer works from their own witnessed arrivals. The
@@ -10406,8 +10458,8 @@ function inspectLocalActionsPrepared(s,actorId,principal,preview){
   options.push({...x,name,kind:'field-aid',mana:0,stamina:x.expenditure.find(v=>v.resource==='stamina')?.amount??0});
  }
  for(const x of preview?(preview.evacuationOptions??[]):evacuationOptions(s,actorId,principal)){
-  const name='Carry '+disclosedName(s,actorId,x.evacuation.patient)+' to '+(s.world?.entities?.[x.to]?.name??x.to);
-  options.push({...x,name,kind:'evacuation',mana:x.expenditure.find(v=>v.resource==='mana')?.amount??0,stamina:x.evacuation.stamina});
+  const name='Carry '+disclosedName(s,actorId,x.evacuation.patient)+(x.mount?' on '+disclosedName(s,actorId,x.mount.beast):'')+' to '+(s.world?.entities?.[x.to]?.name??x.to);
+  options.push({...x,name,kind:'evacuation',mana:x.expenditure.find(v=>v.resource==='mana')?.amount??0,stamina:x.expenditure.find(v=>v.resource==='stamina')?.amount??0});
  }
  if(!npc&&a.combatHold){
   const hold=activeControl(s,actorId);
@@ -10492,7 +10544,7 @@ function inspectLocalActionsPrepared(s,actorId,principal,preview){
   else if(t.healthCare?.kind==='treat'&&(t.healthCare.patient??actorId)===actorId&&
     Object.keys(t).every(k=>['location','progress','healthCare','affiliation','opportunity'].includes(k)))intent='treat';
   else continue;
-  if(npc&&!templeAction&&!physicalWork&&!registeredNpcLivelihood(s,actorId,intent,t))continue;
+  if(npc&&!templeAction&&!physicalWork&&!(survey&&t.context.riftSurvey)&&!registeredNpcLivelihood(s,actorId,intent,t))continue;
   let plan=planAction(s,{actorId,targetId,intent},principal),inputs;
   if(npc&&plan.reason&&intent==='attempt'&&t.context?.actorId===actorId){const alternative=npcApplicationAlternative(s,actorId,targetId,principal);if(alternative){plan=alternative.planned;inputs=alternative.inputs;}}
   if(plan.reason)continue;

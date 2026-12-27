@@ -1,8 +1,12 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — [Expedition evacuation](README.md#expedition-evacuation).** An agreed rescue can now use provisioned routes, willing mounts, public rifts, staffed dimensional gates, Covenant processions and patron-authorised sacred passage. The eight discipline and nine beast stage trials now cover a provisioned leg from field aid to handover. Separate passage trials check weather, carrying limits, joint costs, permissions and exact arrival windows.
+
+In an isolated copy of Ren's campaign, Ho Qin carried Ho Mir from Windreach Hold to Duskmarrow Landing after both surveyed the rift. Nine seconds, ten mana and one stamina moved them both. Mir remained incapacitated. No trial events entered the campaign.
+
 **27 December 2026 — [Hospital handover and rehabilitation](README.md#hospital-handover-and-rehabilitation).** A patient can authorise one named receiving healer and procedure. The treatment window starts on actual reception. Healers can source personal supplies and prepare a real dose locally. Recovering NPCs weigh further care and rest against danger and duties at later routine intervals.
 
-**Remaining limits.** The local planner leaves institutional replenishment and distant sourcing to separate actions. Provisioned expeditions and special passages still fall outside ordinary road evacuation.
+**Remaining limits.** The local planner leaves institutional replenishment and distant sourcing to separate actions.
 
 **27 December 2026 — [Emergency care and coordinated extraction](README.md#emergency-treatment-and-coordinated-extraction).** The rescue agreement can include a single named dose. Real stock, time, effort, interruption and renewed movement checks govern treatment and transport. A third traveller can answer a paid call to screen a specific casualty's exit. Across eight disciplines and all nine stages of Veyrath in both roles, 26 treatment trials reached positive HP. Of those, 25 led to a carry. Instinct Veyrath could administer the salve but lacked the strength to lift the traveller. The trial from Ren's revision 2222 found no medicine in stock. A simulated single dose let Cassian stabilise Livia and take her to the academy with her leg injury intact. No trial outcomes entered the campaign.
 

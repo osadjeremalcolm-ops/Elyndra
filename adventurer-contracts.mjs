@@ -380,11 +380,11 @@ function rescuePair(s,carrier,patient,agreement){
  return standingParties(s,carrier).find(x=>x.id===agreement&&
   (x.leader===carrier?x.companion===patient:x.leader===patient));
 }
-export function evacuationAgreement(s,carrier,patient,agreement,route){
+export function evacuationAgreement(s,carrier,patient,agreement,route,{explicit=false}={}){
  const p=rescuePair(s,carrier,patient,agreement);
  if(!p||carrier===patient)return;
  const grant=rescuePermission(s,p,carrier,patient);
- if(grant&&(!grant.route||grant.route===route))return p;
+ if(grant&&(grant.route?grant.route===route:!explicit))return p;
 }
 export function fieldAidAgreement(s,carrier,patient,agreement,medicine,seconds){
  if(!medicine||carrier===patient)return;
@@ -488,10 +488,11 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
   const bond=partyAgreements(s,a).find(x=>x.beastBond&&x.leader===a&&x.companion===npcId);
   if(!bond||!trainedInterpreter(s.actors[a]))return {reason:'mount-capability'};
   const tactical=p.purpose==='request-combat-mount';
-  const plan=tactical?combatMountFeasibility(s,a,bond,p.route):mountFeasibility(s,a,bond,p.route);
+  const evacuate=p.patient?{patient:p.patient,agreement:p.agreement}:undefined;
+  const plan=tactical?combatMountFeasibility(s,a,bond,p.route):mountFeasibility(s,a,bond,p.route,evacuate);
   if(plan.reason||tactical&&(disposition<45||(b.agency.relationships[a]?.fear??0)>20))return reply('declined');
   if(s.time>Number.MAX_SAFE_INTEGER-seconds-120)return {reason:'overflow'};
-  return {...reply('accepted'),mount:{agreement:bond.id,beast:npcId,rider:a,route:p.route,expiresAt:s.time+seconds+120,...(tactical?{mode:'combat'}:{})}};
+  return {...reply('accepted'),mount:{agreement:bond.id,beast:npcId,rider:a,route:p.route,expiresAt:s.time+seconds+120,...(evacuate?{evacuate}:{}),...(tactical?{mode:'combat'}:{})}};
  }
  if(p.purpose==='read-beast-signals'){
   const bond=partyAgreements(s,a).find(x=>x.beastBond&&x.leader===a&&x.companion===npcId);
@@ -657,16 +658,30 @@ function mountCapability(s,rider,bond){
  if(!p||isPersonified(b)||b.possession||!partyCanSupport(s,bond.id)||!together(s,bond)||!trainedInterpreter(a)||!b.wildlife.anatomy.includes(p.part)||b.living.health.hp<p.minimumHp||b.living.health.injuries.some(i=>i.blocks?.includes(p.part))||a.living.health.injuries.some(i=>i.blocks?.includes('grip')||i.blocks?.includes('walk'))||b.mana<p.manaCost)return {reason:'mount-capability'};
  return p;
 }
-function mountFeasibility(s,rider,bond,routeId){
+function mountFeasibility(s,rider,bond,routeId,evacuate){
  const b=s.actors[bond.companion],a=s.actors[rider],t=s.targets[routeId],p=mountCapability(s,rider,bond);if(p.reason)return p;
  if(!t?.travel||t.location!==a.location||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||t.travel.rift||t.travel.natural?.length)return {reason:'mount-route'};
- const leg=prepareTravel(a,t,s);if(leg.reason||prepareTravel(b,t,s).reason)return {reason:'mount-route'};
+ if(evacuate){
+  const {patient,agreement}=evacuate;
+  if(t.travel.journey&&Object.entries(t.travel.journey.supplies).some(([k,n])=>
+     !(s.goods?.stocks[rider]?.[k]>=3*n)))return {reason:'journey-supplies'};
+  if(patient===bond.companion||!evacuationAgreement(s,rider,patient,agreement,routeId,{explicit:true}))return {reason:'evacuation-agreement'};
+  // A bond with the rider does not make a frightened mount accept
+  // a second passenger. Recheck both directions before departure.
+  for(const [self,other] of [[bond.companion,patient],[patient,bond.companion]]){
+   const n=s.actors[self].agency,r=n?.relationships[other];
+   const contact=n?.memory?.findLast(m=>m.actorId===other&&['attacked-hit','attacked-miss','accepted-apology'].includes(m.outcome));
+   if((r?.fear??0)>40||(r?.trust??0)-(r?.resentment??0)<-20||contact&&contact.outcome!=='accepted-apology')return {reason:'mount-unwilling'};
+  }
+ }
+ const leg=prepareTravel(a,t,s),animal=prepareTravel(b,t,s,evacuate?{provisioner:rider}:undefined);
+ if(leg.reason||animal.reason||leg.journey&&!evacuate)return {reason:'mount-route'};
  const relocation=wildlifeRelocation(s,bond.companion,t.travel.to);if(relocation?.reason)return relocation;
- const seconds=Number((BigInt(t.travel.seconds)*BigInt(p.secondsPercent)+99n)/100n);
- const cargo=mountedCargo(s,rider,bond.companion,Math.max(1,seconds),p.cargoKg);if(cargo?.reason)return cargo;
+ const seconds=Number((BigInt(leg.journey?.seconds??t.travel.seconds)*BigInt(p.secondsPercent)+99n)/100n);
+ const cargo=mountedCargo(s,rider,bond.companion,Math.max(1,seconds),p.cargoKg,evacuate?.patient);if(cargo?.reason)return cargo;
  const duration=Math.max(1,seconds)+(cargo?.extraSeconds??0)+(leg.inspectionSeconds??0);
  if(!Number.isSafeInteger(duration))return {reason:'overflow'};
- return {beast:bond.companion,cost:p.manaCost,seconds:duration,agreement:bond.id,...(cargo?{cargo}:{}),...(relocation?{relocation}:{})};
+ return {beast:bond.companion,cost:p.manaCost,seconds:duration,agreement:bond.id,...(animal.journey?{leg:animal.journey}:{}),...(cargo?{cargo}:{}),...(relocation?{relocation}:{})};
 }
 // An unmounted creature follows only a witnessed departure through its
 // independently selected existing NPC action.
@@ -695,8 +710,29 @@ export function prepareMountedTravel(s,q){
  if(!q.inputs?.mount)return null;
  const r=s.history?.[q.inputs.mount]?.result,m=r?.social?.mount,bond=m&&partyCanSupport(s,m.agreement);
  if(r?.success!==true||r.social.outcome!=='accepted'||m?.mode||!bond?.beastBond||m.rider!==q.actorId||m.beast!==bond.companion||bond.leader!==q.actorId||m.route!==q.targetId||m.expiresAt<s.time||Object.values(s.history).some(h=>h.result?.movement?.mount?.permission===q.inputs.mount))return {reason:'mount-permission'};
- const plan=mountFeasibility(s,q.actorId,bond,q.targetId);
+ const x=q.inputs.evacuate;
+ if(m.evacuate||x){
+  if(!x||!m.evacuate||m.evacuate.patient!==x.patient||m.evacuate.agreement!==x.agreement||m.expiresAt<=s.time)
+   return {reason:'mount-permission'};
+  // A subsequent departure invalidates the boarding arrangement even
+  // if the mount has since come back to the original location.
+  if(rescueHistory(s).some(({result:v})=>v.revision>r.revision&&v.movement&&
+    [v.departure?.actorId,v.movement.mount?.beast,v.movement.evacuation?.patient].includes(m.beast)))return {reason:'mount-permission'};
+ }
+ const plan=mountFeasibility(s,q.actorId,bond,q.targetId,x);
  return plan.reason?plan:{...plan,permission:q.inputs.mount};
+}
+// Expose only actual, still usable boarding decisions. The movement
+// planner must independently check the final route, contact and lift.
+export function evacuationMounts(s,rider,patient,agreement,route){
+ const choices=[];
+ for(const [mount,h] of Object.entries(s.history)){
+  const m=h.result?.social?.mount;
+  if(m?.rider!==rider||m.route!==route||m.expiresAt<=s.time||m.evacuate?.patient!==patient||m.evacuate.agreement!==agreement)continue;
+  const plan=prepareMountedTravel(s,{actorId:rider,targetId:route,inputs:{mount,evacuate:{patient,agreement}}});
+  if(!plan.reason)choices.push({mount,revision:h.result.revision});
+ }
+ return choices.sort((a,b)=>b.revision-a.revision).map(x=>x.mount);
 }
 export function partyView(s,a){
  return partyAgreements(s,a).map(p=>{

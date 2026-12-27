@@ -416,7 +416,8 @@ export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false
   n.routine.nextAt=Math.min(n.routine.nextAt,s.time+goal.followThrough);
  const combat=(personalDefender(s,actorId)||s.embodiedAscension===true&&a.wildlife)&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null;
  const contact=combat&&s.embodiedAscension===true?observedStrikeContact(result):null;
- const outcome=result.npcAction?.approach?'party-approach':result.health?.fieldAid?'party-field-aid':combat??result.social?.outcome??(result.success?'success':'failure');
+ const outcome=result.npcAction?.approach?'party-approach':result.health?.fieldAid?'party-field-aid':
+  result.social?.mount?.evacuate?'party-rescue-mount':combat??result.social?.outcome??(result.success?'success':'failure');
  remember(s,n,actorId,targetId,intent,outcome,undefined,undefined,contact);
  // A volunteered follow-up is experience with this method. It does
  // not create an independent grudge after the ally stops fighting.

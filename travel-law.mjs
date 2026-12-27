@@ -3,7 +3,7 @@ import {targetEntries,targetValues} from './validation-targets.mjs';
 import {commissionedNative} from './native-commission.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {applyRecipeBatch,marketPrice} from './goods.mjs';
-import {applyPhysical} from './physical-health.mjs';
+import {applyPhysical,spendExertion} from './physical-health.mjs';
 import {wearableExposureProtection,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {ordinaryIntegrity} from './item-functions.mjs';
 import {carriedTravel} from './storage-items.mjs';
@@ -64,20 +64,41 @@ export function validJourney(s,t){
   (j.fatigue===undefined||count(j.fatigue))&&(j.weather===undefined||validWeather(j.weather))&&
   (j.shelter===undefined?j.exposure===undefined:own(s.goods?.items,j.shelter)&&s.goods.items[j.shelter].kind==='tool'&&!own(j.supplies,j.shelter)&&count(j.exposure));
 }
-function journeyQuote(s,a,t){
+function journeyQuote(s,a,t,provisioner){
  const j=t.travel.journey;if(!j)return null;
- const id=Object.keys(s.actors).find(k=>s.actors[k]===a),stock=s.goods?.stocks[id]??{};
+ const id=Object.keys(s.actors).find(k=>s.actors[k]===a),stock=s.goods?.stocks[provisioner??id]??{};
  const missing=Object.fromEntries(Object.entries(j.supplies).flatMap(([k,n])=>(stock[k]??0)<n?[[k,n-(stock[k]??0)]]:[]));
  const sheltered=!j.shelter||(stock[j.shelter]??0)>0&&ordinaryIntegrity(s,j.shelter)?.remaining!==0,weather=journeyWeather(s,t);
  const scaled=(BigInt(t.travel.seconds)*BigInt(weather?.durationPercent??100)+99n)/100n;
  const seconds=scaled<=BigInt(Number.MAX_SAFE_INTEGER)?Number(scaled):null;
- const potentialExposure=(j.exposure??0)+(weather?.extraExposure??0),rawExposure=j.shelter&&sheltered?0:potentialExposure,{remaining:unshielded,protection}=wearableExposureProtection(s,id,rawExposure);
+ const potentialExposure=(j.exposure??0)+(weather?.extraExposure??0),rawExposure=j.shelter&&sheltered?0:potentialExposure;
+ const fatigue=Number.isSafeInteger(a.living?.health.stamina)?j.fatigue??0:0;
+ return {supplies:{...j.supplies},missing,seconds,...journeyExposure(s,id,rawExposure),fatigue,...(j.shelter?{shelter:j.shelter,sheltered,...(sheltered&&ordinaryIntegrity(s,j.shelter)?{shelterProtection:potentialExposure}:{})}:{}),...(weather?{weather}:{})};
+}
+function journeyExposure(s,id,rawExposure){
+ const {remaining:unshielded,protection}=wearableExposureProtection(s,id,rawExposure);
  // The lineage's attained environmental resistance is intrinsic to the
  // traveller, not a shared shelter. Use the existing resistance owner.
  const spirit=s.spirits?.[id]?.lineage&&unshielded?evolvedProtection(s,id,{onSuccess:{damage:unshielded,damageKind:'environment'}},true):null;
  const exposure=spirit?.plan.onSuccess.damage??unshielded;
- const fatigue=Number.isSafeInteger(a.living?.health.stamina)?j.fatigue??0:0;
- return {supplies:{...j.supplies},missing,seconds,exposure,fatigue,...(protection.length?{clothingProtection:protection}:{}),...(spirit?.report?{spiritProtection:spirit.report}:{}),...(j.shelter?{shelter:j.shelter,sheltered,...(sheltered&&ordinaryIntegrity(s,j.shelter)?{shelterProtection:potentialExposure}:{})}:{}),...(weather?{weather}:{})};
+ return {exposure,...(protection.length?{clothingProtection:protection}:{}),...(spirit?.report?{spiritProtection:spirit.report}:{})};
+}
+// One party shelter, one ration per traveller and separate exposure.
+// The casualty cannot be charged for supplies or effort. A willing
+// mount still needs to survive the weather and sustain the ride.
+export function prepareEvacuationJourney(s,carrier,patient,t,journey,mount){
+ const stock=s.goods.stocks[carrier],supplies={},count=mount?3:2;
+ for(const [key,n] of Object.entries(journey.supplies)){
+  if(!(stock?.[key]>=count*n))return {reason:'journey-supplies'};
+  supplies[key]=count*n;
+ }
+ const raw=journey.shelter&&journey.sheltered?0:(t.travel.journey.exposure??0)+(journey.weather?.extraExposure??0);
+ const passenger={actorId:patient,...journeyExposure(s,patient,raw)};
+ if(passenger.exposure&&passenger.exposure>=s.actors[patient].living.health.hp)return {reason:'journey-exposure'};
+ if(!mount)return {...journey,supplies,passenger};
+ const {beast,leg}=mount;
+ return {...journey,supplies,passenger,animal:{actorId:beast,fatigue:leg.fatigue,exposure:leg.exposure,
+  clothingProtection:leg.clothingProtection,spiritProtection:leg.spiritProtection}};
 }
 export function journeyOptions(s,actorId,ready){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
@@ -90,10 +111,21 @@ export function journeyOptions(s,actorId,ready){
 export function applyJourney(s,actorId,journey){
  const delta=Object.fromEntries(Object.entries(journey.supplies).map(([k,n])=>[k,-n]));
  const supplies=applyRecipeBatch(s,actorId,{success:delta},true);
+ const carrier=applyJourneyExposure(s,actorId,journey),p=journey.passenger;
+ const passenger=p?{actorId:p.actorId,...applyJourneyExposure(s,p.actorId,p)}:null;
+ const animal=journey.animal;
+ let ride;
+ if(animal){
+  spendExertion(s.actors[animal.actorId],{cost:animal.fatigue});
+  ride={actorId:animal.actorId,staminaDelta:-animal.fatigue,...applyJourneyExposure(s,animal.actorId,animal)};
+ }
+ const shelterIntegrity=journey.shelterProtection?spendOrdinaryUse(s,journey.shelter):null;
+ return {supplies,...carrier,...(ride?{animal:ride}:{}),...(passenger?{passenger}:{}),...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(shelterIntegrity?{shelterIntegrity,shelterProtection:journey.shelterProtection}:{})};
+}
+function applyJourneyExposure(s,actorId,journey){
  const health=journey.exposure?applyPhysical(s.actors[actorId],{onSuccess:{damage:journey.exposure}},true):null;
  const protection=journey.clothingProtection?.map(x=>({...x,...(spendOrdinaryUse(s,x.item)??{})}));
- const shelterIntegrity=journey.shelterProtection?spendOrdinaryUse(s,journey.shelter):null;
- return {supplies,...(protection?.length?{clothingProtection:protection}:{}),...(journey.spiritProtection?{spiritProtection:journey.spiritProtection}:{}),...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(shelterIntegrity?{shelterIntegrity,shelterProtection:journey.shelterProtection}:{}),...(health?{health}:{})};
+ return {...(protection?.length?{clothingProtection:protection}:{}),...(journey.spiritProtection?{spiritProtection:journey.spiritProtection}:{}),...(health?{health}:{})};
 }
 // Price only a public leg at departure. The queue is fixed elapsed time,
 // separate from speed, luggage, and the number of people travelling.
@@ -114,7 +146,7 @@ export function knownLocalRoute(s,a,targetId){
  return !!(p&&t.location===actor.location&&!Object.hasOwn(t,'secret')&&!t.opportunity&&
   (!p.knowledge||actor.knowledge.includes(p.knowledge))&&(!p.concealed||!!p.knowledge));
 }
-export function prepareTravel(a,t,s,{provisionPreview=false,manifested=false}={}){
+export function prepareTravel(a,t,s,{provisionPreview=false,manifested=false,provisioner}={}){
  const r=t.travel;if(!r)return {reason:'unsupported'};
  if(r.knowledge&&!a.knowledge.includes(r.knowledge))return {reason:'route-unknown'};
  if(r.requiresCompletion!==undefined&&(!validRouteCompletion(s,t)||s.targets[r.requiresCompletion].progress<1))return {reason:'route-obstructed'};
@@ -123,7 +155,7 @@ export function prepareTravel(a,t,s,{provisionPreview=false,manifested=false}={}
  if(s&&!r.rift&&!t.dimensionalGateAccess&&!r.natural?.includes('flight')&&[t.location,r.to].some(loc=>terrainCondition(s,regionAt(s,loc))===0))return {reason:'terrain-collapsed'};
  if(r.natural?.length&&!naturalAccess(a.living,r.natural,s))return {reason:'racial-capability'};
  if(a.living?.health.hp===0||r.requires?.length&&(!a.living||a.living.health.injuries.some(i=>i.blocks?.some(k=>r.requires.includes(k)))))return {reason:'physical-capability'};
- const journey=r.journey?journeyQuote(s,a,t):null;
+ const journey=r.journey?journeyQuote(s,a,t,provisioner):null;
  if(journey){if(!a.living?.health.hp)return {reason:'physical-capability'};if(journey.weather?.closed)return {reason:'weather-closed'};if(journey.seconds===null)return {reason:'overflow'};if(!provisionPreview&&Object.keys(journey.missing).length)return {reason:'journey-supplies'};if(journey.exposure>=a.living.health.hp)return {reason:'journey-exposure'};if(journey.fatigue>(a.living.health.stamina??0))return {reason:'stamina'};}
  // A manifestation may have removed an obstacle from a private copy of
  // the leg. That copy cannot turn a special passage into a public road.
@@ -176,7 +208,7 @@ export function journeyProvisionGoals(s,actorId,routeToward){
 export function prepareManifestedTravel(a,t,s,options){
  const ordinary=prepareTravel(a,t,s,options);
  if(!['racial-capability','route-obstructed'].includes(ordinary.reason)||!s)return ordinary;
- const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a),form=actorId&&prepareSacredTraversal(s,actorId,t);
+ const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a),form=actorId&&prepareSacredTraversal(s,actorId,t,options?.patient);
  if(!form)return ordinary;
  const {requiresCompletion,...unblocked}=t.travel;
  if(form.capability==='bridge'&&!validRouteCompletion(s,t))return ordinary;

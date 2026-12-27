@@ -26,6 +26,8 @@ When [changing the objective](README.md#changing-the-objective-in-a-fight), dist
 
 For [battlefield evacuation](README.md#battlefield-evacuation), establish who fell, who saw it, who agreed to the route and who can actually lift them. Honour a player's own decision. Use the chosen companion's approach, cover and carrying costs. On interruption keep both bodies at the origin. On arrival preserve injuries and resolve any treatment separately.
 
+For [expedition evacuation](README.md#expedition-evacuation), get a named route agreement before collapse. Check each traveller's knowledge and the loaded arrival time. Verify supplies, exposure, remaining crossings and the actual payer. A mount needs a separate decision about this patient and leg. Use a returned `evacuationOptions` action and settle it once. Recheck the receiving healer on arrival.
+
 For [field aid](README.md#emergency-treatment-and-coordinated-extraction), check the actual dose, the patient's separate permission and the time left to finish. A traveller may be fit to apply salve and too weak to lift the casualty. Recheck walking injuries after treatment. If a third companion answers a rescue call, resolve their screen before lifting the named patient. Leave the helper at the origin unless they move independently.
 
 For [hospital handover and rehabilitation](README.md#hospital-handover-and-rehabilitation), name the patient, receiving healer and procedure before departure. Verify actual reception and time left for treatment. Recheck the healer's `clinicOptions` after every purchase, gathering action or brew. Let the patient choose further care on their own schedule. Preserve untreated injuries and native reserve costs.

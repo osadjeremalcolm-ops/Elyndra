@@ -1706,7 +1706,37 @@ The lift takes three seconds. All eight disciplines and nine beast stages use th
 
 An established interception can stop the lift. In an encounter, a known hostile may land an earlier strike during that window. A damaging hit interrupts the rescue. An absorbed blow still uses time. A third companion can cover that exit through the existing withdrawal action. On interruption both stay in place and the road remains unspent. On success both arrive together with the patient's injuries and reserves intact. Resolve pursuit, care and recovery separately.
 
-The current move covers one patient on an ordinary known road. It respects territory, custody and physical restrictions. Mounts, rifts, gates, personal passages and journeys that require provisioning retain their own permissions and costs.
+#### Expedition evacuation
+
+Use the same `request-evacuation` and `move` as above. A provisioned journey, mounted ride, rift, guild gate, spirit procession or sacred passage requires an accepted agreement naming the exit. Both travellers must know it. The standing offer to help an unconscious companion covers ordinary roads only. A conscious traveller can survey a disclosed local rift through a normal `attempt`. The contextual GM can choose it for a present NPC from `inspectLocalActions`. Each observer earns their own knowledge and bears the survey risk.
+
+Read `evacuationOptions` for the actual party before selecting a leg. The quote includes the lift, weather, load and any public inspection in the elapsed time. A timed passage has to stay open through arrival. A stopped lift spends no fare, passage, mount mana or expedition supplies. Check the receipt before narrating arrival, treatment or another attempt.
+
+| Passage | What the engine checks and spends |
+| --- | --- |
+| Provisioned trail | The carrier brings the route supplies for both travellers. A pitched shelter wears once. Each traveller retains their own clothing and innate resistance. A leg that would incapacitate either traveller through exposure is unavailable. A patient at zero HP needs complete protection from exposure. |
+| Bonded mount | Ask the animal separately for this rider, casualty and road. The rider must lift the casualty. The animal supports the extra body and all three inventories. It can refuse or lose the capacity to carry them. On a provisioned route the rider packs for three. Rider and mount pay fatigue and the mount pays its own mana. |
+| Walkable rift | Both travellers need the discovered passage. The carrier supplies both mana costs. Opening windows, instability and severance still apply. |
+| Institutional gate | Both need gate access. The carrier pays two fares and both mana costs. The gate supplies two places. A single remaining place still permits a solo crossing. |
+| Spirit Covenant procession | Two travellers spend two crossings. The conducting field, network, participating spirits and pacts must last the entire passage. |
+| Divine Mysticism | A climbing or swimming form supports its bearer's own exertion. On a bridge the intercessor must carry the exact beneficiary named by the patron-approved expression. Both use a place. A private bridge for one cannot carry an extra passenger. |
+
+For a mounted rescue, obtain the patient's permission first. Once they need carrying, use the existing greeting for the bonded animal. The animal's reply is independent.
+
+```js
+const boarding = {
+  actorId: carrier, intent: 'interact', targetId: greetMount,
+  inputs: { purpose: 'request-mount', route, patient, agreement,
+    utterance: 'Will you take Mirren and me down the ridge?' }
+}
+// After acceptance, use the boarding request ID as the mount permission.
+const ride = {
+  actorId: carrier, intent: 'move', targetId: route,
+  inputs: { mount: boardingRequestId, evacuate: { patient, agreement } }
+}
+```
+
+A solo ride permission cannot be reused for the patient. Recheck contact, independent willingness, expiry, territory and load before departure. Newly generated thornstags have a provisional 100 kg allowance beyond their rider. Existing animals retain their saved profiles. Mounts remain subject to the existing restrictions on contested exits, special crossings and personal passage powers. A named receiving ward may still meet the party when the journey succeeds.
 
 #### Emergency treatment and coordinated extraction
 

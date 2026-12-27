@@ -439,9 +439,8 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
   aid.map(x=>({title:x.name,rows:[row('Medicine',label(x.medicine)),row('Doses',1),row('Effort','Moderate')]})));
  const carries=routes.filter(x=>x.evacuation);
  add('battlefield-evacuation','Battlefield evacuation',carries.map(x=>row(x.name,x.seconds,'s')),carries.map(action),
-  carries.map(x=>({title:x.name,rows:[row('Time to lift',x.evacuation.liftSeconds,'s'),row('Body load allowance',x.evacuation.bodyKg,'kg'),
-   row('Stamina cost',x.stamina),row('Mana cost',x.mana),...(x.evacuation.unknownUnits!=='0'?[row('Unweighed cargo',x.evacuation.unknownUnits,'units')]:[])]})));
- add('local-journey','Known local opportunities',routes.map(x=>row(x.name,x.seconds,'s')),routes.map(action),routes.map(x=>({title:x.name,rows:[row('Journey or work time',x.seconds,'s'),...(x.evacuation?[row('Body load allowance',x.evacuation.bodyKg,'kg'),row('Carrying effort',x.evacuation.stamina,'stamina')]:[]),...passageRows(x),row('Mana cost',x.mana),row('Closes at',x.closesAt),row('Tools',amounts(x.requirements?.tools)),row('Supplies',amounts(x.requirements?.supplies))].filter(r=>r.value!==undefined)})));
+  carries.map(x=>({title:x.name,rows:[...evacuationRows(x),...passageRows(x),row('Mana cost',x.mana)]})));
+ add('local-journey','Known local opportunities',routes.map(x=>row(x.name,x.seconds,'s')),routes.map(action),routes.map(x=>({title:x.name,rows:[row('Journey or work time',x.seconds,'s'),...evacuationRows(x),...passageRows(x),row('Mana cost',x.mana),row('Closes at',x.closesAt),row('Tools',amounts(x.requirements?.tools)),row('Supplies',amounts(x.requirements?.supplies))].filter(r=>r.value!==undefined)})));
  const offers=(localOptions??[]).filter(x=>x.kind==='institution-response');
  add('institution-offers','Offers awaiting your reply',offers.map(x=>row(x.name,x.seconds,'s')),offers.map(action),
   offers.map(x=>({title:x.name,rows:[row('Duration',x.seconds,'s'),row('Mana cost',x.mana),row('Joining bonus',x.bonus,'coins'),row('Wage',x.wage,'coins')].filter(r=>r.value!==undefined)})));
@@ -471,6 +470,21 @@ function courtRows(c){
   rows.push(row('Public register',c.records.open?'Open':'Closed'));
   if(c.records.guide)rows.push(row('Personal extract',c.records.guide.place),...registerRows(c.records.guide));
  }
+ return rows;
+}
+function evacuationRows(x){
+ const e=x.evacuation;if(!e)return [];
+ const j=x.journey,m=x.mount,c=m?.cargo;
+ const rows=[row('Time to lift',e.liftSeconds,'s'),row('Body load allowance',e.bodyKg,'kg'),row('Stamina cost',x.stamina)];
+ const unknown=c?.unknownUnits??e.unknownUnits;
+ if(unknown!=='0')rows.push(row('Unweighed cargo',unknown,'units'));
+ if(c)rows.push(row('Mounted cargo',c.knownKg+' / '+c.capacityKg+' kg'),row('Mount mana',m.cost));
+ if(j)rows.push(row(m?'Supplies for three':'Supplies for both',amounts(j.supplies)),row('Carrier exposure',j.exposure,'HP'),row('Patient exposure',j.passengerExposure,'HP'));
+ if(j&&m)rows.push(row('Mount stamina',m.stamina),row('Mount exposure',m.exposure,'HP'));
+ if(x.gate)rows.push(row('Gate places',x.gate.travellers),row('Total gate fare',x.gate.fee,'coins'));
+ if(e.rift)rows.push(row('Natural rift','Both travellers'));
+ if(x.covenantPassage)rows.push(row('Spirit passage',x.covenantPassage.name),row('Crossings required',x.covenantPassage.travellers));
+ if(x.sacredTraversal)rows.push(row('Sacred passage',x.sacredTraversal.name),row('Manifested uses required',x.sacredTraversal.travellers??1));
  return rows;
 }
 function passageRows(x){
@@ -917,6 +931,15 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.evacuation?.interrupted)rows.push(row('Evacuation','Interrupted'),row('Cause',label(r.evacuation.interrupted)),row('Departure','Both remained at the scene'));
  if(r.movement?.evacuation){
   const x=r.movement.evacuation;
+  if(x.rift)rows.push(row('Natural rift','Both travellers crossed'));
+  if(r.transit)rows.push(row('Gate places spent',r.transit.travellers),row('Gate fare paid',-r.transit.coinDelta,'coins'),row('Places left',r.transit.remaining));
+  if(r.movement.mount)rows.push(row('Mount mana',r.movement.mount.manaDelta));
+  const spirits=r.movement.covenantPassage;
+  if(spirits)rows.push(row('Spirit passage',spirits.name),row('Crossings spent',spirits.travellers),row('Crossings left',spirits.remaining));
+  const passenger=r.movement.journey?.passenger;
+  const beast=r.movement.journey?.animal;
+  if(beast)rows.push(row('Mount stamina',beast.staminaDelta),row('Mount exposure',beast.health?.hpDelta??0,'HP'));
+  if(passenger)rows.push(row('Patient exposure',passenger.health?.hpDelta??0,'HP'));
   if(x.handover)rows.push(row('Clinical handover',x.handover==='received'?'Received at clinic':'Healer unavailable'));
   rows.push(row('Evacuation','Companion arrived with carrier'),row('Body load allowance',x.bodyKg,'kg'),
    row('Time to lift',x.liftSeconds,'s'),row('Additional travel time',x.extraSeconds,'s'),row('Carrying effort',x.stamina,'stamina'));

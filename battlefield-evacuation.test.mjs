@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {actionWindows,contextualWindows} from './system-windows.mjs';
 import {gameplaySceneData,inspectCombatComposition,inspectLocalActions,resolveCurrent,resolveEncounter,validate,inspectNpcCombatPreparation,view} from './engine.mjs';
 import {decodeCurrent} from './cloud-adapter.mjs';
-import {accepted,builds,ready,recruit} from './tidevault-fixture.mjs';
+import {accepted,builds,meeting,ready,recruit} from './tidevault-fixture.mjs';
 import {createStartingWorld} from './starting-world.mjs';
 import {conditioning,effortUnit,growEmbodiedHealth,growEndurance} from './physical-health.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -90,7 +90,13 @@ function openWard(s,patient,route){
 function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false){
  const stocked=structuredClone(start),principal=actorId==='a'?'player':'gm';
  openWard(stocked,patient,route);
- Object.assign(stocked.goods.stocks[actorId],{[salve]:2,[dose]:1});
+ // The separate unassisted branch retains the ordinary road. Here each
+ // offered extraction must also fund a provisioned leg through to the ward.
+ const leg=stocked.targets[route].travel,knowledge=stocked.targets['highmere-survey-out'].travel.knowledge;
+ leg.knowledge=knowledge;
+ leg.journey={supplies:{'drinking-water':1},fatigue:2};
+ for(const id of [actorId,patient])if(!stocked.actors[id].knowledge.includes(knowledge))stocked.actors[id].knowledge.push(knowledge);
+ Object.assign(stocked.goods.stocks[actorId],{[salve]:2,[dose]:1,'drinking-water':2});
  const grant=accepted(stocked,{actorId:'a',intent:'interact',targetId,inputs:{purpose:'request-evacuation',
   patient,agreement,route,medicine,clinic,utterance:patient==='a'?'Use wintermoss, then take me to Linden for moonleaf.':'May I use wintermoss and take you to Linden for moonleaf?'}},'player');
  assert.equal(grant.result.social.outcome,'accepted');
@@ -142,7 +148,11 @@ function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false)
   return n;
  }
  const arrived=evacuate(n,actorId,patient,agreement,route);
- const handover=arrived.history['carry-'+n.revision].result.movement.evacuation;
+ const trip=arrived.history['carry-'+n.revision].result,handover=trip.movement.evacuation;
+ assert.equal(trip.movement.journey.passenger.actorId,patient);
+ assert.equal(trip.staminaDelta,-handover.stamina-2);
+ assert.equal(arrived.goods.stocks[actorId]['drinking-water'],undefined);
+ assert.deepEqual(arrived.goods.stocks[patient],n.goods.stocks[patient]);
  assert.equal(handover.handover,'received');assert.equal(handover.clinic,clinic);
  assert.ok(arrived.time<arrived.actors[healer].agency.routine.nextAt);
  const {state:out,result:receipt}=accepted(arrived,{actorId:healer,intent:'npc-turn',targetId:healer},'world');
@@ -541,4 +551,161 @@ test('hospital handover after a long road pays for real supplies, brewing and a 
  assert.equal(again.result.health.hpDelta,20);
  assert.equal(again.result.health.clinic.arrival,undefined);
  assert.deepEqual(inspect(again.state),[]);
+});
+
+test('the Glassreach gate must admit and fund both travellers through the last second of a rescue',()=>{
+ const site='guild-glassreach-transit-out',route=site+'-passage',base=ready('dimensional');
+ const gate=base.dimensionalGates[site],target=base.targets[route],location=target.location;
+ // The existing practitioner has attuned both anchors and crossed this
+ // rift. Start with three prepaid places in the local guild aperture.
+ base.actors.a.location=location;
+ base.actors.a.combatCoordinates.location=location;
+ base.actors.a.knowledge.push(gate.fact);
+ gate.supply={remaining:3,until:base.time+120};
+ const s=recruit(base),patient='warden',agreement=partyAgreements(s,'a').find(x=>x.companion===patient).id;
+ s.actors[patient].knowledge.push(gate.fact);
+ raider(s,patient);
+ const offer=accepted(s,{actorId:'a',intent:'interact',targetId:'greetWarden',inputs:{purpose:'request-evacuation',patient,agreement,route,
+  utterance:'Shall I pay for both of us and carry you through the gate if you fall?'}},'player');
+ assert.equal(offer.result.social.outcome,'accepted');
+ const down=fall(offer.state,patient),health=down.actors[patient].living.health;
+ const carry=n=>request(n,'a',patient,agreement,route);
+ function refused(n,reason){
+  const before=structuredClone(n.dimensionalGates[site].supply),cash=n.economy.balances.a;
+  const out=resolveCurrent(n,carry(n),'player');
+  assert.equal(out.result.status,'rejected');if(reason)assert.equal(out.result.reason,reason);
+  assert.equal(out.state,n);assert.deepEqual(n.dimensionalGates[site].supply,before);assert.equal(n.economy.balances.a,cash);
+  assert.equal(n.actors[patient].location,location);
+ }
+ refused(fall(s,patient),'evacuation-agreement'); // A standing party alone cannot authorise paid passage.
+ const last=structuredClone(down);
+ last.dimensionalGates[site].supply.remaining=1;
+ refused(last,'dimensional-gate-access');
+ const solo=accepted(last,{actorId:'a',intent:'move',targetId:route},'player');
+ assert.deepEqual(solo.result.transit,{site,remaining:0,coinDelta:-gate.price});
+ assert.equal(solo.state.actors[patient].location,location);
+ const short=structuredClone(down);
+ short.economy.balances.a=gate.price*2-1;
+ refused(short,'funds');
+ const unknown=structuredClone(down);
+ unknown.actors[patient].knowledge=unknown.actors[patient].knowledge.filter(k=>k!==gate.fact);
+ refused(unknown);
+ const offerAt=n=>view(n,'a','player').evacuationOptions?.find(x=>x.targetId===route);
+ assert.equal(offerAt(short),undefined);
+ const preview=offerAt(down);
+ assert.deepEqual(preview?.gate,{fee:2*gate.price,travellers:2});
+ const {view:v,local:{options:localOptions}}=gameplaySceneData(down,'a','player',{local:true,scene:'aftermath'});
+ const panel=contextualWindows(v,{scene:'aftermath',actorId:'a',localOptions}).windows.find(w=>w.kind==='battlefield-evacuation');
+ assert.match(JSON.stringify(panel),/Total gate fare/);
+ const q=carry(down),{result:r,state:n}=resolveCurrent(down,q,'player');
+ assert.equal(r.elapsed,preview.seconds);
+ assert.equal(r.status,'committed',r.reason);
+ assert.ok(r.elapsed>target.travel.seconds);
+ assert.deepEqual(r.transit,{site,travellers:2,remaining:1,coinDelta:-2*gate.price});
+ assert.match(JSON.stringify(actionWindows(r)),/Gate places spent/);
+ assert.equal(n.actors.a.mana,down.actors.a.mana-2*target.travel.cost);
+ assert.equal(n.dimensionalGates[site].supply.remaining,1);
+ const b=n.economy.balances,prior=down.economy.balances;
+ assert.equal(b.a,prior.a-2*gate.price);
+ assert.equal(b[gate.organisation],prior[gate.organisation]+2*gate.price);
+ assert.equal(b[patient],prior[patient]);
+ assert.deepEqual(n.actors[patient].living.health,health);
+ for(const actor of [patient,'a'])assert.equal(n.actors[actor].location,target.travel.to);
+ const replay=resolveCurrent(n,q,'player');
+ assert.equal(replay.state,n);assert.deepEqual(replay.result,r);
+ const closing=structuredClone(down);
+ closing.dimensionalGates[site].supply.until=down.time+r.elapsed-1;
+ refused(closing,'dimensional-gate-access');
+ closing.dimensionalGates[site].supply.until++;
+ assert.equal(resolveCurrent(closing,q,'player').result.status,'committed');
+ validate(n);
+});
+
+// Both passages start with the same obstruction. The patron or the
+// already formed network decides who may actually cross.
+function obstructedExit(path){
+ const s=meeting(path),region='rootwater-echo-region',to='west-landing';
+ if(path==='covenant'){
+  const n=s.covenantNetworks[s.covenant.a.network];
+  s.worldScopes[region].locations.push(to);
+  s.actors.a.location=n.location;
+  for(const pact of n.pacts)s.actors[s.covenantPacts[pact].spirit].location=n.location;
+ }
+ const location=s.actors.a.location;
+ s.actors.a.combatCoordinates={location,x:0,y:0};
+ s.targets.stones={location,progress:0,context:{actorId:'a',description:'Clear the fallen arch.',seconds:30,
+  cost:1,dc:10,uses:1,requiresKnowledge:[],successFacts:[]}};
+ const group=recruit(s),knowledge='fact-warden';
+ if(!group.actors.a.knowledge.includes(knowledge))group.actors.a.knowledge.push(knowledge);
+ group.targets.cross={location,progress:0,travel:{to,requiresCompletion:'stones',knowledge,cost:1,seconds:30,requires:['walk']}};
+ raider(group,'warden');
+ return group;
+}
+function promisePassage(group){
+ const patient='warden',route='cross',agreement=partyAgreements(group,'a').find(x=>x.companion===patient).id;
+ const call=accepted(group,{actorId:'a',intent:'interact',targetId:'greetWarden',inputs:{purpose:'request-evacuation',
+  patient,agreement,route,utterance:'If you fall, will you let me carry you across the arch?'}},'player');
+ assert.equal(call.result.social.outcome,'accepted');
+ const s=fall(call.state,patient),move=request(s,'a',patient,agreement,route);
+ return {s,move};
+}
+function blockedCrossing(s,move,reason){
+ const out=resolveCurrent(s,move,'player');
+ assert.equal(out.result.status,'rejected');
+ assert.equal(out.result.reason,reason);
+ assert.equal(out.state,s);
+}
+test('a Covenant procession must sustain two crossings through the loaded arrival',()=>{
+ const group=obstructedExit('covenant'),region='rootwater-echo-region',network=group.covenant.a.network;
+ group.covenantFields={[region]:{mode:'resonant',owner:'a',network,scope:region,
+  passage:{route:'cross',name:'The Drowned Ark',appearance:'Ghosts turn their shields into a deck.',
+   remaining:2,crossings:0,until:group.time+130}}};
+ const {s,move}=promisePassage(group);
+ const {state:n,result:r}=resolveCurrent(s,move,'player');
+ assert.equal(r.status,'committed',r.reason);
+ assert.equal(r.movement.covenantPassage.travellers,2);
+ assert.equal(n.covenantFields[region].passage.remaining,0);
+ assert.equal(n.covenantFields[region].passage.crossings,2);
+ assert.equal(n.actors.warden.location,'west-landing');
+ assert.equal(n.actors.warden.living.health.hp,0);
+ assert.equal(n.targets.stones.progress,0);
+ assert.equal(resolveCurrent(n,move,'player').state,n);
+ const last=structuredClone(s);
+ last.covenantFields[region].passage.remaining=1;
+ blockedCrossing(last,move,'covenant-passage-unavailable');
+ const early=structuredClone(s),pact=early.covenantNetworks[network].pacts[0];
+ early.covenantPacts[pact].state.until=s.time+r.elapsed-1;
+ blockedCrossing(early,move,'covenant-passage-unavailable');
+ const short=structuredClone(s);
+ short.covenantFields[region].passage.until=s.time+r.elapsed-1;
+ blockedCrossing(short,move,'covenant-passage-unavailable');
+ short.covenantFields[region].passage.until++;
+ assert.equal(resolveCurrent(short,move,'player').result.status,'committed');
+});
+test('a sacred bridge admits the named casualty with the intercessor and spends two uses',()=>{
+ const group=obstructedExit('mysticism'),m=group.mysticism.a,site=m.site;
+ const form=(name,capability,extra={})=>({location:group.actors.a.location,progress:1,
+  mysticism:{kind:'manifest',site,law:m.law,seconds:8,dc:1,
+   expression:{owner:'a',name,appearance:'A gleaming stair unfolds from each footfall.',capability,...extra}}});
+ group.targets.stair=form('White Stair','climb-rock');
+ group.targets.span=form('Stair Above the Sea','bridge',{route:'cross',evolves:'stair',traveller:'warden'});
+ m.manifestation={site,mission:'span',remaining:2,until:group.time+120};
+ group.mysticismBlessings={...group.mysticismBlessings,warden:{source:'a',site,status:'spent',until:group.time,modifier:1}};
+ const {s,move}=promisePassage(group);
+ const {state:n,result:r}=resolveCurrent(s,move,'player');
+ assert.equal(r.status,'committed',r.reason);
+ assert.equal(r.movement.sacredTraversal.travellers,2);
+ assert.equal(n.mysticism.a.manifestation.remaining,0);
+ assert.equal(n.actors.warden.location,'west-landing');
+ assert.equal(n.targets.stones.progress,0);
+ assert.deepEqual(n.actors.warden.living.health,s.actors.warden.living.health);
+ const solo=structuredClone(s);
+ delete solo.targets.span.mysticism.expression.traveller;
+ blockedCrossing(solo,move,'route-obstructed');
+ const short=structuredClone(s);
+ short.mysticism.a.manifestation.until=s.time+r.elapsed-1;
+ blockedCrossing(short,move,'manifestation-expiring');
+ const last=structuredClone(s);
+ last.mysticism.a.manifestation.remaining=1;
+ blockedCrossing(last,move,'route-obstructed');
 });

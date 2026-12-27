@@ -93,9 +93,16 @@ export function evacuationLoad(s,carrier,patient,seconds,fixedSeconds=0){
 // baggage on both participants, not a second charge for the rider's weight.
 // Species can declare cargo capacity; permanent supernatural bodily growth
 // adds its existing supported-load increase above the ordinary baseline.
-export function mountedCargo(s,rider,beast,seconds,rating){
+export function mountedCargo(s,rider,beast,seconds,rating,patient){
  const a=carriedLoad(s,rider),b=carriedLoad(s,beast);
- const kg=BigInt(a.knownKg)+BigInt(b.knownKg),unknown=BigInt(a.unknownUnits)+BigInt(b.unknownUnits);
+ let kg=BigInt(a.knownKg)+BigInt(b.knownKg),unknown=BigInt(a.unknownUnits)+BigInt(b.unknownUnits);
+ // A second body and its own belongings use the same cargo allowance.
+ if(patient!==undefined){
+  const frame=physicalFrame(s,patient);
+  if(!frame||patient===rider||patient===beast)return {reason:'evacuation-body'};
+  const passenger=baggage(s,patient);
+  kg+=BigInt(frameKg[frame])+passenger.kg;unknown+=passenger.unknown;
+ }
  const cap=rating===undefined?BigInt(b.capacityKg):BigInt(rating)+BigInt(Math.max(0,b.capacityKg-50));
  if(kg>cap)return {reason:'mount-load'};
  if(!kg&&!unknown)return null;

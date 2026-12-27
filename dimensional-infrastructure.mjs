@@ -1,5 +1,6 @@
 // DA-01 institutional spatial transit. Prepaid capacity, shared goods and treasury; no alternate clock.
 import {prepareTravel} from './travel-law.mjs';
+import {naturalAccess} from './species.mjs';
 import {hasCredential} from './professions.mjs';
 import {ownerAt} from './military-territory.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -69,10 +70,32 @@ export function prepareGateAction(s,q,t,l,m,plan,spend){const p=t.dimensional,z=
 }
 export function applyGateAction(s,p){const g=s.dimensionalGates[p.p.subject];if(p.kind==='close-transit-gate')delete g.supply;else if(p.freight){const {from,to,item,amount}=p.freight;const x=stock(s,from),y=stock(s,to);x[item]-=amount;if(!x[item])delete x[item];y[item]=(y[item]??0)+amount;g.supply.remaining--;for(const k of [from,to])if(s.militaryDepots?.[k])s.militaryDepots[k].revision=s.revision;}else {if(p.gateBrace){const {site,item,amount}=p.gateBrace,x=stock(s,site);x[item]-=amount;if(!x[item])delete x[item];}g.supply={...p.gateSupply};}}
 export function gateAnchorFree(s,a,k){return !Object.values(s.dimensionalGates??{}).some(g=>g.owner===a&&g.supply&&(g.from===k||g.to===k));}
-export function prepareGateTravel(s,a,t,seconds=t.travel?.seconds){if(!own(t,'dimensionalGateAccess'))return null;const z=definition(s,t.dimensionalGateAccess),bad={reason:'dimensional-gate-access'};
+// A carrier can supply locomotion for a casualty. Each body still needs
+// a place in the aperture and independent access to this directed gate.
+// The caller checks the exact evacuation agreement and spatial boundaries.
+export function prepareGateTravel(s,a,t,seconds=t.travel?.seconds,patient){
+ if(!own(t,'dimensionalGateAccess'))return null;
+ const z=definition(s,t.dimensionalGateAccess),bad={reason:'dimensional-gate-access'};
  if(!z||!live(s,a)||s.actors[a].location!==t.location||!active(s,z,seconds)||!known(s,a,z.g.fact))return bad;
  const p=prepareTravel(s.actors[a],t);if(p.reason)return p;
- const fee=z.g.price;if(fee&&(!int(balance(s,a),fee,MAX)||!int(balance(s,z.g.organisation),0,MAX-fee)))return {reason:'funds'};
- return {site:z.key,organisation:z.g.organisation,fee,to:p.to};}
-export function applyGateTravel(s,a,p){const g=s.dimensionalGates[p.site];g.supply.remaining--;if(p.fee){s.economy.balances[a]-=p.fee;s.economy.balances[p.organisation]+=p.fee;}return {site:p.site,remaining:g.supply.remaining,coinDelta:p.fee===0?0:-p.fee};}
+ const rescue=patient!==undefined;
+ if(rescue){
+  const b=s.actors[patient],h=b?.living?.health,r=t.travel;
+  if(!id(patient)||patient===a||!h||b.location!==t.location||s.lifecycles?.[patient]?.death||
+     s.otherworld?.[patient]?.released||s.reincarnations?.[patient]||own(t,'secret')||
+     !known(s,patient,z.g.fact)||z.g.supply.remaining<2)return bad;
+  const personal=r.requires?.filter(k=>k!=='walk'&&k!=='movement')??[];
+  if(personal.length&&(!h.hp||h.injuries.some(i=>i.blocks?.some(k=>personal.includes(k))))||
+     r.natural?.length&&!naturalAccess(b.living,r.natural,s))return bad;
+ }
+ const fee=z.g.price*(rescue?2:1),reserve=rescue?s.actors[a].agency?.livelihood?.coinReserve??0:0;
+ if(fee&&(!int(balance(s,a),fee,MAX)||balance(s,a)-fee<reserve||!int(balance(s,z.g.organisation),0,MAX-fee)))return {reason:'funds'};
+ return {site:z.key,organisation:z.g.organisation,fee,to:p.to,...(rescue?{travellers:2}:{})};
+}
+export function applyGateTravel(s,a,p){
+ const g=s.dimensionalGates[p.site];
+ g.supply.remaining-=p.travellers??1;
+ if(p.fee){s.economy.balances[a]-=p.fee;s.economy.balances[p.organisation]+=p.fee;}
+ return {site:p.site,remaining:g.supply.remaining,coinDelta:p.fee===0?0:-p.fee,...(p.travellers?{travellers:p.travellers}:{})};
+}
 export function gateView(s,a){const loc=s.actors[a]?.location,entries=Object.keys(s.dimensionalGates??{}).sort().map(k=>definition(s,k)).filter(z=>z&&known(s,a,z.g.fact)&&(z.x.location===loc||z.g.owner===a||manager(s,z.g,a))).map(z=>({id:z.key,from:z.x.location,to:z.y.location,organisation:z.g.organisation,price:z.g.price,available:!!active(s,z,Math.min(...Object.values(s.targets).filter(t=>t.dimensionalGateAccess===z.key).map(t=>t.travel.seconds).concat([Number.MAX_SAFE_INTEGER]))),remaining:z.g.supply?.remaining??0,until:z.g.supply?.until??0,...(z.g.brace?{stabilisation:{funded:!!z.g.supply?.braced&&z.g.supply.until>s.time,duration:z.g.brace.duration}}:{})}));return entries.length?{dimensionalTransit:entries}:{};}
