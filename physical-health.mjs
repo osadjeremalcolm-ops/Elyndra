@@ -8,6 +8,7 @@ import {deceased} from './lifecycle.mjs';
 import {hasCredential,advanceMastery} from './professions.mjs';
 import {naturalAccess,validNaturalRequirement,needsFood} from './species.mjs';
 import {hasCareConsent,completeCare} from './npc-agency.mjs';
+import {rescueHistory} from './campaign-history.mjs';
 // Trusted scenario definitions supply consequences; players cannot choose damage or recovery.
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const label=x=>typeof x==='string'&&x.trim().length>0;
@@ -97,7 +98,13 @@ export function validatePhysical(t){
   if(effect.injury!==undefined){const i=effect.injury;if(!record(i)||!label(i.site)||!label(i.description))throw Error('invalid physical injury');validateInjuryEffects(i);}
  }
 }
-export function validateCare(t,s){
+// Institutional staff share one physical ward. Private practices do not
+// share beds simply because two healers chose the same name.
+function wardKey(t){
+ const c=t.healthCare;
+ return JSON.stringify([t.location,c.medicine.institution??null,c.medicine.institution?null:c.clinic.healer,c.clinic.ward]);
+}
+export function validateCare(t,s,wards){
  const c=t.healthCare;
  if(!record(c)||!['rest','treat','eat'].includes(c.kind)||!uint(c.hp)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||!uint(c.uses)||!optionalTags(c.requires))throw Error('invalid health care');
  if(c.stockBacked!==undefined&&(c.stockBacked!==true||t.portableItem!==true||!['eat','treat'].includes(c.kind)))throw Error('invalid stock-backed care');
@@ -120,11 +127,21 @@ export function validateCare(t,s){
  // Its named worker and dose are part of the patient's decision.
  if(c.clinic!==undefined){
   const x=c.clinic,m=c.medicine;
-  if(!record(x)||Object.keys(x).length!==1||!label(x.healer)||x.healer===c.patient||
+  if(!record(x)||!label(x.healer)||x.healer===c.patient||
      !label(c.patient)||!c.credential||!c.hp||!m||m.amount!==1||c.kind!=='treat'||
      !c.consentSeconds||!(c.consentWindow>=c.seconds)||
      Object.keys(t).some(k=>!['location','progress','healthCare','affiliation'].includes(k))||
      s&&(!s.actors[x.healer]?.living||!s.actors[c.patient]?.living))throw Error('invalid receiving clinic');
+  if(Object.keys(x).length!==1){
+   if(Object.keys(x).length!==4||typeof x.ward!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(x.ward)||
+      ['__proto__','constructor','prototype'].includes(x.ward)||!uint(x.beds)||!x.beds||!uint(x.observation)||!x.observation||
+      !uint(c.seconds+x.observation))throw Error('invalid clinical ward');
+   if(wards){
+    const key=wardKey(t),prior=wards.get(key);
+    if(prior&&(prior.beds!==x.beds||prior.observation!==x.observation))throw Error('inconsistent clinical ward');
+    wards.set(key,x);
+   }
+  }
   if(s&&!m.design){
    const dose=fieldMedicines[m.item]??craftedMedicine(s,m.item)??consumableProfile(s,m.item);
    if(!dose||dose.site||!(dose.hp>=c.hp)||!(c.seconds>=dose.seconds))throw Error('invalid clinical dose');
@@ -186,6 +203,47 @@ export function clinicalStockOwner(s,t){
  const id=t?.healthCare?.medicine?.institution;
  if(id&&t.affiliation?.id===id)return provisionableInstitutionalStorage(s,id,t.location);
 }
+// A treatment receipt is the admission record. A preview, an evacuation
+// agreement or an arrival alone cannot reserve a bed.
+export function validateWardReceipt(s,h){
+ const r=h.result,a=h.encounterAction,c=s.targets[a?.targetId]?.healthCare,x=c?.clinic,b=r.health?.clinic;
+ if(!x?.ward||a.intent!=='treat'||!r.success||a.actorId!==x.healer||b?.healer!==x.healer||
+    r.health.patientId!==c.patient||r.health.medicineConsumed?.amount!==1||b.ward!==x.ward||
+    !uint(b.bed)||!b.bed||b.bed>x.beds||!uint(b.admittedAt)||!uint(b.until)||r.elapsed!==c.seconds||
+    b.until!==b.admittedAt+c.seconds+x.observation||b.admittedAt+c.seconds>s.time)
+  throw Error('invalid ward admission');
+}
+function wardState(s,t){
+ const c=t?.healthCare,x=c?.clinic;
+ if(!x?.ward)return;
+ const key=wardKey(t),departed=new Map(),active=[];
+ for(const h of rescueHistory(s)){
+  const r=h.result,m=r.movement,b=r.health?.clinic;
+  if(m?.from===t.location&&m.to!==t.location){
+   for(const id of [r.departure?.actorId??h.traveller,m.mount?.beast,m.evacuation?.patient])
+    if(id)departed.set(id,Math.max(departed.get(id)??0,r.revision));
+  }
+  if(!b?.ward||b.until<=s.time)continue;
+  const patient=r.health.patientId,site=s.targets[h.encounterAction?.targetId];
+  if(site?.location===t.location&&s.actors[patient]?.location===t.location&&!deceased(s,patient))
+   active.push({patient,site,b,revision:r.revision});
+ }
+ const used=new Set();
+ let nextFreeAt,patientAdmitted=false;
+ for(const {patient,site,b,revision} of active){
+  if(departed.get(patient)>revision)continue;
+  if(patient===c.patient)patientAdmitted=true;
+  if(wardKey(site)!==key)continue;
+  used.add(b.bed);
+  nextFreeAt=Math.min(nextFreeAt??b.until,b.until);
+ }
+ const occupied=used.size;
+ const report={ward:x.ward,beds:x.beds,occupied,available:x.beds-occupied,patientAdmitted,...(occupied?{nextFreeAt}:{})};
+ let bed=1;
+ while(used.has(bed))bed++;
+ return {report,bed};
+}
+export function wardCapacity(s,t){return wardState(s,t)?.report;}
 export function careMedicine(s,actorId,t){
  const c=t.healthCare,m=c?.medicine;if(!m)return null;
  const owner=m.institution?clinicalStockOwner(s,t):actorId;
@@ -218,6 +276,11 @@ export function prepareCare(s,a,t,q,principal,fieldAid,handover){
  if(c.credential&&!hasCredential(a,c.credential))return {reason:'professional-capability'};
  if(c.study&&(!a.career?.[c.credential.profession]?.skills.includes(c.study.skill)||patientId===q.actorId))return {reason:'professional-capability'};
  if(!c.uses)return {reason:'supplies'};
+ const ward=wardState(s,t);
+ if(ward?.report.patientAdmitted)return {reason:'ward-observation'};
+ if(ward&&!ward.report.available)return {reason:'ward-full'};
+ const until=ward&&s.time+c.seconds+c.clinic.observation;
+ if(ward&&!uint(until))return {reason:'time-overflow'};
  const medicine=careMedicine(s,q.actorId,t);if(c.medicine&&!medicine)return {reason:'medicine-stock'};
  const h=patient.living.health;
  if(c.kind==='eat'){
@@ -240,7 +303,8 @@ export function prepareCare(s,a,t,q,principal,fieldAid,handover){
  const injuryId=c.remedy?fieldRemedy(c,h):c.injuryId;if(c.remedy&&!injuryId)return {reason:'injury-absent'};
  const hp=Math.min(c.hp,h.maxHp-h.hp,medicine?.potency??Number.MAX_SAFE_INTEGER);if(!hp&&!injuryId)return {reason:'no-recovery-needed'};
  return {patientId,actorId:q.actorId,hp,injuryId,
-  ...(c.clinic?{clinic:{healer:q.actorId,...(handover?{arrival:handover.arrival,agreement:handover.agreement}:{})}}:{}),...(fieldAid?{fieldAid}:{}),...(medicine?{medicine}:{}),action:{cost:c.cost,seconds:c.seconds,dc:0}};
+  ...(c.clinic?{clinic:{healer:q.actorId,...(ward?{ward:c.clinic.ward,bed:ward.bed,admittedAt:s.time,until}:{}),
+   ...(handover?{arrival:handover.arrival,agreement:handover.agreement}:{})}}:{}),...(fieldAid?{fieldAid}:{}),...(medicine?{medicine}:{}),action:{cost:c.cost,seconds:c.seconds,dc:0}};
 }
 // All restoration updates the existing living health owner. Native recovery
 // cannot exceed the patient's actual deficit or create an absent injury.

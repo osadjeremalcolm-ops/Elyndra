@@ -55,7 +55,7 @@ import {fundedPersonalPreparation} from './npc-fold.mjs';
 import {styleChoices,stylePreference,collectStyleHistory,validateStyleHistory,styleReference,validStyleTarget,fightingStyleView} from './fighting-styles.mjs';
 import {contested} from './skill-practice.mjs';
 import {historyView,hasSkillReceipt,collectRelationships,actionDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
-import {localClinics,validationView,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
+import {medicalResponder,attendingClinics,localClinics,validationView,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,drawIndex,interpretationOnly,needsSkill,ordinarySkillView,physicalTask,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
@@ -217,7 +217,7 @@ import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {repeatedPressure,responseOpponents,practisedPreference,setbacks,closingPoints,surrenderResponses,holdResponses,reactiveNativeGoal,combatAwareness,personalDefender,threatPriority,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm,witnessedCombatObstruction,preparedCombatAlternative} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading,inspectWrittenWork} from './field-items.mjs';
-import {clinicalStockOwner,validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery,ordinaryTask,prepareTaskEffort,prepareShiftEffort,spendExertion,restoreStamina} from './physical-health.mjs';
+import {wardCapacity,validateWardReceipt,clinicalStockOwner,validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery,ordinaryTask,prepareTaskEffort,prepareShiftEffort,spendExertion,restoreStamina} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
 import {studyQuote,singleStudy,finishStudy,validatePracticeLoad,nextPracticeRecovery} from './practice-recovery.mjs';
 import {recordPursuit,validatePursuits} from './pursuit-learning.mjs';
@@ -410,7 +410,8 @@ function checkState(s,reading=false){
   if(!allowsPersonalPath(s.actors[id]?.living,key,s))throw Error('incompatible personal discipline');
  s=validationView(s);
  for(const [id,t] of targetEntries(s)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
- for(const t of targetValues(s)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
+ const clinicalWards=new Map();
+ for(const t of targetValues(s)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s,clinicalWards);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
  validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateCirculation(s);validateGeography(s);validateBorderPolicy(s);validateEstateActions(s);validateGovernment(s);
  validateDiplomacy(s);
  validateConquest(s);
@@ -434,6 +435,8 @@ function checkState(s,reading=false){
   const h=s.history[id];
   if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
   const r=h.result,p=r.gameplaySpan;
+  if(r.health?.clinic?.ward!==undefined||r.health?.clinic&&s.targets[h.encounterAction?.targetId]?.healthCare?.clinic?.ward)
+   validateWardReceipt(s,h);
   if(Object.hasOwn(r,'ancestry'))ancestral.push(r);
   if(Object.hasOwn(r,'beastRise')||Object.hasOwn(r.world??{},'beastHistory'))beastChanges.push(r);
   if(Object.hasOwn(r,'civic'))civicChanges.push(r);
@@ -4679,7 +4682,7 @@ function registeredNpcRest(s,a,targetId){
 function inspectTactics(s,a){
  const actor=s.actors[a],agency=actor.agency;
  const wild=actor.wildlife&&wildlifeDefenceOpponents(s,a).length>0;
- const support=recentTeamContact(s,a)||!!rescueCue(s,a);
+ const support=recentTeamContact(s,a)||rescueCues(s,a).length>0;
  if(!s.embodiedAscension||agency.militaryStrategy||!actor.living?.health.hp||
    !support&&!wild&&(!personalDefender(s,a)||unpersonified(actor)))return;
  const awareness=combatAwareness(s,a);
@@ -4799,7 +4802,7 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
  for(const [key,clock] of [['natural',s.evolvedAbilities?.[actorId]],['breath',s.creatureBreaths?.[actorId]]])
   if(clock?.readyAt>s.time)recovery[key]={until:clock.readyAt,remaining:clock.readyAt-s.time};
  const practice=practiceQuotes(s,actorId,principal);
- const prepared={revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...nonemptyView('evacuationOptions',evacuationOptions(s,actorId,principal)),...nonemptyView('fieldAidOptions',fieldAidOptions(s,actorId,principal)),...nonemptyView('clinicOptions',clinicSteps(s,actorId,principal)),...nonemptyView('medicalSupply',medicalSupply(s,actorId,principal)),...(Object.keys(recovery).length?{recovery}:{}),...(beastOptions.length?{beastOptions}:{}),...(practice.length?{fightingPractice:practice}:{}),...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
+ const prepared={revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...nonemptyView('evacuationOptions',evacuationOptions(s,actorId,principal)),...nonemptyView('fieldAidOptions',fieldAidOptions(s,actorId,principal)),...clinicalView(s,actorId,principal),...nonemptyView('medicalSupply',medicalSupply(s,actorId,principal)),...(Object.keys(recovery).length?{recovery}:{}),...(beastOptions.length?{beastOptions}:{}),...(practice.length?{fightingPractice:practice}:{}),...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
  const company=companyProfile(s,actorId,prepared.manifestations,prepared);
  if(company){
   prepared.company=company;
@@ -5652,6 +5655,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(!interrupted&&!direction)recordPursuit(n,q,t,result);
  n.history[q.requestId]={fingerprint,result,...(resistance?{resistance}:{})};
  const entry=n.history[q.requestId];
+ if(movement&&!departure)entry.traveller=q.actorId;
  if(practised){
   const {art,expression}=practised;
   result.personalExpression=expression;
@@ -6540,9 +6544,9 @@ function fieldAidOptions(s,actorId,principal){
   const p=planAction(s,{actorId,targetId,intent,inputs},principal);
   if(p.reason)continue;
   out.push({targetId,intent,inputs,seconds:p.action.seconds,expenditure:combatExpenditure(p),
-   medicine:p.care.medicine.item,patient});
+   medicine:p.care.medicine.item,patient,urgency:casualtyUrgency(s,patient)});
  }
- return out;
+ return out.sort((a,b)=>acuity[b.urgency]-acuity[a.urgency]);
 }
 const liftSeconds=3;
 function prepareEvacuation(s,q,t,travel,gateTravel,remaining){
@@ -6615,7 +6619,7 @@ function evacuationOptions(s,actorId,principal){
     const p=planAction(s,{actorId,targetId,intent:'move',inputs},principal);
     if(p.reason)continue;
     const {to,evacuation,journey,mount,sacredTraversal,covenantPassage}=p.travel;
-    out.push({targetId,intent:'move',inputs,to,seconds:p.action.seconds,expenditure:combatExpenditure(p),evacuation,
+    out.push({targetId,intent:'move',inputs,to,seconds:p.action.seconds,expenditure:combatExpenditure(p),evacuation,urgency:casualtyUrgency(s,patient),
      ...(journey?{journey:{supplies:journey.supplies,fatigue:journey.fatigue,exposure:journey.exposure,
       passengerExposure:journey.passenger.exposure,sheltered:journey.sheltered}}:{}),
      ...(mount?{mount:{beast:mount.beast,cost:mount.cost,cargo:mount.cargo,
@@ -6625,7 +6629,7 @@ function evacuationOptions(s,actorId,principal){
    }
   }
  }
- return out;
+ return out.sort((a,b)=>acuity[b.urgency]-acuity[a.urgency]);
 }
 function planAction(s,q,principal,remaining,direction,combining=false,committedCombination){
  const fail=reason=>({reason});
@@ -8488,18 +8492,25 @@ const rescueApproach=Symbol('approach an ally under attack');
 // Deliberate only from a local, witnessed collapse or a direct request.
 // A rescuer may have to approach first. A later turn rechecks the patient,
 // the route, the carrier's condition and the original authority.
-function rescueCue(s,id){
- const rows=s.actors[id].agency?.memory;
- if(!rows?.length)return;
+// One witness can have several simultaneous calls for help. Consider
+// only real local observations with a still-valid pair and permission.
+// A newer casualty does not erase the earlier one.
+function rescueCues(s,id){
+ const rows=s.actors[id].agency?.memory,seen=new Set(),cues=[];
+ if(!rows?.length)return cues;
+ let partners,doses;
  for(let i=rows.length-1;i>=0&&s.time-rows[i].time<120;i--){
-  const e=rows[i];
-  if(e.actorId===id&&!['party-approach','party-field-aid','party-rescue-mount'].includes(e.outcome))return;
-  if(e.outcome==='party-collapse'||e.outcome==='evacuation-request'){
-   const partner=evacuationPartners(s,id).find(p=>p.patient===e.actorId);
-   const aid=fieldAidPartners(s,id).find(p=>p.patient===e.actorId);
-   if(partner||aid)return {...(partner??aid),carry:!!partner,medicine:aid?.medicine,time:e.time,revision:e.revision};
-  }
+  const e=rows[i],patient=e.actorId;
+  if(patient===id&&!['party-approach','party-field-aid','party-rescue-mount'].includes(e.outcome))break;
+  if(seen.has(patient)||!['party-collapse','evacuation-request'].includes(e.outcome))continue;
+  seen.add(patient);
+  partners??=evacuationPartners(s,id);
+  doses??=fieldAidPartners(s,id);
+  const partner=partners.find(p=>p.patient===patient),aid=doses.find(p=>p.patient===patient);
+  if(partner||aid)cues.push({...(partner??aid),carry:!!partner,medicine:aid?.medicine,
+   time:e.time,revision:e.revision,urgency:casualtyUrgency(s,patient)});
  }
+ return cues.sort((a,b)=>acuity[b.urgency]-acuity[a.urgency]||a.time-b.time||a.revision-b.revision);
 }
 function rescueChoices(s,id,cue){
  if(!cue)return [];
@@ -8532,7 +8543,7 @@ function rescueChoices(s,id,cue){
 // The receiving healer works from their own witnessed arrivals. The
 // next purchase, production attempt or treatment is one ordinary action.
 // Do not reserve stock, money, a future success or a second world clock.
-const clinicalTask=Symbol('receiving clinic');
+const clinicalTask=Symbol('receiving clinic'),clinicalRank=Symbol('clinical order');
 // A ward reports unmet doses, never its patient list. Rebuild against this
 // decision's grants and holdings, so expiry, a sale, or a delivery changes
 // the next choice without a separate order ledger or a second clock.
@@ -8540,18 +8551,14 @@ function localWardNeeds(s,org,location,wards){
  const cases=[],patients=new Set();
  let owner;
  for(const [ward,t] of wards){
-  const c=t.healthCare,m=c.medicine,healer=c.clinic.healer,a=s.actors[healer],patient=s.actors[c.patient];
-  if(m.institution!==org||!c.uses||patients.has(c.patient)||a.location!==location||patient.location!==location||
-     a.mana<c.cost||prepareShiftEffort(s,healer,{effort:'moderate'},c).reason)continue;
+  const c=t.healthCare,m=c.medicine,healer=c.clinic.healer;
+  if(m.institution!==org||patients.has(c.patient))continue;
   owner??=clinicalStockOwner(s,t);
   if(!owner)continue;
-  const handover=clinicConsent(s,healer,ward),expiresAt=handover?.expiresAt??
-   patient.agency?.consents.find(x=>x.targetId===ward&&x.actorId===healer)?.expiresAt;
-  if(!expiresAt||expiresAt-s.time<c.seconds)continue;
-  const plan=planAction(s,{actorId:healer,targetId:ward,intent:'treat'},a.controller);
-  if(plan.reason&&plan.reason!=='medicine-stock')continue;
+  const x=clinicalCase(s,healer,ward,s.actors[healer].controller);
+  if(!x?.canWait)continue;
   patients.add(c.patient);
-  cases.push({m,healer,arrival:!!handover,careCost:c.cost,emergency:!patient.living.health.hp,window:expiresAt-s.time-c.seconds});
+  cases.push({m,healer,arrival:!!x.grant,careCost:c.cost,emergency:x.urgency==='critical',urgency:x.urgency,window:x.latestStart-s.time});
  }
  if(!cases.length)return [];
  // Allocate each physical or promised dose just once. Match scarce, high
@@ -8563,25 +8570,52 @@ function localWardNeeds(s,org,location,wards){
  const order={onHand:0,transit:1,pending:2};
  lots.sort((a,b)=>order[a.kind]-order[b.kind]||strength(a)-strength(b));
  const groups=new Map();
- cases.sort((a,b)=>(b.m.minimumPotency??0)-(a.m.minimumPotency??0)||b.emergency-a.emergency||a.window-b.window);
+ cases.sort((a,b)=>(b.m.minimumPotency??0)-(a.m.minimumPotency??0)||acuity[b.urgency]-acuity[a.urgency]||a.window-b.window);
  for(const x of cases){
   const {item,design,minimumPotency}=x.m,key=JSON.stringify([item,design,minimumPotency]);
   if(!groups.has(key))groups.set(key,{source:'ward',institution:org,item,...(design?{design,minimumPotency}:{}),
    required:0,onHand:0,pending:0,transit:0,missing:0,waiting:[]});
   const group=groups.get(key),lot=lots.find(y=>y.quantity>0&&matchesSupply(s,x.m,y.item));
   group.required++;
+  if(x.emergency)group.emergency=true;
   if(lot){lot.quantity--;group[lot.kind]++;}
   else {group.missing++;group.waiting.push(x);}
  }
- return [...groups.values()].filter(x=>x.required>x.onHand);
+ return [...groups.values()];
+}
+// Only a configured supply line carries a shortage report. Its actors
+// receive counts, never the clinician's case, health or consent record.
+function supplyPressure(s,org,o){
+ const sites=new Set(),out=[];
+ for(const x of Object.values(o.logistics?.supply??{})){
+  if(s.goods.items[x.item].kind!=='medicine')continue;
+  sites.add(o.offices[x.from].location);
+  sites.add(o.offices[x.to].location);
+ }
+ for(const location of sites){
+  const wards=localClinics(s,location);
+  for(const {institution,item,design,minimumPotency,required,missing,emergency} of localWardNeeds(s,org,location,wards))
+   out.push({institution,location,item,design,minimumPotency,required,missing,emergency:!!emergency});
+ }
+ return out;
+}
+function freightPressure(s,id){
+ const out=[];
+ for(const [org,o] of Object.entries(s.organisations??{})){
+  const l=o.logistics;
+  if(!l?.supply||!o.members[id]&&!Object.values(l.offers??{}).some(x=>x.status==='offered'&&x.courier===id)&&
+     !Object.values(l.shipments).some(x=>x.status==='in-transit'&&x.carrier===id))continue;
+  out.push(...supplyPressure(s,org,o));
+ }
+ return out;
 }
 function routeMedicineNeeds(s,org,location){
  const needs=[];
- for(const x of medicalFreightNeeds(s,org,location)){
+ for(const x of medicalFreightNeeds(s,org,location,supplyPressure(s,org,s.organisations[org]))){
   if(!x.shortage)continue;
-  const required=Math.min(x.batch,x.desired-x.destination-x.inbound)+x.reserve+x.reserved;
+  const required=x.required;
   const row={source:'route',route:x.route,institution:org,item:x.item,...(x.design?{design:x.design,minimumPotency:x.minimumPotency}:{}),
-   required,onHand:x.source,pending:0,transit:0,missing:x.shortage,...(x.wage?{courierWage:x.wage}:{})};
+   required,onHand:x.source,pending:0,transit:0,missing:x.shortage,...(x.emergency?{emergency:true}:{}),...(x.wage?{courierWage:x.wage}:{})};
   for(const lot of medicineInboundLots(s,org,location))if(matchesSupply(s,x,lot.item))row[lot.kind]+=lot.quantity;
   needs.push(row);
  }
@@ -8589,13 +8623,13 @@ function routeMedicineNeeds(s,org,location){
 }
 function supplyStep(s,id,principal,need){
  if(!need.missing)return;
- for(const x of need.waiting??[{}]){
+ for(const x of need.waiting??[{emergency:need.emergency}]){
   const {item,design,minimumPotency,courierWage}=need;
   const request={item,design,minimumPotency,courierWage,amount:need.missing,healer:x.healer,careCost:x.careCost};
   for(const step of institutionalMedicineOptions(s,id,need.institution,request)){
    if(x.window!==undefined&&step.supplySeconds>x.window)continue;
    const p=planAction(s,{actorId:id,targetId:step.targetId,intent:step.intent},principal);
-   if(!p.reason)return {...step,seconds:p.action.seconds,mana:p.action.cost,...(x.emergency?{emergency:true}:{}),
+   if(!p.reason)return {...step,seconds:p.action.seconds,mana:p.action.cost,...(x.emergency?{emergency:true}:{}),...(x.urgency?{urgency:x.urgency}:{}),
     ...(p.goods?.coin?{coin:p.goods.coin}:{}),expenditure:combatExpenditure(p)};
   }
  }
@@ -8606,12 +8640,13 @@ function medicalSupply(s,id,principal,urgentOnly=false){
  const wards=localClinics(s,a.location);
  for(const [org,o] of Object.entries(s.organisations)){
   const member=o.members[id];
-  if(!member||!wards.length&&(urgentOnly||!o.logistics?.supply))continue;
+  if(!member||!wards.length&&!o.logistics?.supply)continue;
   const manager=o.roles[member.role].permissions.includes('treasury');
-  const needs=localWardNeeds(s,org,a.location,wards);
-  if(!urgentOnly&&o.logistics?.supply)needs.push(...routeMedicineNeeds(s,org,a.location));
+  const needs=localWardNeeds(s,org,a.location,wards).filter(x=>x.required>x.onHand);
+  if(o.logistics?.supply)needs.push(...routeMedicineNeeds(s,org,a.location));
   for(const need of needs){
-   if(urgentOnly){
+   if(urgentOnly&&need.source==='route'&&!need.emergency)continue;
+   if(urgentOnly&&need.source==='ward'){
     need.waiting=need.waiting.filter(x=>x.emergency||x.healer===id&&x.arrival);
     if(!need.waiting.length)continue;
    }
@@ -8625,54 +8660,108 @@ function medicalSupply(s,id,principal,urgentOnly=false){
  }
  return out;
 }
-function clinicSteps(s,id,principal){
- const a=s.actors[id],n=a.agency;
- const arrivals=n?.memory.filter(e=>e.outcome==='clinic-arrival'||e.actorId===id&&e.intent==='request-care'&&e.outcome==='accepted');
- if(arrivals&&!arrivals.length)return [];
- const cases=arrivals?new Set(arrivals.map(e=>e.targetId)):new Set(targetEntries(s).filter(([,t])=>t.healthCare?.clinic?.healer===id).map(([key])=>key));
- const options=[];
- for(const ward of cases){
-  const target=s.targets[ward],c=target?.healthCare;
-  if(c?.clinic?.healer!==id||target.location!==a.location||!c.uses)continue;
-  const patient=s.actors[c.patient];
-  if(patient.location!==a.location)continue;
-  const plan=planAction(s,{actorId:id,targetId:ward,intent:'treat'},principal);
-  const grant=clinicConsent(s,id,ward),expiresAt=grant?.expiresAt??
-   patient.agency?.consents.find(x=>x.targetId===ward&&x.actorId===id)?.expiresAt;
-  if(!expiresAt)continue;
+// Compare the effect on this body. A large reserve or a different anatomy
+// cannot, by itself, move someone ahead of a fallen or immobilised patient.
+const acuity={critical:100,urgent:94,serious:84,stable:75};
+function casualtyUrgency(s,patient){
+ const h=s.actors[patient].living.health;
+ if(!h.hp)return 'critical';
+ const blocks=h.injuries.flatMap(x=>x.blocks??[]);
+ if(h.hp/h.maxHp<=0.25||blocks.some(x=>['walk','movement','exertion'].includes(x)))return 'urgent';
+ return h.hp/h.maxHp<=0.5||blocks.length?'serious':'stable';
+}
+function triageOrder(a,b){
+ return acuity[b.urgency]-acuity[a.urgency]||a.latestStart-b.latestStart||a.fraction-b.fraction||a.since-b.since;
+}
+function clinicalCase(s,id,ward,principal){
+ const t=s.targets[ward],c=t?.healthCare,a=s.actors[id];
+ if(c?.clinic?.healer!==id||!c.uses||t.location!==a.location)return;
+ const patient=s.actors[c.patient];
+ if(patient.location!==a.location||a.mana<c.cost)return;
+ const grant=clinicConsent(s,id,ward),expiresAt=grant?.expiresAt??
+  patient.agency?.consents.find(x=>x.targetId===ward&&x.actorId===id)?.expiresAt;
+ if(!expiresAt||expiresAt-s.time<c.seconds)return;
+ const plan=planAction(s,{actorId:id,targetId:ward,intent:'treat'},principal);
+ if(plan.reason&&(!['medicine-stock','ward-full','ward-observation'].includes(plan.reason)||
+    prepareShiftEffort(s,id,{effort:'moderate'},c).reason))return;
+ const h=patient.living.health,capacity=wardCapacity(s,t),latestStart=expiresAt-c.seconds;
+ const status=plan.reason??'ready';
+ return {plan,grant,status,expiresAt,capacity,latestStart,urgency:casualtyUrgency(s,c.patient),
+  since:grant?.arrival??expiresAt-c.consentWindow,fraction:h.hp/h.maxHp,
+  canWait:status!=='ward-observation'&&(status!=='ward-full'||capacity.nextFreeAt<=latestStart)};
+}
+// An explicit grant identifies one attending healer. Only this clinician
+// sees names, conditions and deadlines, including patients waiting for beds.
+function clinicWork(s,id,principal){
+ const a=s.actors[id],n=a.agency,options=[],queue=[],cases=[];
+ const seen=n&&new Set(n.memory.filter(e=>e.outcome==='clinic-arrival'||
+  e.actorId===id&&e.intent==='request-care'&&e.outcome==='accepted').map(e=>e.targetId));
+ if(seen&&!seen.size)return {options,queue};
+ for(const [ward,t] of attendingClinics(s,id)){
+  if(seen&&!seen.has(ward))continue;
+  const x=clinicalCase(s,id,ward,principal);
+  if(x)cases.push({...x,ward,c:t.healthCare});
+ }
+ for(const x of cases.sort(triageOrder)){
+  const {ward,c,plan,capacity,expiresAt,urgency,latestStart}=x;
+  const common={clinic:ward,patient:c.patient,urgency,expiresAt};
+  const entry={...common,targetId:ward,status:x.status,latestStart,seconds:c.seconds,
+   ...(capacity?{capacity}:{}),...(!x.canWait?{canWait:false}:{})};
+  queue.push(entry);
   if(!plan.reason){
    const m=plan.care.medicine;
-   if(!m.owner&&(s.goods.stocks[id]?.[m.item]??0)-m.amount<(n?.livelihood?.stock?.[m.item]??0))continue;
-   options.push({clinic:ward,patient:c.patient,targetId:ward,intent:'treat',medicine:m.item,seconds:plan.action.seconds,
-    mana:plan.action.cost,expiresAt,expenditure:combatExpenditure(plan)});
-  }else if(plan.reason==='medicine-stock'&&a.mana>=c.cost&&!prepareShiftEffort(s,id,{effort:'moderate'},c).reason){
+   if(!m.owner&&(s.goods.stocks[id]?.[m.item]??0)-m.amount<(n?.livelihood?.stock?.[m.item]??0)){
+    entry.status='protected-stock';continue;
+   }
+   options.push({...common,targetId:ward,intent:'treat',medicine:m.item,seconds:plan.action.seconds,
+    mana:plan.action.cost,expenditure:combatExpenditure(plan)});
+  }else if(x.canWait&&!c.medicine.institution){
    for(const step of clinicalSupplyOptions(s,id,ward)){
-    if(step.supplySeconds>expiresAt-s.time-c.seconds)continue;
+    if(step.supplySeconds>latestStart-s.time)continue;
     const p=planAction(s,{actorId:id,targetId:step.targetId,intent:step.intent},principal);
     if(p.reason)continue;
-    options.push({...step,clinic:ward,patient:c.patient,seconds:p.action.seconds,mana:p.action.cost,expiresAt,
+    options.push({...step,...common,seconds:p.action.seconds,mana:p.action.cost,
      ...(p.goods?.coin?{coin:p.goods.coin}:{}),expenditure:combatExpenditure(p)});
     break;
    }
   }
  }
- return options.sort((a,b)=>Number(!s.actors[b.patient].living.health.hp)-Number(!s.actors[a.patient].living.health.hp)||a.expiresAt-b.expiresAt);
+ return {options,queue};
+}
+function clinicSteps(s,id,principal){return clinicWork(s,id,principal).options;}
+function clinicalView(s,id,principal){
+ const {options,queue}=clinicWork(s,id,principal);
+ const wards=new Map();
+ for(const [,t] of attendingClinics(s,id)){
+  const c=t.healthCare;
+  if(!c.clinic.ward||t.location!==s.actors[id].location||prepareAffiliation(s,t,id)?.reason||
+     c.medicine.institution&&!clinicalStockOwner(s,t))continue;
+  const key=JSON.stringify([c.medicine.institution,c.clinic.ward]);
+  if(wards.has(key))continue;
+  const {ward,beds,occupied,available,nextFreeAt}=wardCapacity(s,t);
+  wards.set(key,{ward,beds,occupied,available,...(nextFreeAt?{nextFreeAt}:{}),
+   ...(c.medicine.institution?{institution:c.medicine.institution}:{})});
+ }
+ return {...nonemptyView('clinicOptions',options),...nonemptyView('clinicWards',[...wards.values()]),
+  ...nonemptyView('clinicQueue',queue.map(x=>({...x,name:disclosedName(s,id,x.patient)})))};
+}
+function willingClinician(n,patient){
+ const r=n.relationships[patient];
+ return (r?.fear??0)<=40&&(r?.trust??0)-(r?.resentment??0)>=-20;
 }
 function clinicChoices(s,id,principal,urgentOnly=false){
  const actor=s.actors[id],n=actor.agency;
  if(n.militaryStrategy||n.personality.compassion+n.personality.diligence<100)return [];
- const choices=clinicSteps(s,id,principal).flatMap(x=>{
-  const r=n.relationships[x.patient];
-  if((r?.fear??0)>40||(r?.trust??0)-(r?.resentment??0)<-20)return [];
-  const emergency=!s.actors[x.patient].living.health.hp;
+ const choices=clinicSteps(s,id,principal).flatMap((x,rank)=>{
+  if(!willingClinician(n,x.patient))return [];
   return [{id:x.targetId,source:'rehabilitation',motive:'aid',targetId:x.targetId,intent:x.intent,
-   priority:emergency?100:75,repeat:false,done:false,[clinicalTask]:x.clinic}];
+   priority:acuity[x.urgency],repeat:false,done:false,[clinicalTask]:x.clinic,[clinicalRank]:rank}];
  });
  const supply=medicalSupply(s,id,principal,urgentOnly);
  if(supply.length&&!activeRecovery(s,id)&&freeToTend(s,id))for(const {source,option:x} of supply){
   if(!x)continue;
   choices.push({id:x.targetId,source:'rehabilitation',motive:source==='ward'?'aid':'duty',targetId:x.targetId,intent:x.intent,
-   priority:x.emergency?100:source==='ward'?74:65,repeat:false,done:false,[clinicalTask]:x.targetId});
+   priority:x.emergency?100:source==='ward'?acuity[x.urgency]-1:65,repeat:false,done:false,[clinicalTask]:x.targetId});
  }
  return choices;
 }
@@ -8681,20 +8770,25 @@ function urgentResponse(s,id){
  // A patient at the door can interrupt a routine. A failed batch requires
  // a fresh decision at the next ordinary opportunity, never a retry loop.
  if(!n||n.memory.at(-1)?.actorId===id&&n.memory.at(-1).outcome==='failure')return ordinary;
- const arrived=n.memory.some(e=>e.outcome==='clinic-arrival');
- if(!arrived&&(!s.organisations||!localClinics(s,s.actors[id].location).length))return ordinary;
+ const arrived=n.memory.some(e=>e.outcome==='clinic-arrival'&&s.targets[e.targetId]?.location===s.actors[id].location);
+ const network=medicalResponder(s,id);
+ if(!arrived&&!network&&!attendingClinics(s,id).length&&!localClinics(s,s.actors[id].location).length)return ordinary;
  const work=clinicChoices(s,id,'world',true).filter(x=>arrived||x.priority===100);
- if(!work.length)return ordinary;
- return x=>!!x&&(!!ordinary?.(x)||work.some(g=>x.goal[clinicalTask]===g[clinicalTask]&&x.goal.targetId===g.targetId));
+ // Critical stock is still subject to authority, funding, travel and
+ // the courier's own acceptance. Only a current call may interrupt.
+ const rush=network&&!n.militaryStrategy&&freeToTend(s,id)&&freightGoals(s,id,freightPressure(s,id)).some(x=>x.emergency);
+ if(!work.length&&!rush)return ordinary;
+ return x=>!!x&&(!!ordinary?.(x)||rush&&x.goal.source==='freight'&&x.goal.emergency||
+  work.some(g=>x.goal[clinicalTask]===g[clinicalTask]&&x.goal.targetId===g.targetId));
 }
 function urgentCombatResponse(s,id){
  const actor=s.actors[id],n=actor?.agency;
  if(!s.embodiedAscension||!n||n.combatTactics===false||n.militaryStrategy||!n.memory.length)return;
  const personal=personalReply(s,id,actor,n);
- const rescue=rescueCue(s,id);
- if(rescue)return x=>!!personal?.(x)||!!x&&(x.planned.travel?.evacuation?.patient===rescue.patient||
-   x.planned.care?.fieldAid?.patient===rescue.patient||
-   x.goal[rescueApproach]?.ally===rescue.patient);
+ const rescues=rescueCues(s,id);
+ if(rescues.length)return x=>!!personal?.(x)||!!x&&rescues.some(({patient})=>
+   x.planned.travel?.evacuation?.patient===patient||x.planned.care?.fieldAid?.patient===patient||
+   x.goal[rescueApproach]?.ally===patient);
  // A witnessed assault can interrupt a companion's routine once for
  // local help. Only a subsequent allied reply can prompt a joint strike.
  if(!recentTeamContact(s,id)||!companionResponses(s,id).length&&!alliedContact(s,id))return personal;
@@ -8965,7 +9059,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  // optional study when feasible; blocked goals still fall through.
  // A witnessed emergency calls on a willing healer's diligence as well
  // as compassion, including the work needed to obtain the dose.
- const commitmentPriority=g=>g[clinicalTask]&&g.priority===100?a.agency.personality.diligence:
+ const commitmentPriority=g=>g.source==='combat'&&g[clinicalRank]>0?-Math.min(80,g[clinicalRank]*60):
+  g[clinicalTask]&&g.priority===100?a.agency.personality.diligence:
   peacefulTactics&&!g.source&&g.priority>=80&&['survival','duty'].includes(g.motive)?60:0;
  let best=null,bestScore=-Infinity,wildPreferences,partnerChoice;
  const consider=(candidate,bonus=0)=>{
@@ -9113,7 +9208,14 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:96,repeat:true,done:false});
  }
  if(!held&&!pending&&!strategic&&!contactAwareness&&s.embodiedAscension)
-  growth.choices.push(...rescueChoices(s,id,rescueCue(s,id)));
+  for(const [rank,cue] of rescueCues(s,id).entries()){
+   for(const goal of rescueChoices(s,id,cue)){
+    // Within each casualty preserve existing cover, aid and exit choices.
+    // The ordinary planner can fall through to another feasible rescue.
+    goal[clinicalRank]=rank;
+    growth.choices.push(goal);
+   }
+  }
  if(!held&&!pending&&!strategic&&!contactAwareness)
   growth.choices.push(...clinicChoices(s,id,principal));
  partnerChoice=follow&&companionStrike(s,q,principal,follow,growth.choices,growth.targets);
@@ -9290,7 +9392,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   if(target)growth.targets[goal.targetId]=target;
   growth.choices.push(goal);
  }
- const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal,growth.targets?.[goal.targetId])+commitmentPriority(goal)+(wildPreferences?.get(goal.targetId)??0)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
+ const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId,freightPressure(s,q.actorId)),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal,growth.targets?.[goal.targetId])+commitmentPriority(goal)+(wildPreferences?.get(goal.targetId)??0)})).sort((x,y)=>y.score-x.score||
+  (x.goal[clinicalRank]??Number.MAX_SAFE_INTEGER)-(y.goal[clinicalRank]??Number.MAX_SAFE_INTEGER)||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  // The live survival turn takes the first feasible ranked choice.
  // A GM inspection can continue down that same list to quote local
  // alternatives, without changing its winner or planning remote work.
@@ -10333,6 +10436,32 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  // Never multiply a lesson, a shared draw or a previous turn's credit.
  return {parallelStart:start,...(pure&&key&&!draw&&!participant?{trainingFrom:availableFrom}:{})};
 }
+// If independent healers share a ward, give the next decision to the
+// clinician with the most urgent feasible admission. Keep unrelated actors
+// in their original positions. The healer still chooses their own action.
+function orderWardStaff(s,ids,principal){
+ const wards=new Map();
+ for(let index=0;index<ids.length;index++){
+  const id=ids[index],a=s.actors[id];
+  if(!attendingClinics(s,id).some(([,t])=>t.healthCare.clinic.ward&&t.location===a.location))continue;
+  const n=a.agency;
+  if(n.militaryStrategy||n.personality.compassion+n.personality.diligence<100)continue;
+  const step=clinicSteps(s,id,principal).find(x=>x.intent==='treat'&&willingClinician(n,x.patient));
+  if(!step)continue;
+  const c=s.targets[step.clinic].healthCare,room=c.clinic.ward;
+  if(!room||!c.medicine.institution)continue;
+  const key=JSON.stringify([a.location,c.medicine.institution,room]);
+  if(!wards.has(key))wards.set(key,[]);
+  const h=s.actors[step.patient].living.health;
+  wards.get(key).push({index,id,urgency:step.urgency,latestStart:step.expiresAt-step.seconds,
+   fraction:h.hp/h.maxHp,since:step.expiresAt-c.consentWindow});
+ }
+ for(const rows of wards.values()){
+  if(rows.length<2)continue;
+  const ordered=[...rows].sort(triageOrder);
+  rows.forEach((x,i)=>{ids[x.index]=ordered[i].id;});
+ }
+}
 function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied,encounterOnly=false}={}){
  const focus=s.actors[focusActor],companions=focus?new Set(partyAgreements(s,focusActor).filter(p=>p.leader===focusActor).map(p=>p.companion)):null;
  // A companion separated by a witnessed departure is still relevant.
@@ -10350,6 +10479,7 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
   return !!reply;
  };
  const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&!absentBody(s.actors[id])&&!s.actors[id].possession&&s.actors[id].agency?.routine&&populationAdult(s,id)&&ready(id)&&(!encounterOnly||focus&&s.actors[id].location===focus.location)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
+ orderWardStaff(s,ids,principal);
  let requestId=`routine-${s.revision}`,i=0;
  while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
  for(const actorId of ids){
@@ -10922,7 +11052,7 @@ function viewPrepared(s,actorId,principal){
  // Unidentified presences stay in the GM's scene context until the
  // observer investigates. Do not expose names or affiliations by proximity.
  const encounters=otherworldEncounters(s,actorId).filter(x=>x.fact||s.otherworld?.[actorId]?.accords?.[x.other]);
- return {revision:s.revision,time:s.time,...(encounters.length?{encounters}:{}),...giftStatus(s,actorId),...knownWorkGrades(s,actorId,knownGrades),...(control?{bodyControl:{name:s.targets[control.offer].patronage?.kind==='offer-seed'?'Divine seed':s.targets[control.offer].context.description,remaining:control.until-s.time}}:{}),...(personalArts.length?{personalArts}:{}),...(body.system?{embodiedCapability:body}:{}),...(genesisRestoration.length?{genesisRestoration}:{}),...(inheritanceTraining.length?{inheritanceTraining}:{}),...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living,s),location:a.location,...careerView(s,actorId),...ordinarySkillView(s,actorId),...fightingStyleView(s,actorId),...skillRecognitionView(s,actorId),...audienceReputationView(s,actorId),...publishedRegisters(s,actorId),...assessmentView(s,actorId),...arenaView(s,actorId,targetId=>!planAction(s,{actorId,targetId,intent:'attempt'},principal).reason),...sponsorshipView(s,actorId),...circleView(s,actorId),...circleContestView(s,actorId),...goodsView(s,actorId,knownGrades),...fieldItemView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...justiceView(s,actorId),justiceOptions:justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason),...eventView(s,actorId),...settlementView(s,actorId),...evolutionView(s,actorId),...instinctView(s,actorId),...fieldGuideView(s,actorId),...creatureTerritoryView(s,actorId),...dialogueView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...nonemptyView('personalSoulExpressions',personalMethodView(s,actorId,'soul')),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...nonemptyView('personalSpatialExpressions',personalMethodView(s,actorId,'dimensional')),...gateView(s,actorId),...transmutationView(s,actorId),...nonemptyView('personalGenesisExpressions',personalMethodView(s,actorId,'transmutation')),knownRealms:realmAtlasView(s,actorId),...nonemptyView('knownRifts',riftAtlasView(s,actorId)),...nonemptyView('researchOptions',currentResearchOptions(s,actorId,principal)),...nonemptyView('localSurveys',localSurveys),...nonemptyView('localPassages',passages),...nonemptyView('evacuationOptions',evacuationOptions(s,actorId,principal)),...nonemptyView('fieldAidOptions',fieldAidOptions(s,actorId,principal)),...nonemptyView('clinicOptions',clinicSteps(s,actorId,principal)),...nonemptyView('medicalSupply',medicalSupply(s,actorId,principal)),...nonemptyView('journeyOptions',journeyOptions(s,actorId,targetId=>explorationReason(targetId,'move'))),...nonemptyView('localNaturalRoutes',localNaturalRoutes(s,actorId,q=>!planAction(s,q,principal).reason)),...nonemptyView('frontierOptions',frontier),...nonemptyView('frontierEncounters',frontierEncounters(s,actorId)),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...encounter,...nonemptyView('architectureWounds',architectureWoundView(s,actorId))}:{})};
+ return {revision:s.revision,time:s.time,...(encounters.length?{encounters}:{}),...giftStatus(s,actorId),...knownWorkGrades(s,actorId,knownGrades),...(control?{bodyControl:{name:s.targets[control.offer].patronage?.kind==='offer-seed'?'Divine seed':s.targets[control.offer].context.description,remaining:control.until-s.time}}:{}),...(personalArts.length?{personalArts}:{}),...(body.system?{embodiedCapability:body}:{}),...(genesisRestoration.length?{genesisRestoration}:{}),...(inheritanceTraining.length?{inheritanceTraining}:{}),...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living,s),location:a.location,...careerView(s,actorId),...ordinarySkillView(s,actorId),...fightingStyleView(s,actorId),...skillRecognitionView(s,actorId),...audienceReputationView(s,actorId),...publishedRegisters(s,actorId),...assessmentView(s,actorId),...arenaView(s,actorId,targetId=>!planAction(s,{actorId,targetId,intent:'attempt'},principal).reason),...sponsorshipView(s,actorId),...circleView(s,actorId),...circleContestView(s,actorId),...goodsView(s,actorId,knownGrades),...fieldItemView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...justiceView(s,actorId),justiceOptions:justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason),...eventView(s,actorId),...settlementView(s,actorId),...evolutionView(s,actorId),...instinctView(s,actorId),...fieldGuideView(s,actorId),...creatureTerritoryView(s,actorId),...dialogueView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...nonemptyView('personalSoulExpressions',personalMethodView(s,actorId,'soul')),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...nonemptyView('personalSpatialExpressions',personalMethodView(s,actorId,'dimensional')),...gateView(s,actorId),...transmutationView(s,actorId),...nonemptyView('personalGenesisExpressions',personalMethodView(s,actorId,'transmutation')),knownRealms:realmAtlasView(s,actorId),...nonemptyView('knownRifts',riftAtlasView(s,actorId)),...nonemptyView('researchOptions',currentResearchOptions(s,actorId,principal)),...nonemptyView('localSurveys',localSurveys),...nonemptyView('localPassages',passages),...nonemptyView('evacuationOptions',evacuationOptions(s,actorId,principal)),...nonemptyView('fieldAidOptions',fieldAidOptions(s,actorId,principal)),...clinicalView(s,actorId,principal),...nonemptyView('medicalSupply',medicalSupply(s,actorId,principal)),...nonemptyView('journeyOptions',journeyOptions(s,actorId,targetId=>explorationReason(targetId,'move'))),...nonemptyView('localNaturalRoutes',localNaturalRoutes(s,actorId,q=>!planAction(s,q,principal).reason)),...nonemptyView('frontierOptions',frontier),...nonemptyView('frontierEncounters',frontierEncounters(s,actorId)),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...encounter,...nonemptyView('architectureWounds',architectureWoundView(s,actorId))}:{})};
 }
 
  // One validated read for the gameplay host. The component inspectors keep
