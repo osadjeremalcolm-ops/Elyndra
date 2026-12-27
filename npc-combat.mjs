@@ -14,6 +14,7 @@ import {bladeConceptAllows} from './martial-depth.mjs';
 import {knownNativeAchievementPressure} from './military-strategy.mjs';
 import {pursuitTrails,pursuitContacts,settledOpponent} from './combat-pursuit.mjs';
 import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure,recoveryAddressesFailure,isCombatConditionFailure,recoveryFundingOpportunity} from './combat-endurance.mjs';
+import {activeSurrender} from './combat.mjs';
 import {tempoProfile,activeRecovery} from './combat-timing.mjs';
 import {embodiedCapability,steepEmbodiedLaw} from './native-durability.mjs';
 import {naturalRecovery} from './physical-health.mjs';
@@ -58,6 +59,9 @@ function baseMethod(t){
  return null;
 }
 const observed=new Set(['attacked-hit','attacked-miss']);
+// Honour recorded contact even when an older journal labelled any hit
+// a success. Do not rewrite the saved entry or infer hidden resistance.
+const contactOutcome=e=>e.outcome==='combat-hit'&&e.strikeContact?.delivered===0?'combat-countered':e.outcome;
 const outgoing=new Set(['combat-hit','combat-miss','combat-countered','combat-suppressed','combat-staggered','combat-defeated']);
 const horizon=90;
 const present=(s,a,b)=>b!==a&&s.actors[b]?.location===s.actors[a].location;
@@ -84,6 +88,41 @@ export function personalDefender(s,id){
  const origin=unpersonified(a)?otherworldOrigin(s,id):null;
  if(unpersonified(a)&&!origin)return false;
  return nativeAttainments(s,id).some(x=>x.stage>0&&(!origin||origin.paths.includes(x.path))&&steepEmbodiedLaw(s,id,x.path));
+}
+
+// Consider a counterattack when a cautious defender's restraint has
+// repeatedly failed to keep them safe. Judge their own losses alone.
+// Harmless contact, a new cue, or injury by someone else is insufficient.
+function underPressure(s,id,awareness,opponent){
+ const rows=awareness.incoming?.get(opponent);
+ if(!rows||rows.length<2||!rows[0].loss||rows[0].controlled)return false;
+ let loss=0,hits=0,leaks=0;
+ for(const row of rows){
+  if(row.controlled||!row.loss)break;
+  loss+=row.loss;hits++;
+  if(row.guarded)leaks++;
+ }
+ if(hits<2)return false;
+ const actor=s.actors[id],h=actor.living.health,p=actor.agency.personality;
+ // A cautious defender can endure more before committing.
+ // A succession of breached guards can also make an opening worth taking.
+ const margin=Math.max(0,p.caution-p.ambition);
+ return loss*100>=h.hp*(8+margin/4)||leaks>=2&&hits*25+p.diligence>=100+margin;
+}
+export function responseOpponents(s,id,awareness){
+ const n=s.actors[id]?.agency;
+ if(!n||!awareness?.threats?.size||n.combatTactics===false)return [];
+ const p=n.personality,known=[...awareness.threats.keys()];
+ if(p.ambition>p.caution)return known;
+ if(!s.embodiedAscension||n.militaryStrategy||n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)||
+    !personalDefender(s,id)||activeSurrender(s,id))return [];
+ // Once a cautious responder has struck back, wait for fresh aggression
+ // before proposing another such strike. No offence is reserved or queued.
+ return known.filter(b=>{
+  if(!present(s,id,b)||!underPressure(s,id,awareness,b)||activeSurrender(s,b)?.recipient===id)return false;
+  const last=awareness.incoming.get(b)[0];
+  return !awareness.history.some(e=>e.opponent===b&&e.time>=last.time);
+ });
 }
 
 // Compare only what this defender actually lost to still-present threats.
@@ -129,7 +168,7 @@ export function combatAwareness(s,a){
     if(method){
      const x=experience.get(method)??{successes:0,failures:0};
      if(x.successes+x.failures<6){
-      if(['combat-hit','combat-staggered','combat-defeated'].includes(e.outcome))x.successes++;
+      if(['combat-hit','combat-staggered','combat-defeated'].includes(contactOutcome(e)))x.successes++;
       else x.failures++;
       experience.set(method,x);
      }
@@ -153,12 +192,13 @@ export function combatAwareness(s,a){
    // mobilise an otherwise civilian practitioner for an unrestricted reply.
    if(!n.combatTactics&&(c.forceCap!==undefined||c.outputCap!==undefined))continue;
    const rows=incoming.get(e.actorId)??[];
-   if(rows.length<3)rows.push({time:e.time,revision:e.revision,loss:e.harmTaken??e.defence?.damage??0});
+   if(rows.length<3)rows.push({time:e.time,revision:e.revision,loss:e.harmTaken??e.defence?.damage??0,
+    ...(e.defence?{guarded:true}:{}),...(c.forceCap!==undefined||c.outputCap!==undefined?{controlled:true}:{})});
    incoming.set(e.actorId,rows);
    if(!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'||c.kind==='guard'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit',...(t.martialUse||t.martialIntentUse?{martial:true}:{}),...(e.projectionContact?{projectionContact:e.projectionContact}:{}),...(recognizedArcaneLayer(s,a,t)?{arcaneLayerContact:recognizedArcaneLayer(s,a,t)}:{})});
   }
   if(e.defence&&observed.has(e.outcome)&&present(s,a,e.actorId)&&t.location===s.actors[a].location)defences.push({opponent:e.actorId,kind:c.damageKind,...e.defence});
-  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1,...(e.strikeContact?{strikeContact:{...e.strikeContact}}:{})});
+  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:contactOutcome(e),time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1,...(e.strikeContact?{strikeContact:{...e.strikeContact}}:{})});
  }
  // A hostile contextual or renewable native strike initiated by this
  // actor can establish a local engagement. A completed one-shot mission
@@ -251,12 +291,19 @@ function freshDeployment(s,a,p){
  }
  return false;
 }
-// Recognising a pattern is not the same as possessing a stronger attack.
-// Actual observed experience and temperament influence how much weight a
-// combatant gives its own prior failures; never inspect hidden enemy stats.
-function adaptation(awareness,opponent,traits){
- const attempts=awareness.history.filter(e=>e.opponent===opponent).slice(0,3);
- const failures=attempts.filter(e=>['combat-countered','combat-suppressed','combat-miss'].includes(e.outcome)).length;
+// The newest successful exchange ends the current run of setbacks.
+// Older method-specific evidence is still useful on its own channel.
+export function setbacks(awareness,opponent,method){
+ const failures=[];
+ for(const e of awareness.history){
+  if(e.opponent!==opponent||method&&e.method!==method)continue;
+  if(!['combat-countered','combat-suppressed','combat-miss'].includes(contactOutcome(e)))break;
+  failures.push(e);
+  if(failures.length===3)break;
+ }
+ return failures;
+}
+function adaptation(failures,traits){
  return Math.floor(Math.max(0,failures-1)*(traits.diligence+traits.caution)/20);
 }
 // In the open-space pilot, only already observed and still present
@@ -298,10 +345,7 @@ function spatialChange(s,a,c,awareness){
  // Repeated observed failures against a present foe are evidence of danger,
  // not a measurement of its hidden rank. Count only the most recent attempts.
  function failedResistance(awareness){
-  return Math.max(0,...[...awareness.threats.keys()].map(id=>{
-   const attempts=awareness.history.filter(e=>e.opponent===id).slice(0,3);
-   return attempts.filter(e=>['combat-countered','combat-suppressed','combat-miss'].includes(e.outcome)).length;
-  }));
+  return Math.max(0,...[...awareness.threats.keys()].map(id=>setbacks(awareness,id).length));
  }
 
 // Previously acquired expressions and a first proposed personal design
@@ -351,8 +395,7 @@ export function personalStyleAdjustment(s,a,g,awareness){
  // A favourite technique is a habit, not immunity to experience. Discount
  // that habit when the actor has actually seen it fail against this opponent.
  if(method&&preference>0){
-  const trials=awareness.history.filter(e=>e.opponent===c.opponent&&e.method===method).slice(0,3);
-  const failures=trials.filter(e=>['combat-countered','combat-suppressed','combat-miss'].includes(e.outcome)).length;
+  const failures=setbacks(awareness,c.opponent,method).length;
   preference=Math.floor(preference*Math.max(0,2-failures)/2);
  }
  if(c){
@@ -648,7 +691,10 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    // practitioner may still prefer defence; no forced action switch.
    if(s.embodiedAscension===true){
     const trials=(awareness.defences??[]).filter(d=>d.opponent===latest.actorId&&d.kind===latest.kind&&d.mode===c.mode).slice(0,3);
-    const penetrated=trials.filter(d=>d.damage>0);
+    // A sound stop ends the run of breaches for this particular
+    // response. A different assailant, guard or channel cannot erase it.
+    const penetrated=[];
+    for(const d of trials){if(!d.damage)break;penetrated.push(d);}
     if(open&&steepEmbodiedLaw(s,a)&&c.mode==='counter'&&c.against===latest.kind&&p.combat?.counter){
      // A stronger, genuinely funded counter can be worth preparing after
      // weaker stances or wards leaked damage. The prepared capacity comes
@@ -729,7 +775,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    // that preference. The physical contest still determines feasibility.
    if(c.mode==='grapple'||c.mode==='bind-intent'){
     if(c.mode==='bind-intent')score+=Math.floor(traits.compassion/4);
-    const blocked=awareness.history.filter(e=>e.opponent===c.opponent).slice(0,3).filter(e=>e.outcome==='combat-countered').length;
+    const blocked=setbacks(awareness,c.opponent).filter(e=>contactOutcome(e)==='combat-countered').length;
     score+=Math.floor(blocked*(traits.compassion+traits.diligence)/12);
    }
   }
@@ -745,20 +791,27 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
     const body=embodiedCapability(s,a);
     const initiative=Math.floor((traits.ambition-traits.caution)/10);
     score+=25+initiative+Math.min(8,body.reflexes??0);
+    // Value an earned opening after successive wounds, only if this
+    // actual response can land in time. Caution, exhaustion and a failed
+    // approach still count against pressing the advantage.
+    if(open&&!exhausted&&underPressure(s,a,awareness,c.opponent)&&preparedCombatAlternative(awareness,s.targets[g.targetId],p))
+     score+=Math.floor((traits.diligence+traits.ambition)/5);
    }
   }
   if(open&&g.source==='combat'&&freshDeployment(s,a,p)&&preparedCombatAlternative(awareness,s.targets[g.targetId],p))
    score+=Math.floor((traits.diligence+traits.ambition-caution)/4);
   const method=strikeMethod(s.targets[g.targetId]);
+  const failures=setbacks(awareness,c.opponent);
+  const stopped=failures.filter(e=>contactOutcome(e)!=='combat-miss');
   const recentAttempt=awareness.history.find(e=>e.opponent===c.opponent&&e.kind===c.damageKind&&(!method||!e.method||e.method===method));
   // A known channel obstruction remains a caution even when changing
   // formulae; ordinary misses only tell us about the attempted method.
-  if(method&&!recentAttempt&&awareness.history.some(e=>e.opponent===c.opponent&&e.kind===c.damageKind&&['combat-countered','combat-suppressed'].includes(e.outcome)))score-=10;
+  if(method&&!recentAttempt&&stopped.some(e=>e.kind===c.damageKind))score-=10;
   if(recentAttempt?.outcome==='combat-countered')score-=35-12*((c.investment??1)-1);
   if(recentAttempt?.outcome==='combat-suppressed')score-=40-8*((c.investment??1)-1);
   // Known alternative channels are considered from one's own observed results,
   // never a target's private susceptibility or current resource balance.
-  if(awareness.history.some(e=>e.opponent===c.opponent&&e.kind!==c.damageKind&&['combat-countered','combat-suppressed'].includes(e.outcome))&&!recentAttempt){
+  if(stopped.some(e=>e.kind!==c.damageKind)&&!recentAttempt){
    score+=12;
    // A demonstrated obstruction to one channel is more useful than
    // absolute bodily force. A willing, experienced practitioner should
@@ -766,12 +819,12 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    // blow. Keep the preference modest, only after observed failure,
    // and leave cautious defence, surrender and funding in competition.
    if(open&&steepEmbodiedLaw(s,a)&&p.combat?.offense&&traits.ambition>caution){
-    const failed=awareness.history.filter(e=>e.opponent===c.opponent&&e.kind!==c.damageKind&&['combat-countered','combat-suppressed'].includes(e.outcome)).slice(0,3).length;
+    const failed=stopped.filter(e=>e.kind!==c.damageKind).length;
     score+=Math.min(30,Math.floor(failed*(traits.diligence+traits.ambition-caution)/8));
    }
   }
   if(recentAttempt?.outcome==='combat-miss')score-=15;
-  const learning=adaptation(awareness,c.opponent,traits);
+  const learning=adaptation(failures.length,traits);
   if(recentAttempt&&['combat-countered','combat-suppressed','combat-miss'].includes(recentAttempt.outcome))score-=learning;
   else if(!recentAttempt)score+=learning;
   if(recentAttempt?.outcome==='combat-hit')score+=8;

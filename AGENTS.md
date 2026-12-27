@@ -18,6 +18,8 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [combat decisions under pressure](README.md#combat-decisions-under-pressure) when a practitioner or beast comes under attack. Consider the actor's aims, usable anatomy, position, recent contacts and actual reserves. A GM preview is a possible response. Resolve each chosen action once, including any preparation, then reconsider the next opportunity in the changed scene. Keep controlled practice, surrender and disengagement meaningful.
 
+Read physical, natural and breath recovery separately in the GM view. Use only ground the actor knows about. Recheck the attacker, range and time left after a move to cover or a flank.
+
 ## Reserves and beast bodies
 
 Read [personal reserves and peaceful routines](README.md#personal-reserves-and-peaceful-routines) before judging a depleted NPC. Compare the recorded opening, actual spending, local recovery options and competing duties. Use ordinary paid actions for current deficits. Only an explicitly authorised older campaign correction may change historical allocations. Preserve authored balances, injuries, and all recorded outcomes. Runic cores remain external. For a beast compare the attained body and usable anatomy in [beast techniques](README.md#beast-techniques-and-higher-attainments), then inspect actual contact, costs and responses before judging a matchup.

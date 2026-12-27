@@ -307,7 +307,7 @@ export function evolvedProtection(s,a,plan,success,wardApplied=false){
  const morph=physicalRate((channel==='kinetic'?f?.resistance:channel==='environment'?f?.environment:0)??0,channel,slight);
  const heritage=physicalRate(heritageResistance(w,channel,s),channel,slight);
  const innate=physicalRate(nature?.resistances[channel]??0,channel,slight),weak=s.otherworld?.[a]?.restored?0:nature?.vulnerabilities[channel]??0;
- const manifest=activeBeastManifestation(s,a),release=channel==='magical'?manifest?.resistance??0:channel==='environment'?manifest?.environment??0:0;
+ const manifest=activeBeastManifestation(s,a),release=channel==='environment'?manifest?.environment??0:channel===manifest?.channel?manifest?.resistance??0:0;
  const shelter=offeredShelter(s,a,channel),seed=wardApplied?0:seedProtection(s,a,channel);
  const rate=Math.max(morph,heritage,innate,release,seed,shelter,spiritResistance(s,a,channel));
  if(!Number.isSafeInteger(x?.damage)||x.damage<=0)return {plan};

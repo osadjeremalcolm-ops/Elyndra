@@ -496,8 +496,8 @@ export function observeCombat(s,defender,attacker,targetId,hit,health,guard,proj
  // reject it on the recipient's behalf, and a failed blow still counts.
  if(s.actors[defender]?.combatSurrender?.recipient===attacker)delete s.actors[defender].combatSurrender;
  for(const a of partyWitnesses(s,defender))if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});
- const trained=personalDefender(s,defender);
- remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss',trained&&['brace','evade','counter'].includes(guard)?{mode:guard,damage:Math.max(0,-(health?.hpDelta??0))}:undefined,trained?projectionContact:undefined);
+ const trained=personalDefender(s,defender),guarded=trained||s.embodiedAscension===true&&s.actors[defender].wildlife;
+ remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss',guarded&&['brace','evade','counter'].includes(guard)?{mode:guard,damage:Math.max(0,-(health?.hpDelta??0))}:undefined,trained?projectionContact:undefined);
  const t=s.targets[targetId],c=t?.combat;
  if(s.embodiedAscension&&hit&&health?.hpDelta<0&&attacker!==defender&&t?.context?.actorId===attacker&&
    (c?.kind==='strike'&&c.opponent===defender||c?.kind==='area'&&c.opponents.includes(defender)))

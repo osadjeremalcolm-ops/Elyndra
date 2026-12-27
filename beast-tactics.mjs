@@ -2,7 +2,7 @@
 // actionable motions against recent local assailants. The same goal list
 // still admits authored duties, flight, independent healing and refusal.
 import {combatAwareness,threatPriority} from './npc-combat.mjs';
-import {activeBeastManifestation,utilitySpec} from './beast-utility.mjs';
+import {activeBeastManifestation,utilitySpec,retreatValue} from './beast-utility.mjs';
 import {beastMethod} from './beast-techniques.mjs';
 import {innateBeastAbility,biologicalForm,naturalDelivery} from './biological-evolution.mjs';
 import {inheritedSpec} from './beast-heritage.mjs';
@@ -14,20 +14,55 @@ function recovery(s,id,targetId,key){
  if(!key)return 0;
  return (beastMethod(s,id,key)??biologicalForm(key,s)??inheritedSpec(key,s)??innateBeastAbility(s.actors[id].wildlife.species,s))?.ability?.recovery??0;
 }
-// An enemy's demonstrated range is evidence. Its hidden repertoire, DC,
-// stamina, anticipated roll and current guard are never inputs to a bid.
-function distanceAfter(s,actor,opponents,motion){
- let benefit=0;
- for(const id of opponents){
-  const attack=actor.agency.memory.findLast(e=>e.actorId===id&&s.time-e.time<=90&&['attacked-hit','attacked-miss'].includes(e.outcome));
-  const c=s.targets[attack?.targetId]?.combat,p=s.actors[id].combatCoordinates;
-  if(!p||c?.kind!=='strike')continue;
-  const reach=c.reach??(c.imbue||c.damageKind==='kinetic'?2:30);
-  const gap=x=>Math.hypot(x.x-p.x,x.y-p.y);
-  if(gap(motion.to)<gap(motion.from))return -20;
-  if(gap(motion.to)>reach&&gap(motion.from)<=reach)benefit=Math.max(benefit,22+Math.min(5,(gap(motion.to)-reach)/2));
+// Consider only recent contact with this assailant through this channel.
+// A breakthrough resets the pattern. A miss calls for another delivery,
+// whereas a stopped contact can justify a stronger one through the same line.
+function obstruction(s,history,o,output){
+ const c=o.target.combat;
+ let misses=0,blocked=0,penalty=0;
+ for(const e of history){
+  if(e.opponent!==c.opponent||e.kind!==c.damageKind)continue;
+  const same=c.naturalForm?s.targets[e.targetId]?.combat?.naturalForm===c.naturalForm:e.targetId===o.targetId;
+  if(e.outcome==='combat-miss'){
+   misses++;
+   if(same)penalty+=10;
+  }else if(e.outcome==='combat-countered'||e.outcome==='combat-suppressed'){
+   const contact=e.strikeContact;
+   // A brace that only stopped part of the impact is not immunity.
+   if(contact?.delivered>0){
+    if(same)penalty+=Math.ceil(12*(1-contact.delivered/contact.output));
+    break;
+   }
+   blocked++;
+   if(contact&&output>contact.output)penalty+=4;
+   else penalty+=same?34:20;
+  }else{
+   if(!misses&&!blocked&&same&&e.outcome==='combat-staggered')penalty-=7;
+   break;
+  }
+  if(misses+blocked>=3)break;
  }
- return benefit;
+ // Alternating two ineffective motions is still an ineffective approach.
+ return {penalty:penalty+Math.max(0,misses+blocked-1)*10,blocked};
+}
+
+// A guard has its own price and precludes several natural abilities during
+// recovery. Compare the last attempt to what actually reached this body.
+// A new foe or a successful intervening action invites a fresh decision.
+function guardExperience(s,id,alert){
+ const a=s.actors[id],e=a.agency.memory.findLast(x=>x.actorId===id);
+ if(!e||s.time-e.time>90)return;
+ const t=s.targets[e.targetId],c=t?.combat;
+ if(t?.location!==a.location||c?.kind!=='guard'||!t.beastUtility)return;
+ const mode=c.mode;
+ if(a.combatGuard?.until>s.time)return {mode,penalty:38};
+ for(const rows of alert.incoming.values()){
+  const after=rows.filter(x=>x.revision>e.revision);
+  if(!after.length)continue;
+  const guarded=after.find(x=>x.guarded);
+  if(guarded)return {mode,penalty:guarded.loss>0?28:10};
+  if(rows.some(x=>x.revision<e.revision))return {mode,penalty:24};
+ }
 }
 export function beastPreferences(s,id,opponents,seen,awareness,prepare){
  const actor=s.actors[id],n=actor.agency,h=actor.living.health;
@@ -59,22 +94,20 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
   }
  }
  const best=Math.max(1,...shots.map(x=>x.output));
- const urgency=(100-health*100+caution)/100;
+ const urgency=1-health+caution/100,guard=guardExperience(s,id,alert);
+ const stopped=new Set();
  for(const {o,seconds,strain,output} of shots){
   const c=o.target.combat;
   const wait=recovery(s,id,o.targetId,c.naturalForm),ready=naturalDelivery(s,id,o.target);
-  const last=alert.history.find(e=>e.opponent===c.opponent&&e.kind===c.damageKind);
-  const failed=last?.outcome==='combat-countered'||last?.outcome==='combat-suppressed';
-  const repeated=last&&s.targets[last.targetId]?.combat?.naturalForm===c.naturalForm;
+  const {penalty,blocked}=obstruction(s,alert.history,o,output);
+  if(blocked)stopped.add(o.targetId);
   // Compare impacts relative to this body. A star's greater output
   // competes with a much faster short strike and the next opening.
   let bid=12+Math.log2(output/best)*(10+ambition/10)
    -seconds*(urgency+(branch==='pursuit'?1:0))-wait*(0.04+urgency/12)
    -strain*(20+caution/2);
   if(raised&&ready&&raised.channel===c.damageKind&&raised.until>=s.time+seconds)bid+=16;
-  if(failed)bid-=repeated?34:20;
-  if(last?.outcome==='combat-miss'&&repeated)bid-=10;
-  if(last?.outcome==='combat-staggered'&&repeated)bid+=7;
+  bid-=penalty;
   if(!n.combatTactics)bid+=threatPriority(s,id,alert,c.opponent);
   preferences.set(o.targetId,limit(bid));
  }
@@ -85,21 +118,25 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
    // Only invest if a matching, currently legal attack remains funded
    // through impact. At the next decision replan against the real scene.
    const duration=u.duration-u.recovery;
-   const follows=shots.some(x=>naturalDelivery(s,id,x.o.target)&&x.o.target.combat.damageKind===u.channel&&
+   const follows=shots.filter(x=>naturalDelivery(s,id,x.o.target)&&x.o.target.combat.damageKind===u.channel&&
     x.seconds<=duration&&x.cost+cost<=actor.mana&&x.effort+effort<=(h.stamina??0)&&
     alert.threats.get(x.o.target.combat.opponent)?.time+90>=s.time+seconds+u.recovery);
    const aligned=hits.some(x=>x.kind===u.channel)&&u.resistance>0;
-   const resisted=alert.history.some(e=>opponents.includes(e.opponent)&&['combat-countered','combat-suppressed'].includes(e.outcome));
-   if(!follows||health<0.4||!aligned&&!resisted)continue;
+   const resisted=follows.some(x=>stopped.has(x.o.targetId));
+   if(!follows.length||health<0.4||!aligned&&!resisted)continue;
    bid=18+(aligned?14:0)+(resisted?8:0)+diligence/10-30*strain;
    o.followThrough=u.recovery;
    openings.add(o.targetId);
   }else if(u.kind==='rest'){
    bid=health<0.35?16+caution/6-seconds/3:health<0.5?8:-12;
   }else if(u.kind==='reposition'){
-   bid=distanceAfter(s,actor,opponents,o.target.combat)+(branch==='pursuit'?6:0)-6;
+   bid=retreatValue(s,id,o.target.combat,alert)+(branch==='pursuit'?6:0)-6;
   }else if(u.kind==='guard'){
    bid=(hits.length?5:-10)+(health<0.5?15:0)+(u.mode==='brace'&&branch==='shelter'?7:0)+caution/10-10*strain;
+   // One brace can answer a single blow. Clearing both lines of
+   // attack becomes more valuable when this animal is surrounded.
+   bid-=6*Math.min(3,Math.max(0,alert.threats.size-1));
+   if(guard)bid-=guard.penalty+(guard.mode===u.mode?6:0);
   }
   preferences.set(o.targetId,limit(bid));
  }

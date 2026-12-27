@@ -1634,6 +1634,16 @@ A beast weighs the power, effort, recovery and reach of usable attacks alongside
 
 Use the GM's `inspectNpcCombatPreparation` view for the current preference, alternatives and any observed cues in `tactics.evidence`. A preview commits no action. Recheck after a change of position, injury, expenditure or surrender. Keep the fighter's inference private unless the scene gives someone else a way to notice it.
 
+#### After the opening exchange
+
+A trained, cautious defender can risk a reply after the same attacker repeatedly wounds them or breaks through their guard. A fresh assault is needed to justify another such reply. A blow that landed but delivered no damage counts as stopped, including in older contact records. No journal entries need rewriting.
+
+Known ground can change that decision. A fighter under pressure can use registered, unspent shelter against a suitable attack. A wall cannot stop a spiritual attack. After a miss, moving to an available flank costs its own action. A fresh decision can exploit that angle against the same opponent while the opening lasts. Check range, position, resources and willingness again before attacking.
+
+For beasts, compare the active clocks in `inspectNpcCombatPreparation(...).recovery`. Each entry shows the time remaining and when it ends. Physical exertion, natural techniques and territorial breath can recover separately. A leviathan whose scales are still recovering may have a usable tail. An ordinary defensive strike against another witnessed attacker still needs the right limb, reach, time and stamina. Permission to use lethal force against one target never transfers to another.
+
+A beast can change how it attacks after a stopped blow, reconsider a breached guard, catch its breath or move clear of several known threats. Check the defensive manifestation's stated channel against the incoming attack. In the GM preview, similar braces and evasions share space so an available attack can also be seen.
+
 ### Personal reserves and peaceful routines
 
 An established NPC can prepare for trouble between encounters. Check local means, individual motives, current demands, funds and condition. Martial practitioners circulate Vital Force, mages tend mana and stability, and Soul practitioners meditate. Runic work needs an actual proven core. Dimensional practitioners recover resonance and integrity. Living Transmutation distinguishes metabolic nourishment, strain and charge. Spirit Covenant practitioners tend their own resonance and strain. Divine Mysticism requires a legal rite. Ordinary rest, paid work, urgent duties and combat still compete for the person's time. A cautious practitioner can stop a voluntary training block early to keep a margin.

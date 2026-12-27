@@ -133,6 +133,42 @@ export function applyGroup(s,q,p,success){
  actor[field(p.kind)]={targetId:q.targetId,until,revision:s.revision,receipt:q.requestId};
  return {kind:p.kind,mode:p.mode,actorId:q.actorId,targetId:q.targetId,established:true,until,...(p.ally?{ally:p.ally}:{}),...(p.opponent?{opponent:p.opponent}:{}),...(p.mission?{mission:p.mission}:{}),...(p.against?{against:p.against}:{})};
 }
+// Only registered local ground can be used for shelter or a flank.
+// A one-use opening is still spent by the normal position transaction.
+// A route that leads to another place, a veiling technique or an ambush
+// mandate has a different owner and cannot be converted into cover here.
+export function positionResponses(s,id,seen,opponents){
+ const actor=s.actors[id],n=actor.agency,h=actor.living.health;
+ if(!s.embodiedAscension||!seen?.incoming?.size||active(s,id,'position')||
+    n.militaryStrategy||n.combatTactics===false)return [];
+ const pressure=[...seen.threats].filter(([b,cue])=>local(s,id,b)&&cue.kind!=='spiritual'&&
+  seen.incoming.get(b)?.some(row=>row.loss&&!row.controlled));
+ const exposed=pressure.length>1||h.hp*2<h.maxHp||pressure.some(([b])=>
+  seen.incoming.get(b).filter(x=>x.loss&&!x.controlled).length>=2);
+ const choices=[];
+ for(const [targetId,t] of targetEntries(s)){
+  const c=t.combat,x=t.context;
+  if(c?.kind!=='position'||!['flanking','sheltered'].includes(c.mode)||t.location!==actor.location||
+     x?.actorId!==id||x.uses!==1||t.secret||t.opportunity||t.progress||x.successFacts.length||
+     x.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||n.goals.some(g=>g.targetId===targetId))continue;
+  let priority;
+  if(c.mode==='sheltered'){
+   if(!pressure.length||!exposed)continue;
+   priority=30+Math.floor(n.personality.caution/4)+Math.min(18,6*pressure.length);
+  }else{
+   // A side angle improves accuracy. It cannot solve a resistance
+   // problem, nor does knowing one enemy authorise flanking another.
+   const b=c.opponent,latest=seen.history.find(x=>x.opponent===b);
+   if(!opponents.includes(b)||!local(s,id,b)||!seen.incoming.get(b)?.some(row=>!row.controlled)||
+      latest?.outcome!=='combat-miss'||h.hp*2<h.maxHp)continue;
+   priority=30+Math.floor(n.personality.diligence/3);
+  }
+  // Wildlife compares these with existing survival goals on its own scale.
+  if(unpersonified(actor))priority=Math.min(100,priority+35);
+  choices.push({id:targetId,targetId,source:'combat',intent:'attempt',motive:'survival',priority,repeat:false,done:false});
+ }
+ return choices;
+}
 export function prepareGroupStrike(s,q,t,seconds){
  const a=q.actorId,b=t.combat.opponent,k=t.combat.damageKind,positions=[active(s,a,'position',seconds),active(s,b,'position',seconds)];
  const candidates=Object.keys(s.actors).filter(id=>id!==a&&id!==b&&local(s,a,id)).map(id=>active(s,id,'team',seconds)).filter(Boolean).sort((x,y)=>x.revision-y.revision||(x.provider<y.provider?-1:x.provider>y.provider?1:0));
