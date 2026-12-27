@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {currentFixture,inspectNpcCombatPreparation,resolveCurrent,validate,view} from './engine.mjs';
+import {currentFixture,inspectCombatComposition,inspectNpcCombatPreparation,resolveCurrent,validate,view} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {decodeCurrent} from './cloud-adapter.mjs';
@@ -136,4 +136,206 @@ test('an undisclosed allied plan cannot prompt a response and ending cooperation
  const ended=step(ready,'a','interact','ask-c',{purpose:'leave-party',agreement:party.agreement,utterance:'We part here.'}).state;
  assert.equal(view(ended,'c','world').combatTeam,undefined);
  assert.equal(step(ended,'a','attempt','lunge').result.combat.coordination?.opening,undefined);
+});
+
+function callExit(s,companion='d',route='path'){
+ const before=JSON.stringify(s),quote=inspectCombatComposition(s,'a','player',{withdrawalCall:{companion,route}});
+ assert.equal(JSON.stringify(s),before);
+ assert.equal(quote.ready,true,quote.reason);
+ return step(s,'a',quote.intent,quote.targetId,quote.inputs);
+}
+test('a paid call can redirect existing cover to one exit on a long journey without compelling either traveller',()=>{
+ let s=crossing();
+ delete s.targets.exit;
+ s.targets.path.travel.seconds=10800;
+ s.targets.dock={location:'yard',progress:0,travel:{to:'quay',seconds:600,cost:3}};
+ const cover=reply(strike(s).state,'d');
+ assert.equal(cover.result.combat.mode,'cover');
+ const called=callExit(cover.state);
+ assert.equal(called.result.elapsed,3);assert.equal(called.result.staminaDelta,-5);
+ assert.equal(view(called.state,'d','world').combatTeam.mode,'cover');
+ assert.equal(brief(called.state,'d').preferred.mission,'path');
+ assert.ok(brief(called.state,'d').evidence.includes('withdrawal-requested'));
+ const n=decodeCurrent(JSON.stringify(called.state),s.campaignId);
+ const paid=reply(n,'d');
+ assert.equal(paid.result.combat.mode,'withdrawal');assert.equal(paid.result.combat.requested,true);
+ assert.equal(paid.result.staminaDelta,-5);assert.equal(paid.result.elapsed,3);
+ assert.equal(paid.state.actors.a.combatTeam,undefined);
+ assert.equal(paid.state.actors.d.location,'yard');
+ assert.equal(paid.state.actors.a.location,'yard');
+ const ready=decodeCurrent(JSON.stringify(paid.state),s.campaignId);
+ const retreat=step(ready,'a','move','path');
+ assert.equal(retreat.result.withdrawal.provider,'d');
+ assert.equal(retreat.result.elapsed,10800);assert.equal(retreat.state.actors.a.mana,ready.actors.a.mana-1);
+ assert.equal(retreat.state.actors.d.location,'yard');assert.equal(retreat.state.actors.d.combatTeam,undefined);
+ assert.equal(step(ready,'a','move','dock').result.withdrawal,undefined);
+ assert.equal(step(step(ready,'a','wait','wait-28').state,'a','move','path').result.withdrawal,undefined);
+ assert.equal(step(step(ready,'a','wait','wait-27').state,'a','move','path').result.withdrawal.provider,'d');
+ const resumed=step(ready,'a','attempt','lunge');
+ assert.equal(resumed.state.actors.d.combatTeam,undefined);
+ assert.equal(step(resumed.state,'a','move','path').result.withdrawal,undefined);
+ assert.equal(step(n,'a','attempt','lunge').state.actors.a.combatTeam,undefined);
+ const ended=step(ready,'a','interact','ask-d',{purpose:'leave-party',agreement:paid.result.combat.supportAgreement.slice(6),utterance:'Go your own way.'});
+ assert.equal(step(ended.state,'a','move','path').result.withdrawal,undefined);
+ for(const change of [d=>d.combatCoordinates.y=6,d=>d.living.health.injuries=[{id:'knee',site:'leg',description:'Pinned',blocks:['movement']}]]){
+  const apart=structuredClone(ready);change(apart.actors.d);
+  assert.equal(step(apart,'a','move','path').result.withdrawal,undefined);
+ }
+});
+
+test('the call gives no knowledge, coercion or permanent entitlement to an escape',()=>{
+ const base=crossing();delete base.targets.exit;
+ assert.equal(brief(callExit(base).state,'d'),undefined);
+ const seen=strike(base).state;
+ for(const change of [
+  s=>s.actors.d.combatCoordinates.y=6,
+  s=>s.actors.d.living.health.injuries=[{id:'eyes',site:'eyes',description:'Blinded',blocks:['perception']}],
+  s=>s.targets.path.secret=true,
+  s=>s.actors.a.knowledge=s.actors.a.knowledge.filter(k=>k!=='path-knowledge')
+ ]){
+  const s=structuredClone(seen);change(s);
+  assert.equal(inspectCombatComposition(s,'a','player',{withdrawalCall:{companion:'d',route:'path'}}).ready,false);
+ }
+ for(const change of [
+  s=>s.actors.d.agency.personality.compassion=5,
+  s=>s.actors.d.agency.combatTactics=false,
+  s=>s.actors.d.knowledge=s.actors.d.knowledge.filter(k=>k!=='path-knowledge')
+ ]){
+  const s=structuredClone(seen);change(s);
+  const called=callExit(s).state;
+  assert.notEqual(brief(called,'d')?.preferred.mode,'withdrawal');
+  assert.deepEqual(called.actors.d.knowledge,s.actors.d.knowledge);
+ }
+ const n=callExit(seen).state;
+ const late=step(n,'a','wait','wait-31').state;
+ assert.notEqual(brief(late,'d')?.preferred.mode,'withdrawal');
+ assert.equal(step(n,'a','move','path').result.withdrawal,undefined);
+});
+
+test('a cautious partner can screen a sole known road under repeated attack without guessing between forks',()=>{
+ const s=crossing();delete s.targets.exit;
+ const seen=strike(strike(s).state).state;
+ const help=reply(seen,'d');
+ assert.equal(help.result.combat.mode,'withdrawal');
+ assert.equal(help.result.combat.mission,'path');
+ const fork=structuredClone(seen);
+ fork.targets.west={location:'yard',progress:0,travel:{to:'quay',cost:1,seconds:30}};
+ assert.equal(brief(fork,'d').preferred.mode,'cover');
+ const west=reply(callExit(fork,'d','west').state,'d');
+ assert.equal(west.result.combat.mission,'west');
+});
+
+test('a distant witness must pay for a real approach before choosing cover and can lose the opportunity',()=>{
+ const start=crossing();start.actors.b.combatCoordinates.y=9;
+ start.targets.rescue={location:'yard',progress:0,
+  context:{actorId:'b',description:'Run down the stone bank.',dc:1,cost:1,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'reposition',from:{x:0,y:9},to:{x:0,y:2},requires:['movement'],repeatable:true}};
+ const seen=strike(start).state;
+ const plan=brief(seen,'b');
+ assert.equal(plan.preferred.kind,'reposition');assert.equal(plan.preferred.ally,'a');
+ const move=reply(seen,'b');
+ assert.ok(move.result.staminaDelta<0);assert.ok(move.result.elapsed>=3);
+ assert.equal(move.result.npcAction.approach.ally,'a');assert.equal(move.state.actors.b.combatTeam,undefined);
+ assert.equal(move.state.actors.b.combatCoordinates.y,2);
+ const arrived=decodeCurrent(JSON.stringify(move.state),start.campaignId);
+ assert.equal(strike(arrived).result.combat.coordination,undefined);
+ assert.equal(reply(arrived,'b').result.combat.mode,'cover');
+ const escaped=step(arrived,'a','move','path');
+ assert.equal(brief(escaped.state,'b'),undefined);
+ for(const change of [
+  s=>s.targets.rescue.secret=true,
+  s=>s.targets.rescue.context.seconds=32,
+  s=>s.targets.rescue.combat.to.y=3,
+  s=>s.actors.b.living.health.injuries=[{id:'shin',site:'leg',description:'Pinned',blocks:['movement']}]
+ ]){
+  const n=structuredClone(seen);change(n);assert.equal(brief(n,'b'),undefined);
+ }
+});
+
+test('a wounded field companion weighs actual settlement healing before a new journey, without a free native refill',async()=>{
+ const {ready,recruit,accepted,foe}=await import('./tidevault-fixture.mjs');
+ const s=recruit(ready('martial')),a=s.actors.warden,h=a.living.health;
+ const location=a.location,home='lythria-capital';
+ h.hp=Math.ceil(h.maxHp*0.51);h.stamina-=100;
+ s.martial.warden.vital-=15;
+ h.injuries.push({id:'cut',site:'hand',description:'A cut across the palm',blocks:[]});
+ s.targets.quiet={location,progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ s.targets.next={location,progress:0,travel:{to:home,cost:1,seconds:10800}};
+ a.agency.goals=[{id:'cross',targetId:'next',intent:'move',motive:'duty',priority:70,repeat:false,done:false}];
+ a.agency.routine.nextAt=s.time;
+ validate(s);
+ const proceed=n=>accepted(n,{actorId:'warden',intent:'npc-turn',targetId:'warden'},'world');
+ const before=structuredClone(s);
+ const rest=proceed(s);
+ assert.equal(rest.result.npcAction.intent,'rest');
+ assert.equal(rest.result.elapsed,1800);
+ assert.ok(rest.result.health.hpDelta>0);assert.ok(rest.result.staminaDelta>0);
+ assert.equal(rest.state.martial.warden.vital,s.martial.warden.vital);
+ assert.deepEqual(rest.state.actors.warden.living.health.injuries,h.injuries);
+ assert.equal(rest.state.actors[foe].living.health.hp,s.actors[foe].living.health.hp);
+ assert.deepEqual(s,before);
+ const blocked=structuredClone(s);
+ blocked.actors.warden.living.health.injuries[0].blocks=['recovery'];
+ assert.equal(proceed(blocked).result.npcAction.targetId,'next');
+ const remote=structuredClone(s);remote.targets.quiet.location=home;
+ assert.equal(proceed(remote).result.npcAction.targetId,'next');
+});
+
+test('a returning attacker needs fresh contact while the other assailant remains a threat',()=>{
+ const start=crossing();
+ start.actors.archer=structuredClone(start.actors.foe);
+ start.actors.archer.combatCoordinates.y=-1;
+ start.targets.shot=structuredClone(start.targets.magical);start.targets.shot.context.actorId='archer';
+ start.targets.stairs={location:'yard',progress:0,travel:{to:'loft',cost:1,seconds:3}};
+ start.targets.down={location:'loft',progress:0,travel:{to:'yard',cost:1,seconds:3}};
+ let s=strike(strike(start).state).state;
+ s=step(s,'archer','attempt','shot').state;
+ assert.equal(brief(s,'d').preferred.mode,'withdrawal');
+ s=step(s,'foe','move','stairs').state;
+ assert.equal(brief(s,'d').preferred.against,'magical');
+ const witness=s.actors.d.agency.memory.at(-1);
+ assert.equal(witness.outcome,'combat-departure');assert.notEqual(witness.targetId,'stairs');
+ s=step(s,'foe','move','down').state;
+ const choice=brief(s,'d');
+ assert.equal(choice.preferred.against,'magical');
+ assert.ok(!choice.alternatives.some(v=>v.against==='kinetic'||v.mode==='withdrawal'));
+ assert.equal(reply(s,'d').result.combat.against,'magical');
+});
+
+test('each of the eight disciplines can break contact at Tidevault and return at the real price of both roads',async ctx=>{
+ const {ready,recruit,accepted,builds,foe}=await import('./tidevault-fixture.mjs');
+ const {combatAwareness}=await import('./npc-combat.mjs');
+ const keys=Object.keys(builds);
+ assert.equal(keys.length,8);
+ for(const key of keys){
+  const s=ready(key),location=s.actors.a.location;
+  s.targets.spray={location,progress:0,
+   context:{actorId:foe,description:'Rake the stone causeway.',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},
+   combat:{kind:'strike',opponent:'a',damageKind:'kinetic',damage:20,repeatable:true}};
+  const start=recruit(s),route='road-tidevault-return';
+  const {state:seen}=accepted(start,{actorId:foe,intent:'attempt',targetId:'spray'},'gm');
+  const quote=inspectCombatComposition(seen,'a','player',{withdrawalCall:{companion:'warden',route}});
+  assert.equal(quote.ready,true,key);
+  const call=accepted(seen,{actorId:'a',intent:'attempt',targetId:quote.targetId,inputs:quote.inputs},'player');
+  const screen=accepted(call.state,{actorId:'warden',intent:'npc-turn',targetId:'warden'},'world');
+  assert.equal(screen.result.combat.mode,'withdrawal',key);
+  assert.ok(call.result.staminaDelta<0&&screen.result.staminaDelta<0,key);
+  const leave=accepted(screen.state,{actorId:'a',intent:'move',targetId:route},'player');
+  assert.equal(leave.result.withdrawal.provider,'warden');
+  assert.equal(leave.result.elapsed,10800);assert.equal(leave.state.actors.warden.location,location);
+  // A successful exit never teaches the warning required to return.
+  const warning=s.targets['road-tidevault'].travel.knowledge;
+  assert.deepEqual(leave.state.actors.a.knowledge,seen.actors.a.knowledge);
+  const informed=leave.state.actors.a.knowledge.includes(warning)?leave.state:
+   accepted(leave.state,{intent:'gm-reveal',inputs:{actorId:'a',facts:[warning]}},'gm').state;
+  const {state:back}=accepted(informed,{actorId:'a',intent:'move',targetId:'road-tidevault'},'player');
+  assert.equal(back.time-seen.time,21606,key);
+  assert.equal(back.actors.a.location,location);
+  assert.equal(back.actors.a.living.health.hp,seen.actors.a.living.health.hp);
+  assert.equal(back.actors.a.living.health.stamina,call.state.actors.a.living.health.stamina);
+  assert.equal(back.actors.warden.combatTeam,undefined);
+  assert.equal(combatAwareness(back,foe).threats.has('a'),false);
+  validate(back);
+ }
+ ctx.diagnostic(keys.join(', '));
 });

@@ -151,7 +151,8 @@ export function prepareBeastUtility(s,q,t){
   if(activeBeastManifestation(s,q.actorId))return {reason:'beast-manifestation-active'};
   if(s.time>Number.MAX_SAFE_INTEGER-p.seconds-p.duration)return {reason:'overflow'};
   // A real observed local opponent, not mere proximity or trainer command.
-  if(!encounterVisitors(s,q.actorId,a.location).some(id=>a.agency.memory.some(m=>m.actorId===id&&['attacked-hit','attacked-miss'].includes(m.outcome)&&m.time+90>=s.time)))return {reason:'beast-manifestation-unneeded'};
+  const seen=combatAwareness(s,q.actorId);
+  if(!encounterVisitors(s,q.actorId,a.location).some(id=>seen.threats.has(id)&&seen.incoming.has(id)))return {reason:'beast-manifestation-unneeded'};
  }
  // Autonomous retreat only when wounded in an active encounter. The return
  // becomes possible when the visitor has left. No hunger or routine patrol.
@@ -163,7 +164,7 @@ export function prepareBeastUtility(s,q,t){
  // Guarding must be relevant to an active encounter, not an idle loop.
  if(p.kind==='guard'){
   const visitors=encounterVisitors(s,q.actorId,a.location),observed=combatAwareness(s,q.actorId).threats;
-  if(!observed.size&&(p.band||!visitors.some(id=>a.wildlife.aggressive||a.agency.memory.some(m=>m.actorId===id&&['attacked-hit','attacked-miss'].includes(m.outcome)))))return {reason:'beast-guard-unneeded'};
+  if(!observed.size&&(p.band||!a.wildlife.aggressive||!visitors.length))return {reason:'beast-guard-unneeded'};
  }
  return null;
 }

@@ -1,4 +1,5 @@
 import {courtWitness} from './beast-courts.mjs';
+import {combatDeparture,settledOpponent} from './combat-pursuit.mjs';
 import {isPersonified} from './species.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {territorialCombatRecipients} from './creature-territory.mjs';
@@ -126,24 +127,33 @@ export function wildlifeWitnesses(s,defender,attacker){
 export function wildlifeDefenceOpponents(s,a){
  const x=s.actors[a];if(!x?.wildlife||!live(s,a))return [];
  const h=x.living.health,help=h.hp>=Math.ceil(h.maxHp/2)&&x.agency.personality.compassion>=30;
- const opponents=new Set();
+ const opponents=[],left=new Set(),settled=new Set();
  // A party intervention does not authorise another attack on the next
  // routine tick. Personal attacks and independent pack defence are separate.
  const answered=x.agency.memory.findLast(m=>m.partyFollow||m.outcome==='party-departure'||
   m.outcome==='party-received-offer'||m.outcome==='party-offered-surrender'||m.outcome==='party-accepted-yield'||
   m.outcome==='party-accepted-custody'||m.outcome==='party-spared'||m.outcome==='party-freed-captive')?.revision??0;
- for(const m of x.agency.memory){
-  if(s.time-m.time>90||!live(s,m.actorId)||s.actors[m.actorId].location!==x.location||m.actorId===a)continue;
-  if(['attacked-hit','attacked-miss'].includes(m.outcome)){opponents.add(m.actorId);continue;}
-  if(!help||!['wildlife-witness-hit','wildlife-witness-miss','party-witness-hit','party-witness-miss'].includes(m.outcome))continue;
+ // A packmate's departure also ends the cue to defend that packmate.
+ // Keep independent observations involving the same attacker intact.
+ for(let i=x.agency.memory.length-1;i>=0;i--){
+  const m=x.agency.memory[i];
+  if(s.time-m.time>90)break;
+  const gone=combatDeparture(a,m);
+  if(gone===a)break;
+  if(gone){left.add(gone);continue;}
+  const partner=settledOpponent(s,a,m);
+  if(partner){settled.add(partner);continue;}
+  if(left.has(m.actorId)||settled.has(m.actorId)||!live(s,m.actorId)||s.actors[m.actorId].location!==x.location||m.actorId===a)continue;
   const t=s.targets[m.targetId],c=t?.combat;
   if(t?.location!==x.location||t.context?.actorId!==m.actorId||!c)continue;
+  if(['attacked-hit','attacked-miss'].includes(m.outcome)){opponents.push(m.actorId);continue;}
+  if(!help||!['wildlife-witness-hit','wildlife-witness-miss','party-witness-hit','party-witness-miss'].includes(m.outcome))continue;
   const victims=c.kind==='area'?c.opponents??[]:[c.opponent];
   const party=m.outcome.startsWith('party-');
   if(party&&(m.revision<=answered||t.secret||t.opportunity||c.forceCap!==undefined||c.outputCap!==undefined||
       s.actors[m.actorId].combatSurrender?.until>s.time||x.agency.combatTactics===false||
       x.living.health.injuries.some(i=>i.blocks?.includes('perception'))))continue;
-  if(victims.some(b=>live(s,b)&&s.actors[b].location===x.location&&(party?partyAgreements(s,a).some(p=>p.companion===a&&p.leader===b&&p.revision<m.revision&&partyCanSupport(s,p.id)):bondedWildlife(s,a,b)||courtWitness(s,a,b,m.revision))))opponents.add(m.actorId);
+  if(victims.some(b=>!left.has(b)&&live(s,b)&&s.actors[b].location===x.location&&(party?partyAgreements(s,a).some(p=>p.companion===a&&p.leader===b&&p.revision<m.revision&&partyCanSupport(s,p.id)):bondedWildlife(s,a,b)||courtWitness(s,a,b,m.revision))))opponents.push(m.actorId);
  }
- return [...opponents];
+ return [...new Set(opponents.reverse())];
 }

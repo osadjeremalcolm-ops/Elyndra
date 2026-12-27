@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolveCurrent,inspectNpcCombatPreparation,validate} from './engine.mjs';
 import {beastBand} from './beast-ranks.mjs';
-import {activeBeastManifestation} from './beast-utility.mjs';
+import {activeBeastManifestation,beastUtilityChoices} from './beast-utility.mjs';
 import {beastMethods} from './beast-techniques.mjs';
+import {combatAwareness} from './npc-combat.mjs';
+import {wildlifeDefenceOpponents} from './wildlife-instincts.mjs';
 
 const id='dragon-veyrath',fact='fact-pursuit';
 const base=createStartingWorld({campaignId:'talons',region:'asteria',playerName:'Mika'});
@@ -52,6 +54,38 @@ test('Instinct through Empyrean choose actual paid replies to a witnessed assaul
    assert.ok(method.minimum<=band);
    assert.equal(r.evolvedAbility.readyAt,t.time+method.ability.recovery);
   }
+ }
+});
+test('Instinct through Empyrean distinguish a returning intruder from a fresh attack',()=>{
+ const canManifest=s=>beastUtilityChoices(s,id,'combat').some(x=>x.name==='Furnace Heart');
+ const step=(s,intent,targetId)=>{
+  const q=request(s,{actorId:'a',intent,targetId}),{state,result}=resolveCurrent(s,q,'player');
+  assert.equal(result.status,'committed',result.reason);
+  assert.equal(state.time,s.time+result.elapsed);
+  return state;
+ };
+ for(let band=0;band<9;band++){
+  let s=encounter(band,true);
+  // Site travel clears the visitor's coordinates. Use the unpositioned site for both.
+  delete s.actors[id].combatCoordinates;delete s.actors.a.combatCoordinates;
+  const home=s.actors[id].location,old=structuredClone(s.actors[id].agency.memory);
+  if(band>=2)assert.ok(canManifest(s));
+  s.targets.out={location:home,progress:0,travel:{to:'asteria-capital',cost:0,seconds:5,concealed:true}};
+  s.targets.back={location:'asteria-capital',progress:0,travel:{to:home,cost:0,seconds:5}};
+  assert.deepEqual(wildlifeDefenceOpponents(s,id),['a']);
+  s=step(step(s,'move','out'),'move','back');
+  assert.deepEqual(s.actors[id].agency.memory.slice(0,old.length),old);
+  assert.deepEqual(wildlifeDefenceOpponents(s,id),[]);
+  const returned=combatAwareness(s,id);
+  assert.equal(returned.threats.size,0);
+  assert.deepEqual(returned.trails,[]);
+  assert.equal(canManifest(s),false);
+  s=step(s,'attempt','auroral-strike-dragon');
+  assert.equal(combatAwareness(s,id).incoming.get('a').length,1);
+  if(band>=2)assert.ok(canManifest(s));
+  assert.deepEqual(wildlifeDefenceOpponents(s,id),['a']);
+  assert.equal(beastBand(s,id),band);
+  validate(s);
  }
 });
 test('a defender weighs its last reserves, priced reach, injury and a route out of observed striking range',()=>{

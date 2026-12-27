@@ -107,6 +107,13 @@ export function roadPassage(s,t){
  const delay=inspectionSeconds(s,t.location,t.travel.to);
  return {crossing,...(delay?{inspectionSeconds:delay}:{})};
 }
+// Publicly identifiable routes still require the actor's own knowledge.
+// A successful lookup gives no authority, transport or free movement.
+export function knownLocalRoute(s,a,targetId){
+ const t=s.targets[targetId],actor=s.actors[a],p=t?.travel;
+ return !!(p&&t.location===actor.location&&!Object.hasOwn(t,'secret')&&!t.opportunity&&
+  (!p.knowledge||actor.knowledge.includes(p.knowledge))&&(!p.concealed||!!p.knowledge));
+}
 export function prepareTravel(a,t,s,{provisionPreview=false,manifested=false}={}){
  const r=t.travel;if(!r)return {reason:'unsupported'};
  if(r.knowledge&&!a.knowledge.includes(r.knowledge))return {reason:'route-unknown'};

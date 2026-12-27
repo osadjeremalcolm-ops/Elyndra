@@ -1658,6 +1658,26 @@ A willing party or expedition companion can respond to an attack they personally
 
 Use the GM combat preview again after each intervention. The exchange clock tracks costs and recovery. Leave the duration of the larger fight, pauses and changes of objective to the scene.
 
+#### Changing the objective in a fight
+
+A companion who saw a hit from across the field can choose a familiar approach. The route must start where the helper stands, reach within two metres of the ally and fit the remaining 30-second opportunity. Resolve the movement first. Check where the helper actually arrived, the cost of intervening and whether anyone still needs help. A rescue attempt can end at a blocked crossing.
+
+When the leader wants to break contact, preview a signal using a known route and a nearby party or expedition companion. Use the normal player or GM authority for the caller.
+
+```js
+const call = inspectCombatComposition(state, leader, principal, {
+  withdrawalCall: { companion, route }
+})
+```
+
+If the caller chooses the ready action, submit its quoted intent, target and inputs once. A signal costs three seconds and the caller's own effort. It conveys no route knowledge. The named witness can answer on their own turn if they saw a real threat and know the way out. The helper can switch from an opening or a guard for that ally to a screen. An existing guard on another person stays with them. Under repeated hits, a cautious partner may also recognise a single clear way out. At a fork, use the chosen route or an established manoeuvre.
+
+The leader can take the protected road, choose a different exit or resume the attack. The screen and any interception contest only the initial three seconds, or the entire departure if shorter. A screen covers one named traveller on one road. It does not shorten the journey. An unscreened interception adds three seconds. A public strike or area attack abandons the withdrawal. Leaving the party ends its support even away from the original meeting place.
+
+A witnessed departure ends the old exchange against that person. A pursuer needs a usable trail and must reach the destination before they can establish contact. Other opponents remain dangerous. Remember injuries, relationships and earlier experience on return. Use current observations to decide whether to attack again.
+
+A wounded NPC can weigh the healing available from local rest against other plans once the threat has passed. Ordinary rest uses attained physiology and elapsed time. Circulation, pact renewal, treatment of structural wounds and other specialist recovery still have their own requirements.
+
 #### Longer fights and coordinated offensives
 
 An NPC can judge whether there is time to catch their breath from the spacing of three recent damaging hits by the same attacker in the same channel. A feint is less attractive if the fighter cannot afford to exploit it or keeps failing to do so. A tired beast can spend ten seconds breathing under pressure. That restores stamina while the fight continues. It grants no mana and leaves each technique's own recovery in force. After repeated failed strikes a beast can turn on another attacker it has actually seen.

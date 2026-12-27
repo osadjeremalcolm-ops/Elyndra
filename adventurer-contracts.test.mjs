@@ -63,6 +63,8 @@ test('general party terms split real guild proceeds and settle a real shared hun
  assert.equal(resolve(s,{...contextual,inputs:{...contextual.inputs,npcDecision:false}},'gm').result.social.outcome,'declined');
  const accepted=run(s,'interact',targetId,{purpose:'invite-party',rewardShare:50,expenseShare:50,utterance:'We will divide guild rewards and field expenses equally.'});
  assert.equal(accepted.result.social?.party?.kind,'accepted',JSON.stringify(accepted.result));const agreement=accepted.result.social.party.id;s=accepted.state;
+ const dismissal={...request(s,'interact',targetId,{purpose:'leave-party',agreement,utterance:'We part here.'}),actorId:companion};
+ assert.equal(resolve(s,dismissal,'gm').result.reason,'unauthorized');
  const coins=s.economy.balances.a,other=s.economy.balances[companion],guild=s.economy.balances['guild-adventurers'];
  const reward=run(s,'work','adventurer-survey-duty');assert.equal(reward.result.status,'committed',JSON.stringify(reward.result));assert.equal(reward.result.partyReward.gross,2);assert.equal(reward.result.occupation.coinDelta,1);assert.equal(reward.state.economy.balances.a,coins+1);assert.equal(reward.state.economy.balances[companion],other+1);assert.equal(reward.state.economy.balances['guild-adventurers'],guild-2);s=reward.state;
  const purchase=run(s,'buy','buy-hardened-bolt');assert.equal(purchase.result.partyExpense.amount,3);const receipt=request(s,'buy','buy-hardened-bolt').requestId;s=purchase.state;
@@ -193,5 +195,62 @@ test('world travellers can refuse an invitation or end their own party without c
   const end=talk(v,id,leave);assert.equal(end.result.social.outcome,'withdrawn');
   assert.equal(partyAgreements(end.state,leader).length,0);
   assert.equal(talk(end.state,id,leave).result.status,'rejected');validate(end.state);
+ }
+});
+
+test('a travelling pair can part locally beyond the invitation town and a distressed companion can stop following alone',()=>{
+ const leader='lythria-heir',companion='power-chartkeepers-worker',target='greet-'+companion;
+ let s=createStartingWorld({campaignId:'tidevault-party',playerName:'Mira',region:'lythria'});
+ const request=(v,actorId,intent,targetId,inputs)=>({
+  campaignId:v.campaignId,rulesVersion:v.rulesVersion,expectedRevision:v.revision,
+  requestId:'tide-'+v.revision,actorId,intent,targetId,...(inputs?{inputs}:{})});
+ function act(...args){
+  const x=resolve(s,request(s,...args),'gm');
+  assert.equal(x.result.status,'committed',x.result.reason);s=x.state;return x.result;
+ }
+ const invite={purpose:'invite-party',utterance:'Will you walk with me to the shore?',npcDecision:true};
+ const party=act(leader,'interact',target,invite).social.party;
+ const leave={purpose:'leave-party',utterance:'I will go alone.',agreement:party.id};
+ for(const actor of [leader,companion])act(actor,'attempt','notice-tidevault');
+ act(leader,'move','road-tidevault');
+ assert.equal(s.actors[companion].location,s.targets[target].location);
+ for(const actor of [leader,companion]){
+  const denied=resolve(s,request(s,actor,'interact',target,leave),'gm');
+  assert.equal(denied.result.status,'rejected');assert.equal(denied.state,s);
+  assert.equal(view(s,actor,'world').party[0].inputs,undefined);
+ }
+ function withdraw(v){
+  const injured=structuredClone(v),x=injured.actors[companion];
+  x.living.health.hp=3;x.agency.routine.nextAt=injured.time;
+  const turn=resolve(injured,request(injured,companion,'npc-turn',companion),'world');
+  assert.equal(turn.result.social?.party?.by,companion,turn.result.reason);
+  assert.equal(turn.state.actors[companion].location,x.location);
+  assert.equal(partyAgreements(turn.state,leader).length,0);
+  return turn.result.social;
+ }
+ assert.equal(withdraw(s).dialogue,undefined);
+ act(companion,'move','road-tidevault');
+ assert.equal(withdraw(s).dialogue.npc,leader);
+ assert.equal(resolve(s,request(s,leader,'interact',target,invite),'gm').result.status,'rejected');
+ for(const actor of [leader,companion]){
+  const offer=view(s,actor,'world').party[0];
+  assert.equal(offer.inputs.agreement,party.id);
+  const q=request(s,actor,offer.intent,offer.targetId,offer.inputs);
+  const end=resolve(s,q,'gm'),{result,state}=end;
+  assert.equal(result.status,'committed',result.reason);
+  assert.deepEqual(result.social.party,{...party,kind:'left',by:actor});
+  assert.equal(state.time-s.time,s.targets[target].social.seconds);
+  assert.equal(state.targets[target].location,'lythria-capital');
+  assert.deepEqual(state.history[party.id],s.history[party.id]);
+  assert.equal(partyAgreements(state,leader).length,0);
+  for(const person of [leader,companion]){
+   assert.equal(state.actors[person].location,'tidevault-shore');
+   const d=view(state,person,'world').recentDialogue.find(d=>d.revision===result.revision);
+   assert.equal(d.speaker,actor);assert.equal(d.npc,offer.other);
+   if(actor===companion)assert.equal(d.reply,undefined);
+  }
+  const retry=resolve(state,q,'gm');assert.equal(retry.state,state);assert.deepEqual(retry.result,result);
+  assert.equal(resolve(state,request(state,actor,'interact',target,leave),'gm').result.status,'rejected');
+  validate(state);
  }
 });

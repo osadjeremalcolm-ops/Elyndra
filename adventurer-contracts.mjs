@@ -339,7 +339,13 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  if(p.purpose==='leave-party'){
   const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.companion===npcId&&x.targetId===q.targetId);
   if(!x)return {reason:'party-agreement'};
-  return reply('withdrawn',a===npcId||handleableBeast(s,npcId)?undefined:'Then our travelling agreement ends.',{...x,kind:'left',by:a});
+  const party={...x,kind:'left',by:a};
+  if(a===x.leader)return reply('withdrawn',handleableBeast(s,npcId)?undefined:'Then our travelling agreement ends.',party);
+  // A companion can independently stop following. Their own greeting
+  // identifies the agreement, while a farewell needs a present listener.
+  if(!together(s,x)||!canWitnessParty(s,x.leader)||handleableBeast(s,a))return {outcome:'withdrawn',party};
+  return {outcome:'withdrawn',party,decisionActor:x.leader,
+   dialogue:{speaker:a,npc:x.leader,utterance:p.utterance,purpose:p.purpose}};
  }
  if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||!ordinaryPartyPerson(s,a)||!handleableBeast(s,npcId)&&!ordinaryPartyPerson(s,npcId)||s.actors[a].location!==b.location)return {reason:'party-capability'};
  if(p.purpose==='bond-beast'&&(!handleableBeast(s,npcId)||!s.actors[a].career?.['beast-training']?.skills.includes('handling')))return {reason:'beast-bond-capability'};
@@ -391,12 +397,16 @@ export function partyAftermath(r,intent){
 export function partyAttack(c){
  return c?.kind==='strike'||c?.kind==='area'||c?.kind==='control'&&!c.acceptedSurrender&&!['release','escape','surrender','spare'].includes(c.mode);
 }
+function withdrawalAction(p,a){
+ const utterance=a===p.leader?'I am ending our travelling agreement.':'I am leaving this travelling agreement.';
+ return {targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance}};
+}
 function partyGoals(s,a,allowTravel){
  const actor=s.actors[a],n=actor.agency,out=[];
  for(const p of partyAgreements(s,a)){
   if(p.companion!==a)continue;
   if(partyWithdrawalWilling(s,p)){
-   out.push({id:p.id,source:'expedition',targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am leaving this travelling agreement.'},motive:'survival',priority:100,repeat:false,done:false});continue;
+   out.push({id:p.id,source:'expedition',...withdrawalAction(p,a),motive:'survival',priority:100,repeat:false,done:false});continue;
   }
   // An accepted travelling agreement does not suppress personal work or
   // growth goals. Paying a known actual debt competes with those goals.
@@ -508,8 +518,12 @@ export function prepareMountedTravel(s,q){
 }
 export function partyView(s,a){
  return partyAgreements(s,a).map(p=>{
-  const other=p.leader===a?p.companion:p.leader,together=s.actors[other].location===s.actors[a].location;
-  return {agreement:p.id,role:p.leader===a?'leader':'companion',other,name:disclosedName(s,a,other),together,...(p.beastBond?{beastBond:true,ready:!!partyCanSupport(s,p.id),...(p.leader===a&&together&&trainedInterpreter(s.actors[a])&&s.targets[p.targetId]?.location===s.actors[a].location?{senseRequest:{targetId:p.targetId,intent:'interact',inputs:{purpose:'read-beast-signals',utterance:'I watch for what my companion is trying to show me.'}}}:{})}:{}),...(p.rewardShare||p.expenseShare?{rewardShare:p.rewardShare,expenseShare:p.expenseShare}:{}),...(p.leader===a&&together?{targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am ending our travelling agreement.'}}:{})};
+  const leader=p.leader===a,other=leader?p.companion:p.leader,present=together(s,p);
+  const canEnd=present&&(leader||!p.beastBond&&s.actors[a].controller==='world'&&s.actors[other].controller==='world');
+  return {agreement:p.id,role:leader?'leader':'companion',other,name:disclosedName(s,a,other),together:present,
+   ...(p.beastBond?{beastBond:true,ready:!!partyCanSupport(s,p.id),...(leader&&present&&trainedInterpreter(s.actors[a])&&s.targets[p.targetId]?.location===s.actors[a].location?{senseRequest:{targetId:p.targetId,intent:'interact',inputs:{purpose:'read-beast-signals',utterance:'I watch for what my companion is trying to show me.'}}}:{})}:{}),
+   ...(p.rewardShare||p.expenseShare?{rewardShare:p.rewardShare,expenseShare:p.expenseShare}:{}),
+   ...(canEnd?withdrawalAction(p,a):{})};
  });
 }
 
