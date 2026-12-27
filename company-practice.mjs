@@ -33,6 +33,18 @@ function option(s,id,x){
   (s[k==='soul'?'souls':k]?.[id]?.law===t[k].law||
    k==='mysticism'&&s.mysticismSites?.[t[k].site]?.patron===id));
 }
+// A registered walk to a local place of worship can discover that site's
+// narrative fact. It cannot discover arbitrary secrets or award a rite.
+export function shrineApproach(s,q,t){
+ const id=q.actorId,a=s.actors[id],c=t?.context,m=s.mysticism?.[id];
+ if(!m||q.intent!=='attempt'||c?.actorId!==id||c.uses!==1||t.location!==a.location||
+    !a.agency.companyPractice?.plans.some(x=>x.targetId===q.targetId&&x.intent===q.intent)||
+    !only(t,['location','progress','context'])||!only(c,['actorId','description','requiresKnowledge','successFacts','cost','dc','seconds','uses'])||
+    !c.requiresKnowledge.some(k=>knownSource(s,id,k))||c.successFacts.length!==1)return false;
+ const fact=c.successFacts[0],f=s.world.facts[fact];
+ return f?.kind==='fact'&&f.discovery==='narrative'&&!a.knowledge.includes(fact)&&
+  Object.values(s.mysticismSites??{}).some(x=>x.fact===fact&&x.location===a.location&&x.law===m.law);
+}
 export function validateCompanyPractice(s,id){
  const a=s.actors[id],p=a.agency?.companyPractice;
  if(!only(p,['source','role','approach','plans','field'])||a.controller!=='world'||!label(p.role,120)||
@@ -159,9 +171,28 @@ export function companyProfile(s,id,arts,prepared){
  });
  const personal=original?.source??['fact-direction-'+id,'fact-'+id+'-outlook','fact-life-'+id,...(s.backgrounds?.[id]?.events??[]).map(x=>x.fact),...a.knowledge].find(k=>knownSource(s,id,k));
  const basis=personal?{source:personal,history:s.world.facts[personal].text}:{};
- const plans=p?[...(p.field?[{intent:'attempt',targetId:p.field}]:[]),...p.plans]:[];
+ const plans=p?[...(p.field?[{intent:'attempt',targetId:p.field}]:[]),...p.plans.map(x=>({...x}))]:[];
  for(const g of a.agency.goals)if(!g.done&&g.id.startsWith('pursue-')&&s.targets[g.targetId]?.context?.actorId===id&&
      !plans.some(x=>x.targetId===g.targetId))plans.push({intent:g.intent,targetId:g.targetId,initiative:'npc-turn'});
+ // A beneficiary can decline without studying the priest's discipline.
+ // Offer both independent responses only while the offer is pending.
+ const b=s.mysticismBlessings?.[id];
+ if(b?.status==='offered'&&b.until>s.time&&b.source!==id){
+  const replies=new Map();
+  for(const [targetId,t] of Object.entries(s.targets)){
+   const r=t.mysticism;
+   if(r?.site!==b.site||t.location!==a.location||!only(t,['location','progress','mysticism'])||
+      !['accept-intercession','decline-intercession'].includes(r.kind))continue;
+   const earlier=replies.get(r.kind);
+   if(!earlier||r.seconds<s.targets[earlier].mysticism.seconds)replies.set(r.kind,targetId);
+  }
+  for(const [decision,targetId] of replies){
+   const step=plans.find(x=>x.targetId===targetId);
+   const response={decision,source:b.source,until:b.until};
+   if(step)Object.assign(step,response);
+   else plans.push({intent:'cultivate-mysticism',targetId,...response});
+  }
+ }
  const trades=Object.keys(a.career??{});
  const supplied=!restricted&&!s.runic?.[id]&&runicRole(s,id);
  const approach=original?.approach??beast?.approach??infer(a,repertoire,special);

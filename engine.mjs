@@ -1,4 +1,4 @@
-import {companyProfile,registerCompanyPractice} from './company-practice.mjs';
+import {companyProfile,registerCompanyPractice,shrineApproach} from './company-practice.mjs';
 import {recordPriorInscriptions,runicHandOff} from './company-runic.mjs';
 import {registerSpiritLineages} from './company-devotions.mjs';
 import {historicalReserves,nativeCapacity,reserveFields} from './personal-reserves.mjs';
@@ -4518,6 +4518,12 @@ function nativeApplicationPlanner(q){
 }
 function localNpcNativeApplication(s,a,t){
  if(!t?.context||t.location!==s.actors[a].location||Object.hasOwn(t,'secret')||t.context.actorId!==a||!t.context.uses||t.context.requiresKnowledge.some(k=>!s.actors[a].knowledge.includes(k)))return false;
+ // A willing recipient may spend another person's accepted blessing.
+ // Native planning still checks site, duration and consumption.
+ const blessing=s.mysticismBlessings?.[a];
+ if(t.mysticismUse&&blessing?.source&&blessing.source!==a&&blessing.status==='ready'&&blessing.site===t.mysticismUse.site&&
+    Object.keys(t.mysticismUse).every(k=>['law','site'].includes(k))&&
+    Object.keys(t).every(k=>['location','progress','context','mysticismUse'].includes(k)))return true;
  if(ordinarySoulObservation(t)||ordinarySpatialApplication(t,true)||ordinaryGenesisApplication(t,true))return true;
  if(['spirit-sense','spirit-work','spirit-ward','spirit-restoration'].includes(t.covenantUse?.mode)&&Object.keys(t).every(k=>['location','progress','context','covenantUse'].includes(k)))return true;
  if((ordinaryCovenantApplication(t)||t.covenantUse?.guardian)&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===a)return true;
@@ -4881,6 +4887,7 @@ function contextualInstitution(s,q,principal,portable){
  if(q.inputs!=null)return null;
  if(t?.location===a.location&&!t.secret){
   if(q.intent==='attempt'&&t.context?.publicNotice&&t.context.successFacts.every(id=>id.startsWith('fact-culture-')))return 'research';
+  if(shrineApproach(s,q,t))return 'research';
   if(q.intent==='attempt'&&q.targetId===a.agency.companyPractice?.field&&t.context?.actorId===q.actorId&&
      t.context.uses>0&&t.context.check&&t.context.requiresKnowledge.includes(a.agency.companyPractice.source)&&Object.keys(t).every(k=>['location','context','progress'].includes(k)))return 'research';
   // A present NPC can choose a real, actor-bound drill without disguising it as research.

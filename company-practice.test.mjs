@@ -124,3 +124,52 @@ test('a generated ambition informs a preference only when the actor recognises a
  awareness.threats.add('foe');assert.ok(personalStyleAdjustment(s,x.id,g,awareness)>0);
  n.combatTactics=false;assert.equal(personalStyleAdjustment(s,x.id,g,awareness),0);
 });
+
+test('a local novice can look for a named sanctuary without gaining a patron or communion',()=>{
+ const s=structuredClone(initial),actorId='power-hearth-worker',site=s.mysticismSites['sacred-site-hearth'];
+ const a=s.actors[actorId],source='fact-power-hearth-worker-biography';
+ a.knowledge=a.knowledge.filter(k=>k!==site.fact);
+ const targetId='walk-to-a-sanctuary';
+ const context={actorId,description:'Follow the sound of the iron ladle to the shrine.',cost:0,seconds:90,uses:1,
+  dc:1,requiresKnowledge:[source],successFacts:[site.fact]};
+ const add=resolveCurrent(s,request(s,{intent:'gm-register',inputs:{targets:{[targetId]:{location:a.location,progress:0,context}}}}),'gm');
+ assert.equal(add.result.status,'committed',add.result.detail);
+ const run=x=>request(x,{actorId,targetId,intent:'attempt'});
+ reject(add.state,run(add.state));
+ const next=resolveCurrent(add.state,author(add.state,{[actorId]:{source,approach:'observe',role:'Seeker of a kitchen shrine',plans:[{intent:'attempt',targetId}]}}),'gm');
+ assert.equal(next.result.status,'committed',next.result.detail);
+ const result=resolveCurrent(next.state,run(next.state),'gm');
+ assert.equal(result.result.status,'committed');assert.equal(result.result.elapsed,90);
+ assert.ok(result.state.actors[actorId].knowledge.includes(site.fact));
+ assert.deepEqual(result.state.mysticism[actorId],s.mysticism[actorId]);
+});
+
+test('a lay recipient chooses whether to accept and when to use an offered blessing',()=>{
+ const s=meeting('mysticism'),actorId='guild-scholars-leader',site='sacred-site-hearth',a=s.actors[actorId];
+ assert.ok(!s.mysticism[actorId]);
+ const targetId='hold-the-lamp';
+ const context={actorId,description:'Steady the light at the crossing.',cost:0,seconds:5,uses:1,dc:4,requiresKnowledge:[],successFacts:[]};
+ const t={location:a.location,progress:0,context,mysticismUse:{site,law:s.mysticismSites[site].law}};
+ const add=resolveCurrent(s,request(s,{intent:'gm-register',inputs:{targets:{[targetId]:t}}}),'gm');
+ assert.equal(add.result.status,'committed',add.result.detail);
+ const offered=add.state;
+ (offered.mysticismBlessings??={})[actorId]={status:'offered',source:'a',site,until:offered.time+60,modifier:3};
+ validate(offered);
+ const options=inspectNpcCombatPreparation(offered,actorId,'gm').company.plans.filter(x=>x.decision&&x.ready);
+ assert.deepEqual(options.map(x=>x.decision).sort(),['accept-intercession','decline-intercession']);
+ const act=state=>request(state,{actorId,intent:'attempt',targetId});
+ reject(offered,act(offered));
+ for(const x of options){
+  const {state:v,result}=resolveCurrent(offered,request(offered,{actorId,targetId:x.targetId,intent:x.intent}),'gm');
+  assert.equal(result.status,'committed');
+  if(x.decision==='decline-intercession'){reject(v,act(v));continue;}
+  assert.equal(v.mysticismBlessings[actorId].status,'ready');
+  const expiring=structuredClone(v);
+  expiring.mysticismBlessings[actorId].until=expiring.time+4;
+  reject(expiring,act(expiring));
+  const used=resolveCurrent(v,act(v),'gm');
+  assert.equal(used.result.status,'committed');
+  assert.equal(used.state.mysticismBlessings[actorId].status,'spent');
+  assert.ok(!used.state.mysticism[actorId]);reject(used.state,act(used.state));
+ }
+});
