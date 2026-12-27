@@ -1,7 +1,7 @@
 // Ordinary wildlife has no human combat policy. Compare only its own
 // actionable motions against recent local assailants. The same goal list
 // still admits authored duties, flight, independent healing and refusal.
-import {combatAwareness,threatPriority,setbacks} from './npc-combat.mjs';
+import {combatAwareness,threatPriority,setbacks,repeatedMiss} from './npc-combat.mjs';
 import {activeBeastManifestation,utilitySpec,retreatValue} from './beast-utility.mjs';
 import {beastMethod} from './beast-techniques.mjs';
 import {innateBeastAbility,biologicalForm,naturalDelivery,evolvedProtection} from './biological-evolution.mjs';
@@ -25,6 +25,7 @@ function obstruction(s,history,o,output){
   if(e.opponent!==c.opponent||e.kind!==c.damageKind)continue;
   const same=c.naturalForm?s.targets[e.targetId]?.combat?.naturalForm===c.naturalForm:e.targetId===o.targetId;
   if(e.outcome==='combat-miss'){
+   if(e.beforeMove)break;
    misses++;
    if(same)penalty+=10;
   }else if(e.outcome==='combat-countered'||e.outcome==='combat-suppressed'){
@@ -138,30 +139,41 @@ function guardExperience(s,id,alert){
   if(rows.some(x=>x.revision<e.revision))return {mode,penalty:24};
  }
 }
-// Rest between volleys when even the cheapest remaining reply would
-// consume most of the available stamina. No missed attack or active
-// natural recovery clock is required.
-// Offer only the ordinary, priced breath. No future action is scheduled.
+// Reconsider recovery when every available strike keeps missing and
+// the animal's other means of attack are still recovering. A new target
+// or delivery gets its own chance. Each pause needs fresh pressure.
+function regroup(s,id,alert,shots){
+ const until=Math.max(s.evolvedAbilities?.[id]?.readyAt??0,s.creatureBreaths?.[id]?.readyAt??0);
+ if(!shots.length||until<=s.time)return false;
+ const last=s.actors[id].agency.memory.findLast(e=>e.actorId===id);
+ return shots.every(({o,missed})=>{
+  const row=alert.incoming.get(o.target.combat.opponent)?.[0];
+  return missed&&row&&!row.controlled&&row.revision>last?.revision;
+ });
+}
+// Spend only an ordinary, priced breath. Never reserve the next attack
+// or shorten either natural clock.
 function pace(s,id,alert,seen,shots,tired,prepare,breathe){
  const a=s.actors[id],n=a.agency,h=a.living.health;
- if(!breathe||!Number.isSafeInteger(h.stamina)||h.stamina>Math.floor(h.maxStamina/4)||
-    !alert.threats.size)return;
+ if(!breathe||!Number.isSafeInteger(h.stamina)||!alert.threats.size)return;
  const exhausted=tired&&!shots.length;
- if(!exhausted&&(!shots.length||shots.some(x=>x.effort*2<=h.stamina)))return;
+ const winded=h.stamina<=Math.floor(h.maxStamina/4)&&
+   (exhausted||shots.length&&shots.every(x=>x.effort*2>h.stamina));
+ if(!winded&&!regroup(s,id,alert,shots))return;
  const rows=[...alert.incoming.values()].flat().filter(x=>!x.controlled);
- // Pacing a usable attack requires sustained pressure. Without even
- // one affordable strike, the first fresh assault can justify a breath.
+ // Without even one affordable strike, the first fresh assault can
+ // justify a breath. Otherwise look for sustained pressure.
  if(!rows.length||!exhausted&&rows.length<2)return;
  const existing=seen.find(o=>o.target.combat?.kind==='recover');
  const b=existing?null:breathe();
  if(!b&&!existing)return;
  const o=existing??{targetId:b.id,target:b.target,intent:'attempt'};
  const plan=prepare(o),gain=plan.combat?.staminaGain;
- if(plan.reason||!gain||!rows.some(x=>x.time+horizon>=s.time+plan.action.seconds))return;
+ if(plan.reason||!gain&&(winded||!plan.combat?.hpGain)||!rows.some(x=>x.time+horizon>=s.time+plan.action.seconds))return;
  // A credible escape or immediately needed defence can still outrank
  // breathing. Weigh exposure using this animal's recent wounds.
  const recent=rows.reduce((sum,x)=>sum+x.loss*(1-(s.time-x.time)/horizon),0);
- const benefit=Math.min(1,gain/Math.max(1,h.stamina));
+ const benefit=Math.min(1,(gain??0)/Math.max(1,h.stamina));
  const urgency=Math.min(1,recent/h.hp*4);
  const priority=Math.min(100,Math.floor(75+benefit*20+n.personality.caution/10-urgency*20));
  if(existing)existing.priority=Math.max(existing.priority,priority);
@@ -199,7 +211,10 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare,breathe){
    if(output>0){
     const wait=recovery(s,id,o.targetId,t.combat.naturalForm);
     const remaining=(alert.threats.get(t.combat.opponent)?.time??-Infinity)+horizon-s.time;
-    shots.push({...quote,output,wait,remaining,exertion:plan.combat.tempo?.recovery??0,...obstruction(s,alert.history,o,output)});
+    // A landed breath does not prove that the tail can reach the same
+    // foe. Distinguish individual body attacks sharing one kinetic tempo.
+    const missed=repeatedMiss(s,alert,t,t.combat.naturalForm?undefined:o.targetId,plan);
+    shots.push({...quote,output,wait,remaining,missed,exertion:plan.combat.tempo?.recovery??0,...obstruction(s,alert.history,o,output)});
    }
   }
  }
@@ -228,7 +243,7 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare,breathe){
   const elusive=health>=0.5&&misses.length===2&&misses.every(x=>x.outcome==='combat-miss'&&x.kind===misses[0].kind)
    ?misses[0].kind:null;
   const continuation=alert.threats.has(opponent)&&followThrough(actor,choices,best,shots);
-  for(const {o,seconds,strain,output,wait,penalty,blocked,funded,remaining} of choices){
+  for(const {o,seconds,strain,output,wait,penalty,blocked,funded,remaining,missed} of choices){
    const c=o.target.combat;
    if(blocked)stopped.add(o.targetId);
    // After repeated wounds or stopped impacts, trade some preference
@@ -243,7 +258,9 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare,breathe){
    if(turn&&!blocked&&seconds<=remaining)bid+=(12+diligence/6)*(1-strain/2);
    if(continuation&&!funded)bid-=(6+caution/6)*(1-danger/2);
    if(raised&&raised.channel===c.damageKind&&raised.until>=s.time+seconds&&naturalDelivery(s,id,o.target))bid+=16;
-   bid-=penalty;
+   // Preserve the two-miss discount when a different delivery on
+   // this channel succeeded. Do not count the same misses twice.
+   bid-=missed?Math.max(30,penalty):penalty;
    if(!n.combatTactics)bid+=threatPriority(s,id,alert,c.opponent);
    preferences.set(o.targetId,limit(bid));
   }

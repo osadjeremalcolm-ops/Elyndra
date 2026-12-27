@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture,resolveCurrent,validate,inspectNpcCombatPreparation} from './engine.mjs';
-import {combatAwareness,responseOpponents,setbacks,tacticalAdjustment,personalStyleAdjustment} from './npc-combat.mjs';
+import {combatAwareness,responseOpponents,setbacks,tacticalAdjustment,personalStyleAdjustment,practisedPreference,repeatedMiss} from './npc-combat.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 function setup(){
@@ -115,4 +115,83 @@ for(const [path,damageKind,use] of methods)test(path+' distinguishes zero contac
  assert.equal(score(success),score({...success,history:success.history.slice(0,1)}));
  s.time+=91;
  assert.deepEqual(combatAwareness(s,'b').experience.get(method),{successes:1,failures:2});
+});
+
+test('a quick-strike specialist changes tempo after two paid misses, then braces against the ambush',()=>{
+ let s=setup();
+ Object.assign(s.actors.b.agency.personality,{ambition:90,caution:35,diligence:90});
+ s.actors.b.agency.combatStyle={name:'Rushing Wind',methods:{},actions:{'strike:quick':40}};
+ s.targets.first.combat.damage=1;
+ s=act(s,'first').state;
+ for(const tempo of ['quick','quick','committed']){
+  const choice=inspectNpcCombatPreparation(s,'b','gm').tactics.preferred;
+  assert.equal(choice.tempo,tempo);
+  const {state,result}=act(s,'b');
+  assert.equal(result.combat.kind,'strike');assert.equal(result.combat.hit,false);
+  assert.equal(result.elapsed,choice.seconds);assert.ok(result.staminaDelta<0);
+  const recovery=act(state,'b');assert.equal(recovery.result.combat.kind,'recover');
+  s=recovery.state;
+ }
+ const next=act(s,'b');
+ assert.equal(next.result.combat.mode,'brace');assert.ok(next.result.staminaDelta<0);
+ assert.equal(next.state.actors.a.living.health.hp,s.actors.a.living.health.hp);
+});
+
+// Reuse the isolated journal cases above. A different technique can
+// connect without proving that the delivery which missed now works.
+for(const [path,damageKind,use] of methods)test(path+' remembers missed deliveries independently of another successful strike',()=>{
+ const s=setup(),n=s.actors.b.agency;s.time=15;
+ const t={location:'yard',context:{actorId:'b'},combat:{kind:'strike',opponent:'a',damageKind},...use};
+ s.targets.proposed=t;
+ s.targets.firstTry={...t,combat:{...t.combat,investment:2}};
+ s.targets.secondTry={...t,combat:{...t.combat,investment:1}};
+ s.targets.different={location:'yard',context:t.context,combat:{kind:'strike',opponent:'a',damageKind,weapon:'sling'}};
+ const goal={targetId:'proposed',source:'combat',intent:'attempt'};
+ const row=(targetId,time,outcome='combat-miss')=>({actorId:'b',intent:'attempt',targetId,time,outcome});
+ n.memory=[{actorId:'a',intent:'attempt',targetId:'first',time:2,outcome:'attacked-hit'},
+  row('firstTry',4),row('secondTry',7),row('different',10,'combat-hit')];
+ const plan={t,action:{seconds:2,cost:0},combat:{kind:'strike'}};
+ const see=()=>combatAwareness(s,'b');
+ const score=(seen,override={})=>tacticalAdjustment(s,'b',goal,{...plan,combat:{...plan.combat,...override}},seen);
+ const two=see(),one={...two,history:two.history.slice(0,2)};
+ assert.deepEqual(setbacks(two,'a'),[]);
+ assert.ok(score(two)<score(one));
+ assert.ok(practisedPreference(s,'b',one,plan)>0);
+ assert.equal(practisedPreference(s,'b',two,plan),0);
+ assert.equal(score(two,{group:{opening:'ally'}}),score(one));
+ assert.equal(score(two,{combination:{bonus:3}}),score(one));
+ const prior=score(two);
+ s.actors.a.attribute=1;s.actors.a.mana=0;
+ assert.equal(score(see()),prior);
+ for(const change of [{opponent:'elsewhere'},{forceCap:1},{outputCap:2}]){
+  const first=s.targets.firstTry;
+  s.targets.firstTry={...first,combat:{...first.combat,...change}};
+  assert.equal(score(see()),score(one));
+  s.targets.firstTry=first;
+ }
+ s.targets.step={location:'yard',context:t.context,combat:{kind:'reposition'}};
+ n.memory.push(row('step',11,'failure'));assert.equal(score(see()),prior);
+ n.memory.at(-1).outcome='success';assert.equal(score(see()),score(one));
+ n.memory.pop();n.memory.push(row('secondTry',13,'combat-hit'));
+ assert.ok(score(see())>score(one));
+});
+
+test('unnamed attacks keep separate contact histories and an earned flank applies to one opponent',()=>{
+ const s=setup();s.time=30;
+ for(const id of ['tail','claws'])s.targets[id]={location:'yard',context:{actorId:'b'},combat:{kind:'strike',damageKind:'kinetic',opponent:'a'}};
+ const first={actorId:'a',targetId:'first',intent:'attempt',outcome:'attacked-hit',time:0};
+ const row=(targetId,time)=>({actorId:'b',targetId,intent:'attempt',outcome:'combat-miss',time});
+ const actor=s.actors.b;
+ actor.agency.memory=[first,row('tail',4),row('claws',8)];
+ const missed=(id,plan)=>repeatedMiss(s,combatAwareness(s,'b'),s.targets[id],id,plan);
+ assert.equal(missed('tail'),false);
+ actor.agency.memory.push(row('tail',12));
+ assert.equal(missed('tail'),true);assert.equal(missed('claws'),false);
+ const flank={combat:{group:{attackerPosition:'flanking'}}};
+ actor.combatPosition={targetId:'corner'};
+ s.targets.corner={combat:{mode:'flanking',opponent:'c'}};
+ assert.equal(missed('tail',flank),true);
+ s.targets.corner.combat.opponent='a';assert.equal(missed('tail',flank),false);
+ s.time=96;actor.agency.memory.push({...first,time:95});
+ assert.equal(missed('tail'),false);
 });

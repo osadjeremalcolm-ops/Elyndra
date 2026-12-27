@@ -89,7 +89,7 @@ import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed,nextContractBoundary} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {historicalArt,deriveManifestation,personalManifestations,npcDeployments,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,installForging,settleAnchors,settleHeldItems,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,practisedResponses,demonstrated} from './personal-manifestations.mjs';
+import {expressionUses,historicalArt,deriveManifestation,personalManifestations,npcDeployments,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,installForging,settleAnchors,settleHeldItems,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,practisedResponses,demonstrated} from './personal-manifestations.mjs';
 import {cooperativeLoad,sameGuardianPolicy,guardianRenewals,covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
@@ -2085,7 +2085,6 @@ function expressionPlan(s,actorId,q){
 }
 // Form is open to authorship. Each selected behaviour goes through a real
 // planner and the ordinary request, including hostile reactions and consent.
-const expressionUses={martial:'martialUse',arcane:'arcaneUse',soul:'soulAccess',runic:'runicUse',dimensional:'dimensionalUse',transmutation:'transmutationUse',covenant:'covenantUse',mysticism:'mysticismUse'};
 // A plain local working may be a new use of one established art. Require
 // the GM's exact action and that same foundation even if renamed.
 const localArtTask=t=>!!t?.context?.manifestation&&Object.keys(t).every(k=>['location','progress','context'].includes(k)||
@@ -2204,11 +2203,11 @@ function preparePersonalArt(s,a,principal,key,d){
  if(!coversResponse(s,art,action.seconds))return {ready:false,reason:'manifestation-expiring'};
  const opponent=s.targets[action.targetId]?.combat?.opponent;
  if(d.opponent&&opponent&&opponent!==d.opponent)return null;
- const expression={id:art.id,discipline:key,name:art.name,response:x.id,application:x.name};
+ const expression={id:art.id,discipline:key,name:art.name,response:x.id,application:x.name,...(x.variation?{variation:structuredClone(x.variation)}:{})};
  const inputs={personalExpression:{discipline:key,design:structuredClone(d)}};
  const targetId='personal-use-'+hash([a,inputs,action.targetId,action.intent,x.id]).slice(0,32);
  return {ready:true,action,art,expression,joint,preview:{...action,targetId,inputs,
-  personalExpression:{...expression,...(art.origins?{origins:art.origins}:{}),...(art.replaces?{replaces:art.replaces}:{}),...(art.appearance?{appearance:art.appearance}:{}),principle:art.principle},nativeTarget:action.targetId}};
+  personalExpression:{...expression,...(art.origins?{origins:art.origins}:{}),...(art.replaces?{replaces:art.replaces}:{}),...(art.appearance?{appearance:art.appearance}:{}),principle:art.principle,...x.variation},nativeTarget:action.targetId}};
 }
 // Keep the outer fingerprint for replay. No nested action can be supplied
 // by the caller. Rebuild the selected target from current character state.
@@ -3755,7 +3754,7 @@ function personalCombatOptions(s,a,seen,options){
    const design={from:v.foundation,response:r.id,...(c.opponent?{opponent:c.opponent}:{})};
    const art=choosePersonalResponse(s,a,key,design,hash,distance,v);
    if(!art||!coversResponse(s,art,t.context.seconds))continue;
-   const expression={id:art.id,discipline:key,name:art.name,response:r.id,application:r.name};
+   const expression={id:art.id,discipline:key,name:art.name,response:r.id,application:r.name,...(r.variation?{variation:structuredClone(r.variation)}:{})};
    offers.set(id,{art,expression});
    if(cast){
     signatures??=new Set(options.map(hash));

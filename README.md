@@ -1706,6 +1706,39 @@ The optional field task adds a discretionary goal and an unrevealed discovery. O
 
 A historical maker missing their entire toolkit can receive a documented workshop once through `priorInscriptions` alongside its new entities, sites and narrative facts. The maker needs the historical order and mastery of each pattern. A personal inscription starts unproven. An untrained recipient may separately accept or return a real portable tool. For an established spirit missing its lineage, `spiritLineages` can supply a dormant route consistent with its potential and local trials. Evolution, materials, pacts and approvals still require independent actions. Keep existing gear, choices, rank, rewards and campaign events intact.
 
+#### Developing an individual response
+
+Ask for the selected NPC’s private [company brief](#individual-company-brief). On a personal form, `development.shared` identifies similarities to other living practitioners in the discipline. A `repeated` flag means the same peer shares both a presentation detail and the set of underlying actions. No peer identity, target or private record is returned. A shared school technique can be completely appropriate. Use the comparison to ask what this person can do with it.
+
+Start with the bearer’s own observation or motive. Describe an outward change, a practical use and a limit. Look at `proven` for successful uses and `mastered` for established training. The optional `leads` list points to different native operations among this person's local plans. Read the corresponding plan and obtain a fresh manifestation quote. A lead confers no access and a successful exercise on its own cannot attach an application to a form.
+
+For example, a cord maker hears tension in a wet line. An existing Soul exercise can let the maker isolate the pulse running through one strand. Use actual IDs from the current state. This example assumes the selected foundation has a mastered listening response and the registered target really performs that exercise.
+
+```js
+const design = {
+  from: form.foundation,
+  develop: {
+    id: 'tuning', name: 'The taut strand', invoke: exerciseId,
+    when: {known: company.source, mastered: [listeningResponse]},
+    variation: {
+      appearance: 'A silver loop hangs from each fingertip. One pulls straight.',
+      principle: 'Separate the vibration carried by the taut strand from the pulse in the hand.'
+    }
+  }
+}
+const quote = inspectNativeManifestation(state, actorId, 'gm', 'soul', design)
+```
+
+The optional `variation` belongs to `develop` on an existing personal art, across all eight disciplines. Its `when.known` must name a narrative fact the bearer knows about their own life. Cite at least one mastered or proven response. The ordinary checks for timing, discipline, permission, equipment and cost still apply. Changing only an exercise description, condition or investment cannot establish this variation. A different native recipe or a genuine new working in the existing form can. Ordinary development without a variation keeps its previous rules.
+
+Commit the ready quote once with its exact inputs. Failure can consume time and resources. Only a successful demonstration adds the response. Its own appearance and principle travel with the application. The foundation, former uses and earlier mastery stay intact. A qualifying combat application can later be chosen by the independent planner. The GM decides what a visible effect reveals to a witness.
+
+#### Changing tactics after misses
+
+Two recent misses with the same delivery against the same opponent and channel reduce its appeal. Another method landing does not restore confidence in the failed approach. A successful movement, contact with that method, an expiring memory or an earned opening can change the choice. The planner uses observed contacts and the actor's own available methods. It never needs the hidden difficulty of the next roll.
+
+A beast distinguishes individual body attacks. Under renewed pressure, if each usable strike has repeatedly missed and a natural attack or breath is still recovering, the animal may spend a recovery action for an actual stamina or health gain. Guarding, escaping and changing targets remain possible. Each pause consumes its own time. It neither pays for a future attack nor resets its cooldown.
+
 #### Building a fighting company
 
 Start with a person, a reason to fight and something they will risk losing. Decide what their power looks like in action, where it came from, which part of it they rely on and what an opponent can exploit. Let the same idea shape their learned responses, equipment, relationships and conduct under pressure. A veteran can be reckless, sentimental, vindictive or simply wrong about a plan.

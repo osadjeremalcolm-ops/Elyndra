@@ -63,7 +63,7 @@ function manifestationGuide(s,a,selection,scene){
   techniques:x.responses.map(r=>{
    const missing=r.when?.mastered?.filter(k=>!x.mastered?.includes(k));
    const inactive=missingFormCount(x,r);
-   return {response:r.id,name:r.name,
+   return {response:r.id,name:r.name,...(r.variation?{variation:structuredClone(r.variation)}:{}),
     ...(x.mastered?.includes(r.id)?{mastered:true}:{}),
     ...(inactive?{requiresActiveForms:inactive}:{}),
     ...(r.when?.stage&&!stageReached(x.maturity,r.when.stage)?{requiresStage:r.when.stage}:{}),
