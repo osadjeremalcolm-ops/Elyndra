@@ -34,16 +34,33 @@ export function receiptAtRevision(s,revision){
 
 // All staff in one NPC scheduling pass share the same registry scan.
 // Only target identities are indexed. Demand and stock are always live.
-export function localClinics(s,location){
+function clinicIndex(s){
  const view=s[lists];
- if(view?.clinics)return view.clinics.get(location)??[];
- const clinics=new Map();
+ if(view?.clinics)return view.clinics;
+ const local=new Map(),attending=new Map(),institutions=new Set();
  for(const entry of targetEntries(s)){
-  const t=entry[1];
-  if(!t.healthCare?.clinic||!t.healthCare.medicine?.institution)continue;
-  if(!clinics.has(t.location))clinics.set(t.location,[]);
-  clinics.get(t.location).push(entry);
+  const t=entry[1],c=t.healthCare;
+  if(!c?.clinic)continue;
+  const id=c.clinic.healer;
+  if(!attending.has(id))attending.set(id,[]);
+  attending.get(id).push(entry);
+  if(!c.medicine?.institution)continue;
+  institutions.add(c.medicine.institution);
+  if(!local.has(t.location))local.set(t.location,[]);
+  local.get(t.location).push(entry);
  }
- if(view)view.clinics=clinics;
- return clinics.get(location)??[];
+ const responders=new Set();
+ for(const id of institutions){
+  const o=s.organisations[id],l=o.logistics;
+  if(!l?.supply)continue;
+  for(const actor of Object.keys(o.members))responders.add(actor);
+  for(const x of Object.values(l.offers??{}))if(x.status==='offered')responders.add(x.courier);
+  for(const x of Object.values(l.shipments))if(x.status==='in-transit')responders.add(x.carrier);
+ }
+ const index={local,attending,responders};
+ if(view)view.clinics=index;
+ return index;
 }
+export const localClinics=(s,location)=>clinicIndex(s).local.get(location)??[];
+export const attendingClinics=(s,id)=>clinicIndex(s).attending.get(id)??[];
+export const medicalResponder=(s,id)=>clinicIndex(s).responders.has(id);

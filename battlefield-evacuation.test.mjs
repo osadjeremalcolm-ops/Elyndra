@@ -87,6 +87,50 @@ function openWard(s,patient,route){
  s.targets[clinic]={location,progress:0,healthCare:{kind:'treat',patient,clinic:{healer},hp:20,cost:1,seconds:60,uses:1,
   consentWindow:3600,consentSeconds:3,medicine:{item:dose,amount:1},credential:{profession:'alchemy',qualification:'field-alchemy'}}};
 }
+// This walk-in has earlier consent and a shorter window, but can walk
+// unaided. Two doses are available for one clinician and one bed.
+const walkIn='first-patient',walkInCare='first-treatment',wardId='linden-infirmary';
+function addWalkIn(s,route){
+ const ward=s.targets[clinic];
+ Object.assign(ward.healthCare.clinic,{ward:wardId,beds:1,observation:180});
+ const living=ordinaryHuman('Ferry porter');living.health.hp=90;
+ s.actors[walkIn]={location:ward.location,controller:'world',attribute:10,proficiency:1,mana:20,knowledge:[],living,
+  agency:{personality:{ambition:40,diligence:60,caution:45,compassion:55,sociability:70},relationships:{},goals:[],
+   memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ s.targets[walkInCare]=structuredClone(ward);
+ Object.assign(s.targets[walkInCare].healthCare,{patient:walkIn,consentWindow:s.targets[route].travel.seconds+1800});
+}
+function secondAdmission(s,probe){
+ const full=inspectNpcCombatPreparation(s,healer,'gm');
+ assert.equal(full.clinicQueue.find(x=>x.targetId===walkInCare)?.status,'ward-full');
+ assert.ok(!full.clinicOptions?.some(x=>x.targetId===walkInCare));
+ assert.equal(s.actors[walkIn].living.health.hp,90);
+ assert.equal(s.goods.stocks[dispensary][dose],1);
+ assert.equal(s.targets[walkInCare].healthCare.uses,1);
+ let n=s;
+ if(probe){
+  n=accepted(decodeCurrent(JSON.stringify(s),s.campaignId),{actorId:'a',intent:'wait',targetId:'wait-179'},'player').state;
+  const q={campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,requestId:'last-second',
+   actorId:healer,intent:'treat',targetId:walkInCare};
+  const denied=resolveCurrent(n,q,'gm');
+  assert.equal(denied.result.reason,'ward-full');assert.equal(denied.state,n);
+  assert.equal(n.goods.stocks[dispensary][dose],1);
+ }
+ n=accepted(n,{actorId:'a',intent:'wait',targetId:probe?'wait-1':'wait-180'},'player').state;
+ assert.equal(n.time,s.time+180);
+ const {state:out,result:r}=accepted(n,{actorId:healer,intent:'npc-turn',targetId:healer},'world');
+ assert.deepEqual(r.npcAction,{intent:'treat',targetId:walkInCare});
+ assert.equal(r.health.patientId,walkIn);assert.equal(r.health.hpDelta,10);
+ assert.equal(r.health.clinic.admittedAt,n.time);assert.equal(r.health.clinic.bed,1);
+ assert.equal(out.goods.stocks[dispensary][dose],undefined);
+ assert.equal(out.goods.stocks[healer][dose],1);assert.equal(out.goods.stocks.a[dose],1);
+ assert.equal(out.actors[walkIn].living.health.hp,100);
+ assert.equal(out.actors[walkIn].agency.consents.length,0);
+ const patient=s.targets[clinic].healthCare.patient;
+ assert.deepEqual(out.actors[patient].living.health,s.actors[patient].living.health);
+ assert.deepEqual(personalReservoirs(out,patient),personalReservoirs(s,patient));
+ return out;
+}
 function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false){
  const stocked=structuredClone(start),principal=actorId==='a'?'player':'gm';
  openWard(stocked,patient,route);
@@ -103,9 +147,10 @@ function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false)
    members:{[healer]:{role:'leader',joinedAt:0,standing:1}},entryRole:'member',open:true,objectives:{}};
   const ward=stocked.targets[clinic];
   ward.affiliation={id:dispensary,roles:['leader']};ward.healthCare.medicine.institution=dispensary;
-  stocked.goods.stocks[dispensary]={};stocked.goods.stocks.apothecary={[dose]:2};
+  addWalkIn(stocked,route);
+  stocked.goods.stocks[dispensary]={};stocked.goods.stocks.apothecary={[dose]:3};
   stocked.targets.restock={location:ward.location,progress:0,affiliation:{id:dispensary,roles:['leader']},
-   goods:{kind:'buy',item:dose,quantity:1,price:2,vendor:'apothecary',uses:2,dc:0,cost:0,seconds:30,institution:{id:dispensary,wage:0}}};
+   goods:{kind:'buy',item:dose,quantity:2,price:2,vendor:'apothecary',uses:2,dc:0,cost:0,seconds:30,institution:{id:dispensary,wage:0}}};
  }
  // The separate unassisted branch retains the ordinary road. Here each
  // offered extraction must also fund a provisioned leg through to the ward.
@@ -164,8 +209,13 @@ function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false)
   refused(n,request(n,actorId,patient,agreement,route),'evacuation-load');
   return n;
  }
- const arrived=evacuate(n,actorId,patient,agreement,route);
- const trip=arrived.history['carry-'+n.revision].result,handover=trip.movement.evacuation;
+ let departure=n;
+ if(institutional){
+  const consent=accepted(n,{actorId:healer,intent:'request-care',targetId:walkInCare},'gm');
+  assert.equal(consent.result.social.outcome,'accepted');departure=consent.state;
+ }
+ const arrived=evacuate(departure,actorId,patient,agreement,route);
+ const trip=arrived.history['carry-'+departure.revision].result,handover=trip.movement.evacuation;
  assert.equal(trip.movement.journey.passenger.actorId,patient);
  assert.equal(trip.staminaDelta,-handover.stamina-2);
  assert.equal(arrived.goods.stocks[actorId]['drinking-water'],undefined);
@@ -178,22 +228,25 @@ function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false)
   assert.deepEqual(paid.result.npcAction,{intent:'buy',targetId:'restock'});
   ready=paid.state;
   assert.equal(ready.economy.balances[dispensary],0);assert.equal(ready.goods.stocks.apothecary[dose],1);
-  assert.equal(ready.goods.stocks[dispensary][dose],1);assert.equal(ready.time,arrived.time+30);
+  assert.equal(ready.goods.stocks[dispensary][dose],2);assert.equal(ready.time,arrived.time+30);
   assert.deepEqual(ready.actors[patient].living.health,arrived.actors[patient].living.health);
+  const queue=inspectNpcCombatPreparation(ready,healer,'gm').clinicQueue;
+  assert.deepEqual(queue.map(x=>[x.targetId,x.urgency]),[[clinic,'urgent'],[walkInCare,'stable']]);
+  assert.ok(ready.actors[walkIn].agency.consents[0].expiresAt<arrived.time+3600);
  }
  const {state:out,result:receipt}=accepted(ready,{actorId:healer,intent:'npc-turn',targetId:healer},'world');
  assert.deepEqual(receipt.npcAction,{intent:'treat',targetId:clinic});
- assert.deepEqual(receipt.health.clinic,{healer,arrival:arrived.time,agreement,stabilised:false});
+ assert.deepEqual(receipt.health.clinic,{healer,arrival:arrived.time,agreement,stabilised:false,
+  ...(institutional?{ward:wardId,bed:1,admittedAt:ready.time,until:out.time+180}:{})});
  assert.equal(receipt.health.patientId,patient);assert.equal(receipt.elapsed,60);assert.equal(receipt.health.hpDelta,20);
  assert.deepEqual(receipt.health.medicineConsumed,{item:dose,amount:1,...(institutional?{owner:dispensary}:{})});
- if(institutional)assert.equal(out.goods.stocks[dispensary][dose],undefined);
  assert.equal(out.goods.stocks[healer][dose],institutional?1:undefined);assert.equal(out.goods.stocks[actorId][dose],1);
  assert.deepEqual(out.actors[patient].living.health,{...arrived.actors[patient].living.health,hp:c.hp+20});
  assert.deepEqual(personalReservoirs(out,patient),personalReservoirs(arrived,patient));
- return out;
+ return institutional?secondAdmission(out,probe):out;
 }
 
-test('all eight native paths can carry a fallen volunteer or treat and evacuate them to a staffed ward at Tidevault',()=>{
+test('all eight native paths can carry a fallen volunteer or stabilise and evacuate them for shared ward triage at Tidevault',()=>{
  const paths=Object.keys(builds);
  assert.equal(paths.length,8);
  for(const key of paths){
@@ -250,7 +303,7 @@ function pair(base,band){
  assert.equal(result.social.party.kind,'accepted');
  return {s:state,agreement:result.social.party.id};
 }
-test('Instinct through Empyrean respect medicine, ward handover, consent, territory and burden in both roles',()=>{
+test('Instinct through Empyrean respect medicine, triage, ward capacity, consent, territory and burden in both roles',()=>{
  const base=roost();
  assert.equal(beastStages.length,9);
  for(const band of beastStages.keys()){
@@ -301,6 +354,48 @@ test('a prior promise lets a witness interrupt her routine to evacuate the playe
  assert.equal(reply.state.actors.a.location,s.targets[road].travel.to);
  assert.deepEqual(reply.state.actors.a.living.health,s.actors.a.living.health);
  assert.equal(inspectNpcCombatPreparation(reply.state,'warden','gm').evacuationOptions,undefined);
+});
+
+test('field triage puts a critical companion before a more recent casualty who has regained consciousness',()=>{
+ const group=recruit(recruit(ready('martial'),'lancer')),leader=group.actors.a;
+ // The leader is an autonomous volunteer for this encounter. Each companion
+ // agrees separately to the same road and dressing.
+ leader.controller='world';leader.agency={personality:{ambition:60,diligence:85,caution:25,compassion:95,sociability:65},
+  relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:3600,nextAt:group.time+3600}};
+ group.goods.stocks.a[salve]=1;
+ raider(group,'warden');
+ group.targets.secondBlast=structuredClone(group.targets.blast);
+ group.targets.secondBlast.combat.opponent='lancer';
+ // A separate healer has permission to tend the already injured lancer.
+ openWard(group,'lancer',road);
+ group.actors[healer].location=group.targets[clinic].location=leader.location;
+ group.actors[healer].combatCoordinates={location:leader.location,x:0,y:-2};
+ group.actors.lancer.living.health.hp--;
+ let s=group;
+ for(const patient of ['warden','lancer']){
+  const {id:agreement,targetId}=partyAgreements(s,'a').find(p=>p.companion===patient);
+  const grant=accepted(s,{actorId:'a',intent:'interact',targetId,inputs:{purpose:'request-evacuation',patient,medicine,agreement,route:road,
+   utterance:'May I dress your wounds and carry you down the road if you fall?'}},'gm');
+  assert.equal(grant.result.social.outcome,'accepted');s=grant.state;
+ }
+ const consent=accepted(s,{actorId:healer,intent:'request-care',targetId:clinic},'gm');
+ assert.equal(consent.result.social.outcome,'accepted');
+ const hurt=fall(fall(consent.state,'warden'),'lancer','secondBlast');
+ s=accepted(hurt,{actorId:healer,intent:'treat',targetId:clinic},'gm').state;
+ assert.deepEqual(s.actors.a.agency.memory.filter(e=>e.outcome==='party-collapse').map(e=>e.actorId),['warden','lancer']);
+ const advice=inspectNpcCombatPreparation(s,'a','gm');
+ const order=[['warden','critical'],['lancer','urgent']];
+ assert.deepEqual(advice.fieldAidOptions.map(x=>[x.patient,x.urgency]),order);
+ assert.deepEqual(advice.evacuationOptions.map(x=>[x.evacuation.patient,x.urgency]),order);
+ assert.equal(advice.tactics.preferred.ally,'warden');
+ const wrong=careRequest(s,'a','warden',advice.fieldAidOptions[1].inputs.fieldAid.agreement);
+ const denied=resolveCurrent(s,wrong,'gm');
+ assert.equal(denied.result.reason,'field-aid-agreement');assert.equal(denied.state,s);
+ const reply=accepted(s,{actorId:'a',intent:'npc-turn',targetId:'a'},'world');
+ assert.equal(reply.result.health.patientId,'warden');assert.equal(reply.state.actors.warden.living.health.hp,14);
+ assert.equal(reply.result.health.fieldAid.stabilised,true);
+ assert.equal(reply.state.goods.stocks.a[salve],undefined);
+ assert.deepEqual(reply.state.actors.lancer.living.health,s.actors.lancer.living.health);
 });
 
 test('paid interception stops a lift in place unless another companion screens the exit',()=>{

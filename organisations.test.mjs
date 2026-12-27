@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture as fixture,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {freightGoals} from './institutional-freight.mjs';
+import {freightGoals,medicalFreightNeeds} from './institutional-freight.mjs';
 import {livelihoodGoals} from './npc-livelihood.mjs';
 import {dailyCivilian} from './civilian-economy.mjs';
 import {emptyWorld} from './world-registry.mjs';
@@ -415,7 +415,7 @@ for(const measured of [false,true])test('guild replenishes its branch and treats
  if(measured){
   d.items.herb={name:'Medicinal herb',kind:'material',material:{grade:4,rarity:'uncommon',purity:100,condition:100,origin:'Guild garden',form:'herb',properties:{medicine:100},traits:[]}};
   d.recipes={restorative:{inputs:{herb:1},tools:{hammer:1},outputs:{dose:1},failure:{scrap:1},creation:{profession:'alchemy',skills:['preparation'],
-   properties:{medicine:['herb']},challenge:50,medicine:{property:'medicine',divisor:2,maximum:40,seconds:30}}}};
+   properties:{medicine:['herb']},challenge:50,medicine:{property:'medicine',divisor:3,maximum:40,seconds:30}}}};
   d.targets.brew=work({kind:'craft',recipe:'restorative',dc:8,cost:1});
  }
  const added=author(s,d);assert.equal(added.result.status,'committed',JSON.stringify(added.result));s=added.state;
@@ -445,7 +445,17 @@ for(const measured of [false,true])test('guild replenishes its branch and treats
  assert.equal(turn().npcAction.targetId,'purchase');assert.equal(s.economy.balances.guild,funds-2);
  assert.equal(s.goods.stocks.guild[input],1);assert.equal(buying(s),false);
  const lot=measured?turn().inventory.creation.item:item;
- if(measured)assert.notEqual(lot,item);
+ if(measured){
+  assert.notEqual(lot,item);
+  // This batch suits the standing policy, but a stricter emergency
+  // request must wait for a genuinely stronger brew.
+  const need={institution:'guild',location:'annex',item,...specification,required:1,missing:1,emergency:true};
+  const [ordinary]=medicalFreightNeeds(s,'guild','yard',[need]);
+  assert.equal(ordinary.lot,lot);assert.equal(ordinary.quantity,1);
+  const [critical]=medicalFreightNeeds(s,'guild','yard',[{...need,minimumPotency:39}]);
+  assert.equal(critical.minimumPotency,39);assert.equal(critical.quantity,0);assert.equal(critical.shortage,1);
+  assert.equal(critical.lot,undefined);assert.equal(critical.emergency,true);
+ }
  assert.equal(s.goods.stocks.guild[lot],1);assert.equal(buying(s),false);
  s=step(s,'request-care','ward');reject(s,'treat','ward','medicine-stock');
  const demand=n=>(view(n,'a','player').medicalSupply??[]).find(x=>x.source==='ward'&&x.item===item);
@@ -613,4 +623,101 @@ test('DA-03 authorised military allocation removes general cash, rejects overdra
  const q={...req(s,'allocate-military','allocate'),inputs:{amount:80}},o=resolve(s,q,'player');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.state.economy.balances.guild,20);assert.equal(o.state.economy.militaryFunds.guild,80);assert.deepEqual(resolve(o.state,q,'player').result,o.result);s=o.state;
  assert.equal(resolve(s,{...req(s,'allocate-military','allocate'),inputs:{amount:21}},'player').result.reason,'funds');
  const r=resolve(s,{...req(s,'release-military','release'),inputs:{amount:25}},'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.economy.balances.guild,45);assert.equal(r.state.economy.militaryFunds.guild,55);validate(r.state);
+});
+
+test('consenting casualties can raise a branch order while a source ward keeps its dose and the standing reserve',()=>{
+ let {s,hq,branch}=officeFixture();
+ const item='moonleaf-draught',prospect=location=>{
+  const a={...npc(),location};a.agency.routine.nextAt=s.time+86400;a.living.health.hp=40;return a;
+ };
+ const alchemy={cp:0,skills:['preparation'],qualifications:['field-alchemy'],reputation:0};
+ const ward=(patient,healer='a')=>({location:healer==='a'?'annex':'yard',progress:0,affiliation:{id:'guild',roles:['member','leader']},
+  healthCare:{kind:'treat',patient,clinic:{healer,ward:'infirmary',beds:1,observation:30},hp:20,cost:1,seconds:60,uses:1,
+   consentWindow:1800,consentSeconds:3,credential:{profession:'alchemy',qualification:'field-alchemy'},medicine:{item,amount:1,institution:'guild'}}});
+ const added=author(s,{items:{[item]:{kind:'medicine',name:'Moonleaf draught'}},
+  entities:{shop:{kind:'shop',name:'Garden',summary:'The guild purchases medicine here.',links:[]}},
+  actors:{local:prospect('yard'),minor:prospect('annex'),critical:prospect('annex'),porter:prospect('yard')},
+  accounts:['shop','local','minor','critical','porter'],stocks:{shop:{[item]:5},local:{},minor:{},critical:{},porter:{}},
+  professions:{alchemy:{skills:['preparation'],qualifications:['field-alchemy'],levels:[{cp:0,title:'Alchemist'}]}},
+  targets:{localAid:ward('local','b'),minorAid:ward('minor'),criticalAid:ward('critical'),
+   collapse:{location:'annex',progress:0,physical:{onSuccess:{damage:50},onFailure:{damage:50}}},
+   purchase:{location:'yard',progress:0,affiliation:{id:'guild',roles:['leader']},
+    goods:{kind:'buy',vendor:'shop',item,price:1,quantity:1,seconds:3,cost:0,dc:0,uses:5,institution:{id:'guild',wage:0}}}}});
+ assert.equal(added.result.status,'committed',JSON.stringify(added.result));s=added.state;
+ s.actors.a.career={alchemy};s.actors.b.career.alchemy=structuredClone(alchemy);
+ s=step(s,'join','join');s=step(s,'move','toAnnex');
+ s.economy.balances.guild=5;
+ const manage=(...args)=>{s=manageAtOffice(s,...args).state;};
+ const control=guildRecord(s).controls.find(x=>x.intent==='configure-supply').targetId;
+ const policy={from:hq,to:branch,item,desired:1,batch:4,reserve:1,courier:null,wage:0};
+ manage('configure-supply',control,policy);
+ for(let i=0;i<3;i++)manage('buy','purchase');
+ manage('request-care','localAid');
+ const route=()=>view(s,'b','manager').medicalSupply?.find(x=>x.source==='route');
+ assert.equal(route(),undefined);
+ s=step(s,'request-care','minorAid');assert.equal(route(),undefined);
+ s=step(s,'request-care','criticalAid');
+ // Both patients agreed while conscious. Only the second then falls.
+ s.actors.critical.agency.goals=[goal('practice','collapse')];s.actors.critical.agency.routine.nextAt=s.time;
+ const fall=resolve(s,nextNpcTurn(s,'world'),'world');
+ assert.equal(fall.result.npcAction?.targetId,'collapse');s=fall.state;
+ assert.equal(s.actors.critical.living.health.hp,0);
+ const request=route();
+ assert.deepEqual([request?.required,request?.onHand,request?.missing,request?.option?.targetId],[4,3,1,'purchase']);
+ assert.ok(!JSON.stringify(request).includes('criticalAid'));
+ const stopped=structuredClone(s);
+ const closed=manageAtOffice(stopped,'configure-supply',control,{...policy,desired:0}).state;
+ assert.equal(view(closed,'b','manager').medicalSupply?.some(x=>x.source==='route')??false,false);
+ manage('buy','purchase');assert.equal(route(),undefined);
+ // If a pending offer conflicts with demand at home, an independent
+ // courier can decline it before custody or pay changes hands.
+ {
+  const control=guildRecord(s).controls.find(x=>x.intent==='offer-freight').targetId;
+  const offered=manageAtOffice(s,'offer-freight',control,{from:hq,to:branch,item,quantity:3,courier:'porter',wage:1}).state;
+  assert.ok(freightGoals(offered,'porter').some(x=>x.intent==='accept-freight'));
+  offered.actors.porter.agency.routine.nextAt=offered.time;
+  const refuse=resolve(offered,nextNpcTurn(offered,'world'),'world');
+  assert.equal(refuse.result.institution.kind,'decline-freight');
+  assert.equal(refuse.state.goods.stocks.guild[item],4);assert.equal(refuse.state.economy.balances.guild,1);
+ }
+ s.actors.b.controller='world';s.actors.b.agency=npc().agency;s.actors.b.agency.routine={interval:3600,nextAt:s.time+3600};
+ // Standing orders alone would move only one. The source ward and the
+ // standing reserve leave exactly two for the approved emergency route.
+ const report=(location,required,missing,emergency)=>({institution:'guild',location,item,required,missing,emergency});
+ const pressure=[report('yard',1,0,false),report('annex',2,2,true)];
+ const dispatch=(n,x)=>freightGoals(n,'b',x).find(g=>g.intent==='dispatch-freight');
+ assert.equal(dispatch(s,[]).inputs.quantity,1);
+ const urgent=dispatch(s,pressure);assert.equal(urgent.inputs.quantity,2);assert.equal(urgent.emergency,true);
+ assert.equal(dispatch(s,[...pressure.slice(0,1),report('annex',9,9,true)]).inputs.quantity,2);
+ assert.equal(dispatch(s,[{...pressure[1],institution:'unrelated'}]).inputs.quantity,1);
+ const turn=()=>{
+  assert.ok(s.time<s.actors.b.agency.routine.nextAt);
+  const q=nextNpcTurn(s,'world');assert.equal(q?.actorId,'b');
+  const out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+  assert.deepEqual(resolve(out.state,q,'world'),out);s=decode(JSON.stringify(out.state),s.campaignId);return out.result;
+ };
+ const expired=structuredClone(s);
+ expired.time=expired.actors.critical.agency.consents[0].expiresAt;
+ assert.equal(nextNpcTurn(expired,'world'),null);
+ const sent=turn().institution;
+ assert.equal(sent.kind,'dispatch-freight');assert.equal(sent.quantity,2);
+ assert.equal(s.goods.stocks.guild[item],2);assert.equal(s.economy.balances.guild,1);
+ const underway=[pressure[0],report('annex',2,0,true)];
+ assert.equal(medicalFreightNeeds(s,'guild','yard',underway)[0].shortage,0);
+ assert.equal(freightGoals(s,'b',underway).find(x=>x.intent==='deliver-freight').emergency,true);
+ assert.equal(view(s,'b','world').medicalSupply?.some(x=>x.source==='route')??false,false);
+ const wait=view(s,'a','player').medicalSupply.find(x=>x.source==='ward');
+ assert.deepEqual([wait.required,wait.transit,wait.missing],[2,2,0]);
+ reject(s,'treat','criticalAid','medicine-stock');
+ turn();assert.equal(s.actors.b.location,'annex');
+ assert.equal(turn().institution.kind,'deliver-freight');
+ const depot=s.organisations.guild.logistics.depots[branch];
+ assert.equal(s.goods.stocks[depot][item],2);
+ s=step(s,'treat','criticalAid');assert.equal(s.actors.critical.living.health.hp,20);
+ reject(s,'treat','minorAid','ward-full');assert.equal(s.goods.stocks[depot][item],1);
+ s=step(s,'wait','wait-30');s=step(s,'treat','minorAid');
+ assert.equal(s.actors.minor.living.health.hp,60);assert.deepEqual(s.goods.stocks[depot],{});
+ assert.equal(s.goods.stocks.guild[item],2);assert.equal(s.goods.stocks.shop[item],1);
+ assert.equal(Object.values(s.organisations.guild.logistics.supply)[0].desired,1);
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });

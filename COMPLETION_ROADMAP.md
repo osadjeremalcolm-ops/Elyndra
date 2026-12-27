@@ -1,5 +1,9 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — [Triage and shared wards](README.md#triage-and-shared-wards).** Following [#122](https://github.com/osadjeremalcolm-ops/Elyndra/pull/122), rescuers can compare several witnessed calls. Healers share finite beds and reassess waiting cases as injuries, consent, occupancy and stock change. A branch can request emergency relief along an authorised supply route while the source protects its own patients and reserve.
+
+Across all eight personal disciplines and nine beast stages, an injured arrival competed with an earlier walk-in for one bed. The healer treated the urgent arrival first, then admitted the other patient at the end of observation. The separate field test used a single dressing for two witnessed casualties. Existing clinics without a bed count and existing campaign history remain compatible.
+
 **27 December 2026 — [Supplying a dispensary](README.md#supplying-a-dispensary).** Local ward shortages and configured branch routes can prompt authorised purchases, gathering and paid preparation. Staff see counts without patient identities. Measured doses retain their potency and custody through dispatch and delivery.
 
 In an isolated trial on Ren's revision 2222, Nima Heel evacuated Hay Dun to Elaris. With a temporary ward and purchasing arrangements, Master Talia Moss of the Ferncross Independent Herbalists spent six copper on moonleaf, solvent and tools. Elia Oren brewed the medicine and restored Hay from 0 to 20 HP in fourteen minutes after arrival. The guild kept the tools. The campaign was unchanged.

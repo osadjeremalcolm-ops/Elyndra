@@ -278,43 +278,90 @@ export function medicineInboundLots(s,org,location){
 function inboundUnits(s,o,office,x){
  return incomingLots(o,office).reduce((n,y)=>n+(matchesSupply(s,x,y.item)?y.quantity:0),0);
 }
-function routeDemand(s,org,o,x){
- const inbound=inboundUnits(s,o,x.to,x);
- const held=new Map();
- let reserved=0;
- for(const y of Object.values(o.logistics?.offers??{}))if(y.status==='offered'&&y.from===x.from&&matchesSupply(s,x,y.item)){
-  held.set(y.item,(held.get(y.item)??0)+y.quantity);
-  reserved+=y.quantity;
- }
- const from=depotKey(s,org,o,x.from),to=depotKey(s,org,o,x.to);
- if(!from||!to)return {source:0,destination:0,inbound,reserved,quantity:0};
- const lots=key=>Object.keys(s.goods.stocks[key]??{}).filter(item=>matchesSupply(s,x,item)).sort();
- const total=(key,items)=>items.reduce((n,item)=>n+balance(s,key,item),0);
- const items=x.design?lots(from):[x.item],source=total(from,items),destination=total(to,x.design?lots(to):[x.item]);
- // Reserves apply to all qualifying units, but each shipment carries
- // exactly one physical lot. An offer retains its own lot until answered.
- const free=item=>balance(s,from,item)-(held.get(item)??0);
- const lot=items.find(item=>free(item)>0);
- const quantity=lot?Math.max(0,Math.min(x.batch,free(lot),source-x.reserve-reserved,x.desired-destination-inbound)):0;
- return {source,destination,inbound,reserved,quantity,...(x.design&&quantity?{lot}:{})};
+// A standing route remains the authority. The ward reports only net
+// shortfalls after allocating stock, courier commitments and incoming lots.
+function wardClaims(pressure,org,o,office,x){
+ const location=o.offices[office].location;
+ return pressure.filter(y=>y.institution===org&&y.location===location&&y.item===x.item&&y.design===x.design);
 }
-export function medicalFreightNeeds(s,org,location){
+function routeDemand(s,org,o,x,pressure=[]){
+ const pending=wardClaims(pressure,org,o,x.to,x).filter(y=>y.missing)
+  .sort((a,b)=>Number(!!b.emergency)-Number(!!a.emergency)||(b.minimumPotency??0)-(a.minimumPotency??0));
+ const emergency=pending.some(y=>y.emergency);
+ const minimumPotency=Math.max(x.minimumPotency??0,pending[0]?.minimumPotency??0);
+ const need=minimumPotency>(x.minimumPotency??0)?{...x,minimumPotency}:x;
+ const inbound=inboundUnits(s,o,x.to,x),held=new Map();
+ for(const y of Object.values(o.logistics?.offers??{}))if(y.status==='offered'&&y.from===x.from)
+  held.set(y.item,(held.get(y.item)??0)+y.quantity);
+ const from=depotKey(s,org,o,x.from),to=depotKey(s,org,o,x.to);
+ if(!from||!to)return {source:0,destination:0,inbound,reserved:0,quantity:0};
+ const lots=(key,rule)=>Object.keys(s.goods.stocks[key]??{}).filter(item=>matchesSupply(s,rule,item)).sort();
+ const total=(key,items)=>items.reduce((n,item)=>n+balance(s,key,item),0);
+ const items=x.design?lots(from,x):[x.item],destination=total(to,x.design?lots(to,x):[x.item]);
+ // Quote the next grade separately. An ordinary dose cannot count as
+ // the second half of a batch if the next patient needs a stronger lot.
+ const deficit=pending.reduce((n,y)=>n+(Math.max(y.minimumPotency??0,x.minimumPotency??0)===minimumPotency?y.missing:0),0);
+ const baseline=need===x?x.desired-destination-inbound:0;
+ const batch=Math.min(x.batch,Math.max(deficit,baseline));
+ // Emergency orders may raise the grade but cannot spend the source's
+ // last local doses, violate the reserve or send a mixed physical lot.
+ const free=item=>balance(s,from,item)-(held.get(item)??0);
+ const reserved=items.reduce((n,k)=>n+(held.get(k)??0),0);
+ const local=wardClaims(pressure,org,o,x.from,x).sort((a,b)=>(b.minimumPotency??0)-(a.minimumPotency??0));
+ let unfilled=0;
+ for(const claim of local){
+  let left=claim.required;
+  const suitable=lots(from,claim).sort((a,b)=>(craftedMedicine(s,a)?.hp??0)-(craftedMedicine(s,b)?.hp??0));
+  for(const k of suitable){
+   const take=Math.max(0,Math.min(left,free(k)));
+   held.set(k,(held.get(k)??0)+take);left-=take;
+   if(!left)break;
+  }
+  if((claim.minimumPotency??0)<=minimumPotency)unfilled+=left;
+ }
+ const eligible=items.filter(k=>matchesSupply(s,need,k));
+ if(pending.length&&x.design)eligible.sort((a,b)=>craftedMedicine(s,a).hp-craftedMedicine(s,b).hp);
+ const source=total(from,eligible),lot=eligible.find(k=>free(k)>0);
+ const blocked=eligible.reduce((n,k)=>n+(held.get(k)??0),0)+unfilled;
+ const spare=items.filter(k=>!matchesSupply(s,need,k)).reduce((n,k)=>n+Math.max(0,free(k)),0);
+ const protectedUnits=blocked+Math.max(0,x.reserve-spare);
+ const quantity=lot?Math.max(0,Math.min(batch,free(lot),source-protectedUnits)):0;
+ return {source,destination,inbound,reserved,quantity,...(x.design&&quantity?{lot}:{}),
+  ...(pending.length?{waiting:true,emergency}:{}),...(need!==x?{minimumPotency}:{}),
+  ...(local.length&&protectedUnits>source?{overcommitted:true}:{}),required:batch?batch+protectedUnits:0};
+}
+export function medicalFreightNeeds(s,org,location,pressure=[]){
  const o=s.organisations?.[org],needs=[];
  for(const [route,x] of Object.entries(o?.logistics?.supply??{})){
   if(s.goods.items[x.item]?.kind!=='medicine'||o.offices[x.from].location!==location||
      !officeStock(s,org,o,x.from)||!officeStock(s,org,o,x.to))continue;
-  const d=routeDemand(s,org,o,x),replenish=inboundUnits(s,o,x.from,x);
-  const batch=Math.min(x.batch,x.desired-d.destination-d.inbound);
-  const shortage=batch>0?Math.max(0,batch+x.reserve+d.reserved-d.source-replenish):0;
+  const d=routeDemand(s,org,o,x,pressure),replenish=inboundUnits(s,o,x.from,d.minimumPotency?{...x,minimumPotency:d.minimumPotency}:x);
+  const shortage=Math.max(0,d.required-d.source-replenish);
   needs.push({route,...x,...d,shortage});
  }
  return needs;
+}
+// Acceptance and delivery still use the original offer and its exact
+// cargo. An emergency can expedite that decision, never force acceptance.
+function criticalCargo(s,org,o,cargo,pressure){
+ return pressure.length>0&&Object.values(o.logistics?.supply??{}).some(x=>
+  x.from===cargo.from&&x.to===cargo.to&&matchesSupply(s,x,cargo.item)&&
+  wardClaims(pressure,org,o,x.to,x).some(y=>y.emergency&&matchesSupply(s,y,cargo.item)));
 }
 export function freightView(s,org,o,a,manager){
  const local=s.actors[a].location;
  return {supply:manager?Object.entries(o.logistics?.supply??{}).map(([route,x])=>({route,...structuredClone(x),...routeDemand(s,org,o,x)})):[],offers:Object.entries(o.logistics?.offers??{}).filter(([,x])=>manager||x.courier===a).map(([offer,x])=>({offer,...structuredClone(x)})),depots:manager?Object.entries(o.offices??{}).filter(([k,x])=>x.location===local&&depotKey(s,org,o,k)).map(([office,x])=>({office,name:x.name,stock:structuredClone(s.goods?.stocks[storage(s,org,o,office)]??{})})):[],shipments:Object.entries(o.logistics?.shipments??{}).filter(([,x])=>manager||x.carrier===a).map(([shipment,x])=>({shipment,...structuredClone(x),deliveryTarget:shipment+'-deliver'}))};
 }
-export function freightGoals(s,a){
+// Before a hired carrier takes possession, a new local emergency may
+// have claimed part of the offered stock. Check the source against the
+// agreed cargo only, without counting that offer a second time.
+function sourceShort(s,org,o,cargo,pressure){
+ if(!pressure.length)return false;
+ const source=pressure.filter(y=>y.institution===org&&y.location===o.offices[cargo.from].location);
+ return source.length>0&&Object.values(o.logistics?.supply??{}).some(x=>
+  x.from===cargo.from&&x.to===cargo.to&&matchesSupply(s,x,cargo.item)&&routeDemand(s,org,o,x,source).overcommitted);
+}
+export function freightGoals(s,a,pressure=[]){
  const actor=s.actors[a];if(!actor?.agency||!alive(s,a))return [];
  const out=[];
  for(const [org,o] of Object.entries(s.organisations??{})){
@@ -322,10 +369,14 @@ export function freightGoals(s,a){
    if(x.status!=='offered'||x.courier!==a||o.offices[x.from].location!==actor.location)continue;
    const p=actor.agency.personality,rel=actor.agency.relationships[x.manager],willing=p.diligence+p.ambition+Math.min(30,x.wage*5)+Math.max(0,rel?.trust??0)>=p.caution+65+Math.max(0,rel?.resentment??0);
    const target=s.targets[key+'-accept-freight'],feasible=!prepareFreight(s,{actorId:a},target.organisation,o,target.location).reason;
-   const intent=willing&&feasible?'accept-freight':'decline-freight';
-   out.push({id:key+'-'+intent,targetId:key+'-'+intent,intent,source:'freight',motive:'duty',priority:60,repeat:false,done:false});
+   const intent=willing&&feasible&&!sourceShort(s,org,o,x,pressure)?'accept-freight':'decline-freight';
+   const rush=criticalCargo(s,org,o,x,pressure);
+   out.push({id:key+'-'+intent,targetId:key+'-'+intent,intent,source:'freight',motive:'duty',priority:rush?95:60,...(rush?{emergency:true}:{}),repeat:false,done:false});
   }
-  for(const [key,x] of Object.entries(o.logistics?.shipments??{}))if(x.status==='in-transit'&&x.carrier===a&&officeStock(s,org,o,x.to))out.push({id:key,targetId:key+'-deliver',intent:'deliver-freight',source:'freight',motive:'duty',priority:70,repeat:false,done:false});
+  for(const [key,x] of Object.entries(o.logistics?.shipments??{}))if(x.status==='in-transit'&&x.carrier===a&&officeStock(s,org,o,x.to)){
+   const rush=criticalCargo(s,org,o,x,pressure);
+   out.push({id:key,targetId:key+'-deliver',intent:'deliver-freight',source:'freight',motive:'duty',priority:rush?98:70,...(rush?{emergency:true}:{}),repeat:false,done:false});
+  }
   const role=o.roles[o.members[a]?.role];
   if(!role?.permissions.includes('appoint')||!role.permissions.includes('treasury'))continue;
   // A declared expansion plan may establish an ordinary supply policy
@@ -342,7 +393,7 @@ export function freightGoals(s,a){
   if(Object.values(o.logistics?.shipments??{}).some(x=>x.status==='in-transit'&&x.carrier===a))continue;
   for(const [key,x] of Object.entries(o.logistics?.supply??{})){
    if(!usable(s,o,x.from)||!usable(s,o,x.to)||o.offices[x.from].location!==actor.location)continue;
-   const {quantity,lot}=routeDemand(s,org,o,x);if(!quantity)continue;
+   const {quantity,lot,waiting,emergency}=routeDemand(s,org,o,x,pressure);if(!quantity)continue;
    const intent=x.courier===null?'dispatch-freight':'offer-freight';
    if(x.courier!==null){
     if(x.courier===a||!alive(s,x.courier)||s.actors[x.courier].location!==actor.location)continue;
@@ -355,7 +406,7 @@ export function freightGoals(s,a){
    const inputs={from:x.from,to:x.to,item:lot??x.item,quantity,...(x.courier===null?{}:{courier:x.courier,wage:x.wage})};
    const control=Object.entries(s.targets).find(([,t])=>t.location===actor.location&&!t.secret&&t.organisation?.id===org&&t.organisation.kind===intent&&t.organisation.variable&&t.organisation.uses&&(!t.organisation.office||usable(s,o,t.organisation.office)));
    if(!control||prepareFreight(s,{actorId:a},{...control[1].organisation,...inputs},o,actor.location).reason)continue;
-   out.push({id:key,targetId:control[0],intent,inputs,source:'freight',motive:'duty',priority:45,repeat:true,done:false});
+   out.push({id:key,targetId:control[0],intent,inputs,source:'freight',motive:'duty',priority:emergency?95:waiting?80:45,...(emergency?{emergency:true}:{}),repeat:true,done:false});
   }
  }
  return out;

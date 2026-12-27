@@ -1797,6 +1797,27 @@ Read the **Dispensary** panel or `medicalSupply` in the actor view or GM preview
 
 An institution without offices uses its shared store. Otherwise the ward draws from its own usable office. The first successful branch purchase or gathering action for medicine or a local preparation can open an empty depot. For a measured dose, use the recipe's output item with `design` and `minimumPotency` on the medicine requirement and on any matching `configure-supply` route. A shop can specify the pair under `goods.medicineSupply`. Only qualifying lots count. A route can prompt work at the sending office. Dispatch, courier acceptance when hired, travel and delivery remain separate actions.
 
+#### Triage and shared wards
+
+A rescuer can see several casualties at once. Read the actor's `fieldAidOptions` and `evacuationOptions` and preserve each option's exact inputs. An independent rescuer can compare witnessed calls, try another feasible rescue if one is blocked and reconsider after each action. Every dose, lift, journey and handover still needs its own authority and resources. Giving one dressing grants no permission to carry someone else.
+
+Read the **Ward triage** panel in the aftermath or administration scene. The attending healer's `clinicQueue` shows only current authorised patients and their treatment deadlines. `clinicOptions` contains executable next steps. A blocked admission has no treatment action. The GM can choose another authorised case. A waiting patient's condition, location and permission are checked again when the healer acts.
+
+| Priority | Current condition |
+| --- | --- |
+| Critical | Zero HP |
+| Urgent | Up to one quarter HP, or movement, walking or exertion blocked |
+| Serious | Up to half HP or another functional restriction |
+| Stable | Other eligible injuries or HP loss |
+
+The same rules apply to all eight disciplines and all nine beast stages. Within a priority, the earliest last opportunity to start treatment comes first, followed by relative health and waiting time. A patient whose dose is unavailable can still trigger supply work. Clinicians sharing beds get their decision opportunities in order of feasible admissions. A player keeps control of their own choices.
+
+For a finite ward, give every participating treatment at that location a matching clinic definition. For example, `clinic: {healer: 'linden', ward: 'amber', beds: 2, observation: 180}` requires a free bed and keeps it occupied for 180 seconds after treatment. Healers at the same institution share that ward. Private practices are scoped to the healer. The bed count and observation period must agree. A legacy `clinic: {healer}` has no bed limit.
+
+`clinicWards` reports capacity without patient identities. A successful treatment records the bed and release time. Observation grants no extra HP. The bed becomes available at the stated second or when the patient leaves or dies. A full ward never consumes a treatment use or a dose. Waiting never extends consent. Time advances through ordinary actions.
+
+A staffed branch can ask for more than its usual shelf target when multiple accepted cases need doses. Only a configured supply line carries this demand. Protect the sending ward's local patients and reserve, account for offers and in-transit lots, and keep the authorised batch limit. A stronger prescription requires a qualifying lot. A critical shortage can interrupt a supplier's or courier's routine. The courier can still refuse, and the receiving office can use only delivered goods.
+
 #### Longer fights and coordinated offensives
 
 An NPC can judge whether there is time to catch their breath from the spacing of three recent damaging hits by the same attacker in the same channel. A feint is less attractive if the fighter cannot afford to exploit it or keeps failing to do so. A tired beast can spend ten seconds breathing under pressure. That restores stamina while the fight continues. It grants no mana and leaves each technique's own recovery in force. After repeated failed strikes a beast can turn on another attacker it has actually seen.

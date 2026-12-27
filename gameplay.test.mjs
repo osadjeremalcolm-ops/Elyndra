@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {currentFixture as fixture,validate,view,resolve,nextNpcTurn,resolveScheduledNpcTurn,resolveWithinTime} from './engine.mjs';
 import {inspectSceneState,lockedGameplayOperation,executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition,inspectLocalGameplay} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {careMedicine,clinicalStockOwner} from './physical-health.mjs';
+import {careMedicine,clinicalStockOwner,wardCapacity} from './physical-health.mjs';
+import {decode} from './cloud-adapter.mjs';
 import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {adventurerProfession} from './adventurer-contracts.mjs';
@@ -994,9 +995,9 @@ test('location labels require a disclosed place or a linked fact naming it, and 
  }
 });
 
-test('local ward pools live grants, quotes only the deficit and leaves personal supplies untouched',()=>{
+function localWardFixture(){
  const item='moonleaf-draught';
- let s=fixture('alpha');
+ const s=fixture('alpha');
  s.world=emptyWorld('gm');
  for(const id of ['guild','market'])s.world.entities[id]={kind:'shop',name:id,summary:'Local dispensary.',links:[],revision:0};
  const staff=name=>({controller:'world',location:'yard',mana:80,attribute:18,proficiency:2,knowledge:[],living:ordinaryHuman(name),
@@ -1017,6 +1018,10 @@ test('local ward pools live grants, quotes only the deficit and leaves personal 
   s.targets['ward-'+patient]={...site('member'),healthCare:{kind:'treat',patient,clinic:{healer:'a'},hp:20,cost:1,seconds:60,uses:2,
    consentWindow:600,consentSeconds:3,credential:{profession:'alchemy',qualification:'field-alchemy'},medicine:{item,amount:1,institution:'guild'}}};
  }
+ return {s,item};
+}
+test('local ward pools live grants, quotes only the deficit and leaves personal supplies untouched',()=>{
+ let {s,item}=localWardFixture();
  const act=(intent,id)=>{
   const request={...q,requestId:'ward-'+s.revision,expectedRevision:s.revision,intent,targetId:'ward-'+id};
   const out=resolve(s,request,'player');
@@ -1060,4 +1065,121 @@ test('local ward pools live grants, quotes only the deficit and leaves personal 
   assert.equal(s.actors[id].living.health.hp,65);assert.deepEqual(needs(s),[]);
  }
  assert.equal(s.goods.stocks.guild[item],undefined);assert.equal(s.goods.stocks.a[item],1);validate(s);
+});
+
+function admissionFixture(beds){
+ const {s,item}=localWardFixture();
+ s.goods.stocks.guild[item]=3;
+ const buyer=s.actors.buyer;
+ delete buyer.agency;buyer.controller='steward';buyer.career=structuredClone(s.actors.a.career);
+ const second=s.targets['ward-second'];
+ second.affiliation.roles=['manager'];second.healthCare.clinic.healer='buyer';
+ for(const id of ['first','second'])
+  Object.assign(s.targets['ward-'+id].healthCare.clinic,{ward:'amber',beds,observation:180});
+ s.targets.outward={location:'yard',progress:0,travel:{to:'annex',cost:0,seconds:10}};
+ s.targets.homeward={location:'annex',progress:0,travel:{to:'yard',cost:0,seconds:10}};
+ validate(s);
+ return s;
+}
+function admitStep(s,intent,id,reason){
+ const targetId=intent==='wait'?'wait-'+id:'ward-'+id,actorId=s.targets[targetId]?.healthCare.clinic.healer??'a';
+ const request={...q,actorId,intent,targetId,requestId:'admit-'+s.revision,expectedRevision:s.revision};
+ const principal=s.actors[actorId].controller,out=resolve(s,request,principal);
+ if(reason){
+  assert.equal(out.result.reason,reason);assert.equal(out.state,s);
+ }else{
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+  assert.deepEqual(resolve(out.state,request,principal),out);
+ }
+ return out.state;
+}
+test('two healers share one ward and respect the observation period through reload',()=>{
+ let s=admissionFixture(1);
+ for(const id of ['first','second'])s=admitStep(s,'request-care',id);
+ const capacity=id=>wardCapacity(s,s.targets['ward-'+id]);
+ assert.equal(capacity('first').occupied,0);
+ const at=s.time,receipt='admit-'+s.revision;
+ s=admitStep(s,'treat','first');
+ assert.equal(s.time,at+60);
+ assert.deepEqual(s.history[receipt].result.health.clinic,{healer:'a',ward:'amber',bed:1,admittedAt:at,until:at+240,stabilised:false});
+ s=decode(JSON.stringify(s),s.campaignId);
+ assert.deepEqual(capacity('second'),{ward:'amber',beds:1,occupied:1,available:0,patientAdmitted:false,nextFreeAt:at+240});
+ assert.equal(capacity('first').patientAdmitted,true);
+ const queue=view(s,'buyer','steward').clinicQueue;
+ assert.deepEqual(queue.map(x=>[x.patient,x.status]),[['second','ward-full']]);
+ assert.equal(queue[0].capacity.available,0);assert.equal(view(s,'buyer','steward').clinicOptions,undefined);
+ admitStep(s,'treat','first','patient-consent-required');
+ s=admitStep(s,'request-care','first');
+ admitStep(s,'treat','first','ward-observation');
+ s=admitStep(s,'wait',at+239-s.time);
+ admitStep(s,'treat','second','ward-full');
+ assert.equal(s.goods.stocks.guild['moonleaf-draught'],2);assert.equal(s.actors.buyer.mana,80);
+ s=admitStep(s,'wait',1);
+ assert.equal(capacity('first').occupied,0);assert.equal(s.actors.first.living.health.hp,65);
+ const second='admit-'+s.revision;
+ s=admitStep(s,'treat','second');assert.equal(s.history[second].result.health.clinic.bed,1);
+ assert.equal(s.actors.second.living.health.hp,65);assert.equal(s.goods.stocks.guild['moonleaf-draught'],1);
+ for(const field of ['admittedAt','until','bed','ward']){
+  const altered=structuredClone(s);delete altered.history[receipt].result.health.clinic[field];
+  assert.throws(()=>validate(altered),/ward admission/);
+ }
+});
+test('a patient leaving the ward releases their own bed even if they come back',()=>{
+ let s=admissionFixture(2);
+ for(const id of ['first','second']){
+  s=admitStep(s,'request-care',id);s=admitStep(s,'treat',id);
+ }
+ const occupancy=()=>wardCapacity(s,s.targets['ward-first']);
+ assert.equal(occupancy().occupied,2);
+ for(const targetId of ['outward','homeward']){
+  s.actors.first.agency.goals=[{id:'trip',intent:'move',targetId,motive:'duty',priority:95,repeat:false,done:false}];
+  const req={...q,requestId:'leave-'+targetId,expectedRevision:s.revision,actorId:'first',intent:'npc-turn',targetId:'first'};
+  const move=resolve(s,req,'world');assert.equal(move.result.status,'committed',JSON.stringify(move.result));
+  s=decode(JSON.stringify(move.state),s.campaignId);
+  assert.equal(occupancy().occupied,1);assert.equal(occupancy().patientAdmitted,false);
+  assert.equal(wardCapacity(s,s.targets['ward-second']).patientAdmitted,true);
+ }
+ assert.equal(s.actors.first.location,'yard');
+});
+test('incomplete, impossible or contradictory ward definitions are rejected',()=>{
+ for(const spec of [{beds:0},{ward:' '},{observation:0},{beds:1.5},{observation:Number.MAX_SAFE_INTEGER},{beds:3},{observation:240}]){
+  const s=admissionFixture(2);
+  Object.assign(s.targets['ward-second'].healthCare.clinic,spec);
+  assert.throws(()=>validate(s),/clinical ward/);
+ }
+ const s=admissionFixture(2);delete s.targets['ward-first'].healthCare.clinic.observation;
+ assert.throws(()=>validate(s),/clinical ward/);
+});
+
+test('competing clinicians share a bed by urgency without taking over the player or exposing another case',()=>{
+ let s=admissionFixture(1);
+ s.actors.first.living.health.hp=92;s.actors.second.living.health.hp=18;
+ for(const id of ['first','second'])s=admitStep(s,'request-care',id);
+ const scene=inspectSceneState(s,'player','a',{scene:'aftermath'}),panel=scene.status.windows.find(x=>x.kind==='triage');
+ assert.ok(panel);assert.equal(panel.rows[0].value,'1 / 1');assert.match(panel.rows[1].value,/stable/i);
+ assert.equal(panel.rows.length,2);
+ assert.ok(scene.options.some(x=>x.targetId==='ward-first'&&x.intent==='treat'));
+ assert.equal(view(s,'buyer','steward').clinicQueue[0].urgency,'urgent');
+ assert.equal(view(s,'second','world').clinicQueue,undefined);
+ // A player may still choose the less injured patient. The other clinician
+ // sees the shared capacity, with no details of the admitted patient.
+ const manual=admitStep(s,'treat','first');
+ const full=inspectSceneState(manual,'steward','buyer',{scene:'aftermath'}).status.windows.find(x=>x.kind==='triage');
+ assert.equal(full.rows[0].value,'0 / 1');assert.match(full.rows[1].value,/Waiting for a bed/);
+ assert.equal(JSON.stringify(full).includes('ward-first'),false);
+ // Two independent healers become due together. The earlier grant and
+ // earlier actor key belong to the patient with only a minor wound.
+ for(const id of ['a','buyer']){
+  const a=s.actors[id],targetId=id==='a'?'ward-first':'ward-second';
+  a.controller='world';a.agency=structuredClone(s.actors.first.agency);
+  a.agency.consents=[];a.agency.routine={interval:600,nextAt:s.time};
+  const r=Object.values(s.history).find(h=>h.encounterAction?.targetId===targetId).result;
+  a.agency.memory=[{revision:r.revision,time:r.revision*3,actorId:id,targetId,intent:'request-care',outcome:'accepted'}];
+ }
+ const before=structuredClone(s),next=nextNpcTurn(s,'world');
+ assert.equal(next.actorId,'buyer');assert.deepEqual(s,before);
+ const out=resolve(s,next,'world');assert.equal(out.result.health.patientId,'second');
+ assert.equal(out.state.actors.first.living.health.hp,92);assert.equal(out.state.actors.second.living.health.hp,38);
+ assert.equal(view(out.state,'a','world').clinicQueue[0].status,'ward-full');
+ assert.equal(nextNpcTurn(out.state,'world'),null);
 });
