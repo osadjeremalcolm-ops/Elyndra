@@ -800,6 +800,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.personalExpression){
   const x=r.personalExpression;
   rows.push(row('Personal manifestation',x.name),row('Application',x.application),row('Surrendered',x.replaced));
+  if(r.success&&x.variation)rows.push(row('Appearance',x.variation.appearance));
   if(r.success&&x.origins)rows.push(...originRows(x.origins));
  }
  if(r.fusion)rows.push(row(r.success?'Combined working':'Attempted combination',r.fusion.parts.map(x=>x.name).join(' · ')));

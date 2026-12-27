@@ -22,6 +22,8 @@ Read physical, natural and breath recovery separately in the GM view. Use only g
 
 For [sustained fights and party support](README.md#sustained-fights-and-party-support), distinguish a miss from a stopped contact. Check what a companion witnessed and which attacks are already covered. Resolve the helper's effort separately and leave the ally's strike, flight or continued engagement to them. A stronger pact proposal still needs the spirit's own decision.
 
+When [changing the objective](README.md#changing-the-objective-in-a-fight), distinguish a call for an exit from a paid screen and from each traveller's decision to leave. A distant helper needs a real approach. On return, use new observations and the resources actually left. Check rest separately from native replenishment.
+
 When [sustaining a defence](README.md#sustaining-a-defence), check remaining capacity, contacts, anatomy and time. Record the chosen personal expression with its single underlying payment. A companion's opening can expose one opponent in one channel without deciding which technique the leader uses.
 
 For [longer fights and coordinated offensives](README.md#longer-fights-and-coordinated-offensives), judge exposure from the blows the actor has experienced. A companion needs to witness both the attack against their leader and the damaging reply to follow through. Recheck willingness and resolve each action separately. Use the linked contacts to narrate the exchange without spending the same reserve twice or assuming continued pursuit.
@@ -29,6 +31,8 @@ For [longer fights and coordinated offensives](README.md#longer-fights-and-coord
 When [building a fighting company](README.md#building-a-fighting-company), ground the manifestation, applications and behaviour in the individual's history and objectives. Give specialists the equipment, field, consenting partners or patron their situation supports. Record real preparation, costs, support used, recovery and why the fight ended. Preserve earned limits and keep a protected ally's survival separate from the damage a specialist personally dealt.
 
 Use the [individual company brief](README.md#individual-company-brief) whenever creating, revisiting or fielding an independent character, including veterans from earlier saves. Read the actor’s own evidence, motives, obligations and restrictions. Decide how the power works in the scene before choosing its native applications. Give it a concrete tell, a meaningful limit, a paid response to pressure and a way to contribute when that response fails. Read the selected actor’s private `company` alongside their actual options. Resolve gaps through existing lawful practice, tools, consent or a future exercise. Preserve established absence, past failures, outstanding injuries and relationship decisions. The same rule applies at the first stage and the apex, for all eight disciplines and all nine beast stages.
+
+Use [individual response development](README.md#developing-an-individual-response) when a new or returning NPC shares a personal art with another practitioner. Keep shared traditions and past achievements. Ground distinctive applications in the bearer’s own life and demonstrated or mastered work. A comparison is private GM guidance. Use real native actions and let the outcome decide what the bearer learns. For [repeated misses](README.md#changing-tactics-after-misses), judge the specific delivery, opponent, intervening movement and observed opening. Keep hidden defences private.
 
 ## Reserves and beast bodies
 

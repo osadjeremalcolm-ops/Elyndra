@@ -520,6 +520,10 @@ test('paid opposed interception delays only the specified route and can be count
  assert.equal(m.result.elapsed,5);assert.deepEqual(m.result.interception,{provider:'a',delay:3});
  assert.equal(n.actors.b.mana,99);assert.equal(n.actors.a.combatPosition,undefined);assert.equal(n.actors.b.location,'shelter');
  assert.deepEqual(resolve(n,q,'defender').result,m.result);
+ const distant=structuredClone(s);distant.targets.path.travel.seconds=10800;
+ const delayed=act(distant,'path','b','move');commit(delayed);
+ assert.equal(delayed.result.elapsed,10803);assert.equal(delayed.result.interception.provider,'a');
+ assert.equal(delayed.state.actors.b.mana,99);
  const alternate=act(s,'other','b','move');assert.equal(alternate.result.elapsed,2);assert.equal(alternate.result.interception,undefined);commit(alternate);
  s.actors.c={...structuredClone(s.actors.a),controller:'helper',living:ordinaryHuman('Helper')};delete s.actors.c.combatPosition;
  target(s,'screen','c',{kind:'team',mode:'withdrawal',ally:'b',mission:'path'});

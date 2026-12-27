@@ -4,7 +4,7 @@
 import {pursuitRole} from './company-roles.mjs';
 import {createHash} from 'node:crypto';
 import {ordinarySkillNames} from './contextual-checks.mjs';
-import {absentBody,personalManifestations} from './personal-manifestations.mjs';
+import {absentBody,personalManifestations,authoredArts,knownSource,expressionUses,responseWorking} from './personal-manifestations.mjs';
 import {nativeAttainments} from './ancestry-evidence.mjs';
 import {restrictedTitle} from './families.mjs';
 import {beastRole} from './company-beasts.mjs';
@@ -19,11 +19,6 @@ const living=(s,id)=>s.actors[id]?.living?.health.hp>0&&!s.lifecycles?.[id]?.dea
 const paths=['martial','arcane','soul','dimensional','transmutation','covenant','mysticism','runic'];
 const approaches=['protect','harry','breach','screen','rescue','direct','supply','observe','evade','contain'];
 const fieldId=id=>'field-'+(id.length<=64?id:createHash('sha256').update(id).digest('hex').slice(0,40));
-function knownSource(s,id,k){
- const f=s.world?.facts?.[k];
- return typeof k==='string'&&s.actors[id].knowledge.includes(k)&&f?.kind==='fact'&&f.discovery==='narrative'&&
-  s.world.entities?.[f.entityId]?.links?.some(l=>l.kind==='actor'&&l.id===id);
-}
 function option(s,id,x){
  if(!only(x,['intent','targetId'])||!own(s.targets,x.targetId)||!label(x.targetId,80))return false;
  const t=s.targets[x.targetId];
@@ -151,6 +146,37 @@ function infer(a,arts,specialties){
  if(p.ambition>=80)return 'breach';
  return p.caution>=60?'observe':'contain';
 }
+// Only the GM receives comparisons. No other bearer, location, history,
+// target or technique is disclosed, even when an entire repertoire matches.
+function personalDevelopment(s,id,repertoire,source,plans){
+ const selected=repertoire.filter(x=>x.foundation.form==='personal'&&!x.bound&&!x.suppressed&&!x.legacy);
+ const result=new Map();
+ if(!selected.length)return result;
+ const peers=authoredArts(s).filter(x=>x.owner!==id&&x.responses&&s.actors[x.owner]?.agency&&living(s,x.owner)&&
+  !x.retiredBy&&!x.sacrificedFor&&!x.passedOn&&!x.dismissed&&!x.usurped&&!x.suppressed&&!x.bound&&!x.legacy);
+ const moves=x=>JSON.stringify([...new Set(x.responses.map(r=>responseWorking(s,r)))].sort());
+ const plain=t=>t?.trim().toLowerCase().replace(/\s+/g,' ');
+ for(const art of selected){
+  const others=peers.filter(x=>x.discipline===art.discipline);
+  const shared=['name','principle','appearance'].filter(k=>art[k]&&others.some(x=>plain(x[k])===plain(art[k])));
+  const actions=moves(art);
+  const same=others.filter(x=>moves(x)===actions);
+  if(same.length)shared.push('applications');
+  const proven=art.responses.filter(x=>art.demonstrations[x.id]>0).map(x=>x.id);
+  const mastered=art.mastered??[],leads=[];
+  if(source&&(proven.length||mastered.length))for(const step of plans){
+   const t=s.targets[step.targetId];
+   if(step.intent!=='attempt'||!t?.[expressionUses[art.discipline]]||t.context?.actorId!==id||
+      t.secret||t.opportunity||t.combat||t.context.uses===0||t.location!==s.actors[id].location||
+      t.context.manifestation&&t.context.manifestation.foundation!==art.foundation.id)continue;
+   const key=responseWorking(s,{invoke:step.targetId});
+   if(!art.responses.some(x=>responseWorking(s,x)===key))leads.push(step.targetId);
+  }
+  const repeated=same.some(x=>['name','principle','appearance'].some(k=>art[k]&&plain(x[k])===plain(art[k])));
+  result.set(art.foundation.id,{shared,...(repeated?{repeated:true}:{}),proven,mastered,leads});
+ }
+ return result;
+}
 export function companyProfile(s,id,arts,prepared){
  const a=s.actors[id];
  if(!a?.agency||a.controller!=='world'||!s.embodiedAscension)return;
@@ -160,16 +186,19 @@ export function companyProfile(s,id,arts,prepared){
  const special=s.checkProfiles?.[id]?.specialties??[];
  const native=restricted?[]:nativeAttainments(s,id);
  const repertoire=native.length?(arts??personalManifestations(s,id)).filter(x=>!x.retiredBy&&!x.sacrificedFor&&!x.passedOn&&!x.dismissed&&!x.usurped):[];
+ const personal=original?.source??['fact-direction-'+id,'fact-'+id+'-outlook','fact-life-'+id,...(s.backgrounds?.[id]?.events??[]).map(x=>x.fact),...a.knowledge].find(k=>knownSource(s,id,k));
+ const development=personalDevelopment(s,id,repertoire,personal,p?.plans??[]);
  const route=native.map(({path,stage})=>{
   const forms=repertoire.filter(x=>x.discipline===path).map(x=>({name:x.name,foundation:x.foundation,
    ...(x.principle?{principle:x.principle}:{}),...(x.appearance?{appearance:x.appearance}:{}),
    ...(x.maturity||x.stage?{maturity:x.maturity??x.stage}:{}),
-   ...(x.responses?{applications:x.responses.map(r=>({id:r.id,name:r.name,mastered:x.mastered?.includes(r.id)??false}))}:{})}));
+   ...(development.has(x.foundation.id)?{development:development.get(x.foundation.id)}:{}),
+   ...(x.responses?{applications:x.responses.map(r=>({id:r.id,name:r.name,mastered:x.mastered?.includes(r.id)??false,
+    ...(r.variation?{variation:r.variation}:{})}))}:{})}));
   const options=prepared?.options?.filter(x=>x.system===path),practice=pathPractice(s,id,path);
   return {path,stage,forms,practice,...(!forms.length&&practice?{development:foundation(path,practice)}:{}),
    ...(options?.length?{preparations:options.map(x=>x.targetId)}:{})};
  });
- const personal=original?.source??['fact-direction-'+id,'fact-'+id+'-outlook','fact-life-'+id,...(s.backgrounds?.[id]?.events??[]).map(x=>x.fact),...a.knowledge].find(k=>knownSource(s,id,k));
  const basis=personal?{source:personal,history:s.world.facts[personal].text}:{};
  const plans=p?[...(p.field?[{intent:'attempt',targetId:p.field}]:[]),...p.plans.map(x=>({...x}))]:[];
  for(const g of a.agency.goals)if(!g.done&&g.id.startsWith('pursue-')&&s.targets[g.targetId]?.context?.actorId===id&&
@@ -200,6 +229,8 @@ export function companyProfile(s,id,arts,prepared){
  const needs=[];
  if(!personal)needs.push('individual history');
  for(const x of route){
+  for(const form of x.forms)if(form.development?.repeated)
+   needs.push(x.path+' · '+form.name+' shares its applications and presentation');
   if(!x.forms.length&&!x.development)needs.push(x.path+' practice');
   if(x.practice?.requires)needs.push(x.practice.requires);
   if(!x.forms.length&&x.stage&&!(p?.plans.length||x.preparations?.length||x.practice?.preparation?.length||x.practice?.options?.length)&&

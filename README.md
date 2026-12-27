@@ -1658,6 +1658,26 @@ A willing party or expedition companion can respond to an attack they personally
 
 Use the GM combat preview again after each intervention. The exchange clock tracks costs and recovery. Leave the duration of the larger fight, pauses and changes of objective to the scene.
 
+#### Changing the objective in a fight
+
+A companion who saw a hit from across the field can choose a familiar approach. The route must start where the helper stands, reach within two metres of the ally and fit the remaining 30-second opportunity. Resolve the movement first. Check where the helper actually arrived, the cost of intervening and whether anyone still needs help. A rescue attempt can end at a blocked crossing.
+
+When the leader wants to break contact, preview a signal using a known route and a nearby party or expedition companion. Use the normal player or GM authority for the caller.
+
+```js
+const call = inspectCombatComposition(state, leader, principal, {
+  withdrawalCall: { companion, route }
+})
+```
+
+If the caller chooses the ready action, submit its quoted intent, target and inputs once. A signal costs three seconds and the caller's own effort. It conveys no route knowledge. The named witness can answer on their own turn if they saw a real threat and know the way out. The helper can switch from an opening or a guard for that ally to a screen. An existing guard on another person stays with them. Under repeated hits, a cautious partner may also recognise a single clear way out. At a fork, use the chosen route or an established manoeuvre.
+
+The leader can take the protected road, choose a different exit or resume the attack. The screen and any interception contest only the initial three seconds, or the entire departure if shorter. A screen covers one named traveller on one road. It does not shorten the journey. An unscreened interception adds three seconds. A public strike or area attack abandons the withdrawal. Leaving the party ends its support even away from the original meeting place.
+
+A witnessed departure ends the old exchange against that person. A pursuer needs a usable trail and must reach the destination before they can establish contact. Other opponents remain dangerous. Remember injuries, relationships and earlier experience on return. Use current observations to decide whether to attack again.
+
+A wounded NPC can weigh the healing available from local rest against other plans once the threat has passed. Ordinary rest uses attained physiology and elapsed time. Circulation, pact renewal, treatment of structural wounds and other specialist recovery still have their own requirements.
+
 #### Longer fights and coordinated offensives
 
 An NPC can judge whether there is time to catch their breath from the spacing of three recent damaging hits by the same attacker in the same channel. A feint is less attractive if the fighter cannot afford to exploit it or keeps failing to do so. A tired beast can spend ten seconds breathing under pressure. That restores stamina while the fight continues. It grants no mana and leaves each technique's own recovery in force. After repeated failed strikes a beast can turn on another attacker it has actually seen.
@@ -1705,6 +1725,39 @@ Write one coherent role from the actor’s own past. For an established actor, a
 The optional field task adds a discretionary goal and an unrevealed discovery. Only a successful attempt reveals the finding. Plans refer to existing actor-bound actions or compatible native preparation. Supply at least one plan or a field task. Choose an approach from `protect`, `harry`, `breach`, `screen`, `rescue`, `direct`, `supply`, `observe`, `evade` and `contain`. The GM can change tactics as the scene changes. For animals, `beastExercises` builds two anatomy-specific attempts where the second needs the first discovery.
 
 A historical maker missing their entire toolkit can receive a documented workshop once through `priorInscriptions` alongside its new entities, sites and narrative facts. The maker needs the historical order and mastery of each pattern. A personal inscription starts unproven. An untrained recipient may separately accept or return a real portable tool. For an established spirit missing its lineage, `spiritLineages` can supply a dormant route consistent with its potential and local trials. Evolution, materials, pacts and approvals still require independent actions. Keep existing gear, choices, rank, rewards and campaign events intact.
+
+#### Developing an individual response
+
+Ask for the selected NPC’s private [company brief](#individual-company-brief). On a personal form, `development.shared` identifies similarities to other living practitioners in the discipline. A `repeated` flag means the same peer shares both a presentation detail and the set of underlying actions. No peer identity, target or private record is returned. A shared school technique can be completely appropriate. Use the comparison to ask what this person can do with it.
+
+Start with the bearer’s own observation or motive. Describe an outward change, a practical use and a limit. Look at `proven` for successful uses and `mastered` for established training. The optional `leads` list points to different native operations among this person's local plans. Read the corresponding plan and obtain a fresh manifestation quote. A lead confers no access and a successful exercise on its own cannot attach an application to a form.
+
+For example, a cord maker hears tension in a wet line. An existing Soul exercise can let the maker isolate the pulse running through one strand. Use actual IDs from the current state. This example assumes the selected foundation has a mastered listening response and the registered target really performs that exercise.
+
+```js
+const design = {
+  from: form.foundation,
+  develop: {
+    id: 'tuning', name: 'The taut strand', invoke: exerciseId,
+    when: {known: company.source, mastered: [listeningResponse]},
+    variation: {
+      appearance: 'A silver loop hangs from each fingertip. One pulls straight.',
+      principle: 'Separate the vibration carried by the taut strand from the pulse in the hand.'
+    }
+  }
+}
+const quote = inspectNativeManifestation(state, actorId, 'gm', 'soul', design)
+```
+
+The optional `variation` belongs to `develop` on an existing personal art, across all eight disciplines. Its `when.known` must name a narrative fact the bearer knows about their own life. Cite at least one mastered or proven response. The ordinary checks for timing, discipline, permission, equipment and cost still apply. Changing only an exercise description, condition or investment cannot establish this variation. A different native recipe or a genuine new working in the existing form can. Ordinary development without a variation keeps its previous rules.
+
+Commit the ready quote once with its exact inputs. Failure can consume time and resources. Only a successful demonstration adds the response. Its own appearance and principle travel with the application. The foundation, former uses and earlier mastery stay intact. A qualifying combat application can later be chosen by the independent planner. The GM decides what a visible effect reveals to a witness.
+
+#### Changing tactics after misses
+
+Two recent misses with the same delivery against the same opponent and channel reduce its appeal. Another method landing does not restore confidence in the failed approach. A successful movement, contact with that method, an expiring memory or an earned opening can change the choice. The planner uses observed contacts and the actor's own available methods. It never needs the hidden difficulty of the next roll.
+
+A beast distinguishes individual body attacks. Under renewed pressure, if each usable strike has repeatedly missed and a natural attack or breath is still recovering, the animal may spend a recovery action for an actual stamina or health gain. Guarding, escaping and changing targets remain possible. Each pause consumes its own time. It neither pays for a future attack nor resets its cooldown.
 
 #### Building a fighting company
 

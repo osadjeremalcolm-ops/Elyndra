@@ -1998,3 +1998,67 @@ test('an elder of Elaris must practise, teach and choose before Rootsong can res
  assert.deepEqual(n.biospheres.grove.populations,{willow:20});
  validate(JSON.parse(JSON.stringify(n)));
 });
+
+test('the private company brief identifies identical arts on different tasks and a paid variation separates them',async()=>{
+ const {inspectNativeManifestation,inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const {actionWindows}=await import('./system-windows.mjs');
+ const b=await bearer('soul');
+ historyPeer(b,'rival');b.soulEnroll.rival=structuredClone(b.soulEnroll.elder);
+ b.historicalAttainment.rival=structuredClone(b.historicalAttainment.elder);
+ b.historicalAttainment.rival.fact='fact-rival';
+ b.historicalAttainment.rival.personalArts[0].design.responses[0].invoke='elsewhere';
+ b.targets.elsewhere=structuredClone(b.targets.lesson);
+ Object.assign(b.targets.elsewhere.context,{actorId:'rival',requiresKnowledge:['fact-rival'],description:'Watch a bobbin spin.'});
+ b.actors.elder.knowledge.push('fact-rival');
+ const open=author(setup(true),b);assert.equal(open.result.status,'committed',open.result.detail);
+ const current=s=>inspectNpcCombatPreparation(s,'elder','gm');
+ const form=brief=>brief.paths.find(x=>x.path==='soul').forms.find(f=>f.name==='Myriad Threads');
+ const before=current(open.state),old=form(before.company);
+ assert.deepEqual(old.development.shared,['name','principle','applications']);assert.ok(old.development.repeated);
+ assert.ok(!JSON.stringify(before.company).includes('elsewhere'));
+ const source='fact-elder',targetId='threaded-needle';
+ const target=structuredClone(b.targets.lesson);
+ Object.assign(target.context,{description:'Catch a second pulse through the needle.',seconds:6,successFacts:[]});
+ target.soulAccess={...target.soulAccess,personal:'elder',focus:['facet-1'],minimum:3};
+ const task=resolve(open.state,request(open.state,{targets:{[targetId]:target}},'needle'),'gm');
+ assert.equal(task.result.status,'committed',JSON.stringify(task.result).slice(0,250));
+ const job={source,role:'Listener at the loom',approach:'observe',plans:[{targetId,intent:'attempt'}]};
+ const add=resolve(task.state,request(task.state,{companyPractice:{elder:job}},'loom'),'gm');
+ assert.equal(add.result.status,'committed',add.result.detail);
+ const n=add.state,brief=current(n).company,record=form(brief),dev=record.development,plan=brief.plans[0];
+ assert.deepEqual(dev.leads,[targetId]);assert.ok(plan.ready,plan.reason);
+ const variation={appearance:'A silver needle slips across the nearest taut thread.',principle:'Listen for a second pulse in the thread held against the ear.'};
+ const when={known:brief.source,mastered:dev.mastered};
+ const draft={id:'needle',name:'Thread the needle',when,invoke:dev.leads[0],variation};
+ const quote=(s,change={})=>inspectNativeManifestation(s,'elder','gm','soul',{from:record.foundation,develop:{...draft,...change}});
+ for(const edit of [{invoke:'lesson'},{invoke:'elsewhere'},{when:{...when,known:'fact-rival'}},
+  {when:{known:source,proven:['thread']}},{when:{known:source}},{variation:{...variation,bonus:1}},{variation:{...variation,appearance:''}}])
+  assert.equal(quote(n,edit).ready,false,JSON.stringify(edit));
+ const harder=structuredClone(n);harder.targets[targetId].context.dc=28;
+ const retry=quote(harder);assert.ok(retry.ready,retry.reason);
+ const failed=resolve(harder,{requestId:'lost-thread',actorId:'elder',campaignId:n.campaignId,rulesVersion:n.rulesVersion,
+  expectedRevision:n.revision,intent:retry.intent,targetId:retry.targetId,inputs:retry.inputs},'gm');
+ assert.equal(failed.result.status,'committed');assert.equal(failed.result.success,false);
+ assert.ok(failed.state.souls.elder.su<n.souls.elder.su);
+ assert.deepEqual(form(current(failed.state).company).applications,old.applications);
+ validate(failed.state);
+ const v=quote(n);
+ assert.ok(v.ready,v.reason);assert.deepEqual(v.expenditure,plan.expenditure);
+ assert.equal(v.personalExpression.appearance,variation.appearance);assert.equal(v.personalExpression.principle,variation.principle);
+ const q={requestId:'use-needle',actorId:'elder',campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,
+  intent:v.intent,targetId:v.targetId,inputs:v.inputs};
+ for(const who of ['player','world'])assert.equal(resolve(n,q,who).result.status,'rejected');
+ const out=resolve(n,q,'gm'),s=out.state;
+ assert.ok(out.result.success,JSON.stringify(out.result).slice(0,250));
+ assert.equal(s.time-n.time,6);assert.equal(n.souls.elder.su-s.souls.elder.su,v.expenditure[0].amount);
+ assert.deepEqual(out.result.personalExpression.variation,variation);
+ assert.match(JSON.stringify(actionWindows(out.result)),/silver needle/);
+ assert.equal(resolve(s,q,'gm').state,s);assert.equal(quote(s).ready,false);
+ const after=current(JSON.parse(JSON.stringify(s))),updated=form(after.company);
+ assert.deepEqual(updated.development.shared,['name','principle']);assert.ok(!updated.development.repeated);
+ assert.deepEqual(updated.development.leads,[]);assert.deepEqual(updated.development.proven,['needle']);
+ assert.deepEqual(updated.applications.at(-1).variation,variation);assert.deepEqual(updated.applications[0],old.applications[0]);
+ assert.deepEqual(s.actors.a,n.actors.a);assert.deepEqual(s.souls.rival,n.souls.rival);
+ const forged=structuredClone(s);forged.history[q.requestId].personalArt.develop.variation.principle='Change the past.';
+ assert.throws(()=>validate(forged));validate(s);
+});

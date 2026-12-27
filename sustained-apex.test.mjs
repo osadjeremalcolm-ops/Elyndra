@@ -2,7 +2,7 @@ import {combatPassages} from './combat-timing.mjs';
 import {test} from 'node:test';
 import {ordinaryHuman} from './living-actor.mjs';
 import assert from 'node:assert/strict';
-import {view,inspectNpcCombatPreparation,inspectCombatComposition,validate} from './engine.mjs';
+import {view,inspectNativeManifestation,inspectNpcCombatPreparation,inspectCombatComposition,validate} from './engine.mjs';
 import {beastBand} from './beast-ranks.mjs';
 
 import {foe,spirit,pact,site,accepted,coast,local,builds,ready,forms,budget,recruit} from './tidevault-fixture.mjs';
@@ -239,6 +239,38 @@ function defensivePractitioner(key){
   carePolicy:'open',combatTactics:true,routine:{interval:1,nextAt:0}};
  return s;
 }
+// Follow a paid native counter with a local discovery, never another
+// use of the partner, blessing or item spent in the preceding exchange.
+const traces={
+ martial:['Undertow','A dent runs down the wet sand from the heel.','Follow the recoil through the legs to find secure footing.'],
+ arcane:['Salt glass','A curved pane of salt catches the light.','Read the spray by the band of colours through its thinnest edge.'],
+ soul:['A second shore','Each breath returns as two softer breaths.','Isolate the echo that comes from the hollow under the pier.'],
+ runic:['The empty stroke','Brine stops at one unmarked line of the plate.','Trace the gap in the wet imprint to find where the current splits.'],
+ dimensional:['Short horizon','Two edges of the same wave meet at a right angle.','Compare their distances to the old mooring.'],
+ transmutation:['Tide whiskers','Slender hairs rise on the backs of the hands.','Feel where the changing current draws water below the boards.'],
+ mysticism:['The last votive','A flame shivers in a drop of water.','Read the drift of the offering that survived the impact.'],
+ covenant:['The parting note','A ring of foam keeps the pitch of the last chorus.','Locate the breakwater from the fading echo of the finished exchange.']
+};
+function readSpray(state,key){
+ const [name,appearance,principle]=traces[key];
+ const {foundation:from}=inspectNpcCombatPreparation(state,'a','gm').manifestations.find(x=>x.name==='Ashore');
+ const variation={appearance,principle},when={known:'fact-earlier',proven:['arm']};
+ const develop={id:'drift',name,variation,when,invoke:'read-spray'};
+ const target={location:state.actors.a.location,progress:0,context:{actorId:'a',description:principle,
+  requiresKnowledge:[when.known],successFacts:['fact-shore'],dc:1,cost:0,seconds:3,uses:1,
+  manifestation:{foundation:from.id,proven:['arm'],stamina:2}}};
+ const s=accepted(state,{intent:'gm-register',inputs:{targets:{'read-spray':target},
+  facts:{'fact-shore':{entityId:'figure',kind:'fact',discovery:'narrative',text:'The strong current bends around the western post.'}}}},'gm').state;
+ const p=inspectNativeManifestation(s,'a','gm',key,{from,develop});
+ assert.ok(p.ready,p.reason);assert.equal(p.personalExpression.appearance,appearance);
+ const {state:n,result:r}=accepted(s,{actorId:'a',intent:p.intent,targetId:p.targetId,inputs:p.inputs},'gm');
+ assert.equal(r.success,true);assert.equal(r.staminaDelta,-2);assert.deepEqual(r.personalExpression.variation,variation);
+ assert.ok(n.actors.a.knowledge.includes('fact-shore'));assert.ok(!s.actors.a.knowledge.includes('fact-shore'));
+ if(key==='covenant')assert.equal(n.covenantPacts[pact].state.permission,undefined);
+ const known=inspectNpcCombatPreparation(n,'a','gm').manifestations.find(x=>x.name==='Ashore');
+ assert.equal(known.responses[0].name,'Seafoam');assert.equal(known.demonstrations.drift,1);
+ assert.equal(known.principle,'The tide lays down its burden.');validate(n);
+}
 for(const [key,composition] of Object.entries(practisedCounters))test(key+' can answer a witnessed assault with a practised personal expression',()=>{
  let s=defensivePractitioner(key);
  const a=s.actors.a,channel=Object.values(composition)[0].against??({soul:'spiritual',arcane:'magical',covenant:'spiritual'})[key]??'kinetic';
@@ -273,7 +305,7 @@ for(const [key,composition] of Object.entries(practisedCounters))test(key+' can 
  assert.ok(budget(s,key,'plate')>budget(state,key,'plate'));
  assert.equal(result.elapsed,preferred.seconds);
  if(key==='covenant')assert.equal(state.covenantPacts[pact].state.permission,undefined);
- validate(state);
+ validate(state);readSpray(state,key);
 });
 
 // The same guard must pay its native costs just once and cannot refresh

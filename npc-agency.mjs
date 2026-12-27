@@ -10,7 +10,7 @@ import {populationAdult,populationCanConverse} from './population.mjs';
 import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals,prepareDirectChildSupport} from './families.mjs';
 import {practiceCondition} from './practice-recovery.mjs';
 import {isNativePreparation} from './native-development.mjs';
-import {careMedicine} from './physical-health.mjs';
+import {careMedicine,naturalRecovery} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
 import {ordinaryDialogue,speechOnly,dialogueDecision,prepareLoanDialogue,applyLoanDialogue,applyHouseholdSupport,prepareExchangeDialogue,applyExchangeDialogue,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
@@ -228,14 +228,29 @@ function rehabilitationGoals(s,a){
  const recent=careContact(s,a,a);
  if(recent&&!freeToTend(s,a))return [];
  if(n.personality.caution<40&&(!recent||h.hp>h.maxHp/2&&!h.injuries.some(i=>i.blocks?.length)))return [];
- return targetEntries(s).filter(([id,t])=>{
+ const choices=[];
+ for(const [id,t] of targetEntries(s)){
   const c=t.healthCare;
-  return c&&!t.secret&&!t.opportunity&&t.location===actor.location&&c.knowledge&&actor.knowledge.includes(c.knowledge)&&c.uses>0&&(!c.patient||c.patient===a)&&(!c.injuryId||h.injuries.some(i=>i.id===c.injuryId))&&(c.injuryId||c.hp>0&&h.hp<h.maxHp)&&affordableMedicine(s,a,t)&&!n.goals.some(g=>!g.done&&g.targetId===id&&g.intent===c.kind);
- }).map(([targetId,t])=>{
-  const c=t.healthCare,wound=c.injuryId&&h.injuries.find(i=>i.id===c.injuryId);
-  const priority=recent&&c.kind==='treat'?(wound?.blocks?.length?85:wound?65:50):wound?35:15;
-  return {id:targetId,source:'rehabilitation',targetId,intent:c.kind,motive:'survival',priority,repeat:true,done:false};
- });
+  if(!c||t.secret||t.opportunity||t.location!==actor.location||!c.uses||c.patient&&c.patient!==a||
+     n.goals.some(g=>!g.done&&g.targetId===id&&g.intent===c.kind))continue;
+  let priority;
+  if(c.kind==='rest'&&c.manaRecovery){
+   // A public rest lists zero fixed healing. Weigh the actual interval
+   // against other goals without granting HP, treating wounds or filling
+   // native reserves. A long rest cannot answer an active threat.
+   if(h.hp===h.maxHp||!freeToTend(s,a))continue;
+   const hp=naturalRecovery(s,a,c.seconds);
+   if(!hp)continue;
+   priority=Math.min(60,15+Math.floor(100*hp/h.maxHp));
+  }else{
+   const wound=c.injuryId&&h.injuries.find(i=>i.id===c.injuryId);
+   if(!c.knowledge||!actor.knowledge.includes(c.knowledge)||!affordableMedicine(s,a,t)||
+     (c.injuryId?!wound:!c.hp||h.hp===h.maxHp))continue;
+   priority=recent&&c.kind==='treat'?(wound?.blocks?.length?85:wound?65:50):wound?35:15;
+  }
+  choices.push({id,source:'rehabilitation',targetId:id,intent:c.kind,motive:'survival',priority,repeat:true,done:false});
+ }
+ return choices;
 }
 // Patient-specific clinical opportunities remain available in ordinary
 // life. A companion who saw a hit may also offer a known field treatment
@@ -382,7 +397,8 @@ export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false
   n.routine.nextAt=Math.min(n.routine.nextAt,s.time+goal.followThrough);
  const combat=(personalDefender(s,actorId)||s.embodiedAscension===true&&a.wildlife)&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null;
  const contact=combat&&s.embodiedAscension===true?observedStrikeContact(result):null;
- remember(s,n,actorId,targetId,intent,combat??result.social?.outcome??(result.success?'success':'failure'),undefined,undefined,contact);
+ const outcome=result.npcAction?.approach?'party-approach':combat??result.social?.outcome??(result.success?'success':'failure');
+ remember(s,n,actorId,targetId,intent,outcome,undefined,undefined,contact);
  // A volunteered follow-up is experience with this method. It does
  // not create an independent grudge after the ally stops fighting.
  if(combat&&result.npcAction?.follow)n.memory.at(-1).partyFollow=true;

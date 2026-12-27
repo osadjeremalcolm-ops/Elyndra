@@ -228,6 +228,12 @@ const onlyKeys=(x,keys)=>object(x)&&Object.keys(x).every(k=>keys.includes(k));
 const word=(x,n)=>typeof x==='string'&&x.trim()===x&&!!x&&x.length<=n;
 const id=x=>word(x,80)&&/^[a-zA-Z0-9_-]+$/.test(x)&&!['constructor','prototype','__proto__'].includes(x);
 const disciplines=['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism'];
+export const expressionUses={martial:'martialUse',arcane:'arcaneUse',soul:'soulAccess',runic:'runicUse',dimensional:'dimensionalUse',transmutation:'transmutationUse',covenant:'covenantUse',mysticism:'mysticismUse'};
+export function knownSource(s,id,k){
+ const f=s.world?.facts?.[k];
+ return typeof k==='string'&&s.actors[id].knowledge.includes(k)&&f?.kind==='fact'&&f.discovery==='narrative'&&
+  s.world.entities?.[f.entityId]?.links?.some(l=>l.kind==='actor'&&l.id===id);
+}
 const paths=['composition','method','shape','invoke','combine'];
 const declaration=['name','appearance','principle','responses','evolves','requires','evolution','refinementOnly','origins'];
 const proofs=xs=>Array.isArray(xs)&&xs.length>0&&xs.every(id)&&new Set(xs).size===xs.length;
@@ -1115,7 +1121,11 @@ function validCondition(w){
   (w.healthAtLeast??0)<=(w.healthAtMost??100)&&(w.healthAtMost??100)<=100&&(w.minDistance??0)<=(w.maxDistance??Infinity);
 }
 function validResponse(x){
- if(!onlyKeys(x,['id','name','when',...paths])||!id(x.id)||!word(x.name,100)||has(x,'when')&&!validCondition(x.when)||
+ if(!object(x))return false;
+ if(has(x,'variation')&&(!onlyKeys(x.variation,['appearance','principle'])||
+    !word(x.variation.appearance,500)||!word(x.variation.principle,500)||
+    !x.when?.known||!x.when.mastered&&!x.when.proven))return false;
+ if(!onlyKeys(x,['id','name','when','variation',...paths])||!id(x.id)||!word(x.name,100)||has(x,'when')&&!validCondition(x.when)||
     paths.filter(k=>has(x,k)).length!==1)return false;
  if(has(x,'composition'))return object(x.composition)&&(has(x.composition,'template')||Object.keys(x.composition).length===1);
  if(has(x,'shape'))return object(x.shape)&&id(x.shape.kind)&&object(x.shape.expression)&&!has(x.shape,'responses');
@@ -1134,7 +1144,7 @@ function validArt(d){
     has(d,'origins')&&(has(d,'evolves')||!validOrigins(d.origins))||
     has(d,'evolves')&&!id(d.evolves)||has(d,'evolution')&&(!d.evolves||d.evolution!=='replace')||
     has(d,'requires')&&(!d.evolves||!proofs(d.requires))||has(d,'refinementOnly')&&d.refinementOnly!==true||
-    !Array.isArray(d.responses)||!d.responses.length||!d.responses.every(validResponse))return false;
+    !Array.isArray(d.responses)||!d.responses.length||!d.responses.every(x=>validResponse(x)&&!x.variation))return false;
  const keys=new Set(d.responses.map(x=>x.id));
  // Every sequence needs an entry point. Cycles with no entry never fire.
  if(keys.size!==d.responses.length)return false;
@@ -1161,6 +1171,39 @@ function operation(x){
   if(Object.keys(conditions).length)op.when=conditions;
  }
  return JSON.stringify(canonical(op));
+}
+// A personal variation must change what its bearer does. Compare the
+// native operation, never the prose, local target ID or cost of practice.
+// Distinct channels, learned facets, tools, pact partners and form draws
+// all matter. A differently named copy of the same exercise does not.
+export function responseWorking(s,x){
+ if(!x.invoke){
+  const recipe=structuredClone(fields(x,paths));
+  if(recipe.composition)for(const part of [recipe.composition,...Object.values(recipe.composition)]){
+   if(object(part))delete part.investment;
+  }
+  return operation(recipe);
+ }
+ const t=s.targets[x.invoke];
+ if(!t)return;
+ const parts=fields(t,[...Object.values(expressionUses),'martialIntentUse','mysticism']);
+ for(const [k,value] of Object.entries(parts)){
+  const {personal,minimum,su,seconds,cost,dc,...method}=value;
+  parts[k]=method;
+ }
+ if(t.combat)parts.combat=fields(t.combat,['kind','mode','damageKind','against','tempo','requires','carrier']);
+ if(t.context?.manifestation)parts.working=fields(t.context.manifestation,['draw','sustain','release','anchor','reclaim','forge']);
+ if(t.context?.check)parts.check=t.context.check;
+ return JSON.stringify(canonical(parts));
+}
+function sameVariation(x,y){
+ return x===undefined?y===undefined:onlyKeys(y,['appearance','principle'])&&x.appearance===y.appearance&&x.principle===y.principle;
+}
+function personalVariation(s,a,v,r){
+ if(!r.variation)return true;
+ if(!knownSource(s,a,r.when.known)||v.responses.some(x=>x.name.toLowerCase()===r.name.toLowerCase()))return false;
+ const working=responseWorking(s,r);
+ return !!working&&!v.responses.some(x=>responseWorking(s,x)===working);
 }
 const different=(parent,response)=>!!response&&!parent.responses.some(x=>operation(x)===operation(response));
 function canEvolve(parent,d,response){
@@ -1393,12 +1436,13 @@ function artIndex(s,hash,history=artHistory(s)){
     has(r.personalExpression,'origins')&&!u.design?.origins||
     has(r.personalExpression,'replaced')&&u.design?.evolution!=='replace')throw Error('missing personal foundation');
   if(has(u,'develop')){
-   if(u.develop?.id!==u.response||!validResponse(u.develop)||v.responses.some(x=>x.id===u.response)||
+   if(u.develop?.id!==u.response||!validResponse(u.develop)||!personalVariation(s,owner,v,u.develop)||v.responses.some(x=>x.id===u.response)||
       u.develop.when?.after&&!has(v.demonstrations,u.develop.when.after))throw Error('invalid personal development');
    if(earned)v.responses.push(structuredClone(u.develop));
   }
   const x=u.develop??v.responses.find(x=>x.id===u.response);
-  if(!x||!proven(v,x.when?.proven)||!accomplished(v,x.when)||r.personalExpression.name!==v.name||r.personalExpression.application!==x.name)throw Error('invalid personal response');
+  if(!x||!sameVariation(x.variation,r.personalExpression.variation)||
+     !proven(v,x.when?.proven)||!accomplished(v,x.when)||r.personalExpression.name!==v.name||r.personalExpression.application!==x.name)throw Error('invalid personal response');
   if(has(u,'site')!==!!x.when?.active||x.when?.active&&!id(u.site))throw Error('invalid manifestation site');
   if(x.when?.active){
    // Recheck the window before a same-action draw spends its last use.
@@ -1458,7 +1502,7 @@ export function choosePersonalResponse(s,a,key,d,hash,distance,known){
   v=records.find(x=>x.foundation.id===d.from.id);if(!liveArt(v))return null;
   if(has(d,'develop')){
    develop=d.develop;
-   if(!validResponse(develop)||v.responses.some(x=>x.id===develop.id)||develop.when?.after&&!has(v.demonstrations,develop.when.after))return null;
+   if(!validResponse(develop)||!personalVariation(s,a,v,develop)||v.responses.some(x=>x.id===develop.id)||develop.when?.after&&!has(v.demonstrations,develop.when.after))return null;
   }
  }else{
   identity=fields(d,declaration);

@@ -14,7 +14,7 @@ import {recurringCombat,availableTacticalApplication} from './combat-routine.mjs
 import {seedFormula} from './arcane-middle.mjs';
 import {bladeConceptAllows} from './martial-depth.mjs';
 import {knownNativeAchievementPressure} from './military-strategy.mjs';
-import {pursuitTrails,pursuitContacts,settledOpponent} from './combat-pursuit.mjs';
+import {pursuitTrails,pursuitContacts,settledOpponent,combatDeparture} from './combat-pursuit.mjs';
 import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure,recoveryAddressesFailure,isCombatConditionFailure,recoveryFundingOpportunity} from './combat-endurance.mjs';
 import {activeSurrender} from './combat.mjs';
 import {tempoProfile,activeRecovery} from './combat-timing.mjs';
@@ -118,8 +118,9 @@ export function practisedPreference(s,a,awareness,p){
  const c=p.t.combat,n=s.actors[a].agency.personality;
  if(c.kind==='strike'){
   if(!preparedCombatAlternative(awareness,p.t,p))return 0;
-  const previous=awareness.history.find(e=>e.opponent===c.opponent);
-  if(previous?.method===strikeMethod(p.t)&&previous.outcome==='combat-miss')return 0;
+  const previous=awareness.history.find(e=>e.opponent===c.opponent),method=strikeMethod(p.t);
+  if(previous?.method===method&&previous.outcome==='combat-miss')return 0;
+  if(repeatedMiss(s,awareness,p.t,undefined,p))return 0;
   return 4+Math.floor(n.diligence/12)+(previous?.outcome==='combat-countered'?Math.floor(n.ambition/5):0);
  }
  const kind=c.kind==='reinforce'?'kinetic':c.against;
@@ -189,17 +190,33 @@ export function repeatedPressure(s,awareness,channel){
  return {hits,sources,peak};
 }
 export function combatAwareness(s,a){
- const settled=new Set(),incoming=new Map();let released=false,moved=false;
+ const settled=new Set(),incoming=new Map();let released=false,moved=false,repositioned=false;
  const n=s.actors[a].agency,threats=new Map(),history=[],defences=[],experience=n.combatStyle?new Map():null;
  for(let i=n.memory.length-1;i>=0;i--){
   const e=n.memory[i];
   if(arenaMemory(s,e))continue;
-  if(!recent(s,e)){
+  const left=combatDeparture(a,e);
+  if(left){
+   if(left===a)moved=true;
+   else settled.add(left);
+   continue;
+  }
+  const t=s.targets[e.targetId],c=t?.combat;
+  const partner=settledOpponent(s,a,e);
+  if(partner){
+   if(!moved&&recent(s,e)&&!settled.has(partner)&&!threats.has(partner)&&!history.some(x=>x.opponent===partner)&&
+      e.actorId!==a&&e.outcome==='quarter-granted'&&t.location===s.actors[a].location)released=true;
+   settled.add(partner);continue;
+  }
+  // A return to the same ground does not resume an earlier exchange.
+  // Reverse order retains fresh aggression against this opponent while
+  // leaving every other participant's current pressure intact.
+  if(moved||!recent(s,e)||settled.has(e.actorId===a?c?.opponent:e.actorId)){
    // Past committed encounters remain personal experience, not present
    // knowledge of a rival. Sample the latest six contacts of each method
    // from the existing memory owner, without new progression or rewards.
    if(experience&&e.actorId===a&&outgoing.has(e.outcome)){
-    const t=s.targets[e.targetId],method=t?.context?.actorId===a?strikeMethod(t):null;
+    const method=t?.context?.actorId===a?strikeMethod(t):null;
     if(method){
      const x=experience.get(method)??{successes:0,failures:0};
      if(x.successes+x.failures<6){
@@ -211,17 +228,8 @@ export function combatAwareness(s,a){
    }
    continue;
   }
-  if(e.actorId===a&&e.intent==='move'&&e.outcome==='success')moved=true;
-  const partner=settledOpponent(s,a,e);
-  if(partner){
-   if(!moved&&e.actorId!==a&&e.outcome==='quarter-granted'&&s.targets[e.targetId].location===s.actors[a].location)released=true;
-   settled.add(partner);continue;
-  }
-  const t=s.targets[e.targetId],c=t?.combat;
+  if(e.actorId===a&&c?.kind==='reposition'&&['success','party-approach'].includes(e.outcome))repositioned=true;
   if(!['strike','area','control'].includes(c?.kind)&&!(c?.kind==='guard'&&c.redirect===true))continue;
-  // Newer aggression has already been read in reverse revision order.
-  // Only retire earlier contacts with the specific person who stood down.
-  if(settled.has(e.actorId===a?c.opponent:e.actorId))continue;
   if(observed.has(e.outcome)&&(c.kind==='guard'&&c.redirect===true||(c.kind==='area'?c.opponents.includes(a):c.opponent===a))&&t.context.actorId===e.actorId&&present(s,a,e.actorId)&&t.location===s.actors[a].location){
    // A controlled demonstration is still remembered. It cannot by itself
    // mobilise an otherwise civilian practitioner for an unrestricted reply.
@@ -233,7 +241,10 @@ export function combatAwareness(s,a){
    if(!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'||c.kind==='guard'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit',...(t.martialUse||t.martialIntentUse?{martial:true}:{}),...(e.projectionContact?{projectionContact:e.projectionContact}:{}),...(recognizedArcaneLayer(s,a,t)?{arcaneLayerContact:recognizedArcaneLayer(s,a,t)}:{})});
   }
   if(e.defence&&observed.has(e.outcome)&&present(s,a,e.actorId)&&t.location===s.actors[a].location)defences.push({opponent:e.actorId,kind:c.damageKind,...e.defence});
-  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:contactOutcome(e),time:e.time,...(e.partyFollow?{partyFollow:true}:{}),method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1,...(e.strikeContact?{strikeContact:{...e.strikeContact}}:{})});
+  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({
+   opponent:c.opponent,kind:c.damageKind,outcome:contactOutcome(e),time:e.time,...(repositioned?{beforeMove:true}:{}),
+   ...(e.partyFollow?{partyFollow:true}:{}),method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1,
+   ...(e.strikeContact?{strikeContact:{...e.strikeContact}}:{})});
  }
  // A hostile contextual or renewable native strike initiated by this
  // actor can establish a local engagement. A completed one-shot mission
@@ -337,6 +348,30 @@ export function setbacks(awareness,opponent,method){
   if(failures.length===3)break;
  }
  return failures;
+}
+// Two misses with the same delivery are still relevant after a different
+// technique connects. Moving, making contact or earning a fresh opening
+// gives that delivery another chance. Spending more is not a new angle.
+// Where separate anatomical attacks have no named form, use their
+// distinct target IDs instead of treating all limbs as one unarmed blow.
+export function repeatedMiss(s,awareness,t,exactTarget,plan){
+ const c=t.combat,method=exactTarget?null:strikeMethod(t);
+ if(!exactTarget&&!method||!awareness.threats.has(c.opponent)||c.forceCap!==undefined||c.outputCap!==undefined||
+    plan?.combat?.combination?.bonus>0||plan?.combat?.group?.opening)return false;
+ if(plan?.combat?.group?.attackerPosition==='flanking'&&
+    s.targets[s.actors[t.context.actorId].combatPosition?.targetId]?.combat?.opponent===c.opponent)return false;
+ let missed=false;
+ for(const e of awareness.history){
+  if(e.beforeMove)break;
+  if(e.opponent!==c.opponent||e.kind!==c.damageKind)continue;
+  if(exactTarget?e.targetId!==exactTarget:e.method!==method)continue;
+  const previous=s.targets[e.targetId]?.combat;
+  if(previous?.forceCap!==undefined||previous?.outputCap!==undefined)continue;
+  if(e.outcome!=='combat-miss')break;
+  if(missed)return true;
+  missed=true;
+ }
+ return false;
 }
 function adaptation(failures,traits){
  return Math.floor(Math.max(0,failures-1)*(traits.diligence+traits.caution)/20);
@@ -573,7 +608,8 @@ function feintRisk(s,a,c,p,awareness){
     !canFundExploit(actor,embodiedCapability(s,a).force,p.exertion?.cost??0))return 120;
  for(let i=n.memory.length-1;i>=0;i--){
   const e=n.memory[i];
-  if(!recent(s,e)||settledOpponent(s,a,e)===c.opponent)break;
+  const left=combatDeparture(a,e);
+  if(!recent(s,e)||left===a||left===c.opponent||settledOpponent(s,a,e)===c.opponent)break;
   if(e.actorId!==a)continue;
   const t=s.targets[e.targetId];
   if(t?.location!==actor.location||t.combat?.opponent!==c.opponent)continue;
@@ -982,7 +1018,11 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
     score+=Math.min(30,Math.floor(failed*(traits.diligence+traits.ambition-caution)/8));
    }
   }
-  if(recentAttempt?.outcome==='combat-miss')score-=15;
+  if(recentAttempt?.outcome==='combat-miss'){
+   score-=15;
+   if(open&&g.source==='combat'&&!unpersonified(actor)&&repeatedMiss(s,awareness,s.targets[g.targetId],undefined,p))
+    score-=Math.floor((traits.diligence+caution)/4);
+  }
   const learning=adaptation(failures.length,traits);
   if(recentAttempt&&['combat-countered','combat-suppressed','combat-miss'].includes(recentAttempt.outcome))score-=learning;
   else if(!recentAttempt)score+=learning;

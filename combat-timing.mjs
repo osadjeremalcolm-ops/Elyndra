@@ -158,7 +158,7 @@ function passageManifestations(out,selected,r,a,t,impacts){
  };
  const art=r.personalExpression,blade=r.techniqueUse?.personalManifestation,raised=r.cultivation?.personalManifestation;
  const spell=r.spellUse,arc=r.arcaneCultivation,subject=t?.arcane?.subject;
- if(art)emit(a,art.discipline??art.system,'use',art.id??art.method,art.name,r.success,art.response?{response:art.response}:{});
+ if(art)emit(a,art.discipline??art.system,'use',art.id??art.method,art.name,r.success,art.response?{response:art.response,...(r.success&&art.variation?{variation:structuredClone(art.variation)}:{})}:{});
  const natural=r.evolvedAbility;
  if(natural?.utility==='manifest')
   emit(natural.actor,'beast','manifest',natural.form,natural.name,r.success,{until:natural.until});

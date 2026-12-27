@@ -6,6 +6,13 @@ import {arenaMemory} from './academy-arena.mjs';
 const live=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
 const hostile=new Set(['attacked-hit','attacked-miss','combat-hit','combat-miss','combat-countered','combat-suppressed','combat-staggered']);
 const WINDOW=60;
+// A lost contact need not reveal a route. A paid search is evidence
+// about a past departure, not another movement by the quarry.
+export function combatDeparture(a,e){
+ if(e.intent!=='move')return;
+ if(e.outcome==='combat-departure'||e.outcome==='combat-trail'||e.outcome==='party-departure'||
+    e.actorId===a&&e.outcome==='success')return e.actorId;
+}
 // Only the principals can settle their contact. Party observations carry
 // different outcomes, and cannot stand down a third person's opponent.
 export function settledOpponent(s,a,e){
@@ -29,28 +36,66 @@ export function knownHostility(s,a,b){
  return false;
 }
 const remember=(n,a,b,targetId,outcome)=>n.actors[a].agency.memory.push({revision:n.revision,time:n.time,actorId:b,targetId,intent:'move',outcome});
-// Only an observer present at departure, with existing hostile contact and
-// knowledge of the visible route, gains a trace. No hidden route is exposed.
-export function observeDeparture(s,n,a,targetId,protectedRoute){
+const witnessed=new Set(['party-witness-hit','party-witness-miss','wildlife-witness-hit','wildlife-witness-miss',
+ 'party-reply-through','party-reply-stopped','party-reply-miss']);
+// Restrict separation cues to people already involved in this encounter.
+// A companion's observation can end their own opportunity to help but
+// never gives them the right to track the departing combatant.
+function departureCue(s,a,b){
+ const rows=s.actors[a].agency.memory;
+ let arrival,notice;
+ for(let i=rows.length-1;i>=0&&s.time-rows[i].time<=90;i--){
+  const e=rows[i],left=combatDeparture(a,e);
+  if(arrival!==undefined&&e.revision<arrival||settledOpponent(s,a,e)===b)break;
+  // A second exit without a new exchange can only invalidate a route.
+  // The old assault cannot reveal which way the visitor left this time.
+  if(e.actorId===b&&(e.outcome==='combat-trail'||e.outcome==='native-trail')&&s.time-e.time<=WINDOW)return 'old-trail';
+  if(left===b)break;
+  if(left===a){arrival=e.revision;continue;}
+  if(e.outcome==='pursuit-contact'&&e.actorId===b)return 'contact';
+  if(!hostile.has(e.outcome)&&!witnessed.has(e.outcome)&&e.outcome!=='combat-defeated')continue;
+  const t=s.targets[e.targetId],c=t?.combat;
+  if(t?.location!==s.actors[a].location||!c||arenaMemory(s,e))continue;
+  if(e.actorId!==b&&c.opponent!==b&&!(c.kind==='area'&&c.opponents.includes(b)))continue;
+  if(!witnessed.has(e.outcome)&&!e.partyFollow)return 'contact';
+  notice='witness';
+ }
+ return notice;
+}
+// A successful ordinary NPC move already records its own exit in finishGoal.
+// A carried actor can leave without choosing a movement goal.
+export function observeDeparture(s,n,a,targetId,protectedRoute,recordOwn=!targetId){
  const t=s.targets[targetId],route=t?.travel;
- if(!route||t.secret||route.concealed||protectedRoute)return;
+ const visible=route&&!t.secret&&!route.concealed&&!protectedRoute;
  for(const [b,observer] of Object.entries(s.actors)){
-  if(a===b||!live(s,b)||!observer.agency?.combatTactics||observer.location!==t.location||
-     route.knowledge&&!observer.knowledge.includes(route.knowledge)||!knownHostility(s,b,a))continue;
-  remember(n,b,a,targetId,'combat-trail');
+  if(!observer.agency?.memory.length||observer.location!==s.actors[a].location||!live(s,b))continue;
+  if(a===b){
+   if(recordOwn&&observer.agency.memory.some(e=>s.time-e.time<=90&&
+      (hostile.has(e.outcome)||witnessed.has(e.outcome)||e.outcome==='pursuit-contact'||settledOpponent(s,b,e))))
+    remember(n,b,b,b,'combat-departure');
+   continue;
+  }
+  if(observer.living.health.injuries.some(i=>i.blocks?.includes('perception')))continue;
+  const cue=departureCue(s,b,a);if(!cue)continue;
+  if(cue==='contact'&&visible&&observer.agency.combatTactics&&(!route.knowledge||observer.knowledge.includes(route.knowledge))&&knownHostility(s,b,a))
+   remember(n,b,a,targetId,'combat-trail');
+  else remember(n,b,a,a,'combat-departure');
  }
 }
 export function pursuitTrails(s,a){
  const actor=s.actors[a],memory=actor.agency?.memory??[],seen=new Set(),trails=[];
  for(let i=memory.length-1;i>=0;i--){
   const e=memory[i],t=s.targets[e.targetId];
+  const left=combatDeparture(a,e);
+  if(left===a)break;
   const settled=settledOpponent(s,a,e);if(settled){seen.add(settled);continue;}
+  if(left&&e.outcome!=='combat-trail'){seen.add(left);continue;}
   if(e.intent!=='move'||!['combat-trail','native-trail'].includes(e.outcome)||seen.has(e.actorId))continue;
   seen.add(e.actorId);
   if(s.time-e.time>WINDOW||!t?.travel||t.secret||t.travel.concealed&&e.outcome!=='native-trail'||
      t.location!==actor.location||t.travel.knowledge&&!actor.knowledge.includes(t.travel.knowledge))continue;
-  // A trace already followed is spent as information, not as a route use.
-  if(memory.slice(i+1).some(x=>x.actorId===a&&x.intent==='move'&&x.targetId===e.targetId))continue;
+  // A quarry back in plain sight is no longer down the trail.
+  if(s.actors[e.actorId]?.location===actor.location)continue;
   trails.push({actorId:e.actorId,targetId:e.targetId,time:e.time});
  }
  return trails;
@@ -58,15 +103,28 @@ export function pursuitTrails(s,a){
 export function observePursuitArrival(s,n,a,targetId){
  const trail=pursuitTrails(s,a).filter(x=>x.targetId===targetId);
  for(const x of trail){
-  // The only current enemy-location check is at the actual arrival site,
-  // never during planning. An old trail can lead to an empty location.
+  // Only arrival reveals whether the quarry is at the destination.
+  // An old trail can lead to an empty location.
   if(live(n,x.actorId)&&n.actors[x.actorId].location===n.actors[a].location)
    remember(n,a,x.actorId,targetId,'pursuit-contact');
  }
 }
 export function pursuitContacts(s,a){
- const actor=s.actors[a],memory=actor.agency?.memory??[];
- return memory.filter(e=>e.outcome==='pursuit-contact'&&e.intent==='move'&&s.time-e.time<=WINDOW&&s.targets[e.targetId]?.travel?.to===actor.location&&live(s,e.actorId)&&s.actors[e.actorId].location===actor.location&&knownHostility(s,a,e.actorId));
+ const actor=s.actors[a],memory=actor.agency?.memory??[],seen=new Set(),contacts=[];
+ let arrival;
+ for(let i=memory.length-1;i>=0&&s.time-memory[i].time<=WINDOW;i--){
+  const e=memory[i],left=combatDeparture(a,e);
+  // Arrival and the pursuer's own move share the same revision.
+  if(arrival!==undefined&&e.revision<arrival)break;
+  if(left===a){arrival=e.revision;continue;}
+  const closed=left??settledOpponent(s,a,e);
+  if(closed){seen.add(closed);continue;}
+  if(e.outcome!=='pursuit-contact'||e.intent!=='move'||seen.has(e.actorId))continue;
+  seen.add(e.actorId);
+  if(s.targets[e.targetId]?.travel?.to===actor.location&&live(s,e.actorId)&&
+     s.actors[e.actorId].location===actor.location&&knownHostility(s,a,e.actorId))contacts.push(e);
+ }
+ return contacts;
 }
 
 // A deliberate paid native search may establish a trace on a known route.
