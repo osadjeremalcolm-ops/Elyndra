@@ -161,3 +161,71 @@ test('unprovoked, unseen, undisclosed or controlled replies grant no opportunity
  const released=turn(paid.state,'a','interact','ask-jade',{purpose:'leave-party',agreement,utterance:'We part here.'});
  assert.equal(turn(released.state,'a','attempt','cut').result.combat.coordination,undefined);
 });
+
+import {combatPassages} from './combat-timing.mjs';
+import {combatAwareness} from './npc-combat.mjs';
+import {knownHostility} from './combat-pursuit.mjs';
+function mutual(){
+ const s=road();
+ s.actors.a.attribute=100;s.actors.rival.attribute=20;
+ s.actors.jade.agency.combatTactics=true;
+ s.actors.sun.agency.combatTactics=true;
+ s.actors.rival.combatCoordinates.x=1;
+ s.actors.jade.combatCoordinates.y=1;
+ s.actors.sun.combatCoordinates.y=-1;
+ return s;
+}
+const pursuit=(s,id='jade')=>inspectNpcCombatPreparation(s,id,'gm').tactics?.preferred;
+test('two volunteers make independent paid contacts after one reply, without creating a pursuit',()=>{
+ const start=mutual(),alarm=assault(start);
+ assert.equal(pursuit(alarm).mode,'cover');
+ const s=cut(alarm);
+ assert.ok(s.actors.rival.living.health.hp<alarm.actors.rival.living.health.hp);
+ const preview=pursuit(s);
+ assert.equal(preview.kind,'strike');
+ assert.equal(preview.following,s.revision);
+ const first=turn(s,'jade','npc-turn','jade');
+ const saved=decodeCurrent(JSON.stringify(first.state),s.campaignId);
+ assert.equal(pursuit(saved),undefined);
+ assert.equal(combatAwareness(saved,'jade').threats.size,0);
+ assert.equal(knownHostility(saved,'jade','rival'),false);
+ assert.equal(pursuit(saved,'sun').following,s.revision);
+ const second=turn(saved,'sun','npc-turn','sun');
+ const read=ids=>combatPassages(second.state,ids,{afterRevision:start.revision,beats:[{throughRevision:second.state.revision,duration:'Until the line broke'}]}).beats[0];
+ const all=read(['a','jade','sun','rival']);
+ assert.equal(all.contacts.length,4);
+ assert.equal(read(['rival']).contacts.some(x=>x.follow),false);
+ for(const [actor,o] of [['jade',first],['sun',second]]){
+  const hit=all.contacts.find(x=>x.actor===actor);
+  assert.equal(hit.opponent,'rival');
+  assert.deepEqual(hit.follow,{ally:'a',revision:s.revision});
+  assert.ok(o.result.staminaDelta<0);
+  assert.equal(all.resources.find(x=>x.actor===actor&&x.resource==='stamina').spent,-o.result.staminaDelta);
+ }
+ assert.equal(second.state.actors.a.living.health.stamina,s.actors.a.living.health.stamina);
+});
+test('companions reassess a public reply before volunteering to strike',()=>{
+ const s=mutual(),hit=cut(assault(s));
+ assert.equal(pursuit(cut(s))?.following,undefined);
+ for(const alter of [
+  n=>n.actors.jade.agency.combatTactics=false,
+  n=>n.actors.jade.agency.personality.caution=100,
+  n=>n.actors.jade.agency.relationships.a.trust=0,
+  n=>n.actors.jade.living.health.stamina=1,
+  n=>n.actors.jade.combatCoordinates.y=50,
+  n=>n.actors.jade.living.health.injuries=[{id:'ash',site:'eyes',description:'Blinded',blocks:['perception']}]
+ ]){
+  const t=structuredClone(hit);alter(t);
+  assert.equal(pursuit(t)?.following,undefined);
+ }
+ const hidden=structuredClone(s);hidden.targets.cut.secret=true;
+ assert.equal(pursuit(cut(assault(hidden)))?.following,undefined);
+ const practice=structuredClone(s);practice.targets.attack.combat.forceCap=1;
+ assert.equal(pursuit(cut(assault(practice)))?.following,undefined);
+ const elsewhere=turn(hit,'a','attempt','other').state;
+ assert.equal(pursuit(elsewhere)?.following,undefined);
+ const expired=turn(hit,'a','wait','wait-31').state;
+ assert.equal(pursuit(expired)?.following,undefined);
+ const released=turn(hit,'a','interact','ask-jade',{purpose:'leave-party',agreement:'coast-0',utterance:'Stand down.'});
+ assert.equal(pursuit(released.state)?.following,undefined);
+});

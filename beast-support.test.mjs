@@ -58,14 +58,51 @@ function protect(s,agreement,band){
  assert.equal(impact.combat.coordination.absorbed,Math.min(12*force,20));
  assert.equal(end.actors[dragon].combatTeam,undefined);validate(end);
 }
-test('Instinct through Empyrean protect a willing travelling partner at their own expense',()=>{
- for(let band=0;band<=8;band++){
+function travellingPair(band){
   const inputs={facts:{[fact]:{entityId:'person-'+dragon,kind:'fact',discovery:'narrative',text:'Veyrath crossed the old ford.'}},
    beastHistory:{[dragon]:{band,fact,...(band>=2?{branch:'pursuit'}:{})}}};
   const n=band?act(start,{intent:'gm-register',inputs},'gm').state:structuredClone(start);
   n.actors.a.location=n.actors[dragon].location;
   const {state:s,result:r}=invite(n,band?'invite-party':'bond-beast');
   assert.equal(r.social.party.kind,'accepted');
-  protect(s,r.social.party.id,band);
+  return {s,agreement:r.social.party.id};
+}
+test('Instinct through Empyrean protect a willing travelling partner at their own expense',()=>{
+ for(let band=0;band<=8;band++){
+  const {s,agreement}=travellingPair(band);
+  protect(s,agreement,band);
  }
+});
+
+for(let band=0;band<=8;band++)test('a stage '+(band+1)+' beast joins its companion’s counterattack with its own anatomy',()=>{
+ let {s}=travellingPair(band);
+ const location=s.actors.a.location;
+ const actor=s.actors.a;actor.attribute=100;
+ s.targets.returnShot={location,progress:0,context:{actorId:'a',description:'Throw a spark back.',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'strike',opponent:'raider',damageKind:'magical',damage:3}};
+ // The raider actually crossed the pass. The roost's warning binds
+ // the dragon even with a companion under attack.
+ s.actors.raider.location='asteria-capital';
+ delete s.actors.raider.agency;s.actors.raider.controller='visitor';
+ s=act(s,{actorId:'raider',intent:'move',targetId:'road-auroral-reach'},'visitor').state;
+ s=act(s,{actorId:'raider',intent:'wait',targetId:'wait-300'},'visitor').state;
+ const attacked=act(s,{actorId:'raider',targetId:'spark',intent:'attempt'},'visitor').state;
+ const answer=act(attacked,{actorId:'a',intent:'attempt',targetId:'returnShot'},'player');
+ assert.ok(answer.result.combat.damage>0);
+ const after=answer.state;
+ const plan=inspectNpcCombatPreparation(after,dragon,'gm').tactics;
+ assert.equal(plan.preferred.following,after.revision);
+ assert.ok(plan.evidence.includes('ally-broke-through'));
+ assert.equal(plan.preferred.kind,'strike');
+ const {state,result}=act(after,{actorId:dragon,intent:'npc-turn',targetId:dragon},'world');
+ assert.deepEqual(result.npcAction.follow,{ally:'a',revision:after.revision});
+ assert.equal(result.combat.opponent,'raider');
+ assert.ok(result.staminaDelta<0||result.manaDelta<0);
+ assert.equal(plan.preferred.seconds,result.elapsed);
+ const t=state.targets[result.npcAction.targetId];
+ assert.ok(!t.combat.fatal&&!t.combat.injury);
+ assert.ok(t.combat.requires.length&&t.combat.requires.every(x=>state.actors[dragon].wildlife.anatomy.includes(x)));
+ assert.equal(beastBand(state,dragon),band);
+ assert.equal(state.actors.a.living.health.hp,after.actors.a.living.health.hp);
+ validate(state);
 });

@@ -1,3 +1,4 @@
+import {combatPassages} from './combat-timing.mjs';
 import {test} from 'node:test';
 import {ordinaryHuman} from './living-actor.mjs';
 import assert from 'node:assert/strict';
@@ -175,7 +176,15 @@ function meeting(key,roots){
  validate(s);
  return s;
 }
+// Keep one validated pre-encounter opening per biography in these tests.
+// Every comparison pays its own subsequent costs on an independent copy.
+const openings=new Map();
 function ready(key,roots){
+ const id=JSON.stringify([key,roots]);
+ if(!openings.has(id))openings.set(id,prepared(key,roots));
+ return structuredClone(openings.get(id));
+}
+function prepared(key,roots){
  let s=meeting(key,roots);
  if(key==='mysticism'){
   const patron=s.mysticism.a.patron;
@@ -233,20 +242,21 @@ function budget(s,key,plate){
  if(key==='arcane')return s.actors.a.mana;
  return local(s,key)[reserveFields[key]];
 }
-function recruit(s){
- const location=s.actors.a.location;
- const warden={location,controller:'world',attribute:60,proficiency:5,knowledge:['fact-warden'],living:ordinaryHuman('Mirren'),mana:100,
-  combatCoordinates:{location,x:0,y:1},agency:{personality:{ambition:45,diligence:85,caution:90,compassion:95,sociability:60},
+function recruit(s,companion='warden'){
+ const location=s.actors.a.location,defender=companion==='warden';
+ const name=defender?'Mirren':'Orra',fact='fact-'+companion,greet=defender?'greetWarden':'greetLancer';
+ const volunteer={location,controller:'world',attribute:60,proficiency:5,knowledge:[fact,'fact-range-training-'+foe],living:ordinaryHuman(name),mana:100,
+  combatCoordinates:{location,x:0,y:defender?1:-1},agency:{personality:{ambition:defender?45:95,diligence:85,caution:defender?90:35,compassion:95,sociability:60},
    relationships:{a:{trust:90,respect:70,affection:50,fear:0,resentment:0,loyalty:60,dependence:0,compatibility:70}},
    goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:3600,nextAt:3600}}};
- Object.assign(warden.living.health,{stamina:100,maxStamina:100});
- const inputs={actors:{warden},entities:{warden:{kind:'person',name:'Mirren',summary:'The surviving guard of the salt court.',links:[{kind:'actor',id:'warden'}]}},
-  facts:{'fact-warden':{entityId:'warden',kind:'fact',discovery:'narrative',text:'Mirren trained beneath the sea for four centuries.'}},
-  martialEnroll:{warden:{law:'foundation-martial',talent:{group:'body',disciplines:['martial'],profile:'B'}}},
-  historicalAttainment:{warden:{fact:'fact-warden',native:{martial:{realm:24,adaptedRealm:'glassreach-realm'}}}},
-  lifecycles:{warden:{ageSeconds:520*31536000}},targets:{greetWarden:{location,progress:0,social:{npc:'warden',kind:'greet',seconds:2}}}};
+ Object.assign(volunteer.living.health,{stamina:100,maxStamina:100});
+ const inputs={actors:{[companion]:volunteer},entities:{[companion]:{kind:'person',name,summary:defender?'The surviving guard of the salt court.':'A whale hunter from the same coast.',links:[{kind:'actor',id:companion}]}},
+  facts:{[fact]:{entityId:companion,kind:'fact',discovery:'narrative',text:defender?'Mirren trained beneath the sea for four centuries.':'Orra learnt to punch through a shell the size of a temple.'}},
+  martialEnroll:{[companion]:{law:'foundation-martial',talent:{group:'body',disciplines:['martial'],profile:'B'}}},
+  historicalAttainment:{[companion]:{fact,native:{martial:{realm:24,adaptedRealm:'glassreach-realm'}}}},
+  lifecycles:{[companion]:{ageSeconds:520*31536000}},targets:{[greet]:{location,progress:0,social:{npc:companion,kind:'greet',seconds:2}}}};
  s=accepted(s,{intent:'gm-register',inputs},'gm').state;
- const joined=accepted(s,{actorId:'a',intent:'interact',targetId:'greetWarden',inputs:{purpose:'invite-party',utterance:'Will you cross the bay with me?'}},'player');
+ const joined=accepted(s,{actorId:'a',intent:'interact',targetId:greet,inputs:{purpose:'invite-party',utterance:'Will you cross the bay with me?'}},'player');
  assert.equal(joined.result.social.party?.kind,'accepted');
  return joined.state;
 }
@@ -615,4 +625,176 @@ for(const key of ['arcane','runic'])test(key+' commits a second stream after two
  assert.equal(action.result.elapsed,stronger.seconds);
  assert.ok(budget(action.state,key,'plate')<budget(s,key,'plate'));
  assert.ok(incomingWave(action.state).result.combat.counter.absorbed>0);
+});
+
+// A protective Warden and an aggressive hunter each make their own decision.
+// Attack for up to six exchanges, or stop on incapacitation. The two sides
+// keep every wound, cooling technique, lost use and payment between contacts.
+for(const key of Object.keys(builds))test(key+' leads a sustained party attack at the Tidevault',ctx=>{
+ let s=recruit(recruit(ready(key)),'lancer');
+ const regulated=['transmutation','covenant','dimensional'].includes(key);
+ if(regulated)s.targets.regulate={location:s.actors.a.location,progress:0,
+  [key]:{law:s[key].a.law,...(key==='dimensional'?{kind:'stabilize',effort:8}:{kind:'regulate',amount:4}),seconds:8,dc:1}};
+ validate(s);
+ const [name]=Object.keys(forms[key]),start=s.time,afterRevision=s.revision;
+ const hp=id=>s.actors[id].living.health.hp;
+ const canContinue=()=>hp('a')&&hp(foe)&&!(s.actors[foe].combatSurrender?.until>s.time);
+ const act=(q,principal='player')=>{
+  const out=accepted(s,q,principal);
+  s=out.state;
+  return out.result;
+ };
+ const breathe=()=>{
+  const breath=view(s,'a','player').combatOptions.find(x=>x.targetId.startsWith('combat-breath-'));
+  const r=act({actorId:'a',intent:'attempt',targetId:breath.targetId});
+  assert.equal(r.combat.kind,'recover');
+  assert.ok(!(s.actors.a.combatRecovery?.until>s.time));
+ };
+ let releases=0,paid=0,covered=0,followed=0;
+ for(let i=0;i<6&&canContinue();i++){
+  if(s.actors.a.combatRecovery?.until>s.time)breathe();
+  if(regulated){
+   const m=s[key].a,law=s[key+'Laws'][m.law];
+   if(m.strain>=(law.maxStrain??law.strain)/2){
+    const r=act({actorId:'a',intent:'cultivate-'+key,targetId:'regulate'});
+    assert.ok(r[key].strainDelta<0);
+    if(key==='transmutation')assert.ok(r.transmutation.metabolicDelta<0);
+   }
+  }
+  if(key==='transmutation'&&!s.transmutation.a.form?.remaining){
+   const before=s.transmutation.a;
+   act({actorId:'a',intent:'cultivate-transmutation',targetId:'form'});
+   const active=s.transmutation.a;
+   assert.ok(active.form.remaining&&active.gcu<before.gcu&&active.metabolic<before.metabolic);
+  }
+  if(i&&!(s.actors.a.combatGuard?.until>s.time)){
+   const p=inspectCombatComposition(s,'a','player',{stance:'hold'});
+   assert.ok(p.ready,p.reason);
+   const guard=act({actorId:'a',targetId:p.targetId,intent:p.intent,inputs:p.inputs});
+   assert.ok(guard.staminaDelta<0&&guard.combat.interceptions===2);
+  }
+  // Escalate where the native budget allows. Pace the finite seals
+  // and the incarnation charges so they can last beyond three attempts.
+  // Fit a fast weave and the hunter’s response under a fading brace.
+  const weave=key==='dimensional'&&s.actors.a.combatGuard?.until-s.time<=20;
+  const tempo=!i||key==='runic'||weave?'quick':i===1?'committed':'heavy';
+  const surge={martial:2,transmutation:2,covenant:2,arcane:3,soul:4,dimensional:4}[key]??1;
+  const investment=i<2?(surge>2?2:1):surge;
+  const use={...forms[key][name],opponent:foe,tempo,investment};
+  if(key==='martial'&&i)Object.assign(use,{technique:'mc-primordial',application:'primordial'});
+  if(key==='covenant'&&i>=2)use.mode='embodiment';
+  const inspect=()=>inspectCombatComposition(s,'a','player',{[name]:use});
+  let p=inspect();
+  if(key==='runic'&&!p.ready){
+   assert.equal(p.reason,'runic-charge');
+   use.site='spare';p=inspect();
+  }
+  assert.ok(p.ready,p.reason);
+  let q={actorId:'a',targetId:p.targetId,intent:p.intent,inputs:p.inputs};
+  if(key==='covenant'){
+   assert.ok(p.requiresIndependentPermission);
+   act(q);
+   assert.equal(s.covenantPacts[pact].state.permission,undefined);
+   const before=s.covenant[spirit].cru;
+   act({actorId:spirit,targetId:p.authorizationId,intent:'cultivate-covenant'},'gm');
+   assert.ok(s.covenant[spirit].cru<before);
+   assert.equal(s.covenantPacts[pact].state.permission.target,p.applicationId);
+   q={actorId:'a',targetId:p.applicationId,intent:'attempt'};
+  }
+  const before=budget(s,key,use.site);
+  const hit=act(q);
+  assert.equal(hit.combat.opponent,foe);
+  if(key==='covenant')assert.equal(s.covenantPacts[pact].state.permission,undefined);
+  const cost=before-budget(s,key,use.site);
+  assert.ok(cost>0);paid+=cost;releases++;
+  for(const actorId of ['warden','lancer']){
+   if(!canContinue())break;
+   if(!hp(actorId))continue;
+   const help=inspectNpcCombatPreparation(s,actorId,'gm').tactics?.preferred;
+   if(!help)continue;
+   const r=act({actorId,intent:'npc-turn',targetId:actorId},'world');
+   assert.equal(r.elapsed,help.seconds);
+   if(help.following){
+    assert.equal(help.ally,'a');
+    assert.equal(help.following,hit.revision);
+    assert.deepEqual(r.npcAction.follow,{ally:'a',revision:hit.revision});
+    assert.equal(r.combat.opponent,foe);
+    assert.ok(r.staminaDelta<0||r.techniqueUse?.vitalDelta<0);
+    followed++;
+   }
+  }
+  if(!canContinue())break;
+  if(s.actors[foe].combatRecovery?.until>s.time){
+   // A later ally's hit can create an opening after our recovery.
+   // Take the next action then, instead of forcing a staggered foe to act.
+   if(s.actors.a.combatRecovery?.until>s.time)breathe();
+   else if(s.actors[foe].combatRecovery.cause==='stagger')continue;
+  }
+  const r=act({actorId:foe,intent:'npc-turn',targetId:foe},'world');
+  covered+=r.combat?.coordination?.absorbed??0;
+ }
+ const {beats:[beat],mechanics}=combatPassages(s,['a','warden','lancer',foe],{afterRevision,beats:[{throughRevision:s.revision,duration:'The tide turns'}]});
+ const attacks=id=>beat.contacts.filter(x=>x.actor===id);
+ const dealt=id=>attacks(id).reduce((sum,x)=>sum+x.damage,0);
+ const damage=dealt('a'),alliedDamage=dealt('lancer')+dealt('warden');
+ ctx.diagnostic(JSON.stringify({key,releases,paid,damage,alliedDamage,covered,followed,elapsed:mechanics.worldSeconds,beastHp:hp(foe),practitionerHp:hp('a')}));
+ assert.equal(mechanics.worldSeconds,s.time-start);
+ assert.equal(attacks('a').length,releases);
+ const joint=beat.contacts.filter(x=>x.follow);
+ assert.equal(joint.length,followed);
+ for(const x of joint)assert.ok(attacks('a').some(y=>y.revision===x.follow.revision&&y.damage>0&&y.opponent===x.opponent));
+ assert.equal(attacks(foe).reduce((sum,x)=>sum+(x.cover?.absorbed??0),0),covered);
+ assert.ok(releases>=4&&damage>0);
+ assert.ok(followed>0&&alliedDamage>0);
+ assert.ok(beat.actions.some(x=>x.actor==='warden'&&x.kind==='team'&&x.spent?.some(p=>p.resource==='stamina')));
+ assert.ok(attacks(foe).length>0);
+ validate(s);
+});
+
+for(const key of Object.keys(builds))test(key+' joins a witnessed counterattack with a funded technique',ctx=>{
+ let s=ready(key);
+ const a=s.actors.a,location=a.location;
+ if(s.personas)delete s.personas.a;
+ a.controller='world';
+ a.agency={personality:{ambition:95,diligence:95,caution:25,compassion:70,sociability:50},
+  relationships:{captain:{trust:80,respect:60,affection:50,fear:0,resentment:0,loyalty:65,dependence:0,compatibility:60}},
+  goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:3600,nextAt:s.time+3600}};
+ const captain=s.actors.captain={controller:'player',attribute:100,proficiency:10,mana:100,living:ordinaryHuman('Sable'),
+  knowledge:[],location,combatCoordinates:{location,x:1,y:1}};
+ Object.assign(captain.living.health,{stamina:100,maxStamina:100});
+ s.targets.rally={location,progress:0,social:{npc:'a',kind:'greet',seconds:2}};
+ const shot=(actorId,opponent,damage,damageKind)=>({location,progress:0,context:{actorId,description:'A bolt from the surf',dc:1,cost:2,seconds:2,
+  uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damageKind,damage,reach:8}});
+ s.targets.ripple=shot(foe,'captain',5,'magical');
+ s.targets.lance=shot('captain',foe,2500000,['soul','covenant'].includes(key)?'spiritual':'magical');
+ validate(s);
+ const join=accepted(s,{actorId:'captain',intent:'interact',targetId:'rally',inputs:{purpose:'invite-party',utterance:'Will you help us hold the bay?'}},'player');
+ assert.equal(join.result.social.party.kind,'accepted');s=join.state;
+ if(key==='covenant'){
+  const x=inspectCombatComposition(s,'a','gm',{covenantCombat:{pact,opponent:foe,tempo:'quick',mode:'cooperative',investment:1}});
+  assert.ok(x.ready,x.reason);
+  s=accepted(s,{actorId:'a',targetId:x.targetId,intent:x.intent,inputs:x.inputs},'gm').state;
+  assert.equal(s.covenantPacts[pact].state.permission,undefined);
+  s=accepted(s,{actorId:spirit,targetId:x.authorizationId,intent:'cultivate-covenant'},'gm').state;
+ }
+ s=accepted(s,{actorId:foe,targetId:'ripple',intent:'attempt'},'gm').state;
+ const answer=accepted(s,{actorId:'captain',targetId:'lance',intent:'attempt'},'player');
+ assert.ok(answer.result.combat.damage>0);
+ s=answer.state;
+ const plan=inspectNpcCombatPreparation(s,'a','gm').tactics;
+ assert.equal(plan.preferred.kind,'strike');
+ assert.equal(plan.preferred.opponent,foe);
+ assert.equal(plan.preferred.ally,'captain');
+ assert.equal(plan.preferred.following,s.revision);
+ assert.ok(plan.evidence.includes('ally-broke-through'));
+ const {state,result}=accepted(s,{actorId:'a',intent:'npc-turn',targetId:'a'},'world');
+ const cost=budget(s,key,'plate')-budget(state,key,'plate');
+ assert.ok(cost>0,JSON.stringify(result.combat).slice(0,380));
+ assert.deepEqual(result.npcAction.follow,{ally:'captain',revision:s.revision});
+ assert.equal(result.combat.opponent,foe);
+ assert.equal(result.elapsed,plan.preferred.seconds);
+ assert.deepEqual(state.actors.captain.living.health,s.actors.captain.living.health);
+ if(key==='covenant')assert.equal(state.covenantPacts[pact].state.permission,undefined);
+ ctx.diagnostic(JSON.stringify({key,cost,damage:result.combat.damage,elapsed:result.elapsed}));
+ validate(state);
 });

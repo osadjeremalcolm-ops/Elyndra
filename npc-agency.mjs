@@ -381,6 +381,9 @@ export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false
  const combat=(personalDefender(s,actorId)||s.embodiedAscension===true&&a.wildlife)&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null;
  const contact=combat&&s.embodiedAscension===true?observedStrikeContact(result):null;
  remember(s,n,actorId,targetId,intent,combat??result.social?.outcome??(result.success?'success':'failure'),undefined,undefined,contact);
+ // A volunteered follow-up is experience with this method. It does
+ // not create an independent grudge after the ally stops fighting.
+ if(combat&&result.npcAction?.follow)n.memory.at(-1).partyFollow=true;
 }
 function carePossible(patient){const n=patient.agency,h=patient.living.health;return h.hp>0&&n.carePolicy!=='never'&&(h.hp<h.maxHp||h.injuries.length>0);}
 function willingCare(patient,actorId){

@@ -7,6 +7,7 @@ import {personalPreparation,personalPreparationScore,disclosedChorus} from './np
 import {reactiveGuardian} from './covenant-middle.mjs';
 import {soulWardChannel} from './soul-refinement.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
+import {canFundExploit} from './combat-combinations.mjs';
 // Tactical deliberation only reads the actor's own capabilities, goals and observations.
 import {recurringCombat,availableTacticalApplication} from './combat-routine.mjs';
 import {seedFormula} from './arcane-middle.mjs';
@@ -231,7 +232,7 @@ export function combatAwareness(s,a){
    if(!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'||c.kind==='guard'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit',...(t.martialUse||t.martialIntentUse?{martial:true}:{}),...(e.projectionContact?{projectionContact:e.projectionContact}:{}),...(recognizedArcaneLayer(s,a,t)?{arcaneLayerContact:recognizedArcaneLayer(s,a,t)}:{})});
   }
   if(e.defence&&observed.has(e.outcome)&&present(s,a,e.actorId)&&t.location===s.actors[a].location)defences.push({opponent:e.actorId,kind:c.damageKind,...e.defence});
-  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:contactOutcome(e),time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1,...(e.strikeContact?{strikeContact:{...e.strikeContact}}:{})});
+  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:contactOutcome(e),time:e.time,...(e.partyFollow?{partyFollow:true}:{}),method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1,...(e.strikeContact?{strikeContact:{...e.strikeContact}}:{})});
  }
  // A hostile contextual or renewable native strike initiated by this
  // actor can establish a local engagement. A completed one-shot mission
@@ -244,7 +245,7 @@ export function combatAwareness(s,a){
    // A restraint chosen by this actor is not evidence that the partner
    // has turned hostile. Actual return fire is observed independently.
    const strike=s.targets[e.targetId].combat;
-   if(strike.outputCap!==undefined||strike.forceCap!==undefined)continue;
+   if(e.partyFollow||strike.outputCap!==undefined||strike.forceCap!==undefined)continue;
    const opponent=s.actors[id],offer=opponent?.combatSurrender;
    const recurring=steepEmbodiedLaw(s,a)&&recurringCombat(s.targets[e.targetId])&&!n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
    if(!threats.has(id)&&(e.targetId.startsWith('composed-combat-')||recurring)&&e.outcome!=='combat-defeated'&&present(s,a,id)&&opponent?.living?.health.hp>0&&!(offer?.recipient===a&&offer.until>s.time))threats.set(id,{actorId:id,time:e.time,hit:false,initiated:true});
@@ -537,6 +538,52 @@ function releaseJudgement(s,a,c,p,awareness,trial,output){
  return -Math.floor(extra*(diligence+caution)*(2-advance)/8);
 }
 
+// An attack can arrive between a feint and the intended follow-up. Once
+// that window is gone, repeating the same feint is a poor use of a turn.
+// A successful contact or a real attempt to exploit the opening resets
+// the preference. A different opponent has its own history.
+function feintRisk(s,a,c,p,awareness){
+ const actor=s.actors[a],n=actor.agency,{diligence,ambition}=n.personality;
+ const follow=p.combat.tempo.recovery;
+ if((n.routine?.interval??0)>=follow||
+    !canFundExploit(actor,embodiedCapability(s,a).force,p.exertion?.cost??0))return 120;
+ for(let i=n.memory.length-1;i>=0;i--){
+  const e=n.memory[i];
+  if(!recent(s,e)||settledOpponent(s,a,e)===c.opponent)break;
+  if(e.actorId!==a)continue;
+  const t=s.targets[e.targetId];
+  if(t?.location!==actor.location||t.combat?.opponent!==c.opponent)continue;
+  if(t.combat.kind==='strike'&&(e.strikeContact?.delivered>0||t.combat.combination?.mode==='exploit'||t.combat.followUp==='exploit'))break;
+  if(t.combat.mode==='feint')return 40+Math.floor((diligence+ambition)/3);
+ }
+ // Misdirection can correct a miss. It cannot add force to an attack
+ // which already landed twice without penetrating the same channel.
+ const failure=setbacks(awareness,c.opponent).slice(0,2);
+ return failure.length===2&&failure.every(e=>e.kind==='kinetic'&&e.strikeContact?.delivered===0)
+  ?Math.floor((diligence+ambition)/3):0;
+}
+
+// Three recent encounters with the same attack channel give two observed
+// intervals. Weigh a paid recovery against the shorter one. Every local
+// attacker matters. Never infer a free action or predict unseen reserves.
+function recoveryExposure(s,a,awareness,seconds){
+ const h=s.actors[a].living.health;
+ let risk=0;
+ for(const [id,rows] of awareness.incoming??[]){
+  const threat=awareness.threats.get(id);
+  if(!threat||threat.preparing||rows.length<3||
+     rows.some(x=>x.controlled||!x.loss||!x.channel||x.channel!==threat.kind))continue;
+  const [last,mid,first]=rows;
+  const gap=Math.min(last.time-mid.time,mid.time-first.time);
+  if(gap<=0||s.time-last.time>=gap)continue;
+  const overrun=Math.max(0,s.time+seconds-last.time-gap);
+  // Guarded wounds are lower bounds on actual exposure. Use only what
+  // the actor lost, never the attacker's private output or future choice.
+  risk+=Math.min(2,overrun/gap)*(last.loss+mid.loss+first.loss)/(3*h.hp);
+ }
+ return Math.floor(Math.min(1,risk)*(25+s.actors[a].agency.personality.caution/2));
+}
+
 export function tacticalAdjustment(s,a,g,p,awareness){
  return contextualTacticalAdjustment(s,a,g,p,awareness)+personalStyleAdjustment(s,a,g,awareness)-preparationRisk(s,a,g,p);
 }
@@ -599,6 +646,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    // considering maintenance. Credit only a real increase in the owned
    // release budget after the prepared recovery's own resource debits.
    const additional=open&&steepEmbodiedLaw(s,a)?recoveryFundingOpportunity(s,a,d,p,awareness.recoveryBudgets,awareness.recoveryApplications):0;
+   const exposure=open&&steepEmbodiedLaw(s,a)?recoveryExposure(s,a,awareness,p.action.seconds):0;
    const maintenance=additional?10+Math.floor(traits.diligence/5)+8*additional:0;
    const opening=activeRecovery(s,a),remaining=opening?opening.until-s.time:0;
    // An independently chosen native replenishment can use an existing
@@ -607,8 +655,8 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    // actual opening. Its original cost, roll and time remain unchanged;
    // stagger, major wounds and depleted stamina still favour safety.
    const spareOpening=open&&steepEmbodiedLaw(s,a)&&opening?.cause==='exertion'&&p.action.seconds<=remaining&&urgency>0&&hurt<25&&(!Number.isSafeInteger(h.stamina)||h.stamina>Math.floor(h.maxStamina/2));
-   if(spareOpening)return 70+2*Math.min(30,remaining)+Math.min(12,Math.ceil(urgency/4))+maintenance-costPressure(s,a,p);
-   return urgency+need+operational+maintenance+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
+   if(spareOpening)return 70+2*Math.min(30,remaining)+Math.min(12,Math.ceil(urgency/4))+maintenance-costPressure(s,a,p)-exposure;
+   return urgency+need+operational+maintenance+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p)-exposure;
   }
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].arcane?.kind==='form-mana-barrier'||s.targets[g.targetId].soul?.kind==='raise-soul-ward'||s.targets[g.targetId].dimensional?.kind==='raise-boundary'&&!p.dimensional?.proof||s.targets[g.targetId].transmutation?.kind==='activate-adaptation'&&s.transmutation[a]?.proofs.includes('adaptation'))){
    const channels=s.targets[g.targetId].arcane?['magical']:s.targets[g.targetId].soul?['spiritual','kinetic'].filter(kind=>soulWardChannel(s,a,kind)):s.targets[g.targetId].transmutation?[s.targets[g.targetId].transmutation.subject]:['kinetic','magical'],matched=[...awareness.threats.values()].some(x=>channels.includes(x.kind));
@@ -690,7 +738,8 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   const observed=wounds.length?wounds.reduce((sum,d)=>sum+d.damage,0)/wounds.length:0;
   const repairPressure=open&&steepEmbodiedLaw(s,a)&&observed>0&&healing>0
    ?Math.floor(Math.min(1,healing/observed)*(20+caution/4)):0;
-  return (lowStamina?45:0)+Math.floor(caution/4)+urgency+recoveryValue+repairPressure-Math.min(20,p.action.seconds);
+  const exposure=open&&steepEmbodiedLaw(s,a)&&!unpersonified(actor)?recoveryExposure(s,a,awareness,p.action.seconds):0;
+  return (lowStamina?45:0)+Math.floor(caution/4)+urgency+recoveryValue+repairPressure-Math.min(20,p.action.seconds)-exposure;
  }
  if(c.kind==='reposition'){
   const change=spatialChange(s,a,c,awareness);
@@ -850,6 +899,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
  }else if(c.kind==='area'){
   const known=c.opponents.filter(id=>awareness.threats.has(id));score+=Math.min(50,known.length*15)-Math.floor(hurt*caution/150);
  }else if(c.kind==='control'){
+  if(open&&g.source==='combat'&&c.mode==='feint'&&p.combat?.feint&&steepEmbodiedLaw(s,a))score-=feintRisk(s,a,c,p,awareness);
   if(c.mode==='surrender')score+=caution+hurt+fear-traits.ambition;
   if(['feint','grapple','disarm','sever-guard','devour-vital','bind-intent','displace-intent'].includes(c.mode)&&awareness.threats.has(c.opponent)){
    score+=Math.floor((traits.ambition+caution)/4);

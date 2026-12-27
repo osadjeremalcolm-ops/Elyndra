@@ -330,6 +330,13 @@ export function combatPassages(s,actors,request){
     if(['strike','area'].includes(c?.kind)&&typeof v.hit==='boolean'&&v.opponent&&
        (selected.has(actor)||selected.has(v.opponent))){
      const contact={revision:r.revision,...(actor?{actor}:{}),opponent:v.opponent,...(method?{method}:{}),hit:v.hit};
+     // Keep the link between two independently settled attacks. Do not
+     // add either payment again or disclose helpers outside this group.
+     const follow=r.npcAction?.follow,support=v.coordination;
+     if(follow&&selected.has(actor)&&selected.has(follow.ally))
+      contact.follow={ally:follow.ally,revision:follow.revision};
+     if(support?.cover&&selected.has(support.cover))contact.cover={actor:support.cover,absorbed:support.absorbed??0};
+     if(support?.opening&&selected.has(support.opening))contact.opening=support.opening;
      if(c.combination)contact.combination={from:c.combination.from,mode:c.combination.mode,step:c.combination.step};
      if(int(v.damage))contact.damage=v.damage;
      if(v.contact)Object.assign(contact,{distance:v.contact.distance,reach:v.contact.reach});

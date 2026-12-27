@@ -1,4 +1,5 @@
 import {unpersonified} from './species.mjs';
+import {preparePhysicalExertion} from './physical-health.mjs';
 // Short openings are derived from the actual fighter's recovery and the
 // action that caused it. Nothing queues a second decision or stores a buff.
 import {isDeepStrictEqual} from 'node:util';
@@ -17,6 +18,14 @@ const modes=new Map([
  ['finish', {step:3,effort:4,bonus:2,recovery:9}]
 ]);
 export const combinationMode=mode=>modes.has(mode);
+// Price just the bodily effort of a plain quick follow-up to a feint.
+// This is not an opening. A real continuation needs a live, uninterrupted
+// source, a successful contest, an in-range carrier and a fresh decision.
+export function canFundExploit(actor,force,spent){
+ const c={kind:'strike',damageKind:'kinetic',tempo:'quick'};
+ const price=preparePhysicalExertion(actor,{combat:c},{bodilyForce:force,combination:modes.get('exploit')},{cost:1});
+ return !price.reason&&actor.living.health.stamina>=spent+price.cost;
+}
 export const combinationReference=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===2&&
  owns(x,'from')&&owns(x,'mode')&&Number.isSafeInteger(x.from)&&x.from>0&&combinationMode(x.mode);
 export const linked=c=>owns(c,'combination')||owns(c,'followUp');

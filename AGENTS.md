@@ -24,6 +24,8 @@ For [sustained fights and party support](README.md#sustained-fights-and-party-su
 
 When [sustaining a defence](README.md#sustaining-a-defence), check remaining capacity, contacts, anatomy and time. Record the chosen personal expression with its single underlying payment. A companion's opening can expose one opponent in one channel without deciding which technique the leader uses.
 
+For [longer fights and coordinated offensives](README.md#longer-fights-and-coordinated-offensives), judge exposure from the blows the actor has experienced. A companion needs to witness both the attack against their leader and the damaging reply to follow through. Recheck willingness and resolve each action separately. Use the linked contacts to narrate the exchange without spending the same reserve twice or assuming continued pursuit.
+
 ## Reserves and beast bodies
 
 Read [personal reserves and peaceful routines](README.md#personal-reserves-and-peaceful-routines) before judging a depleted NPC. Compare the recorded opening, actual spending, local recovery options and competing duties. Use ordinary paid actions for current deficits. Only an explicitly authorised older campaign correction may change historical allocations. Preserve authored balances, injuries, and all recorded outcomes. Runic cores remain external. For a beast compare the attained body and usable anatomy in [beast techniques](README.md#beast-techniques-and-higher-attainments), then inspect actual contact, costs and responses before judging a matchup.

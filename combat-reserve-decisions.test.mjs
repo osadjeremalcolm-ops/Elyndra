@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {tacticalAdjustment} from './npc-combat.mjs';
 import assert from 'node:assert/strict';
 import {combatShortfall,recoveryFundingOpportunity,recoveryDefinition} from './combat-endurance.mjs';
 
@@ -25,7 +26,8 @@ for(const [key,use,reason,field,kind,native,restore] of types){
    runicArtifacts:{plate:{owner:'a',charge:1,integrity:1,proven:true}},runicSites:{plate:{pattern:'ring'}},runicPatterns:{ring:{law:'l',core:'gem'}}};
   const t={location:'yard',context:{actorId:'a',cost:0,requiresKnowledge:[]},combat:{scaling:'native',kind:'strike',repeatable:true},
    [use]:key==='runic'?{site:'plate'}:{}};
-  const d=recoveryDefinition(s,'a',{location:'yard',[key]:{law:'l',kind,subject:'plate'}});
+  const restoreTarget={location:'yard',[key]:{law:'l',kind,subject:'plate'}};
+  const d=recoveryDefinition(s,'a',restoreTarget);
   const price={t,action:{cost:key==='arcane'?9:0,seconds:4},combat:{kind:'strike'},exertion:{cost:2},...native};
   if(key==='covenant')price.covenant={...native.covenant,consumePermission:true,pactId:'pact'};
   if(key==='covenant'){
@@ -49,6 +51,25 @@ for(const [key,use,reason,field,kind,native,restore] of types){
   if(key==='transmutation')assert.equal(gain({...recovery,transmutation:{...restore,metabolic:2}}),0);
   if(key==='mysticism'||key==='covenant')assert.equal(gain({...recovery,action:{cost:0,seconds:4}}),0);
   assert.deepEqual(s,initial);
+  // Compare the same recovery under two observed attack rhythms. One
+  // short interval, a channel switch or a practice blow is insufficient.
+  const actor=s.actors.a;
+  actor.agency={personality:{diligence:85,ambition:70,caution:66},goals:[],memory:[],relationships:{}};
+  Object.assign(actor.living.health,{hp:40,maxHp:100,maxStamina:100});
+  s[owner].a.proofs=[];
+  t.combat.opponent='b';
+  s.targets={restore:restoreTarget,shot:t};
+  const goal={source:'combat',targetId:'restore',intent:d.intent};
+  const threats=new Map([['b',{kind:'magical',actorId:'b',time:s.time}]]);
+  const plan={...recovery,t:restoreTarget};
+  const score=hits=>tacticalAdjustment(s,'a',goal,plan,{threats,history:[],incoming:new Map([['b',hits]])});
+  const hit=time=>({channel:'magical',loss:12,time});
+  const quick=[hit(10),hit(9),hit(8)],ordinary=score([]);
+  assert.ok(score(quick)<ordinary);
+  assert.equal(score([hit(10),hit(7),hit(4)]),ordinary);
+  assert.equal(score(quick.slice(0,2)),ordinary);
+  for(const patch of [{channel:'spiritual'},{controlled:true},{loss:0}])
+   assert.equal(score([quick[0],{...quick[1],...patch},quick[2]]),ordinary);
   t.combat.investment=2;
   assert.equal(quote(()=>assert.fail('Do not chase a stronger optional release')).fundingNeed,undefined);
  });

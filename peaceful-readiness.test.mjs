@@ -4,6 +4,7 @@ import {createStartingWorld} from './starting-world.mjs';
 import {inspectNpcCombatPreparation,resolve,resolveCurrent,resolveWithinTime,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
+import {registerMartial} from './martial.mjs';
 import {historicalArcane} from './arcane.mjs';
 import {historicalSoul} from './soul.mjs';
 import {historicalGenesis} from './transmutation.mjs';
@@ -247,4 +248,66 @@ for(const key of systems)test(key+' can pay to shield an accepted party leader b
  assert.equal(hit.result.combat.coordination.absorbed,9);
  assert.equal(hit.state.actors[id].combatTeam,undefined);
  validate(hit.state);
+});
+
+// Sustained contact against an opponent whose trained body resists the
+// ordinary fallback. Every new assault closes an unexploited feint. The
+// practitioner still chooses and pays for every response independently.
+function prolonged(key){
+ const s=structuredClone(setup()),before=structuredClone(s),id=who(key),npc=s.actors[id],a=s.actors.a;
+ registerMartial(s,{martialEnroll:{a:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'B'}}}});
+ Object.assign(s.martial.a,historicalMC01(s,'a',{realm:24,adaptedRealm:'glassreach-realm',vital:100}));
+ if(key==='arcane'){
+  Object.assign(s.arcane[id],historicalArcane(s,id,{circle:1,learnedSpells:['academy-flame-lance']}));
+  npc.mana=nativeCapacity(s,id,key);
+ }
+ for(const actor of ['a',id]){
+  growEmbodiedHealth(before,s,actor);growEndurance(before,s,actor);
+  const h=s.actors[actor].living.health;h.hp=h.maxHp;h.stamina=h.maxStamina;
+ }
+ Object.assign(npc.agency,{routine:{interval:1,nextAt:0},combatTactics:true});
+ Object.assign(npc.agency.personality,{ambition:96,diligence:90,caution:20});
+ const location=a.location=npc.location;
+ a.combatCoordinates={location,x:0,y:0};npc.combatCoordinates={location,x:2,y:0};
+ a.attribute=100;a.proficiency=5;
+ s.targets.sparks={location,progress:0,
+  context:{actorId:'a',description:'Cast sparks across the ford.',dc:1,cost:1,seconds:20,uses:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'strike',opponent:id,damageKind:'magical',damage:Math.ceil(npc.living.health.hp/80),repeatable:true}};
+ return s;
+}
+for(const key of systems)test(key+' reconsiders a broken opening during a prolonged exchange',ctx=>{
+ let s=prolonged(key);
+ const id=who(key),start=s.time,choices=[];
+ for(let i=0;i<5;i++){
+  const out=resolveCurrent(s,{...scope(s,'spark-'+s.revision),actorId:'a',intent:'attempt',targetId:'sparks'},'player');
+  assert.equal(out.result.status,'committed',out.result.reason);
+  assert.equal(out.state.actors.a.mana,s.actors.a.mana-1);
+  s=out.state;
+  if(key==='soul'&&i===1){
+   // A feint costs two. A quick strike through this body costs 34
+   // before combination effort. A late shift also loses the opening.
+   const spent=structuredClone(s);spent.actors[id].living.health.stamina=36;
+   const late=structuredClone(s);late.actors[id].agency.routine.interval=3;
+   for(const blocked of [spent,late])assert.notEqual(turn(blocked,key).result.combat?.mode,'feint');
+  }
+  const {state:t,result:r,action}=turn(s,key);
+  if(key==='soul'&&i===1)assert.equal(r.combat.mode,'feint');
+  const name=r.combat?.mode??r.combat?.kind??action[key]?.kind;
+  assert.ok(name);
+  if(choices.at(-1)==='feint'){
+   assert.notEqual(name,'feint');
+   assert.equal(r.combat?.combination,undefined);
+  }
+  assert.equal(s.actors[id].living.health.stamina+(r.staminaDelta??0),t.actors[id].living.health.stamina);
+  assert.equal(s.actors[id].mana+r.manaDelta,t.actors[id].mana);
+  choices.push(name);
+  s=t;
+ }
+ assert.ok(s.time-start>90);
+ assert.ok(choices.includes('strike'));
+ assert.ok(choices.filter(x=>x==='feint').length<=1);
+ if(key==='runic')assert.ok(choices.includes('charge-core'));
+ if(key==='martial')assert.ok(choices.includes('circulate'));
+ ctx.diagnostic(JSON.stringify({key,elapsed:s.time-start,choices}));
+ validate(s);
 });

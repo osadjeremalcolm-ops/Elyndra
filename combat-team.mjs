@@ -33,9 +33,9 @@ export function expeditionWitnesses(s,leader){
 }
 // Match only visible, uncontrolled, single-target exchanges. A signal
 // cannot be reserved for a duel with caps, an area or a lethal mandate.
-export function publicPartyStrike(t){
+export function publicPartyStrike(t,incoming=false){
  const c=t?.combat;
- return c?.kind==='strike'&&!c.fatal&&!t.secret&&!t.opportunity&&c.forceCap===undefined&&c.outputCap===undefined&&kinds.includes(c.damageKind);
+ return c?.kind==='strike'&&(incoming||!c.fatal)&&!t.secret&&!t.opportunity&&c.forceCap===undefined&&c.outputCap===undefined&&kinds.includes(c.damageKind);
 }
 const reply=m=>m.outcome==='party-reply-stopped'||m.outcome==='party-reply-miss';
 const witnessed=m=>m.outcome==='party-witness-hit'||m.outcome==='party-witness-miss';
@@ -44,7 +44,7 @@ export function recentTeamContact(s,a){
  if(!rows)return false;
  for(let i=rows.length-1;i>=0&&s.time-rows[i].time<=90;i--){
   if(rows[i].actorId===a)return false;
-  if(witnessed(rows[i])||reply(rows[i]))return true;
+  if(witnessed(rows[i])||reply(rows[i])||rows[i].outcome==='party-reply-through')return true;
  }
  return false;
 }
@@ -84,24 +84,67 @@ const signalling=(s,a,ally,opponent)=>!(s.actors[opponent].combatSurrender?.unti
  !s.actors[a].living.health.injuries.some(i=>i.blocks?.includes('movement'))&&s.actors[a].agency?.combatTactics!==false;
 const activeHelpFor=(s,a,leader)=>Object.keys(s.actors).filter(id=>id!==a&&s.actors[id].combatTeam)
  .map(id=>active(s,id,'team')).filter(x=>x?.ally===leader);
+function partners(s,a){
+ const parties=[];
+ for(const p of partyAgreements(s,a)){
+  const agreement='party:'+p.id;
+  if(p.companion===a&&expeditionCoverActive(s,a,p.leader,agreement))
+   parties.push({agreement,leader:p.leader,revision:p.revision});
+ }
+ if(!unpersonified(s.actors[a]))for(const [agreement,t] of targetEntries(s)){
+  const p=t.social;
+  if(p?.kind==='expedition-agreement'&&p.npc===a&&expeditionCoverActive(s,a,p.leader,agreement)&&!expeditionWithdrawalWilling(s,agreement))
+   parties.push({agreement,leader:p.leader,revision:expeditionDecision(s,agreement).revision});
+ }
+ return parties;
+}
+// Follow a specific ally's successful reply, never an invitation alone.
+// This is the observer's evidence. It grants no personal wound, reaction,
+// knowledge of hidden resources or permission to continue chasing a foe.
+export function alliedContact(s,a){
+ const actor=s.actors[a],n=actor.agency,h=actor.living?.health,p=n?.personality;
+ if(!s.embodiedAscension||!n||n.militaryStrategy||n.combatTactics===false||!h?.hp||h.hp*2<h.maxHp||
+    h.stamina<=h.maxStamina/4||p.compassion<40||!canWitnessParty(s,a)||active(s,a,'team')||
+    !actor.wildlife&&p.ambition<=p.caution)return;
+ const rows=n.memory;
+ // Use the latest reply only. No switches back to an old target, and
+ // no second response to a single attack even on a later routine tick.
+ let reply;
+ for(let i=rows.length-1;i>=0&&s.time-rows[i].time<WINDOW;i--){
+  const m=rows[i];
+  if(m.actorId===a||m.outcome==='party-departure'||m.outcome==='party-received-offer'||
+     m.outcome==='party-offered-surrender'||m.outcome==='party-accepted-yield'||
+     m.outcome==='party-spared'||m.outcome==='party-accepted-custody'||m.outcome==='party-freed-captive')break;
+  if(!reply){
+   // A new incoming attack has already changed the exchange. Reassess
+   // cover and wait to see the leader's next answer.
+   if(witnessed(m))break;
+   if(!m.outcome.startsWith('party-reply-'))continue;
+   if(m.outcome!=='party-reply-through')break;
+   const t=s.targets[m.targetId];
+   if(!publicPartyStrike(t)||t.context.actorId!==m.actorId||t.location!==actor.location)break;
+   reply={ally:m.actorId,opponent:t.combat.opponent,channel:t.combat.damageKind,revision:m.revision};
+   continue;
+  }
+  if(!witnessed(m)||m.actorId!==reply.opponent)continue;
+  const {ally,opponent}=reply,attack=s.targets[m.targetId],r=n.relationships[ally],other=n.relationships[opponent];
+  if(!publicPartyStrike(attack,true)||attack.context.actorId!==opponent||attack.combat.opponent!==ally||attack.location!==actor.location||
+     m.revision>=reply.revision||!local(s,a,opponent)||!local(s,a,ally)||opponent===a||
+     !canWitnessParty(s,ally)||!r||r.trust+r.loyalty-r.resentment<40||
+     (other?.fear??0)>p.ambition||(other?.trust??0)>(r.trust-r.resentment)||
+     partyAgreements(s,ally).some(x=>x.companion===opponent)||
+     !partners(s,a).some(x=>x.leader===ally&&x.revision<m.revision))break;
+  return {...reply,against:attack.combat.damageKind,time:m.time,until:m.time+WINDOW};
+ }
+}
 // A companion can choose to use a disclosed, single-use support action.
 // The named ally still has to choose and pay for their own strike or exit.
 export function companionResponses(s,a){
  const actor=s.actors[a],n=actor.agency;
  if(!n||!actor.living?.health.hp||active(s,a,'team')||n.combatTactics===false||
     n.militaryStrategy||!canWitnessParty(s,a)||!n.memory.some(witnessed))return [];
- const out=[],parties=[],person=n.personality;
- for(const p of partyAgreements(s,a)){
-  const agreement='party:'+p.id;
-  if(p.companion===a&&expeditionCoverActive(s,a,p.leader,agreement))
-   parties.push({agreement,leader:p.leader,revision:p.revision});
- }
- if(!unpersonified(actor))for(const [agreement,t] of targetEntries(s)){
-  const p=t.social;
-  if(p?.kind==='expedition-agreement'&&p.npc===a&&expeditionCoverActive(s,a,p.leader,agreement)&&!expeditionWithdrawalWilling(s,agreement))
-   parties.push({agreement,leader:p.leader,revision:expeditionDecision(s,agreement).revision});
- }
- for(const {agreement,leader,revision} of parties){
+ const out=[],person=n.personality;
+ for(const {agreement,leader,revision} of partners(s,a)){
   const pressure=partyPressure(s,a,leader,revision);
   if(!pressure.length)continue;
   const activeHelp=activeHelpFor(s,a,leader);

@@ -1658,6 +1658,16 @@ A willing party or expedition companion can respond to an attack they personally
 
 Use the GM combat preview again after each intervention. The exchange clock tracks costs and recovery. Leave the duration of the larger fight, pauses and changes of objective to the scene.
 
+#### Longer fights and coordinated offensives
+
+An NPC can judge whether there is time to catch their breath from the spacing of three recent damaging hits by the same attacker in the same channel. A feint is less attractive if the fighter cannot afford to exploit it or keeps failing to do so. A tired beast can spend ten seconds breathing under pressure. That restores stamina while the fight continues. It grants no mana and leaves each technique's own recovery in force. After repeated failed strikes a beast can turn on another attacker it has actually seen.
+
+For example, a leviathan strikes the expedition leader. The leader's reply cuts through its scales. A companion who witnessed both actions may now attack the leviathan on their own turn. Another companion might already be covering the leader. Each has a separate decision, an individual reach and a real cost.
+
+1. Check `inspectNpcCombatPreparation(...).tactics.preferred` for each willing companion. A follow-up strike identifies the `ally` and the revision of the reply in `following`. The opportunity lasts at most 30 seconds from the original assault. A fresh assault calls for a new decision.
+2. Resolve one `npc-turn` for the acting NPC. Recheck the agreement, witnesses, relationships, injuries, reach, resources and any spirit permission. Secret exchanges and controlled practice do not invite a follow-up. One intervention gives no authority to pursue a retreating opponent or use lethal force.
+3. In `combatPassages`, include the participants whose cooperation matters. A contact can identify an opening, cover with the amount absorbed, or a `follow` link to the ally's earlier strike. Count each action once. Use the recorded costs and recovery to inform the scene. The GM decides how much of the battle to narrate in detail and its fictional duration.
+
 #### Sustaining a defence
 
 A fast brace takes two seconds and commits to one attack. Use `{stance:'hold'}` through `inspectCombatComposition` to set a longer brace. The defender spends four seconds and twice the base effort to brace for up to two incoming attacks in the same 30-second window. An evaded attack still costs one attempt. The original one-third limit and bodily ceiling apply on each hit. A beast's paid natural brace of at least four seconds and five effort can also withstand two attempts. Check the guarding part again before contact. Stagger or displacement can break the guard early.

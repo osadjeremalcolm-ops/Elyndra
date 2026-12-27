@@ -138,7 +138,37 @@ function guardExperience(s,id,alert){
   if(rows.some(x=>x.revision<e.revision))return {mode,penalty:24};
  }
 }
-export function beastPreferences(s,id,opponents,seen,awareness,prepare){
+// Rest between volleys when even the cheapest remaining reply would
+// consume most of the available stamina. No missed attack or active
+// natural recovery clock is required.
+// Offer only the ordinary, priced breath. No future action is scheduled.
+function pace(s,id,alert,seen,shots,tired,prepare,breathe){
+ const a=s.actors[id],n=a.agency,h=a.living.health;
+ if(!breathe||!Number.isSafeInteger(h.stamina)||h.stamina>Math.floor(h.maxStamina/4)||
+    !alert.threats.size)return;
+ const exhausted=tired&&!shots.length;
+ if(!exhausted&&(!shots.length||shots.some(x=>x.effort*2<=h.stamina)))return;
+ const rows=[...alert.incoming.values()].flat().filter(x=>!x.controlled);
+ // Pacing a usable attack requires sustained pressure. Without even
+ // one affordable strike, the first fresh assault can justify a breath.
+ if(!rows.length||!exhausted&&rows.length<2)return;
+ const existing=seen.find(o=>o.target.combat?.kind==='recover');
+ const b=existing?null:breathe();
+ if(!b&&!existing)return;
+ const o=existing??{targetId:b.id,target:b.target,intent:'attempt'};
+ const plan=prepare(o),gain=plan.combat?.staminaGain;
+ if(plan.reason||!gain||!rows.some(x=>x.time+horizon>=s.time+plan.action.seconds))return;
+ // A credible escape or immediately needed defence can still outrank
+ // breathing. Weigh exposure using this animal's recent wounds.
+ const recent=rows.reduce((sum,x)=>sum+x.loss*(1-(s.time-x.time)/horizon),0);
+ const benefit=Math.min(1,gain/Math.max(1,h.stamina));
+ const urgency=Math.min(1,recent/h.hp*4);
+ const priority=Math.min(100,Math.floor(75+benefit*20+n.personality.caution/10-urgency*20));
+ if(existing)existing.priority=Math.max(existing.priority,priority);
+ else seen.push({...o,priority});
+}
+
+export function beastPreferences(s,id,opponents,seen,awareness,prepare,breathe){
  const actor=s.actors[id],n=actor.agency,h=actor.living.health;
  const {caution,ambition,diligence}=n.personality;
  const health=h.hp/h.maxHp,alert=awareness??combatAwareness(s,id);
@@ -146,6 +176,7 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
  const branch=beastBranch(s,id),raised=activeBeastManifestation(s,id);
  const preferences=new Map(),shots=[],utilities=[];
  const options=[...seen];
+ let tired=false;
  // Compare a local authored breath or guard without making a second
  // copy of that goal, borrowing its permission or evading its cooldown.
  for(const g of n.goals){
@@ -157,6 +188,7 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
  for(const o of options){
   const t=o.target,u=t.beastUtility&&utilitySpec(t.beastUtility.key,s);
   const plan=prepare(o);
+  if(plan.reason==='stamina'&&t.combat?.kind==='strike'&&alert.threats.has(t.combat.opponent))tired=true;
   if(plan.reason)continue;
   const {seconds,cost}=plan.action,effort=plan.exertion?.cost??0;
   const strain=Math.max(cost/Math.max(1,actor.mana),effort/Math.max(1,h.stamina));
@@ -171,7 +203,16 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
    }
   }
  }
+ pace(s,id,alert,seen,shots,tired,prepare,breathe);
  const urgency=1-health+caution/100,guard=guardExperience(s,id,alert);
+ // Two fruitless attempts against one hunter are a reason to turn
+ // on a second active assailant. A paid hit that partially penetrated
+ // or a successful intervening strike ends that sequence. A sheltering
+ // or badly hurt animal still needs to consider escape first.
+ const last=alert.history[0]?.opponent;
+ const frustrated=health>=0.5&&alert.threats.size>1&&alert.threats.has(last)&&
+  alert.history[1]?.opponent===last&&alert.history.slice(0,2).every(e=>
+   e.outcome==='combat-miss'||e.outcome==='combat-suppressed'||e.strikeContact?.delivered===0);
  const stopped=new Set();
  for(const opponent of opponents){
   const choices=shots.filter(x=>x.o.target.combat.opponent===opponent);
@@ -182,10 +223,12 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
   // the same line prefer another means of reaching them, not simply
   // more force. A hit by any method ends this incentive.
   const misses=setbacks(alert,opponent).slice(0,2);
+  const fresh=alert.incoming.get(opponent)?.[0];
+  const turn=frustrated&&opponent!==last&&!misses.length&&fresh&&!fresh.controlled&&s.time-fresh.time<=30;
   const elusive=health>=0.5&&misses.length===2&&misses.every(x=>x.outcome==='combat-miss'&&x.kind===misses[0].kind)
    ?misses[0].kind:null;
   const continuation=alert.threats.has(opponent)&&followThrough(actor,choices,best,shots);
-  for(const {o,seconds,strain,output,wait,penalty,blocked,funded} of choices){
+  for(const {o,seconds,strain,output,wait,penalty,blocked,funded,remaining} of choices){
    const c=o.target.combat;
    if(blocked)stopped.add(o.targetId);
    // After repeated wounds or stopped impacts, trade some preference
@@ -197,6 +240,7 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
     +danger*force*(14+ambition/10)-delay*(1-danger/2)
     -strain*(20+caution/2)*(1-danger/2);
    if(elusive&&elusive!==c.damageKind&&!blocked)bid+=(18+diligence/5)*(1-strain/2);
+   if(turn&&!blocked&&seconds<=remaining)bid+=(12+diligence/6)*(1-strain/2);
    if(continuation&&!funded)bid-=(6+caution/6)*(1-danger/2);
    if(raised&&raised.channel===c.damageKind&&raised.until>=s.time+seconds&&naturalDelivery(s,id,o.target))bid+=16;
    bid-=penalty;

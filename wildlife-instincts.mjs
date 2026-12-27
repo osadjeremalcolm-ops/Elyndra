@@ -127,6 +127,11 @@ export function wildlifeDefenceOpponents(s,a){
  const x=s.actors[a];if(!x?.wildlife||!live(s,a))return [];
  const h=x.living.health,help=h.hp>=Math.ceil(h.maxHp/2)&&x.agency.personality.compassion>=30;
  const opponents=new Set();
+ // A party intervention does not authorise another attack on the next
+ // routine tick. Personal attacks and independent pack defence are separate.
+ const answered=x.agency.memory.findLast(m=>m.partyFollow||m.outcome==='party-departure'||
+  m.outcome==='party-received-offer'||m.outcome==='party-offered-surrender'||m.outcome==='party-accepted-yield'||
+  m.outcome==='party-accepted-custody'||m.outcome==='party-spared'||m.outcome==='party-freed-captive')?.revision??0;
  for(const m of x.agency.memory){
   if(s.time-m.time>90||!live(s,m.actorId)||s.actors[m.actorId].location!==x.location||m.actorId===a)continue;
   if(['attacked-hit','attacked-miss'].includes(m.outcome)){opponents.add(m.actorId);continue;}
@@ -135,6 +140,9 @@ export function wildlifeDefenceOpponents(s,a){
   if(t?.location!==x.location||t.context?.actorId!==m.actorId||!c)continue;
   const victims=c.kind==='area'?c.opponents??[]:[c.opponent];
   const party=m.outcome.startsWith('party-');
+  if(party&&(m.revision<=answered||t.secret||t.opportunity||c.forceCap!==undefined||c.outputCap!==undefined||
+      s.actors[m.actorId].combatSurrender?.until>s.time||x.agency.combatTactics===false||
+      x.living.health.injuries.some(i=>i.blocks?.includes('perception'))))continue;
   if(victims.some(b=>live(s,b)&&s.actors[b].location===x.location&&(party?partyAgreements(s,a).some(p=>p.companion===a&&p.leader===b&&p.revision<m.revision&&partyCanSupport(s,p.id)):bondedWildlife(s,a,b)||courtWitness(s,a,b,m.revision))))opponents.add(m.actorId);
  }
  return [...opponents];
