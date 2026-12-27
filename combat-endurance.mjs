@@ -1,3 +1,5 @@
+import {metabolicCapacity} from './transmutation-refinement.mjs';
+import {runicCoreCapacity} from './runic.mjs';
 // Sustained combat uses existing native recovery actions, not a second regeneration engine.
 // The catalogue and NPC scoring share a read-only description of local recovery routes.
 import {equipmentCondition} from './crafted-equipment.mjs';
@@ -310,7 +312,7 @@ export function ownedCombatCosts(s,a,p){
  add('mana',p.action.cost,actor.mana);add('stamina',p.exertion?.cost,actor.living?.health?.stamina);
  // The prepared patronage blessing is a mission-specific, single-use grant.
  // It cannot be renewed by the recipient's mana or the patron's wealth.
- if(p.patronageEffect?.id){const b=s.patronageBlessings?.[p.patronageEffect.id];add('accepted-patronage-blessing',1,b?.status==='accepted'&&b.until>=finish?1:0,p.patronageEffect.id);}
+ if(p.patronageEffect?.id){const b=s.patronageBlessings?.[p.patronageEffect.id];add('accepted-patronage-blessing',1,b?.status==='accepted'&&b.until>=finish?1:0,p.patronageEffect.id,b?.until);}
  const weapon=p.combat?.weapon;
  if(weapon?.wear&&s.goods?.equipment?.[a]?.weapon===weapon.item){
   add('equipment-integrity',weapon.wear,equipmentCondition(s,weapon.item)?.remaining,weapon.item);
@@ -341,33 +343,36 @@ export function ownedCombatCosts(s,a,p){
  // renewable resonance technique. A high reserve never makes it repeatable.
  if(p.covenant?.channel&&p.covenant.pactId){
   const pact=s.covenantPacts?.[p.covenant.pactId],state=pact?.state;
-  if(pact?.initiator===a)add('covenant-harmony-uses',1,state?.status==='fulfilled'&&!state.channeled&&state.until>=s.time+p.action.seconds?1:0,p.covenant.pactId);
+  if(pact?.initiator===a)add('covenant-harmony-uses',1,state?.status==='fulfilled'&&!state.channeled&&state.until>=s.time+p.action.seconds?1:0,p.covenant.pactId,state?.until);
  }
  if(p.covenant?.consumePermission&&p.covenant.pactId){
   const pact=s.covenantPacts?.[p.covenant.pactId],state=pact?.state,grant=state?.permission;
-  if(pact?.initiator===a)add('covenant-permission-uses',1,state?.status==='fulfilled'&&grant&&state.until>=s.time+p.action.seconds&&grant.until>=s.time+p.action.seconds&&s.actors[pact.spirit]?.living?.health?.hp>0&&s.actors[pact.spirit].location===grant.source?1:0,p.covenant.pactId);
+  if(pact?.initiator===a)add('covenant-permission-uses',1,state?.status==='fulfilled'&&grant&&state.until>=s.time+p.action.seconds&&grant.until>=s.time+p.action.seconds&&s.actors[pact.spirit]?.living?.health?.hp>0&&s.actors[pact.spirit].location===grant.source?1:0,p.covenant.pactId,Math.min(state?.until,grant?.until));
  }
  // A coordinated network consumes the whole permission set, not a
  // permanent right to draw on its members. Native preparation still owns
  // the exact target, location and independent participant eligibility.
  if(p.covenant?.networkUse&&p.covenant.networkId){
   const n=s.covenantNetworks?.[p.covenant.networkId],perm=n?.state?.permissions;
-  if(n?.owner===a)add('covenant-network-permissions',1,Array.isArray(n.pacts)&&n.pacts.length>0&&n.pacts.every(id=>perm?.[id]?.until>=finish)?1:0,p.covenant.networkId);
+  if(n?.owner===a){
+   const until=n.pacts?.length?Math.min(...n.pacts.map(id=>Math.min(perm?.[id]?.until,s.covenantPacts?.[id]?.state?.until??Infinity))):undefined;
+   add('covenant-network-permissions',1,until>=finish?1:0,p.covenant.networkId,until);
+  }
  }
  add('covenant-strain',p.covenant?.strain,headroom(s.covenantLaws?.[covenant?.law]?.maxStrain,covenant?.strain));
  add('sacred-charge',p.mysticism?.charge,sacred?.charge);
  const rites=p.mysticism;
  const blessing=s.mysticismBlessings?.[a];
- if(rites?.kind==='use-blessing')add('sacred-blessing-uses',1,blessing?.status==='ready'&&blessing.until>=finish?1:0);
+ if(rites?.kind==='use-blessing')add('sacred-blessing-uses',1,blessing?.status==='ready'&&blessing.until>=finish?1:0,undefined,blessing?.until);
  // The recipient owns an accepted opportunity, not the patron or partner's
  // reserves. A precise approved mission is spent even on a failed release.
  const purpose={'use-legate':'legate','use-mandate':'mandate','use-sovereign':'sovereignty','use-concord':'concord','use-theophany':'theophany'}[rites?.kind];
  if(purpose){
   const req=s.mysticismRequests?.[a];
-  add('sacred-mission-uses',1,req?.status==='approved'&&req.purpose===purpose&&req.site===rites.p?.site&&req.until>=finish?1:0,req?.mission);
+  add('sacred-mission-uses',1,req?.status==='approved'&&req.purpose===purpose&&req.site===rites.p?.site&&req.until>=finish?1:0,req?.mission,req?.until);
   if(['concord','theophany'].includes(purpose)){
    const offer=sacred?.concordOffer;
-   add('sacred-concord-uses',1,offer?.status==='accepted'&&offer.mission===req?.mission&&offer.partner===rites.partner&&offer.until>=finish&&(purpose!=='theophany'||offer.sealed)?1:0,offer?.mission);
+   add('sacred-concord-uses',1,offer?.status==='accepted'&&offer.mission===req?.mission&&offer.partner===rites.partner&&offer.until>=finish&&(purpose!=='theophany'||offer.sealed)?1:0,offer?.mission,offer?.until);
   }
  }
  if(rites&&(rites.source===undefined||rites.source===a)){
@@ -487,6 +492,47 @@ export function remainingReleases(s,a,ordinary,candidate){
  const delay=candidate.action.seconds+(candidate.combat?.tempo?.recovery??0);
  return Math.min(...fundedBounds(s,a,ordinary,costs,delay,adjust).map(x=>x.uses));
 }
+// Native preparation often stops at the first unaffordable step, before
+// resolving the cost of actually delivering an attack. Requote one ordinary
+// release with *only* that owned reserve at its lawful limit. A separate
+// blocker, broken organ, missing assent or impossible price earns no bonus.
+// Never encourage recovery just to multiply an affordable base strike.
+const reserveFailure={
+ 'vital-force':'martial',resource:'arcane','soul-units':'soul',
+ 'spatial-resonance':'dimensional','genesis-charge':'transmutation','metabolic-reserve':'transmutation',
+ 'covenant-resonance':'covenant','mysticism-charge':'mysticism','runic-charge':'runic'
+};
+export function combatShortfall(s,a,target,p,prepare,nativeCapacity,reserveFields){
+ const {reason}=p,entry={target,reason,...(p.fundingNeed?{fundingNeed:p.fundingNeed}:{})};
+ const key=reserveFailure[reason],c=target.combat;
+ if(!key||s.embodiedAscension!==true||!steepEmbodiedLaw(s,a,key)||!knownCombat(s,a,target)||
+    c.scaling!=='native'||c.investment>1||!nativeKey[key].some(k=>target[k]))return entry;
+ const site=key==='runic'?target.runicUse.site:undefined;
+ const account=site?'runicArtifacts':key==='arcane'?'actors':states[key]??key;
+ const id=site??a,m=s[account]?.[id];
+ const field=site?'charge':reason==='metabolic-reserve'?'metabolic':reserveFields[key];
+ if(!m||!Number.isSafeInteger(m[field]))return entry;
+ let ceiling;
+ if(site){
+  const pattern=s.runicPatterns[s.runicSites[site]?.pattern];
+  if(m.owner!==a||!m.proven||!pattern?.core)return entry;
+  ceiling=runicCoreCapacity(s.runicLaws[pattern.law],pattern);
+ }else if(field==='metabolic')ceiling=metabolicCapacity(s,a,s.transmutationLaws[m.law],m);
+ else ceiling=nativeCapacity(s,a,key);
+ if(!positive(ceiling)||m[field]>=ceiling)return entry;
+ const plan=prepare({...s,[account]:{...s[account],[id]:{...m,[field]:ceiling}}});
+ if(plan.reason||!plan.combat)return {target,reason};
+ const resource=recoveryFailures[reason][0],costs=ownedCombatCosts(s,a,plan);
+ const paid=costs.find(x=>x.resource===resource&&x.site===site);
+ if(!paid)return {target,reason};
+ const amount=Number(paid.cost)-paid.available;
+ if(!positive(amount)||paid.cost>BigInt(ceiling))return {target,reason};
+ // Keep only the owner's costs and time limits. No rolled result, opponent
+ // defences or modified actor from the hypothetical quote survives.
+ const {action,t,arcaneUse,soulAccess,runicUse,dimensional}=plan;
+ const release={action,t,arcaneUse,soulAccess,runicUse,dimensional,combat:{tempo:plan.combat.tempo}};
+ return {target,reason,fundingNeed:{resource,amount,...(site?{site}:{})},release,costs};
+}
 // Compare a prepared restoration with currently affordable repeat releases.
 // This is a private, read-only budgeting estimate, not a future commitment.
 // Finite permissions and temporary expressions are never treated as refillable.
@@ -499,6 +545,10 @@ export function recoveryFundingOpportunity(s,a,d,p,applications=[],blocked=[]){
  if(!positive(restored))return 0;
  const match=x=>x.resource===d.resource&&(x.site??null)===(d.site??null);
  const debits=ownedCombatCosts(s,a,p);
+ const adjust=x=>{
+  const paid=debits.filter(y=>y.resource===x.resource&&y.site===x.site).reduce((n,y)=>n+y.cost,0n);
+  return (match(x)?BigInt(restored):0n)-paid;
+ };
  // An exact native deficit can justify restoring a disabled known
  // application, not just topping up an already affordable release.
  // This is one prospective operational opportunity, not a promise that
@@ -506,6 +556,7 @@ export function recoveryFundingOpportunity(s,a,d,p,applications=[],blocked=[]){
  let best=blocked.some(x=>{
   const need=x.fundingNeed;
   if(!need||!match(need)||!positive(need.amount)||restored<need.amount||x.target?.context?.actorId!==a||!guardianRecoveryFits(s,x.target,p.action?.seconds??0))return false;
+  if(x.release)return !x.interrupted&&fundedBounds(s,a,x.release,x.costs,p.action.seconds,adjust).every(y=>y.uses>=1);
   if(d.system==='runic')return ['runic-charge','runic-integrity'].includes(d.resource)&&x.reason===d.resource&&x.target.runicUse?.site===d.site;
   if(d.system==='covenant')return d.resource==='CRU'&&x.reason==='covenant-resonance'&&!!x.target.covenantUse;
   return d.system==='mysticism'&&d.resource==='sacred-charge'&&x.reason==='mysticism-charge'&&!!x.target.mysticismUse;
@@ -516,10 +567,6 @@ export function recoveryFundingOpportunity(s,a,d,p,applications=[],blocked=[]){
   const before=Math.min(...fundedBounds(s,a,application,costs).map(x=>x.uses));
   if(before<1||before>2)continue;
   // Replenishing one pool cannot extend another pool's finite lifetime.
-  const adjust=x=>{
-   const paid=debits.filter(y=>y.resource===x.resource&&y.site===x.site).reduce((n,y)=>n+y.cost,0n);
-   return (match(x)?BigInt(restored):0n)-paid;
-  };
   const after=Math.min(...fundedBounds(s,a,application,costs,p.action.seconds,adjust).map(x=>x.uses));
   best=Math.max(best,Math.min(2,after-before));
  }

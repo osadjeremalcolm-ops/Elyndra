@@ -141,19 +141,45 @@ export function counterAbsorption(c,damage,kind){
  return Math.min(c.capacity,Number(BigInt(damage)*BigInt(fraction)/100n));
 }
 
+// The investment has already passed the native law and been priced.
+// A local counter can intercept as many times as the number of streams
+// paid for. They share the original capacity. Dedicated Runic circuits
+// instead retain their own reservoir, stability window and absorption.
+export function counterStreams(s,t,counter){
+ const count=t.combat.investment;
+ if(!s.embodiedAscension||!counter.reinforced||!Number.isInteger(count)||count<2||count>4||
+    t.combat.scaling!=='native'||t.martialUse?.scope||!['martial','arcane','soul','runic','dimensional',
+    'transmutation','covenant','mysticism'].includes(counter.system))return 0;
+ return count;
+}
 // One stored guard owner serves local and geographical contacts. The latter
 // retains its explicit scope, and never consumes a personal guard.
-export const activeAnyGuard=(s,a,seconds=0)=>{const g=s.actors[a]?.combatGuard;return s.actors[a]?.living?.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a]&&g&&s.targets[g.targetId]?.location===s.actors[a].location&&g.until>s.time&&g.until-s.time>=seconds?g:null;};
+export function activeAnyGuard(s,a,seconds=0){
+ const actor=s.actors[a],g=actor?.combatGuard;
+ if(!g||!actor.living?.health.hp||s.lifecycles?.[a]?.death||s.reincarnations?.[a]||g.until<=s.time||g.until-s.time<seconds)return null;
+ const target=s.targets[g.targetId];
+ if(target?.location!==actor.location)return null;
+ if(g.interceptions&&g.mode==='brace'&&actor.living.health.injuries.some(i=>i.blocks?.some(k=>target.combat.requires.includes(k))))return null;
+ return g;
+}
 export function activeCombatGuard(s,a,seconds=0,scope=null){
  const g=activeAnyGuard(s,a,seconds);
  if(!g||(s.targets[g.targetId].martialUse?.scope??null)!==scope)return null;
- return own(g,'reserve')?{...g,counter:{...g.counter,capacity:g.reserve,reservoir:true}}:g;
+ return own(g,'reserve')?{...g,counter:{...g.counter,capacity:g.reserve,...(!g.interceptions?{reservoir:true}:{})}}:g;
 }
 // All interceptions spend the same prepared guard. A dedicated ward's
 // original receipt and capacity remain immutable; only its paid reserve
 // is reduced. A miss or mismatched channel cannot spend stored energy.
 export function spendCombatGuard(s,a,absorbed=0){
  const g=s.actors[a]?.combatGuard;if(!g)return;
+ if(g.interceptions){
+  // A physical brace commits to the incoming attempt even on a miss.
+  // A typed discharge spends a stream only if it intercepts actual harm.
+  if(g.counter&&!absorbed)return;
+  if(--g.interceptions===0||g.counter&&absorbed>=g.reserve)delete s.actors[a].combatGuard;
+  else if(g.counter)g.reserve-=absorbed;
+  return;
+ }
  if(!own(g,'reserve')){delete s.actors[a].combatGuard;return;}
  if(!absorbed)return;
  g.reserve=Math.max(0,g.reserve-absorbed);

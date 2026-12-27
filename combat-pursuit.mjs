@@ -21,7 +21,7 @@ export function knownHostility(s,a,b){
   const e=memory[i],t=s.targets[e.targetId],c=t?.combat;
   if(s.time-e.time>90||arenaMemory(s,e))continue;
   if(settledOpponent(s,a,e)===b)return false;
-  const outgoing=e.actorId===a&&t?.context?.actorId===a&&c?.kind==='strike'&&c.opponent===b;
+  const outgoing=!e.partyFollow&&e.actorId===a&&t?.context?.actorId===a&&c?.kind==='strike'&&c.opponent===b;
   const incoming=e.actorId===b&&t?.context?.actorId===b&&(c?.kind==='strike'&&c.opponent===a||c?.kind==='area'&&c.opponents.includes(a));
   if(outgoing&&e.outcome==='combat-defeated')return false;
   if((outgoing||incoming)&&hostile.has(e.outcome))return true;

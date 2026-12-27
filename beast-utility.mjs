@@ -222,33 +222,75 @@ function delivers(s,id,p){
  const natural=biologicalForm(s.biologicalForms?.[id]?.form,s)?.ability??innateBeastAbility(s.actors[id].wildlife.species,s);
  return natural?.channel===p.channel&&natural.part===p.part||breath?.damageKind===p.channel&&breath.requires?.includes(p.part);
 }
-// Move away from a local, observed threat. The combat planner still owns
-// movement, travel time, exertion, control and threshold interception.
+// Prefer a route that clears as many observed attacks as possible. Judge
+// the distance to every local assailant, including one on the far side.
+// Only consider the reach of the attack actually observed. A hidden
+// technique, an unseen trap or a rival's reserve cannot influence this.
+function dangers(s,id,alert){
+ const a=s.actors[id],out=[];
+ for(const b of alert.threats.keys()){
+  const opponent=s.actors[b],point=opponent?.combatCoordinates;
+  if(!point||!opponent.living?.health.hp||point.location!==a.location)continue;
+  const revision=alert.incoming?.get(b)?.[0]?.revision;
+  const observed=a.agency.memory.findLast(x=>x.revision===revision&&x.actorId===b);
+  const c=s.targets[observed?.targetId]?.combat;
+  const reach=c?.kind==='strike'?c.reach??(c.imbue||c.damageKind==='kinetic'?2:30):null;
+  out.push({point,reach});
+ }
+ return out;
+}
+function safety(hazards,{from,to}){
+ if(!hazards.length)return 0;
+ let exits=0,approach=0,clearance=Infinity;
+ for(const {point,reach} of hazards){
+  const gap=x=>Math.hypot(x.x-point.x,x.y-point.y);
+  const before=gap(from),after=gap(to);
+  // A flight must not cut directly through an attacker.
+  if(before>0&&before+after===Math.hypot(from.x-to.x,from.y-to.y))return -Infinity;
+  if(after<before)approach++;
+  if(reach!==null&&before<=reach&&after>reach)exits++;
+  clearance=Math.min(clearance,after-(reach??0));
+ }
+ return (exits?22+Math.min(10,(exits-1)*6):0)-28*approach+6*clearance/(6+Math.abs(clearance));
+}
+export function retreatValue(s,id,motion,alert){
+ return safety(dangers(s,id,alert),motion);
+}
+// The combat planner still owns movement, travel time, exertion, control
+// and any threshold interception on the chosen path.
 function displacement(s,id,p){
  const a=s.actors[id],pos=a.combatCoordinates;
  if(!pos||pos.location!==a.location)return null;
- const opponent=[...combatAwareness(s,id).threats.keys()].map(k=>s.actors[k]).find(b=>b?.location===a.location&&b.living?.health.hp&&b.combatCoordinates);
- if(!opponent)return null;
- const from={x:pos.x,y:pos.y},to={...from},dx=from.x-opponent.combatCoordinates.x,dy=from.y-opponent.combatCoordinates.y;
- if(Math.abs(dx)>=Math.abs(dy))to.x+=(dx>=0?1:-1)*p.distance;
- else to.y+=(dy>=0?1:-1)*p.distance;
- return Math.abs(to.x)<=1000000&&Math.abs(to.y)<=1000000?{from,to}:null;
+ const hazards=dangers(s,id,combatAwareness(s,id));
+ if(!hazards.length)return null;
+ const from={x:pos.x,y:pos.y};
+ let best,score=-Infinity;
+ for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const to={x:from.x+dx*p.distance,y:from.y+dy*p.distance};
+  if(Math.abs(to.x)>1000000||Math.abs(to.y)>1000000)continue;
+  const value=safety(hazards,{from,to});
+  if(value>score){score=value;best={from,to};}
+ }
+ return best;
 }
 const intentOf=p=>p.kind==='rest'?'rest':p.kind==='move'?'move':'attempt';
-export function beastUtilityChoices(s,id,gm=false){
- const a=s.actors[id],out=[],known=new Set();
- if(!a?.wildlife||!a.agency||!gm&&beastScale(s,id)===1)return out;
+// Peaceful suggestions retain one ordinary action per role. A threatened
+// animal may compare all viable organs, including a second one when the
+// usual limb is damaged. The GM can inspect the same alternatives.
+export function beastUtilityChoices(s,id,mode=false){
+ const a=s.actors[id],out=[],known=new Set(),defence=mode==='combat',gm=mode===true;
+ if(!a?.wildlife||!a.agency||!mode&&beastScale(s,id)===1)return out;
  const slot=p=>p.kind==='guard'?p.mode:p.kind;
  for(const [targetId,target] of Object.entries(s.targets)){
   if(target.beastUtility?.actor!==id||target.location!==a.location||own(anatomy,target.beastUtility.key))continue;
   const p=utilitySpec(target.beastUtility.key,s);
   if(!p||!attained(s,id,p))continue;
   known.add(slot(p));
-  if(gm)out.push({targetId,target:structuredClone(target),name:p.name,intent:intentOf(p),priority:89});
+  if(gm||defence&&p.kind==='manifest'&&!a.agency.goals.some(g=>g.targetId===targetId))out.push({targetId,target:structuredClone(target),name:p.name,intent:intentOf(p),priority:89});
  }
  if(beastScale(s,id)===1||!Object.values(s.worldScopes??{}).some(r=>r.kind==='region'&&r.locations.includes(a.location)))return out;
  for(const [key,p] of Object.entries(anatomy)){
-  if(known.has(slot(p))||!matching(s,id,p)||!attained(s,id,p)||p.kind==='manifest'&&!delivers(s,id,p))continue;
+  if(!mode&&known.has(slot(p))||!matching(s,id,p)||!attained(s,id,p)||p.kind==='manifest'&&!delivers(s,id,p))continue;
   const motion=p.kind==='reposition'?displacement(s,id,p):null;
   if(p.kind==='reposition'&&!motion)continue;
   const targetId='beast-skill-'+createHash('sha256').update(JSON.stringify([id,a.location,key,motion])).digest('hex').slice(0,32);
@@ -268,8 +310,8 @@ export function beastUtilityChoices(s,id,gm=false){
   // A raised maximum after evolution is not itself a wound. Do not spend
   // the creature's reserves topping off superficial damage after practice.
   const urgent=p.kind!=='rest'||h.hp<h.maxHp/2&&h.maxHp-h.hp>=Math.min(h.maxHp/4,effectivePower(s,id,p).hp/2);
-  const affordable=p.kind==='rest'||!Object.hasOwn(h,'stamina')?a.mana>=p.cost:h.stamina>=p.cost;
-  if(gm||p.kind!=='manifest'&&affordable&&urgent&&(!motion||h.hp<=h.maxHp/3)&&!prepareBeastUtility(s,{actorId:id,intent},choice.target))out.push(choice);
+  const affordable=p.kind==='rest'||p.kind==='manifest'||!Object.hasOwn(h,'stamina')?a.mana>=p.cost:h.stamina>=p.cost;
+  if(gm||(defence||p.kind!=='manifest')&&affordable&&urgent&&(!motion||h.hp<=h.maxHp/3)&&!prepareBeastUtility(s,{actorId:id,intent},choice.target))out.push(choice);
  }
  return out;
 }

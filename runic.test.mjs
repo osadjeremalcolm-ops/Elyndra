@@ -321,7 +321,7 @@ test('an independent Runic design is drafted, practised, built from stock, charg
  assert.equal(s.actors.a.mana,mana-p.manaCost);assert.equal(s.runic.a.patterns[id],0);assert.ok(s.actors.a.knowledge.includes(pattern.manual));
  assert.equal(s.runicArtifacts[site],undefined);assert.equal(inspect({...design,name:'Only a new name'}).ready,false);assert.deepEqual(resolve(s,req,'player'),out);
  reject(s,id+'-inscribe');
- while(s.runic.a.patterns[id]<patternPracticeRequired(s.runicLaws.ra,s.runicPatterns[id]))s=step(s,id+'-practice');
+ while(s.runic.a.patterns[id]<patternPracticeRequired(s.runicLaws.ra,s.runicPatterns[id]))s=preparePractice(s,id+'-practice');
  const stock={...s.goods.stocks.a};s=step(s,id+'-inscribe');assert.equal(s.goods.stocks.a.plate,stock.plate-1);assert.equal(s.goods.stocks.a.crystal,stock.crystal-1);
  assert.equal(s.runicArtifacts[site].proven,false);reject(s,id+'-use-0','runic-capability','attempt');
  s=step(s,id+'-charge');const charged=s.runicArtifacts[site].charge,integrity=s.runicArtifacts[site].integrity;
@@ -469,7 +469,7 @@ test('a demonstrated original Runic manual can be offered and independently read
  const out=resolve(s,{...q(s,d.targetId,d.intent),inputs:d.inputs},'player');assert.equal(out.result.success,true);s=out.state;
  const id=d.patternId,site=d.siteId,manual=s.runicPatterns[id].manual,share=()=>inspectShareFormula({text:JSON.stringify(s)},s.campaignId,'player','a',{pattern:id,recipient:'b'});
  assert.equal(share().ready,false);
- while(s.runic.a.patterns[id]<patternPracticeRequired(s.runicLaws.ra,s.runicPatterns[id]))s=step(s,id+'-practice');
+ while(s.runic.a.patterns[id]<patternPracticeRequired(s.runicLaws.ra,s.runicPatterns[id]))s=preparePractice(s,id+'-practice');
  s=step(s,id+'-inscribe');s=step(s,id+'-charge');s=step(s,id+'-use-0','attempt');
  const offer=share();assert.ok(offer.ready);const request={...q(s,offer.targetId,offer.intent),inputs:offer.inputs},before=structuredClone(s.runicArtifacts[site]);
  const shared=resolve(s,request,'player');assert.equal(shared.result.status,'committed');s=shared.state;
@@ -1247,7 +1247,9 @@ test('a personal Runic signature develops a finite independently charged network
 test('a designed Runic terrain formation pays both cores and responds only to sufficient pressure in the known region',async()=>{
  const {inspectOriginalRunic,inspectNativeManifestation}=await import('./engine.mjs');
  const {protectRunicTerrain}=await import('./runic.mjs');
- let s=midThrough(7,middleSetup(2,{focus:'glyph-comprehension'},'live'));
+ // Use the same finite-budget practitioner as the personal lattice tests.
+ // The default F aptitude exhausts the study budget before Order VII.
+ let s=midThrough(7,middleSetup(2,{talent:'B',focus:'glyph-comprehension'},'live'));
  s.runicLaws.ra.materials.plate.families.push('structure');
  const fact=entityId=>({entityId,text:'Survey of the foundry yard',kind:'fact',discovery:'narrative'});
  const terrain=gm(s,{entities:{realm:{...entity('Realm'),kind:'realm'},land:{...entity('Land'),kind:'world'},ward:{...entity('Ward'),kind:'region'}},
@@ -1255,17 +1257,18 @@ test('a designed Runic terrain formation pays both cores and responds only to su
   worldScopes:{realm:{kind:'realm',fact:'fact-realm',resistance:0},land:{kind:'world',parent:'realm',fact:'fact-land',resistance:0},ward:{kind:'region',parent:'land',fact:'fact-ward',resistance:0,locations:['yard']}},
   biospheres:{ward:{capacity:100,populations:{}}},targets:{learnBrace:t('study-glyph','structure-brace')}});
  assert.equal(terrain.result.status,'committed',JSON.stringify(terrain.result));s=terrain.state;
- while((s.runic.a.study['structure-brace']??0)<s.runicLaws.ra.glyphs['structure-brace'].study)s=step(s,'learnBrace');
+ while((s.runic.a.study['structure-brace']??0)<s.runicLaws.ra.glyphs['structure-brace'].study)s=preparePractice(s,'learnBrace');
  const p=inspectOriginalRunic(s,'a','player',{name:'The Pillars Below',glyphs:['structure-brace'],material:'plate',core:'crystal',personal:true});
  assert.ok(p.ready,JSON.stringify(p));
  const made=resolve(s,{...q(s,p.targetId),inputs:p.inputs},'player');assert.ok(made.result.success);s=made.state;
- while(s.runic.a.patterns[p.patternId]<rv(s).patterns[p.patternId].requiredPractice)s=step(s,p.patternId+'-practice');
+ while(s.runic.a.patterns[p.patternId]<rv(s).patterns[p.patternId].requiredPractice)s=preparePractice(s,p.patternId+'-practice');
  for(const suffix of ['-inscribe','-charge'])s=step(s,p.patternId+suffix);
  s=step(s,p.patternId+'-use-0','attempt');
  const site=p.siteId,donor='site-4';
  const linked=gm(s,{targets:{linkWard:t('link-core',site,{other:donor}),feedWard:{...context(site,'brace'),runicUse:{site,application:'brace',network:true}}}});
  assert.equal(linked.result.status,'committed',JSON.stringify(linked.result));
  s=step(linked.state,'linkWard');s=step(s,'feedWard','attempt');
+ assert.ok(s.actors.a.mana>0&&s.actors.a.mana<100000);
  const arm=n=>inspectNativeManifestation(n,'a','player','runic',{kind:'arm-personal-formation',subject:site,expression:{amount:8,application:'brace',fact:'fact-ward'}});
  assert.equal(arm(s).ready,false);
  s.actors.a.knowledge.push('fact-ward');validate(s);

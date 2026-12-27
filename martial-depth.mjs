@@ -161,11 +161,18 @@ export function prepareTechniqueUse(s,q,t,creationWork=false){
  // without discounting personal blades or scope-wide expressions.
  const nominal=x.vitalCost*(bladeUses>1&&!x.bladeConcept?.shared?10:1),ordinaryCost=architectureTechniqueCost(law,m,u.application,nominal);
  const parallel=!x.personalBlade&&!u.scope&&law.mc01?.refinementDepthPercent&&m.awake&&['strike','reinforcement','projection','intent'].includes(u.application)&&innateMartialGift(s,q.actorId,law,'thousandfold-heavenly-meridian')?Math.max(1,Math.ceil(nominal*(60-10*(m.architecture?.['thousandfold-heavenly-meridian']??0))/100)):nominal;
- const baseCost=Math.max(1,Math.ceil(Math.min(ordinaryCost,parallel)*(100-mastery.discount)/100));const direct=!x.personalBlade&&!u.scope&&t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)&&['heavenly','sovereignty','worldborne','primordial'].includes(u.application);const flow=martialAscensionMultiplier(s,m),factor=direct?1+Math.floor(Math.max(0,flow-64)/2):1,cost=baseCost*factor;if(!Number.isSafeInteger(cost))return {reason:'overflow'};if(m.vital<cost)return {reason:'vital-force'};// Proven application benefits from actual motor coordination, without buying proof or force.
+ const baseCost=Math.max(1,Math.ceil(Math.min(ordinaryCost,parallel)*(100-mastery.discount)/100));
+ const direct=!x.personalBlade&&!u.scope&&t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)&&
+  ['heavenly','sovereignty','worldborne','primordial'].includes(u.application);
+ // Keep the load of circulating an apex art separate from the energy
+ // delivered. Later investment scales the debit and the technique once.
+ const flow=martialAscensionMultiplier(s,m),factor=direct?1+Math.floor(Math.max(0,flow-64)/2):1,cost=baseCost*factor;
+ if(!Number.isSafeInteger(cost))return {reason:'overflow'};
+ if(m.vital<cost)return {reason:'vital-force'};
  const aptitude=aptitudeGrade(s,q.actorId,{kind:'study-technique'});const precision={F:0,E:0,D:1,C:2,B:3,A:5,S:8,SS:12}[aptitude]??0;
  const l=s.martialLaws[m.law],inherited=l.aptitudes||l.refinementLaw?martialTraitBonuses(s,q.actorId,l,{kind:'study-technique'}).control:0;
  const presence=!x.personalBlade&&!u.scope&&['strike','area','guard'].includes(t.combat?.kind)?bladeManifestationPresence(s,q.actorId,t.context.seconds):null;
- const result={technique:u.technique,cost,modifier:x.modifier+apex.modifier+mastery.modifier+precision+inherited+(presence?.control??0),...(presence?{presence}:{}),...(x.personalBlade?{personalBlade:true,bladeRoot:bladeDeployment(s,m,u.technique).technique,bladeUses,bladeApplication:u.application,...(x.bladeConcept?.form?.kind==='reliquary'&&t.combat?.kind==='strike'?{capturedForce:bladeExpression(m,u.technique).captured}:{})}:{})};
+ const result={technique:u.technique,cost,...(factor>1?{circulationFactor:factor}:{}),modifier:x.modifier+apex.modifier+mastery.modifier+precision+inherited+(presence?.control??0),...(presence?{presence}:{}),...(x.personalBlade?{personalBlade:true,bladeRoot:bladeDeployment(s,m,u.technique).technique,bladeUses,bladeApplication:u.application,...(x.bladeConcept?.form?.kind==='reliquary'&&t.combat?.kind==='strike'?{capturedForce:bladeExpression(m,u.technique).captured}:{})}:{})};
  if(!own(u,'scope'))return result;
  const a=q.actorId,scope=s.worldScopes[u.scope],guard=t.combat?.kind==='guard',force=embodiedCapability(s,a,'martial').force;
  if(s.embodiedAscension!==true||!scope||!scopeContains(s,u.scope,t.location)||!s.actors[a].knowledge.includes(scope.fact)||force<=1||!m.mc01?.apex?.completed.includes(u.application))return {reason:'technique-capability'};

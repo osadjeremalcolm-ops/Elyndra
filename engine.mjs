@@ -1,4 +1,4 @@
-import {historicalReserves} from './personal-reserves.mjs';
+import {historicalReserves,nativeCapacity,reserveFields} from './personal-reserves.mjs';
 import {reconcileReadiness} from './readiness-reconciliation.mjs';
 import {authoredPursuits} from './authored-pursuits.mjs';
 import {fieldPlan,fieldTarget} from './legacy-expeditions.mjs';
@@ -86,8 +86,8 @@ import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed,nextContractBoundary} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {historicalArt,deriveManifestation,personalManifestations,npcDeployments,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,installForging,settleAnchors,settleHeldItems,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
-import {sameGuardianPolicy,guardianRenewals,covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
+import {historicalArt,deriveManifestation,personalManifestations,npcDeployments,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,installForging,settleAnchors,settleHeldItems,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,practisedResponses,demonstrated} from './personal-manifestations.mjs';
+import {cooperativeLoad,sameGuardianPolicy,guardianRenewals,covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
 import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady,contributorDesign,covenantCalibrationTarget} from './creation-convergence.mjs';
@@ -100,6 +100,7 @@ import {validateInstincts,prepareInstinct,applyInstinct,instinctView,wildlifeDef
 import {validateCreatureTerritories,prepareCreatureTerritory,applyCreatureTerritory,creatureTerritoryView} from './creature-territory.mjs';
 import {fieldGuideView} from './wildlife-field-guide.mjs';
 import {beastTalent} from './beast-heritage.mjs';
+import {beastPreferences} from './beast-tactics.mjs';
 import {beastMethods,methodTarget} from './beast-techniques.mjs';
 import {beastCareTarget,beastUtilityChoices} from './beast-utility.mjs';
 import {biologicalBeast,validateEvolution,prepareEvolution,applyEvolution,evolutionView,applyEvolvedAbility,evolvedProtection,naturalEncounterAttacks} from './biological-evolution.mjs';
@@ -109,7 +110,7 @@ import {validateAcademicAssessments,assessmentView} from './academy-assessments.
 import {validateCircleContests,prepareCirclePrize,applyCirclePrize,recordCircleFinish,circleContestView} from './academy-circle-contests.mjs';
 import {circleView} from './academy-circles.mjs';
 import {validateSponsoredTraining,prepareSponsoredTraining,sponsoredTrainingUntil,validateSponsorships,prepareSponsorship,applySponsorship,sponsorshipView} from './academy-sponsorship.mjs';
-import {validateArenaMatches,prepareArena,applyArena,arenaView,arenaBlocksTraining} from './academy-arena.mjs';
+import {isArenaTarget,validateArenaMatches,prepareArena,applyArena,arenaView,arenaBlocksTraining} from './academy-arena.mjs';
 import {publishedRegisters} from './starting-world-registers.mjs';
 import {applyArchitectureTrauma,architectureWoundView,nativeWound} from './native-trauma.mjs';
 import {strategicAdjustment} from './military-strategy.mjs';
@@ -123,14 +124,14 @@ import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure,combatDelivery} from './combat-options.mjs';
 import {peacefulReadiness,readinessSessions} from './peaceful-readiness.mjs';
-import {remainingReleases,recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,observedProtectivePreparation,fundingCeiling,isCombatFundingFailure,isCombatConditionFailure,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
-import {priceCombatDischarge} from './combat-discharge.mjs';
+import {combatShortfall,remainingReleases,recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,observedProtectivePreparation,fundingCeiling,isCombatFundingFailure,isCombatConditionFailure,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
+import {canRaisePactOffer,priceCombatDischarge} from './combat-discharge.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
 import {ancestralWard} from './combat-ancestry.mjs';
 import {manifestationResistance,validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard,spendCombatGuard,displacementPath} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 import {commitTempo,activeRecovery} from './combat-timing.mjs';
-import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport,expeditionCoverTargets} from './combat-team.mjs';
+import {applyGroup,groupView,positionResponses,clearGroupMovement,withdrawalSupport,interceptionSupport,companionResponses,recentTeamContact,alliedContact,publicPartyStrike} from './combat-team.mjs';
 import {observeDeparture,observePursuitArrival,applyTracking} from './combat-pursuit.mjs';
 import {observeCombat,observePartyDeparture,observePartyAftermath,aftermathCare,rememberQuarter} from './npc-agency.mjs';
 import {prepareMountedTravel,prepareBondedRelocation,partyAgreements,canWitnessParty,partyAttack} from './adventurer-contracts.mjs';
@@ -211,7 +212,7 @@ import {validateProfessions,prepareProfession,applyProfession,careerView,validat
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,speechOnly,validDialogue,dialogueView,socialObligations,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
-import {closingPoints,surrenderResponses,holdResponses,reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm,witnessedCombatObstruction,preparedCombatAlternative} from './npc-combat.mjs';
+import {repeatedPressure,responseOpponents,practisedPreference,setbacks,closingPoints,surrenderResponses,holdResponses,reactiveNativeGoal,combatAwareness,personalDefender,threatPriority,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm,witnessedCombatObstruction,preparedCombatAlternative} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading,inspectWrittenWork} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery,ordinaryTask,prepareTaskEffort,prepareShiftEffort,spendExertion,restoreStamina} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
@@ -305,7 +306,7 @@ function exposedInterval(s,a,end,inclusive=false){
   .filter(p=>p.leader===a&&s.actors[p.companion].location===actor.location).map(p=>p.companion):[]);
  for(const [id,n] of Object.entries(s.actors)){
   if(id===a||!n.agency||n.possession||!n.living?.health.hp||n.location!==actor.location||!populationAdult(s,id))continue;
-  if(n.agency.combatTactics){
+  if(n.agency.combatTactics||recentAssault(s,id)&&personalDefender(s,id)){
    const threats=combatAwareness(s,id).threats;
    if(threats.has(a)||threats.size&&[...companions()].some(b=>threats.has(b)))return true;
   }
@@ -708,6 +709,7 @@ function pendingSoulStudy(l,m){
 function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  const actor=s.actors[actorId],result={};
  if(!actor?.living?.health.hp)return result;
+ const combatReady=actor.agency?.combatTactics||recentAssault(s,actorId)&&personalDefender(s,actorId);
  const add=(key,target)=>{
   const id='native-training-'+hash([key,target]).slice(0,32);
   if(!Object.hasOwn(s.targets,id))result[id]={key,target};
@@ -839,14 +841,14 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    if(arc.circle>=2&&s.arcaneLaws[arc.law].refinementLaw)offer('arcane','form-mana-barrier',{},5);
    // Restore already learned ordinary sustained circuits in an open fight.
    // Do not replace a personal projection with a different expression.
-   if(actor.agency?.combatTactics&&!actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))for(const [subject,proof] of Object.entries(arc.spells)){
+   if(combatReady&&!actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))for(const [subject,proof] of Object.entries(arc.spells)){
     const spell=s.arcaneSpells[subject];if(!proof.proven||!spell?.sustained||arc.middle?.personalProjections?.[subject])continue;
     const seconds=Math.max(8,spell.seconds),target={location:actor.location,progress:0,arcane:{law:arc.law,kind:'sustain-spell',subject,seconds,dc:8}};
     if(arcaneTacticalForm(s,actorId,target)&&!prepareArcane(s,{actorId},target).reason)established('arcane','sustain-spell',{subject},seconds);
    }
    // Restore conventional attained manifestations through their own
    // native rules; personal expressions retain their original identity.
-   if(actor.agency?.combatTactics&&!actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))for(const [kind,proofs,personal] of [
+   if(combatReady&&!actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))for(const [kind,proofs,personal] of [
     ['raise-release',arc.advanced?.releaseProofs,arc.advanced?.personalReleases],
     ['raise-domain',arc.advanced?.domainProofs,arc.advanced?.personalDomains],
     ['raise-world',arc.apex?.worldProofs,arc.apex?.personalWorlds]
@@ -879,7 +881,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
     // the original venue. Independent tactical practitioners can also
     // propose a first expression of their own shaped sustained formula.
     const earlySeed=arc.circle>=2&&arc.circle<7&&seedFormula(subject,spell);
-    if((projection?.mode==='seed'||earlySeed||arc.circle>=7&&spell.sustained&&spell.components.includes('shape')&&spell.components.includes('persist'))&&(projection||actor.agency?.combatTactics&&actor.combatCoordinates?.location===actor.location)){
+    if((projection?.mode==='seed'||earlySeed||arc.circle>=7&&spell.sustained&&spell.components.includes('shape')&&spell.components.includes('persist'))&&(projection||combatReady&&actor.combatCoordinates?.location===actor.location)){
      const seconds=Math.max(8,spell.seconds),expression=projection?{mode:projection.mode,name:projection.name,appearance:projection.appearance,...(projection.evolves?{evolves:projection.evolves}:{})}:{mode:earlySeed?'seed':'projection',name:spell.name.slice(0,80),appearance:'A shaped magical figure expressing '+spell.name.slice(0,160)};
      const target={location:actor.location,progress:0,arcane:{law:arc.law,kind:'sustain-spell',subject,expression,seconds,dc:8}};
      if(!prepareArcane(s,{actorId},target).reason)established('arcane','sustain-spell',{subject,expression},seconds);
@@ -892,7 +894,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
      // An independent practitioner may choose a first personal expression
      // of their own proven grammar. A peaceful routine never activates it
      // simply to obtain a label; the tactical planner considers the cost.
-     if(actor.agency?.combatTactics){
+     if(combatReady){
       const propose=(kind,expression)=>{
        const target={location:actor.location,progress:0,arcane:{law:arc.law,kind,subject,expression,seconds:3,dc:8}};
        if(!prepareArcane(s,{actorId},target).reason)established('arcane',kind,{subject,expression},3);
@@ -1022,7 +1024,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    if(soul.proofs.length>=3&&s.soulLaws[soul.law].refinementLaw)offer('soul','raise-soul-ward',{cost:0,su:10},5);
    // Re-establish learned local Soul presences; never make a new stage
    // trial or an unowned anchor into a tactical shortcut.
-   if(!actor.agency||actor.agency.combatTactics&&!actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+   if(!actor.agency||combatReady&&!actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
     const law=s.soulLaws[soul.law];
     for(const [i,kind] of soulPresenceKinds.entries()){
      if(!earnedSoulPresence(soul,i))continue;
@@ -3187,7 +3189,7 @@ function validComposition(x){
   const k=kind[0],native=k==='soul'?v.soul==='incarnation':k==='genesis'?v.genesis===true:k==='spatial'?record(v.spatial)&&Object.keys(v.spatial).length===2&&validId(v.spatial.anchor)&&['weave','fold'].includes(v.spatial.application):validId(v[k]);
   return native&&(!Object.hasOwn(v,'replace')||v.replace===true)&&(!Object.hasOwn(v,'method')||['soul','genesis','spatial'].includes(k)&&validId(v.method))&&(k==='runic'?v.focus==='defense':['balanced','offense','defense'].includes(v.focus))&&Number.isSafeInteger(v.output)&&v.output>=1&&v.output<=4&&Number.isSafeInteger(v.seconds)&&v.seconds>=12&&v.seconds<=120&&v.seconds%12===0;
  }
- if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
+ if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade','hold'].includes(x.stance);
  if(record(x)&&Object.hasOwn(x,'spatialExchange'))return Object.keys(x).length===1&&(validId(x.spatialExchange)||record(x.spatialExchange)&&Object.keys(x.spatialExchange).length===2&&validId(x.spatialExchange.mark)&&validId(x.spatialExchange.application));
  if(record(x)&&Object.hasOwn(x,'movement'))return Object.keys(x).length===1&&record(x.movement)&&Object.keys(x.movement).every(k=>['template','to','technique','spell','nativeApplication','method'].includes(k))&&(!Object.hasOwn(x.movement,'method')||validId(x.movement.method)&&validId(x.movement.nativeApplication))&&['technique','spell','nativeApplication'].filter(k=>Object.hasOwn(x.movement,k)).length<=1&&['technique','spell','nativeApplication'].every(k=>!Object.hasOwn(x.movement,k)||validId(x.movement[k]))&&validId(x.movement.template)&&record(x.movement.to)&&Object.keys(x.movement.to).length===2&&['x','y'].every(k=>Number.isSafeInteger(x.movement.to[k])&&Math.abs(x.movement.to[k])<=1000000);
  return record(x)&&Object.keys(x).every(k=>['template','opponent','tempo','investment','spell','technique','inscription'].includes(k))&&['spell','technique','inscription'].filter(k=>Object.hasOwn(x,k)).length<=1&&['spell','technique','inscription'].every(k=>!Object.hasOwn(x,k)||validId(x[k]))&&validId(x.template)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&
@@ -3202,7 +3204,7 @@ function disclosedCombatOpponent(s,a,opponent,awareness){
  if(a===opponent||!b?.living?.health.hp||b.location!==actor.location)return false;
  return knownCombatActor(s,a,opponent)||
   Object.values(s.targets).some(t=>t.location===actor.location&&!t.secret&&(t.social?.npc===opponent||t.context?.actorId===a&&t.combat?.opponent===opponent&&!t.combat.fatal&&t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k))))||
-  actor.agency?.combatTactics===true&&(awareness??combatAwareness(s,a)).threats.has(opponent);
+  personalDefender(s,a)&&(awareness??combatAwareness(s,a)).threats.has(opponent);
 }
 // The caller can see only openings involving the current actor and
 // someone they can already identify. Never enumerate strangers as targets.
@@ -3539,7 +3541,10 @@ function composeCombat(s,a,x,awareness){
   // The stamina-enabled bodily pilot owns the cost; no free legacy mana
   // conversion, special technique, coordinate write, or granted permission.
   if(!actor.living?.health.hp||!Object.hasOwn(actor.living.health,'stamina'))return null;
-  const target={location:actor.location,progress:0,context:{actorId:a,description:x.stance==='brace'?'Brace for impact':'Ready an evasive stance',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'guard',mode:x.stance,requires:['movement'],repeatable:true}};
+  const hold=x.stance==='hold';
+  if(hold&&(!s.embodiedAscension||unpersonified(actor)))return null;
+  const target={location:actor.location,progress:0,context:{actorId:a,description:hold?'Brace for two impacts':x.stance==='brace'?'Brace for impact':'Ready an evasive stance',dc:1,cost:hold?10:1,seconds:hold?4:2,uses:1,requiresKnowledge:[],successFacts:[]},
+   combat:{kind:'guard',mode:hold?'brace':x.stance,...(hold?{hold:true}:{}),requires:['movement'],repeatable:true}};
   return composedTarget(s,a,'ordinary-stance',target);
  }
  if(x.spatialExchange){const input=x.spatialExchange,mark=spatialMarkDestination(s,a,typeof input==='string'?input:input.mark,4,input.application),m=s.dimensional?.[a];if(!mark)return null;const target={location:actor.location,progress:0,context:{actorId:a,description:mark.name??('Exchange positions with '+m.personalMarks[mark.id].name),dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[s.dimensionalAnchors[mark.anchor].fact],successFacts:[]},dimensionalUse:{law:m.law,application:'fold',anchor:mark.anchor,returnMark:mark.id,...(mark.application?{markApplication:mark.application}:{})},combat:{kind:'reposition',from:mark.from,to:mark.to,requires:['movement','focus'],repeatable:true}};return composedTarget(s,a,'personal-spatial-exchange',target);}
@@ -3692,7 +3697,7 @@ function composedTarget(s,a,template,target){
 // Select real projected outlets and learned applications, including a
 // separately funded secondary outlet. Projected casts remain single-stream.
 function projectionAttacks(s,a,arc,awareness,root){
- const result=[];
+ const result=[],opponents=responseOpponents(s,a,awareness);
  for(const v of activeSustainedCircuits(s,a,arc)){
   const design=arc.middle?.personalProjections?.[v.spell];
   if(!v.projection||!design||root&&root!==v.spell)continue;
@@ -3701,7 +3706,7 @@ function projectionAttacks(s,a,arc,awareness,root){
    if(!arc.spells[spell]?.proven||!def||def.manual&&!s.actors[a].knowledge.includes(def.manual))continue;
    for(const application of ['heat','move']){
     if(!def.components.some(k=>s.arcaneLaws[arc.law].principles[k]?.kind==='essence'&&s.arcaneLaws[arc.law].principles[k].applications.includes(application)))continue;
-    for(const opponent of awareness.threats.keys()){
+    for(const opponent of opponents){
      const cast={spell,application,opponent,tempo:'quick',investment:1,projection:v.spell===spell?true:v.spell};
      result.push({arcaneCast:cast});
      if(v.echo)result.push({arcaneCast:{...cast,outlet:1}});
@@ -3711,11 +3716,58 @@ function projectionAttacks(s,a,arc,awareness,root){
  }
  return result;
 }
+// Associate a practised response with its precise underlying action.
+// The normal NPC planner still checks availability, expenditure, range,
+// deadlines and target-specific permissions. Only its winning action runs.
+function personalCombatOptions(s,a,seen,options){
+ const offers=new Map();let signatures;
+ if(restrictedTitle(s,a))return offers;
+ const responders=responseOpponents(s,a,seen);
+ for(const {record:v,response:r} of practisedResponses(s,a)){
+  const key=v.discipline,field=expressionUses[key];
+  if(!s[trainingOwners[key]]?.[a]||!field)continue;
+  for(const foe of requiresOpponent(r)?responders:[undefined]){
+   let cast,id,t;
+   if(r.composition){
+    cast=structuredClone(r.composition);
+    if(cast.covenantCombat)continue; // Requests are never granted by a recipe.
+    const input=Object.hasOwn(cast,'template')?cast:cast[Object.keys(cast)[0]];
+    if(foe)input.opponent=foe;
+    if(!validComposition(cast))continue;
+    const x=composeCombat(s,a,cast,seen);if(!x)continue;
+    id=x.id;t=x.target;
+   }else{
+    id=r.invoke;t=s.targets[id];
+    if(!t||t.context?.actorId!==a||t.secret||t.opportunity||t.context.manifestation)continue;
+   }
+   const c=t.combat;
+   if(!t[field]||!c||offers.has(id)||c.forceCap!==undefined||c.outputCap!==undefined||c.fatal||c.injury)continue;
+   if(c.kind==='strike'){
+    if(!responders.includes(c.opponent)||foe&&foe!==c.opponent)continue;
+   }else if(c.kind==='guard'&&c.mode==='counter'||c.kind==='reinforce'){
+    if(![...seen.threats.values()].some(x=>x.kind===(c.against??'kinetic')))continue;
+   }else continue;
+   const target=s.actors[c.opponent],pos=s.actors[a].combatCoordinates,other=target?.combatCoordinates;
+   const distance=pos&&other&&pos.location===other.location?Math.hypot(pos.x-other.x,pos.y-other.y):undefined;
+   const design={from:v.foundation,response:r.id,...(c.opponent?{opponent:c.opponent}:{})};
+   const art=choosePersonalResponse(s,a,key,design,hash,distance,v);
+   if(!art||!coversResponse(s,art,t.context.seconds))continue;
+   const expression={id:art.id,discipline:key,name:art.name,response:r.id,application:r.name};
+   offers.set(id,{art,expression});
+   if(cast){
+    signatures??=new Set(options.map(hash));
+    const signature=hash(cast);
+    if(!signatures.has(signature)){options.push(cast);signatures.add(signature);}
+   }
+  }
+ }
+ return offers;
+}
 function nativeCombatChoices(s,a,awareness){
- const actor=s.actors[a],choices=[],channels=new Set([...awareness.threats.values()].map(x=>x.kind)),retaliate=actor.agency.personality.ambition>actor.agency.personality.caution;
+ const actor=s.actors[a],choices=[],channels=new Set([...awareness.threats.values()].map(x=>x.kind)),responders=responseOpponents(s,a,awareness),retaliate=responders.length>0;
  const offer=(key,fields,against,explicit=false,damageKinds=[undefined])=>{
   for(const channel of against)if(channels.has(channel))choices.push({[key]:{...fields,investment:1,...(explicit?{against:channel}:{})}});
-  if(retaliate)for(const opponent of awareness.threats.keys())for(const damageKind of damageKinds)for(const tempo of s.embodiedAscension===true&&key!=='divineCast'?['quick','committed','heavy']:['quick'])choices.push({[key]:{...fields,investment:1,opponent,tempo,...(damageKind?{damageKind}:{})}});
+  if(retaliate)for(const opponent of responders)for(const damageKind of damageKinds)for(const tempo of s.embodiedAscension===true&&key!=='divineCast'?['quick','committed','heavy']:['quick'])choices.push({[key]:{...fields,investment:1,opponent,tempo,...(damageKind?{damageKind}:{})}});
  };
  // The same attained bodily counter available to the player is also
  // available to an independent practitioner. Composition checks the
@@ -3737,18 +3789,18 @@ function nativeCombatChoices(s,a,awareness){
  }
  if(retaliate)for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{})){
   const method=s.martialTechniques[technique];if(!proof.proven||!method)continue;
-  if(method.bladeConcept){const opponents=[...awareness.threats.keys()].slice(0,3);if(opponents.length>=2&&bladeConceptAllows(s,method,'sweep'))choices.push({martialSweep:{technique,opponents,tempo:'committed'}});if(bladeConceptAllows(s,method,'sever'))for(const opponent of awareness.threats.keys())if(activeCombatGuard(s,opponent))choices.push({martialSever:{technique,opponent}});if(bladeConceptAllows(s,method,'hunger'))for(const [opponent,cue] of awareness.threats)if(cue.martial||cue.martialPreparation)choices.push({martialDevour:{technique,opponent}});if(bladeConceptAllows(s,method,'binding'))for(const opponent of awareness.threats.keys())choices.push({martialBind:{technique,opponent}});if(bladeConceptAllows(s,method,'displacement'))for(const opponent of awareness.threats.keys())for(const route of Object.keys(s.targets))if(displacementPath(s,a,opponent,route,'push'))choices.push({martialDisplace:{technique,opponent,route,direction:'push'}});continue;}
+  if(method.bladeConcept){const opponents=responders.slice(0,3);if(opponents.length>=2&&bladeConceptAllows(s,method,'sweep'))choices.push({martialSweep:{technique,opponents,tempo:'committed'}});if(bladeConceptAllows(s,method,'sever'))for(const opponent of responders)if(activeCombatGuard(s,opponent))choices.push({martialSever:{technique,opponent}});if(bladeConceptAllows(s,method,'hunger'))for(const opponent of responders)if(awareness.threats.get(opponent).martial||awareness.threats.get(opponent).martialPreparation)choices.push({martialDevour:{technique,opponent}});if(bladeConceptAllows(s,method,'binding'))for(const opponent of responders)choices.push({martialBind:{technique,opponent}});if(bladeConceptAllows(s,method,'displacement'))for(const opponent of responders)for(const route of Object.keys(s.targets))if(displacementPath(s,a,opponent,route,'push'))choices.push({martialDisplace:{technique,opponent,route,direction:'push'}});continue;}
   for(const application of [...method.applications,...(method.personalBlade?['projection','intent'].filter(k=>bladeApplication(s,a,technique,k)):[])]){
    const apexArt=!!ml?.mc01?.apex?.[application]&&ml.mc01.apex[application].technique===technique&&martial.mc01?.apex?.completed.includes(application);
    if(!apexArt&&!['strike','punch','kick','projection','intent','manifestation'].includes(application)){
     // A practitioner can know a thrust without possessing a native focus.
     // Offer only the close weapon delivery for a weapon-specific action.
     if(retaliate&&s.embodiedAscension&&['cut','thrust'].includes(application)&&s.goods?.equipment?.[a]?.weapon)
-     for(const opponent of awareness.threats.keys())if(withinContact(s,a,opponent))
+     for(const opponent of responders)if(withinContact(s,a,opponent))
       choices.push({martialStrike:{technique,application,opponent,tempo:'quick',investment:1},imbue:'weapon'});
     continue;
    }
-   for(const opponent of awareness.threats.keys()){
+   for(const opponent of responders){
     const tempos=s.embodiedAscension===true&&(apexArt||['strike','punch','kick'].includes(application))?['quick','committed','heavy']:['quick'];
     for(const tempo of tempos)choices.push({martialStrike:{technique,application,opponent,tempo,investment:1}});
     // When an independently witnessed contact fails against protection,
@@ -3762,7 +3814,7 @@ function nativeCombatChoices(s,a,awareness){
  const equipped=equipmentView(s,a).equipment?.weapon;
  if(retaliate&&equipped?.system==='martial'&&equipped.channel==='kinetic')for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{})){
   const method=s.martialTechniques[technique];if(!proof.proven||!method)continue;
-  for(const application of method.applications)if(['strike','cut','thrust'].includes(application))for(const opponent of awareness.threats.keys())choices.push({martialStrike:{technique,application,opponent,tempo:'quick',investment:1,weapon:true}});
+  for(const application of method.applications)if(['strike','cut','thrust'].includes(application))for(const opponent of responders)choices.push({martialStrike:{technique,application,opponent,tempo:'quick',investment:1,weapon:true}});
  }
  const arc=s.arcane?.[a],al=s.arcaneLaws?.[arc?.law];
  for(const [spell,proof] of Object.entries(arc?.spells??{})){
@@ -3779,14 +3831,14 @@ function nativeCombatChoices(s,a,awareness){
     const apex=manifestation==='world'||manifestation==='personal',active=apex?arc.apex?.world:arc.advanced?.[manifestation],mobile=manifestation==='release'&&arc.advanced?.personalReleases?.[active?.signature]?.mobile;
     if(active&&(active.location===actor.location||mobile)&&active.until>s.time&&arc.advanced?.integrated?.includes(spell)&&(manifestation!=='personal'||arc.apex?.personal?.application===application))offer('arcaneCast',{spell,application,manifestation},['magical']);
    }
-   const release=arc.advanced?.release,array=arc.advanced?.personalReleases?.[release?.signature];if(retaliate&&array?.mode==='relay'&&(release.signature===spell||array.applications?.includes(spell))&&release.location===actor.location&&release.until>s.time)for(let relay=0;relay<array.anchors.length;relay++)for(const opponent of awareness.threats.keys())choices.push({arcaneCast:{spell,application,opponent,tempo:'quick',investment:1,manifestation:'release',relay}});
-   if(retaliate&&equipped?.system==='arcane'&&equipped.channel==='magical')for(const opponent of awareness.threats.keys())choices.push({arcaneCast:{spell,application,opponent,tempo:'quick',investment:1,weapon:true}});
+   const release=arc.advanced?.release,array=arc.advanced?.personalReleases?.[release?.signature];if(retaliate&&array?.mode==='relay'&&(release.signature===spell||array.applications?.includes(spell))&&release.location===actor.location&&release.until>s.time)for(let relay=0;relay<array.anchors.length;relay++)for(const opponent of responders)choices.push({arcaneCast:{spell,application,opponent,tempo:'quick',investment:1,manifestation:'release',relay}});
+   if(retaliate&&equipped?.system==='arcane'&&equipped.channel==='magical')for(const opponent of responders)choices.push({arcaneCast:{spell,application,opponent,tempo:'quick',investment:1,weapon:true}});
   }
  }
  if(retaliate&&arc)choices.push(...projectionAttacks(s,a,arc,awareness));
  const soul=s.souls?.[a];
  for(const [form,rank] of Object.entries({projection:9,incarnation:10,split:11,domain:12,world:16,primordial:18}))if((soul?.proofs.length??0)>=rank)offer('soulCast',{form},['spiritual']);
- const chorus=soul?.manifestations?.chorus;if(retaliate&&chorus?.until>s.time&&chorus.location===actor.location)for(const opponent of awareness.threats.keys()){choices.push({soulCast:{form:'domain',opponent,tempo:'quick',investment:1,chorus:chorus.id}});for(const chorusApplication of Object.keys(soul.manifestations.personalChoruses?.[chorus.id]?.applications??{}))choices.push({soulCast:{form:'domain',opponent,tempo:'quick',investment:1,chorus:chorus.id,chorusApplication}});}
+ const chorus=soul?.manifestations?.chorus;if(retaliate&&chorus?.until>s.time&&chorus.location===actor.location)for(const opponent of responders){choices.push({soulCast:{form:'domain',opponent,tempo:'quick',investment:1,chorus:chorus.id}});for(const chorusApplication of Object.keys(soul.manifestations.personalChoruses?.[chorus.id]?.applications??{}))choices.push({soulCast:{form:'domain',opponent,tempo:'quick',investment:1,chorus:chorus.id,chorusApplication}});}
  const space=s.dimensional?.[a];
  for(const anchor of space?.anchors??[])if(s.dimensionalAnchors[anchor]?.location===actor.location)for(const application of ['weave','fold'])if(space.proofs.includes(application)){
   offer('spatialCast',{anchor,application},['kinetic','magical'],true);
@@ -3797,7 +3849,7 @@ function nativeCombatChoices(s,a,awareness){
  if(s.transmutation?.[a]?.form?.remaining>0)offer('genesisCombat',{},['kinetic']);
  for(const mode of ['manifestation','domain','incarnation']){const sacred=s.mysticism?.[a]?.[mode];if(sacred?.remaining>0&&sacred.until>s.time)offer('sacredCast',{site:sacred.site,...(mode==='manifestation'?{}:{mode})},['magical','spiritual'],true,['magical','spiritual']);}
  const radiant=sacredRadiance(s,a,s.mysticism?.[a]?.manifestation?.mission);
- if(retaliate&&radiant)for(const opponent of awareness.threats.keys())choices.push({sacredCast:{site:radiant.site,embodiment:radiant.mission,opponent,tempo:'quick',damageKind:radiant.channel,investment:1}});
+ if(retaliate&&radiant)for(const opponent of responders)choices.push({sacredCast:{site:radiant.site,embodiment:radiant.mission,opponent,tempo:'quick',damageKind:radiant.channel,investment:1}});
  const firmament=s.divineFirmaments?.[a],divine=firmament?.anchor;
  if(firmament?.proofs.length>=3&&s.divineDomains[firmament.domain]?.location===actor.location)offer('divineCast',{domain:firmament.domain,mode:'domain'},['kinetic','magical','spiritual'],true,['magical','spiritual']);
  if(divine?.location===actor.location){
@@ -3837,9 +3889,13 @@ function nativeCombatChoices(s,a,awareness){
  // direct attack. Retain the ordinary alternatives; the existing tactical
  // ranking, investment ceiling and planner decide whether the extra cost
  // is worthwhile and feasible. No hidden defence values or new permissions.
- const stronger=[];
+ const stronger=[],pressure=new Map();
  for(const option of choices){
   const [key,fields]=Object.entries(option)[0];
+  if(key==='martialCounter'&&fields.against==='kinetic'&&!fields.redirect&&!fields.investment&&s.embodiedAscension&&
+     !actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)&&repeatedPressure(s,awareness,'kinetic').hits>=2&&
+     !choices.some(x=>x.martialCounter?.technique===fields.technique&&x.martialCounter.investment===2))
+    stronger.push({martialCounter:{...fields,investment:2}});
   if(fields.investment!==1||fields.chorus)continue;
   // A penetrated paid interception justifies a stronger owned counter.
   // The existing native investment planner owns its cost, attainment,
@@ -3848,10 +3904,12 @@ function nativeCombatChoices(s,a,awareness){
    if(s.embodiedAscension!==true||key==='divineCast'||key==='martialCounter'||actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))continue;
    const channel=fields.against??({arcaneCast:'magical',soulCast:'spiritual',genesisCombat:'kinetic'})[key];
    const penetrated=awareness.defences.filter(d=>d.mode==='counter'&&d.kind===channel&&d.damage>0&&awareness.threats.has(d.opponent)).slice(0,3);
-   for(let investment=2;investment<=Math.min(4,1+penetrated.length);investment++)stronger.push({[key]:{...fields,investment}});
+   if(!pressure.has(channel))pressure.set(channel,repeatedPressure(s,awareness,channel).hits);
+   const streams=Math.min(4,Math.max(1+penetrated.length,pressure.get(channel)));
+   for(let investment=2;investment<=streams;investment++)stronger.push({[key]:{...fields,investment}});
    continue;
   }
-  const stopped=awareness.history.filter(e=>e.opponent===fields.opponent).slice(0,3)
+  const stopped=setbacks(awareness,fields.opponent)
    .filter(e=>['combat-countered','combat-suppressed'].includes(e.outcome));
   const projected=s.embodiedAscension===true&&key==='martialStrike'&&['projection','intent','manifestation'].includes(fields.application);
   // Do not forget the intensity of an actual failed release just because
@@ -3879,7 +3937,9 @@ function contextualBreathing(s,a){
  // An exhausted actor retains the established longer stamina-restoration
  // option. A short physical opening alone grants no extra restoration.
  const lowStamina=Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/4);
- const seconds=actor.agency?.combatTactics&&recovery&&!lowStamina?Math.min(10,recovery.until-s.time):10;
+ const natural=actor.wildlife&&s.embodiedAscension?s.evolvedAbilities?.[a]?.readyAt:undefined;
+ const seconds=recovery&&personalDefender(s,a)&&!lowStamina?Math.min(10,recovery.until-s.time):
+  natural>s.time&&!lowStamina?Math.min(10,natural-s.time):10;
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Catch your breath',dc:1,cost:0,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
  const id='combat-breath-'+hash([a,target]).slice(0,32);
  return {id,target:s.targets[id]??target};
@@ -3921,7 +3981,7 @@ function previewComposedAction(s,actorId,principal,composition,x){
  try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{return {ready:false,reason:'composition-capability'};}
  const p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
  const funding=!p.reason&&!p.combat?.combination&&x.target.combat?.repeatable?fundingCeiling(planning,actorId,p):null;
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(p.combat?.combination?{combination:{...p.combat.combination}}:{}),...(p.combat?.feint?{feint:{...p.combat.feint}}:{}),...(p.combat?.imbuement?{imbuement:{...p.combat.imbuement}}:{}),...(p.combat?.fighting?{fighting:{...p.combat.fighting}}:{}),...(p.combat?.style?{style:{...p.combat.style}}:{}),...(funding?{funding}:{}),...(p.combat?.kind==='strike'&&p.combat.offense?{preparedDelivery:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.physical.onSuccess.damage}}:{}),...(p.combat?.kind==='area'&&p.combat.offense?{preparedArea:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.controlledOutput?.output??p.combat.offense.potentialDamage,contacts:p.combat.impacts.map(i=>({opponent:i.opponent,output:i.physical.onSuccess.damage}))}}:{}),...(p.combat?.kind==='guard'&&p.combat.counter?{preparedCounter:{...p.combat.counter}}:{}),...(p.combat?.controlledOutput?{controlledOutput:{...p.combat.controlledOutput}}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(p.combat?.combination?{combination:{...p.combat.combination}}:{}),...(p.combat?.feint?{feint:{...p.combat.feint}}:{}),...(p.combat?.imbuement?{imbuement:{...p.combat.imbuement}}:{}),...(p.combat?.fighting?{fighting:{...p.combat.fighting}}:{}),...(p.combat?.style?{style:{...p.combat.style}}:{}),...(funding?{funding}:{}),...(p.combat?.kind==='strike'&&p.combat.offense?{preparedDelivery:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.physical.onSuccess.damage}}:{}),...(p.combat?.kind==='area'&&p.combat.offense?{preparedArea:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.controlledOutput?.output??p.combat.offense.potentialDamage,contacts:p.combat.impacts.map(i=>({opponent:i.opponent,output:i.physical.onSuccess.damage}))}}:{}),...(p.combat?.interceptions?{interceptions:p.combat.interceptions}:{}),...(p.combat?.kind==='guard'&&p.combat.counter?{preparedCounter:{...p.combat.counter}}:{}),...(p.combat?.controlledOutput?{controlledOutput:{...p.combat.controlledOutput}}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
 }
 
 // The gameplay host may allow one already-aware opponent to finish an
@@ -4260,8 +4320,8 @@ function planEarlyReaction(s,q,p,echoDefender,restDefender){
  if(resting){
   const actor=s.actors[q.actorId];
   if(!actor.combatCoordinates)return null;
-  const ownThreats=actor.agency?.combatTactics?combatAwareness(s,q.actorId).threats:null;
-  const defenders=Object.keys(s.actors).filter(id=>id!==q.actorId&&s.actors[id].location===actor.location&&s.actors[id].combatCoordinates&&s.actors[id].controller==='world'&&s.actors[id].agency?.combatTactics&&s.actors[id].agency.routine&&s.actors[id].living?.health.hp&&(!ownThreats||ownThreats.has(id))&&combatAwareness(s,id).threats.has(q.actorId))
+  const ownThreats=personalDefender(s,q.actorId)?combatAwareness(s,q.actorId).threats:null;
+  const defenders=Object.keys(s.actors).filter(id=>id!==q.actorId&&s.actors[id].location===actor.location&&s.actors[id].combatCoordinates&&s.actors[id].controller==='world'&&personalDefender(s,id)&&s.actors[id].agency.routine&&s.actors[id].living?.health.hp&&(!ownThreats||ownThreats.has(id))&&combatAwareness(s,id).threats.has(q.actorId))
    .sort((x,y)=>combatAwareness(s,y).threats.get(q.actorId).time-combatAwareness(s,x).threats.get(q.actorId).time||(x<y?-1:x>y?1:0));
   if(!restDefender){
    const candidates=defenders.map(id=>planEarlyReaction(s,q,p,undefined,id)).filter(Boolean);
@@ -4275,7 +4335,8 @@ function planEarlyReaction(s,q,p,echoDefender,restDefender){
  // immediate attack. Only this private local response window can interrupt
  // it; physical recovery, injury, resources, consent and normal selection
  // still apply. Ordinary scheduled turns continue to require due().
- if(!s.actors[q.actorId].combatCoordinates||!foe?.combatCoordinates||foe.controller!=='world'||!foe.agency?.combatTactics||!foe.agency.routine)return null;
+ if(!s.actors[q.actorId].combatCoordinates||!foe?.combatCoordinates||foe.controller!=='world'||!personalDefender(s,b)||!foe.agency.routine)return null;
+ if(!foe.agency.combatTactics&&(p.t.combat?.forceCap!==undefined||p.t.combat?.outputCap!==undefined))return null;
  const awareness=combatAwareness(s,b),first=!awareness.threats.has(q.actorId);
  // Preserve the legacy first-contact surprise window without preventing
  // a combatant who already knows the threat from responding urgently.
@@ -4496,24 +4557,59 @@ function npcWorkshopDesign(q){
 // A preview carries no new target or success into the persistent state.
 // Deliberate choices and independent defence use the same prices and
 // target IDs. Only an already disclosed local opponent can be selected.
-function beastStrikes(s,a,defenceOnly=false){
+// A beast with a local, ordinary physical defence can also meet a
+// different assailant with that limb. The original lethal target stays
+// bound to its opponent. No borrowed wound, quest, spell or permission.
+// This is bodily contact at arm's reach, never a second natural release.
+function beastBodyReplies(s,id,opponents,follow){
+ const actor=s.actors[id],n=actor.agency,offers=[];
+ if(!s.embodiedAscension||!unpersonified(actor)||!opponents.size||n.combatTactics===false||
+    n.militaryStrategy||activeRecovery(s,id))return offers;
+ const seen=combatAwareness(s,id);
+ for(const g of n.goals){
+  const t=s.targets[g.targetId],c=t?.combat,x=t?.context;
+  if(g.done||g.intent!=='attempt'||g.motive!=='survival'||!g.repeat||g.requiresKnowledge&&!actor.knowledge.includes(g.requiresKnowledge)||
+     g.nextAt>s.time||g.cooldown>tempoProfile('committed').recovery||t?.location!==actor.location||
+     c?.kind!=='strike'||c.damageKind!=='kinetic'||!c.repeatable||!c.requires?.length||
+     !c.requires.every(k=>actor.wildlife.anatomy.includes(k))||x?.actorId!==id||x.successFacts.length||
+     x.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||x.seconds<tempoProfile('committed').seconds||
+     !Object.keys(t).every(k=>['context','combat','location','progress'].includes(k))||
+     !Object.keys(x).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'].includes(k))||
+     !Object.keys(c).every(k=>['kind','opponent','damageKind','damage','requires','repeatable','fatal'].includes(k)))continue;
+  for(const opponent of opponents){
+   const contact=seen.incoming.get(opponent)?.[0];
+   if((!contact&&follow?.opponent!==opponent)||contact?.controlled||opponent===c.opponent||!wildlifeWillStrike(s,id,opponent))continue;
+   // Do not bypass a dedicated action or its own cooldown.
+   if(n.goals.some(other=>s.targets[other.targetId]?.combat?.opponent===opponent&&
+     s.targets[other.targetId]?.combat?.damageKind==='kinetic'))continue;
+   const name='Close defence · '+c.requires.join(' / ');
+   const target={location:actor.location,progress:0,context:{...x,description:name,uses:1,requiresKnowledge:[...x.requiresKnowledge],successFacts:[]},
+    combat:{kind:'strike',damageKind:'kinetic',opponent,damage:c.damage,requires:[...c.requires],tempo:'committed',fatal:false,repeatable:true}};
+   offers.push({target,opponent,name,priority:Math.min(90,g.priority)});
+  }
+ }
+ return offers;
+}
+function beastStrikes(s,a,defenceOnly=false,follow){
  const actor=s.actors[a];
  if(!actor?.agency||!biologicalBeast(s,a)||!actor.living.health.hp||actor.possession)return [];
  const methods=beastMethods(s,a);
- if(!methods.length)return [];
  const opponents=new Set(wildlifeDefenceOpponents(s,a)),out=[];
+ const offers=beastBodyReplies(s,a,opponents,follow);
+ if(!methods.length&&!offers.length)return out;
  if(!defenceOnly)for(const [id,b] of Object.entries(s.actors)){
   if(b.location===actor.location&&disclosedCombatOpponent(s,a,id))opponents.add(id);
  }
- for(const id of opponents)for(const method of methods){
-  const target=methodTarget(s,a,id,method);
+ for(const id of opponents)for(const method of methods)
+  offers.push({target:methodTarget(s,a,id,method),method:method.key,name:method.ability.name,opponent:id});
+ for(const {target,...offer} of offers){
   const targetId='beast-strike-'+hash(target).slice(0,32);
   const old=s.targets[targetId];
   if(old){
    const prior={...old,progress:0,context:{...old.context,uses:1}};
    if(hash(prior)!==hash(target))continue;
   }
-  out.push({targetId,target:old??target,intent:'attempt',method:method.key,name:method.ability.name,opponent:id});
+  out.push({targetId,target:old??target,intent:'attempt',...offer});
  }
  return out;
 }
@@ -4567,33 +4663,65 @@ function registeredNpcRest(s,a,targetId){
 // serialize plans, DCs, rolls, private rival data or speculative targets.
 function inspectTactics(s,a){
  const actor=s.actors[a],agency=actor.agency;
- if(!s.embodiedAscension||!agency.combatTactics||agency.militaryStrategy||unpersonified(actor)||!actor.living?.health.hp)return;
+ const wild=actor.wildlife&&wildlifeDefenceOpponents(s,a).length>0;
+ const support=recentTeamContact(s,a);
+ if(!s.embodiedAscension||agency.militaryStrategy||!actor.living?.health.hp||
+   !support&&!wild&&(!personalDefender(s,a)||unpersonified(actor)))return;
  const awareness=combatAwareness(s,a);
- if(!awareness.threats.size&&!awareness.released&&!activeControl(s,a)&&!surrenderOffers(s,a).length)return;
+ if(!support&&!wild&&!awareness.threats.size&&!awareness.released&&!activeControl(s,a)&&!surrenderOffers(s,a).length)return;
  const candidates=[];
- const choice=selectNpc(s,{actorId:a,intent:'npc-turn',targetId:a,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision},'world',undefined,awareness,
+ const waiting=!due(actor,s.time),reply=waiting?urgentResponse(s,a):undefined;
+ // Preview the same turn that could actually be submitted. A future
+ // routine is not a second response to one already answered contact.
+ if(waiting&&!reply)return;
+ const choice=selectNpc(s,{actorId:a,intent:'npc-turn',targetId:a,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision},'world',reply,undefined,
   (candidate,score)=>{if(candidate.goal.source==='combat'||candidate.planned.combat||candidate.goal.source==='justice'||aftermathCare(s,a,candidate,a))candidates.push({candidate,score});});
  if(!choice)return;
- if(!candidates.some(x=>x.candidate===choice)&&choice.goal.source!=='combat'&&!aftermathCare(s,a,choice,a))return;
- const quote=({planned:p,goal,reserveChoice})=>{
+ if(!candidates.some(x=>x.candidate===choice)&&choice.goal.source!=='combat'&&!choice.planned.combat&&!aftermathCare(s,a,choice,a))return;
+ const quote=({planned:p,goal,reserveChoice,creationState,practised})=>{
   const t=p.t,c=t.combat,key=goal.intent.startsWith('cultivate-')?goal.intent.slice(10):null;
-  const native=key&&t[key],kind=goal.tactic??c?.kind??native?.kind??s.justiceActions?.[goal.targetId]?.kind??(p.covenant?.guardian?'form-guardian':goal.intent);
+  const native=key&&t[key],kind=goal.tactic??t.beastUtility?.key??c?.kind??native?.kind??s.justiceActions?.[goal.targetId]?.kind??(p.covenant?.guardian?'form-guardian':goal.intent);
   const expenditure=native?nativeTrainingExpenditure(key,native,p,s.soulLaws?.[s.souls?.[a]?.law]):combatExpenditure(p);
   const delivery=combatDelivery(p),funding=!p.combat?.combination&&c?.repeatable?fundingCeiling(s,a,p):null;
-  return {kind,...(t.context?.description?{method:t.context.description}:{}),...(native?{system:key,...(native.subject?{subject:native.subject}:{})}:{}),
+  const draft=goal.tactic==='cooperative-request'&&creationState?.targets[goal.targetId.slice(0,-8)];
+  return {kind,...(goal[alliedReply]?{ally:goal[alliedReply].ally,following:goal[alliedReply].revision}:{}),...(practised?{personalExpression:{...practised.expression}}:{}),...(draft?.combat?{proposal:{mode:draft.covenantUse.mode,investment:draft.combat.investment??1,
+    ...(draft.combat.opponent?{opponent:draft.combat.opponent}:{}),requiresIndependentPermission:true}}:{}),...(t.context?.description?{method:t.context.description}:{}),...(native?{system:key,...(native.subject?{subject:native.subject}:{})}:{}),
+   ...(p.combat?.interceptions?{interceptions:p.combat.interceptions}:{}),
+   ...(c?.mode==='counter'?{against:c.against}:{}),
+   ...(c?.kind==='team'?{ally:p.combat.ally,...(p.combat.against?{against:p.combat.against}:{}),
+     ...(p.combat.mission?{mission:p.combat.mission}:{}),...(p.combat.opponent?{opponent:p.combat.opponent}:{}),
+     ...(p.combat.bodilyForce?{capacity:bodilyImpact('committed')*p.combat.bodilyForce}:{})}:{}),
    ...(p.travel?{to:p.travel.to}:{}),...(c?.opponent?{opponent:c.opponent}:{}),...(c?.mode?{mode:c.mode}:native?.expression?.mode?{mode:native.expression.mode}:{}),...(c?.tempo?{tempo:c.tempo}:{}),
    ...(c?.kind==='strike'||c?.mode==='counter'?{investment:c.investment??1}:{}),
    ...(c?.to?{to:structuredClone(c.to)}:{}),seconds:p.action.seconds,expenditure,
    ...(delivery?{delivery}:{}),...(p.combat?.combination?{combination:{...p.combat.combination}}:{}),...(funding?{funding}:{}),...(reserveChoice?{ordinaryReleasesRemaining:reserveChoice}:{})};
  };
- const preferred=quote(choice),seen=new Set([preferred.kind]),alternatives=[];
+ const preferred=quote(choice),alternatives=[];
+ // A second limb offering the same defence should not crowd a
+ // different response out of the three places in a beast's preview.
+ const signature=x=>{
+  if(x.kind==='team')return [x.kind,x.ally,x.mode,x.against,x.mission,x.opponent].join('|');
+  if(!wild)return x.kind;
+  if(x.kind==='strike')return [x.kind,x.method,x.opponent].join('|');
+  return x.mode==='brace'||x.mode==='evade'?x.mode:x.kind;
+ };
+ const seen=new Set([signature(preferred)]);
  for(const {candidate} of candidates.sort((x,y)=>y.score-x.score)){
   const alternative=quote(candidate);
-  if(seen.has(alternative.kind))continue;
-  seen.add(alternative.kind);alternatives.push(alternative);
+  const key=signature(alternative);
+  if(seen.has(key))continue;
+  seen.add(key);alternatives.push(alternative);
   if(alternatives.length===3)break;
  }
- return {scope:'ordinary-turn-preview',preferred,alternatives};
+ // Report the choice and observable cues, never a rival's sheet or a
+ // speculative damage roll. Use the same evidence as the live chooser.
+ const opponent=preferred.opponent,focus=threatPriority(s,a,awareness,opponent);
+ const recent=opponent&&awareness.history.find(x=>x.opponent===opponent&&x.strikeContact);
+ const evidence=[...(preferred.following?['ally-broke-through']:[]),...(preferred.ally&&support?['witnessed-attack-on-ally']:[]),
+  ...(choice.planned.combat?.group?.opening?['ally-created-opening']:[]),...(focus?['wounded-by-this-opponent']:[]),
+  ...(recent?.strikeContact.delivered===0?['last-contact-stopped']:[]),
+  ...(preferred.ordinaryReleasesRemaining?.afterThis===1?['one-ordinary-release']:[])];
+ return {scope:'ordinary-turn-preview',preferred,alternatives,...(evidence.length?{evidence}:{})};
 }
 export function inspectNpcCombatPreparation(s,actorId,principal){
  validate(s);if(!gmNativePractitioner(s,actorId,principal))throw Error('unauthorized');
@@ -4628,8 +4756,11 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
   const {targetId,intent,target,method,name,opponent}=x;
   const planning=s.targets[targetId]?s:{...s,targets:{...s.targets,[targetId]:target}};
   const p=planAction(planning,{actorId,targetId,intent},principal);
-  if(!p.reason)beastOptions.push({targetId,intent,name:name??target.context?.description??target.beastUtility.key,
-   ...(method?{method,opponent}:{}),seconds:p.action.seconds,expenditure:combatExpenditure(p)});
+  if(p.reason)continue;
+  const delivery=combatDelivery(p);
+  beastOptions.push({targetId,intent,name:name??target.context?.description??target.beastUtility.key,
+   ...(method?{method}:{}),...(opponent?{opponent}:{}),seconds:p.action.seconds,expenditure:combatExpenditure(p),
+   ...(p.combat?.interceptions?{interceptions:p.combat.interceptions}:{}),...(delivery?{delivery}:{}),...(target.combat?.damageKind?{channel:target.combat.damageKind}:{})});
  }
  const travelOptions=Object.entries(s.targets).flatMap(([targetId,t])=>{
   if(!registeredNpcTravel(s,actorId,targetId))return [];
@@ -4645,8 +4776,14 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
  const contact={...(combatHold?{combatHold}:{}),...(combatSurrender?{combatSurrender}:{}),...(combatSurrenderOffers?{combatSurrenderOffers}:{})};
  if(combatHold||combatSurrenderOffers)controlResponses(s,actorId,principal,contact,combatOptions);
  const tactics=inspectTactics(s,actorId);
+ // The three clocks overlap. An exhausted natural ability need not
+ // prevent an ordinary bodily action. No preview advances any clock.
+ const recovery={},physical=activeRecovery(s,actorId);
+ if(physical)recovery.physical={until:physical.until,remaining:physical.until-s.time,cause:physical.cause};
+ for(const [key,clock] of [['natural',s.evolvedAbilities?.[actorId]],['breath',s.creatureBreaths?.[actorId]]])
+  if(clock?.readyAt>s.time)recovery[key]={until:clock.readyAt,remaining:clock.readyAt-s.time};
  const practice=practiceQuotes(s,actorId,principal);
- return {revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...(beastOptions.length?{beastOptions}:{}),...(practice.length?{fightingPractice:practice}:{}),...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
+ return {revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...(Object.keys(recovery).length?{recovery}:{}),...(beastOptions.length?{beastOptions}:{}),...(practice.length?{fightingPractice:practice}:{}),...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
 }
 // The private GM brief distinguishes an undeveloped biography from the
 // temporary absence of a paid form. An empty record is not a rank veto.
@@ -4792,7 +4929,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(q.targetId.startsWith('otherworld-')&&!encounter)return reject('encounter-unavailable');
  if(q.targetId.startsWith('beast-rise-')&&!beast)return reject('beast-unavailable');
  const npc=s.actors[q.actorId].agency,waiting=q.intent==='wait';
- let goal,planned,traveling=false,contextualTarget,creationState,formulaShare,nativeEnrollment,direction;
+ let goal,planned,traveling=false,contextualTarget,creationState,formulaShare,nativeEnrollment,direction,practised;
  if(joint){
   // Private plan from this very request. No client-supplied prepared
   // actions, nested responses, extra NPC turns or independent clocks.
@@ -4820,10 +4957,14 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(s.actors[q.actorId].possession)return reject('body-controlled');
   if(!npc||q.targetId!==q.actorId)return reject('unsupported');
   if(!populationAdult(s,q.actorId))return reject('population-minor');
-  if(!due(s.actors[q.actorId],s.time)&&!selectedReaction?.immediateResponse)return reject('routine-not-due');
-  const selected=selectedReaction??selectNpc(s,q,principal);
+  const interrupt=!due(s.actors[q.actorId],s.time)&&!selectedReaction?.immediateResponse;
+  const reply=interrupt?urgentResponse(s,q.actorId):undefined;
+  if(interrupt&&!reply)return reject('routine-not-due');
+  const selected=selectedReaction??selectNpc(s,q,principal,reply);
+  if(interrupt&&!reply(selected))return reject('routine-not-due');
   if(!selected)return reject('no-feasible-goal');
-  ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare,nativeEnrollment,ancestry,beast}=selected);
+  ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare,nativeEnrollment,ancestry,beast,practised}=selected);
+  if(practised)personalArt=practised.art;
   if(civicTarget(q.targetId)){
    civicLife=civicPlan(s,q);
    if(!civicLife||!contextualTarget||JSON.stringify(civicLife.target)!==JSON.stringify(contextualTarget))return reject('civic-unavailable');
@@ -5012,7 +5153,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // Local NPC-initiated encounters use the same paid response window as
  // player-initiated encounters. A selected reaction cannot recurse, and
  // contextual NPC attacks are already owned and validated by selectNpc.
- if(allowReaction&&!creationState&&(direction||!npc||npc.combatTactics===true)&&(!contextualTarget||q.inputs?.composition||npc&&q.targetId.startsWith('composed-combat-')||planned.combat?.kind==='recover'||contestedNative(s,q,planned))){
+ if(allowReaction&&!creationState&&(direction||!npc||personalDefender(s,q.actorId))&&(!contextualTarget||q.inputs?.composition||npc&&q.targetId.startsWith('composed-combat-')||planned.combat?.kind==='recover'||contestedNative(s,q,planned))){
   const reaction=earlyReaction(s,q,planned);
   if(reaction){
    const startedAt=s.time,scheduledAt=startedAt+planned.action.seconds;
@@ -5345,6 +5486,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(affiliation&&q.intent!=='request-care'&&achieved(result))result.affiliation=applyAffiliation(n,q.actorId,affiliation);
  const circleContest=applyCirclePrize(n,q,circlePrize,success)??recordCircleFinish(n,q,result);if(circleContest)result.circleContest=circleContest;
  if(t.opportunity&&q.intent===t.opportunity.intent&&achieved(result))n.targets[q.targetId].opportunity.uses--;
+ if(goal?.source==='combat'&&goal[alliedReply]&&result.npcAction)result.npcAction.follow={ally:goal[alliedReply].ally,revision:goal[alliedReply].revision};
  if(goal)finishGoal(n,direction?.director??q.actorId,goal,q.targetId,q.intent,direction?{success:result.success}:result,traveling);
  if(parallelStart!==undefined){
   const participant=profession?.mentorship?profession.p.mentor.actor:care&&care.patientId!==q.actorId?care.patientId:social?.npcId;
@@ -5383,6 +5525,12 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(!interrupted&&!direction)recordPursuit(n,q,t,result);
  n.history[q.requestId]={fingerprint,result,...(resistance?{resistance}:{})};
  const entry=n.history[q.requestId];
+ if(practised){
+  const {art,expression}=practised;
+  result.personalExpression=expression;
+  entry.personalArt={owner:q.actorId,discipline:expression.discipline,id:art.id,response:art.response.id,at:n.time,
+   ...(art.response.when?.active?{site:s.actors[q.actorId].location}:{})};
+ }
  if(combat?.defence&&!interrupted)entry.styleDefence=combat.defence.revision;
  if(!resistance&&exertion.other?.cost)entry.partner={actorId:exertion.other.actorId,staminaDelta:-exertion.other.cost};
  // Contextual and shared preparation targets may have no actor field.
@@ -8025,7 +8173,7 @@ function personalOpening(s,q,p,awareness,principal,nativeOptions){
  if(body){
   const m=s.transmutation[a],x=p.transmutation;
   preview.transmutation={...s.transmutation,[a]:{...m,form:x.form,gcu:m.gcu-x.gcu,metabolic:m.metabolic-x.metabolic,strain:m.strain+x.strain}};
-  choices=[...awareness.threats.keys()].map(opponent=>({genesisCombat:{opponent,tempo:'quick',investment:1}}));
+  choices=responseOpponents(s,a,awareness).map(opponent=>({genesisCombat:{opponent,tempo:'quick',investment:1}}));
   if([...awareness.threats.values()].some(x=>x.kind==='kinetic'))choices.push({genesisCombat:{investment:1}});
  }else if(projection){
   const m=structuredClone(s.arcane[a]);
@@ -8046,10 +8194,141 @@ function personalOpening(s,q,p,awareness,principal,nativeOptions){
  if(projection)return !projectedGuidance(preview,q,principal,awareness,choices,true).next().done;
  return false;
 }
+// A long occupation interval must not suppress a directly attacked
+// defender for hours. Allow one response to the most recent assault. If
+// the response was paid native preparation, consider one actual combat
+// action next. Ordinary work, remote pursuit and new study remain gated.
+function recentAssault(s,id){
+ const rows=s.actors[id]?.agency?.memory;
+ if(!rows)return false;
+ for(let i=rows.length-1;i>=0&&s.time-rows[i].time<=90;i--)
+  if(['attacked-hit','attacked-miss'].includes(rows[i].outcome))return true;
+ return false;
+}
+// Only the current selector can mark an immediate joint attack. A
+// stored goal or an authored target cannot supply a witnessed contact.
+const alliedReply=Symbol('witnessed reply');
+function urgentResponse(s,id){
+ const actor=s.actors[id],n=actor?.agency;
+ if(!s.embodiedAscension||!n||n.combatTactics===false||n.militaryStrategy||!n.memory.length)return;
+ const personal=personalReply(s,id,actor,n);
+ // A witnessed assault can interrupt a companion's routine once for
+ // local help. Only a subsequent allied reply can prompt a joint strike.
+ if(!recentTeamContact(s,id)||!companionResponses(s,id).length&&!alliedContact(s,id))return personal;
+ return x=>!!personal?.(x)||combatReply(x)&&x.goal.source==='combat'&&(x.planned.t.combat?.kind==='team'||!!x.goal[alliedReply]);
+}
+function personalReply(s,id,actor,n){
+ const relevant=x=>x.actorId===id||['attacked-hit','attacked-miss'].includes(x.outcome);
+ let i=n.memory.findLastIndex(relevant);
+ if(i<0||s.time-n.memory[i].time>90||!actor.living?.health.hp)return;
+ const last=n.memory[i],prepared=last.actorId===id;
+ let flank;
+ if(prepared){
+  if(last.outcome!=='success')return;
+  if(last.intent==='attempt'&&s.targets[last.targetId]?.combat?.mode==='flanking'){
+   const position=groupView(s,id).combatPosition;
+   if(position?.mode!=='flanking'||actor.combatPosition.revision!==last.revision)return;
+   flank=position;
+  }else if(!last.intent.startsWith('cultivate-')||!last.targetId.startsWith('native-training-'))return;
+  while(--i>=0&&!relevant(n.memory[i])){}
+ }
+ const e=n.memory[i];
+ if(!e||e.actorId===id||s.time-e.time>90||s.actors[e.actorId]?.location!==actor.location)return;
+ if(!actor.wildlife&&!personalDefender(s,id))return;
+ const c=s.targets[e.targetId]?.combat;
+ if(!c||c.forceCap!==undefined||c.outputCap!==undefined)return;
+ const seen=combatAwareness(s,id);
+ if(!seen.threats.has(e.actorId))return;
+ return x=>{
+  if(!combatReply(x))return false;
+  const c=x.planned.t.combat;
+  if(flank)return c?.kind==='strike'&&c.opponent===flank.opponent&&seen.threats.has(c.opponent)&&
+    s.time+x.planned.action.seconds<=flank.until;
+  if(!c)return !prepared&&x.goal.source==='combat';
+  if(c.kind==='area')return c.opponents.every(b=>seen.threats.has(b));
+  if(c.opponent)return seen.threats.has(c.opponent);
+  return ['guard','recover','reposition','position','reinforce'].includes(c.kind);
+ };
+}
+function combatReply(x){
+ return !!x&&!x.traveling&&!x.creationState&&(x.goal.source==='combat'||!!x.planned.combat);
+}
+// A witness can choose one real follow-up against the assailant their
+// ally just hurt. This local view serves only to identify a public target
+// for offensive composition. No incoming damage, defence or pursuit cue
+// is inserted into the observer's own history.
+function companionStrike(s,q,principal,follow,choices,targets){
+ const id=q.actorId,a=s.actors[id],{opponent,against,channel,until}=follow;
+ const seen=combatAwareness(s,id);
+ if(seen.threats.size||seen.released)return; // the fighter's own survival takes priority
+ const read={...seen,threats:new Map([[opponent,{actorId:opponent,kind:against,time:follow.time}]])};
+ const linked=c=>c?.kind==='strike'&&c.opponent===opponent;
+ const stance=a.agency.personality;
+ const eligible=t=>publicPartyStrike(t)&&linked(t.combat)&&!t.combat.injury&&t.context.actorId===id&&
+  t.location===a.location&&t.context.seconds<=until-s.time&&!t.context.successFacts.length&&
+  t.context.requiresKnowledge.every(k=>a.knowledge.includes(k));
+ // A beast already has an independent list of defensive opponents and
+ // a ranking of lawful motions. Keep that ranking and its anatomy checks.
+ if(a.wildlife){
+  for(const goal of choices){
+   const t=targets[goal.targetId]??s.targets[goal.targetId];
+   if(!eligible(t)||isArenaTarget(s,goal.targetId))continue;
+   goal[alliedReply]=follow;
+   if(t.combat.damageKind===channel)goal.priority+=Math.floor(stance.diligence/8);
+  }
+  return;
+ }
+ if(!personalDefender(s,id)||a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))return;
+ const options=nativeCombatChoices(s,id,read);
+ const known=personalCombatOptions(s,id,read,options);
+ for(const tempo of ['quick','committed']){
+  options.push({unarmed:{opponent,tempo}});
+  if(s.goods?.equipment?.[id]?.weapon)options.push({weapon:{opponent,tempo}});
+ }
+ let best,highest=-Infinity;
+ const checked=new Set();
+ function offer(x){
+  if(!x||checked.has(x.id)||!eligible(x.target)||isArenaTarget(s,x.id)||x.target.godhoodUse)return;
+  checked.add(x.id);
+  const t=x.target,local=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:t}};
+  const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',repeat:!!t.combat.repeatable,
+   done:false,priority:Math.min(100,60+Math.floor((stance.ambition+stance.diligence)/5)),[alliedReply]:follow};
+  if(!tacticalAllowed(local,id,goal,read))return;
+  const p=planAction(local,{...q,targetId:x.id,intent:'attempt'},principal);
+  if(p.reason||!linked(p.t.combat)||s.time+p.action.seconds>until||
+     !routineFits(a,goal,s.time+p.action.seconds,false)||!preparedCombatAlternative(read,t,p))return;
+  const art=known.get(x.id),practised=art&&coversResponse(local,art.art,p.action.seconds)?art:undefined;
+  // Exploit a proven channel when price and exposure are comparable.
+  // No hidden resistance, roll or rival reserve enters this preference.
+  const score=tacticalAdjustment(local,id,goal,p,read)+
+   (practised?practisedPreference(local,id,read,p):0)+(t.combat.damageKind===channel?Math.floor(stance.diligence/8):0);
+  const rank=score+stylePreference(a,p.combat.style);
+  if(rank>highest){highest=rank;best={goal,t,practised,score};}
+ }
+ for(const option of styleChoices(s,id,options)){
+  if(Object.values(option).some(x=>x?.opponent===opponent))offer(composeCombat(s,id,option,read));
+ }
+ // An approved Covenant contact still has to match the exact target.
+ // No draft, new spirit decision, or retargeting of a pact is inferred.
+ for(const [key,t] of targetEntries(s)){
+  if(!linked(t.combat)||t.context?.actorId!==id)continue;
+  if(known.has(key)||!key.startsWith('composed-combat-')&&observedCombatApplication(s,id,t,read.threats))
+   offer({id:key,target:t});
+ }
+ if(best&&highest>=0){
+  const {goal,t,practised,score}=best;
+  if(!s.targets[goal.targetId])targets[goal.targetId]=t;
+  choices.push(goal);
+  return {practised,score};
+ }
+}
 function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activeLesson){
  if(absentBody(s.actors[q.actorId])||s.actors[q.actorId].possession)return null;
- const a=s.actors[q.actorId],tactical=a.agency.combatTactics===true,strategic=!!a.agency.militaryStrategy;
- let awareness=tactical?(contactAwareness??combatAwareness(s,q.actorId)):null;
+ const a=s.actors[q.actorId],strategic=!!a.agency.militaryStrategy;
+ const potential=a.agency.combatTactics===true||!!(contactAwareness||recentAssault(s,q.actorId))&&personalDefender(s,q.actorId);
+ let awareness=potential?(contactAwareness??combatAwareness(s,q.actorId)):null;
+ const tactical=a.agency.combatTactics===true||!!awareness?.threats.size;
+ if(!tactical)awareness=null;
  const id=q.actorId,held=activeControl(s,id),apprehensions=judicialApprehension(s,id);
  const pending=activeSurrender(s,id);
  // Give the recipient a chance to respond. The submitter is still free
@@ -8098,13 +8377,24 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  // Current open encounters use one candidate ranking, not the earlier
  // fallback exceptions for whichever guard or recovery happened to win.
  const openCombat=s.embodiedAscension===true&&tactical&&!strategic&&!held&&!unpersonified(a)&&awareness.threats.size>0&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
- const nativeOptions=tactical&&!unpersonified(a)&&awareness.threats.size?nativeCombatChoices(s,q.actorId,awareness):[];
+ const nativeOptions=tactical&&(!unpersonified(a)||!biologicalBeast(s,id))&&awareness.threats.size?nativeCombatChoices(s,q.actorId,awareness):[];
+ const responses=openCombat&&!pending?personalCombatOptions(s,id,awareness,nativeOptions):null;
  // Earned independent spirit forms are direct applications, not pact
  // spells. Their temporary targets must also inform the funding planner.
  const spiritOptions=tactical&&s.spirits?.[q.actorId]?.lineage?[...awareness.threats.keys()].flatMap(opponent=>spiritEncounterAttacks(s,q.actorId,opponent).map(target=>composedTarget(s,q.actorId,'spirit-encounter',target)).filter(Boolean)):[];
  if(nativeOptions.length||tactical&&!unpersonified(a)&&s.embodiedAscension===true&&awareness.threats.size){
   const blocked=[],recoveryBudgets=[];let ready=false;
   const sustained=openCombat&&steepEmbodiedLaw(s,q.actorId);
+  // Retry only an actually failed local application, at most once per
+  // ordinary target. No fabricated time, outcomes or borrowed reserves.
+  const checked=new Set();
+  const rememberFailure=(planning,targetId,t,p)=>{
+   if(!isCombatFundingFailure(p.reason)||checked.has(targetId))return;
+   checked.add(targetId);
+   blocked.push(sustained?combatShortfall(planning,q.actorId,t,p,view=>
+    planAction(view,{...q,targetId,intent:'attempt'},principal),nativeCapacity,reserveFields):
+    {target:t,reason:p.reason,...(p.fundingNeed?{fundingNeed:p.fundingNeed}:{})});
+  };
   const noteBudget=p=>{
    if(!sustained)return;
    const budget=fundingCeiling(s,q.actorId,p);
@@ -8124,7 +8414,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
    if(targetId.startsWith('composed-combat-')||!observedCombatApplication(s,q.actorId,t,awareness.threats))continue;
    const p=planAction(s,{...q,targetId,intent:'attempt'},principal);
    if(useful(t,p)){ready=true;noteBudget(p);if(!sustained)break;}
-   if(p.reason)blocked.push({target:t,reason:p.reason,...(p.fundingNeed?{fundingNeed:p.fundingNeed}:{})});
+   if(p.reason)rememberFailure(s,targetId,t,p);
   }
   // A cheap registered fallback does not erase the funding condition of
   // a different learned method available through contextual composition.
@@ -8133,13 +8423,13 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
    if(useful(x.target,p)){ready=true;noteBudget(p);if(!sustained)break;}
-   if(p.reason)blocked.push({target:x.target,reason:p.reason,...(p.fundingNeed?{fundingNeed:p.fundingNeed}:{})});
+   if(p.reason)rememberFailure(planning,x.id,x.target,p);
   }
   for(const x of ready&&!sustained?[]:spiritOptions){
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
    if(useful(x.target,p)){ready=true;noteBudget(p);if(!sustained)break;}
-   if(p.reason)blocked.push({target:x.target,reason:p.reason,...(p.fundingNeed?{fundingNeed:p.fundingNeed}:{})});
+   if(p.reason)rememberFailure(planning,x.id,x.target,p);
   }
   // A viable strike does not solve an exhausted personal ward. Preview
   // only already earned local protection against a witnessed channel.
@@ -8158,13 +8448,16 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   // An actually viable alternative still prevents unnecessary recovery.
   // Only witnessed ineffective contact changes that readiness test; a
   // feasible guard/weak attack remains selectable in the final ranking.
-  // A viable fallback suppresses ordinary reserve desperation, but does
-  // not erase known condition-blocked native applications or an exactly
-  // identified empty owned Runic circuit. The latter has no benefit from
-  // an affordable unarmed attack. Generic Runic incapability still does
-  // not qualify through this exception; native preparation and scoring
-  // decide whether a real recharge is worthwhile.
-  const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason)&&(!ready||x.protective||sustained&&(isCombatConditionFailure(x.reason)||x.reason==='runic-charge'||x.fundingNeed&&['covenant-resonance','mysticism-charge'].includes(x.reason))));
+  // Even a combatant with a cheap fallback can face a genuine native
+  // shortfall. An interrupted recovery should not carry an extra bonus
+  // for the very release that just failed to become affordable.
+  const last=sustained&&a.agency.memory.findLast(e=>e.actorId===id);
+  const failed=last?.outcome==='failure'&&[...awareness.threats.values()].some(x=>x.time>=last.time)
+   ?recoveryDefinition(s,id,s.targets[last.targetId]):null;
+  const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason)&&(!ready||x.protective||sustained&&
+   (isCombatConditionFailure(x.reason)||x.reason==='runic-charge'||x.fundingNeed)));
+  if(failed)for(const x of unfunded)if(x.release&&x.fundingNeed.resource===failed.resource&&x.fundingNeed.site===failed.site)
+   x.interrupted=true;
   if(unfunded.length){
    let prerequisites=[];
    if(s.embodiedAscension===true&&steepEmbodiedLaw(s,q.actorId)){
@@ -8188,13 +8481,23 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  // A serious chosen survival or duty commitment takes precedence over
  // optional study when feasible; blocked goals still fall through.
  const commitmentPriority=g=>peacefulTactics&&!g.source&&g.priority>=80&&['survival','duty'].includes(g.motive)?60:0;
- let best=null,bestScore=-Infinity;
+ let best=null,bestScore=-Infinity,wildPreferences,partnerChoice;
  const consider=(candidate,bonus=0)=>{
   if(!eligible(candidate))return;
+  // A directly endangered practitioner can interrupt a long-standing
+  // ambition. Avoid starting a civilian task during a live exchange.
+  if(openCombat&&!a.agency.combatTactics&&!combatReply(candidate)&&
+     !['survival','aid'].includes(candidate.goal.motive))return;
   const planning=candidate.creationState??(candidate.contextualTarget?{...s,targets:{...s.targets,[candidate.goal.targetId]:candidate.contextualTarget}}:s);
   if(openCombat&&candidate.goal.source==='combat'&&!fundedPersonalPreparation(planning,q.actorId,candidate.planned.t,candidate.planned,{prepareSoulAccess,vesselRestorationSU}))return;
   if(openCombat&&candidate.goal.source==='combat'&&personalOpening(planning,q,candidate.planned,awareness,principal,nativeOptions)===false)return;
-  const preference=tactical&&!peacefulTactics?tacticalAdjustment(planning,q.actorId,candidate.goal,candidate.planned,awareness):0;
+  const response=candidate.goal.source==='combat'&&candidate.planned.combat&&responses?.get(candidate.goal.targetId);
+  if(response&&coversResponse(planning,response.art,candidate.planned.action.seconds)){
+   candidate.practised=response;
+   bonus+=practisedPreference(planning,id,awareness,candidate.planned);
+  }
+  const preference=tactical&&!peacefulTactics?
+   candidate.goal[alliedReply]&&partnerChoice?partnerChoice.score:tacticalAdjustment(planning,q.actorId,candidate.goal,candidate.planned,awareness):0;
   // A narrow reaction window need not be filled. A move the combatant
   // actively dislikes does not become desirable just because their other
   // options take longer. Preserve deliberate routes and authored duties.
@@ -8203,7 +8506,10 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   // Authored preparations may still plan to recover after activation.
   if(openCombat&&candidate.goal.source==='combat'&&candidate.planned.transmutation?.kind==='activate-adaptation'&&
     !fundedAdaptation(s.transmutation[q.actorId],s.transmutationLaws[s.transmutation[q.actorId].law],candidate.planned.transmutation))return;
-  const score=goalScore(planning,q.actorId,candidate.goal)+commitmentPriority(candidate.goal)+preference+strategicAdjustment(planning,q.actorId,candidate.goal,candidate.planned)+bonus+stylePreference(a,candidate.planned.combat?.style);
+  // A real, paid opening counts only when the ordinary planner can
+  // actually complete that exact allied mission before it closes.
+  const opening=candidate.planned.combat?.group?.opening?Math.floor(a.agency.personality.diligence/4):0;
+  const score=goalScore(planning,q.actorId,candidate.goal)+commitmentPriority(candidate.goal)+preference+opening+strategicAdjustment(planning,q.actorId,candidate.goal,candidate.planned)+bonus+stylePreference(a,candidate.planned.combat?.style)+(wildPreferences?.get(candidate.goal.targetId)??0);
   if(review)review(candidate,score);
   if(score>bestScore){bestScore=score;best=candidate;}
  };
@@ -8216,6 +8522,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  // Both native study and physical learning use the same local offers.
  const localStudy=ordinaryDecision&&!strategic?targetEntries(s).filter(([,t])=>t.location===a.location):undefined;
  const growth=localStudy?npcDevelopmentChoices(s,q.actorId,principal,applicationMethods,localStudy):{choices:[],targets:{}};
+ if(openCombat&&!pending&&!contactAwareness)
+  growth.choices.push(...positionResponses(s,id,awareness,responseOpponents(s,id,awareness)));
  // Learning a physical skill does not require an aggressive combat policy.
  // Observed threats, current obligations and bodily strain still take priority.
  let study;
@@ -8273,31 +8581,57 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  // Local observed assailants without an authored natural attack can be
  // answered using the very same species laws and action planner. Existing
  // authored encounter goals retain priority and no new target is stored until commit.
+ let follow=!held&&!pending&&!strategic&&!contactAwareness&&recentTeamContact(s,id)&&alliedContact(s,id);
+ if(follow&&(activeSurrender(s,follow.opponent)||activeSurrender(s,follow.ally)||activeControl(s,follow.opponent)||
+    activeControl(s,follow.ally)||activeRecovery(s,id)||surrenderOffers(s,id).length))follow=null;
  if(a.wildlife){
-  for(const {targetId,target,intent} of beastStrikes(s,q.actorId,true)){
-   if(!s.targets[targetId])growth.targets[targetId]=target;
-   growth.choices.push({id:targetId,source:'combat',targetId,intent,motive:'survival',priority:96,repeat:true,done:false});
-  }
-  for(const {targetId,target,intent,priority} of beastUtilityChoices(s,q.actorId)){
-   if(!s.targets[targetId])growth.targets[targetId]=target;
-   growth.choices.push({id:targetId,source:'combat',targetId,intent,motive:'survival',priority,repeat:true,done:false});
-  }
   const opponents=wildlifeDefenceOpponents(s,q.actorId);
+  const responding=s.embodiedAscension&&opponents.length>0;
+  const options=beastStrikes(s,q.actorId,true,follow);
+  if(responding&&!tactical&&!pending&&!held&&!strategic&&a.agency.combatTactics!==false){
+   const seen=combatAwareness(s,id);
+   growth.choices.push(...positionResponses(s,id,seen,opponents));
+   // A basic swing can be available throughout a natural recovery.
+   // After repeated failures a winded animal may instead catch its
+   // breath. This never shortens or renews either ability clock.
+   const until=s.evolvedAbilities?.[id]?.readyAt,body=a.living.health;
+   const last=s.targets[a.agency.memory.findLast(e=>e.actorId===id)?.targetId]?.combat;
+   // One restored breath may leave only a few seconds on the natural
+   // clock. Only offer the short remainder while recovery is useful.
+   const settling=last?.kind==='recover'&&until-s.time<=5&&body.stamina>Math.floor(body.maxStamina/4);
+   if(until>s.time&&body.stamina<body.maxStamina&&seen.history.length>=2&&
+      (last?.kind==='strike'||settling)&&
+      opponents.some(b=>setbacks(seen,b).length>=2)){
+    const breath=contextualBreathing(s,id);
+    if(breath)options.push({targetId:breath.id,target:breath.target,intent:'attempt',
+     priority:Math.min(94,65+Math.floor(a.agency.personality.caution/4))});
+   }
+  }
   for(const opponent of opponents)for(const target of naturalEncounterAttacks(s,q.actorId,opponent)){
    if(targetEntries(s).some(([id,t])=>!id.startsWith('composed-combat-')&&t.location===a.location&&t.context?.actorId===q.actorId&&t.combat?.opponent===opponent&&t.combat.naturalForm===target.combat.naturalForm))continue;
    const x=composedTarget(s,q.actorId,'natural-encounter',target);if(!x)continue;
-   if(!s.targets[x.id])growth.targets[x.id]=x.target;
-   growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:96,repeat:true,done:false});
+   options.push({targetId:x.id,target:x.target,intent:'attempt'});
+  }
+  options.push(...beastUtilityChoices(s,q.actorId,responding?'combat':false));
+  if(responding)wildPreferences=beastPreferences(s,q.actorId,opponents,options,awareness,({targetId,target,intent})=>{
+   const state=s.targets[targetId]?s:{...s,targets:{...s.targets,[targetId]:target}};
+   return planAction(state,{...q,targetId,intent},principal);
+  },!tactical&&!pending&&!held&&!strategic&&a.agency.combatTactics!==false?()=>contextualBreathing(s,id):undefined);
+  for(const {targetId,target,intent,priority=96,followThrough} of options){
+   if(!s.targets[targetId])growth.targets[targetId]=target;
+   growth.choices.push({id:targetId,source:'combat',targetId,intent,motive:'survival',priority,repeat:true,done:false,...(followThrough?{followThrough}:{})});
   }
  }
  for(const x of spiritOptions){
   if(!s.targets[x.id])growth.targets[x.id]=x.target;
   growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:96,repeat:true,done:false});
  }
- for(const target of expeditionCoverTargets(s,q.actorId)){
-  const x=composedTarget(s,q.actorId,'expedition-cover',target);if(!x)continue;
+ partnerChoice=follow&&companionStrike(s,q,principal,follow,growth.choices,growth.targets);
+ if(!held&&!pending&&!strategic&&!contactAwareness)for(const offer of companionResponses(s,id)){
+  const x=offer.target?composedTarget(s,id,'expedition-cover',offer.target):{id:offer.targetId,target:s.targets[offer.targetId]};
+  if(!x)continue;
   if(!s.targets[x.id])growth.targets[x.id]=x.target;
-  growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:99,repeat:true,done:false});
+  growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:offer.priority,repeat:!!offer.target,done:false});
  }
  // Local officers may attempt ordinary control of a disclosed sentenced
  // offender, but only the existing composition and physical contest decide
@@ -8466,7 +8800,11 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   if(target)growth.targets[goal.targetId]=target;
   growth.choices.push(goal);
  }
- const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal,growth.targets?.[goal.targetId])+commitmentPriority(goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
+ const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal,growth.targets?.[goal.targetId])+commitmentPriority(goal)+(wildPreferences?.get(goal.targetId)??0)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
+ // The live survival turn takes the first feasible ranked choice.
+ // A GM inspection can continue down that same list to quote local
+ // alternatives, without changing its winner or planning remote work.
+ let firstLocal;
  for(const {goal,score} of goals){
   // During this lesson omit only the automatic suggestion to ask for
   // that very lesson. No score bonus over duties or competing motives.
@@ -8480,6 +8818,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   if(!t||t.context?.manifestationLink||formWorking(t.context?.manifestation))continue;
   if(tactical&&!tacticalAllowed(invention?.state??(contextualTarget?{...s,targets:{...s.targets,[goal.targetId]:contextualTarget}}:s),q.actorId,goal,awareness))continue;
   const destination=portableFieldAction(t)?a.location:targetLocation(s,t);
+  if(firstLocal&&(destination!==a.location||!t.combat&&!t.beastUtility||
+    !wildPreferences&&!goal[alliedReply]&&t.combat?.kind!=='team'))continue;
   // A survival goal may not invent a remote starting position to qualify.
   if(t.wildlifeInstinct&&destination!==a.location)continue;
   if(a.wildlife&&(!isPersonified(a)||!goal.source)&&t.combat?.kind==='strike'&&!wildlifeWillStrike(s,q.actorId,t.combat.opponent))continue;
@@ -8554,12 +8894,27 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   }
   if(goal.source==='military'&&strategicAdjustment(s,q.actorId,goal,planned)<=0)continue;
   if(goal.source==='event'&&s.time+planned.action.seconds>goal.deadline)continue;
-  if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:entry?.state??invention?.state??lessonState,nativeEnrollment:entry?.receipt,formulaShare:growth.shares?.[goal.targetId]};if(ordinaryDecision&&!strategic&&eligible(candidate))return candidate;consider(candidate);}continue;}
+  if(!remote){
+   const traveling=intent!==goal.intent;
+   if(!routineFits(a,goal,s.time+planned.action.seconds,traveling))continue;
+   const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:entry?.state??invention?.state??lessonState,nativeEnrollment:entry?.receipt,formulaShare:growth.shares?.[goal.targetId]};
+   if(goal[alliedReply]){
+    if(s.time+planned.action.seconds>goal[alliedReply].until||traveling)continue;
+    if(partnerChoice?.practised)candidate.practised=partnerChoice.practised;
+   }
+   if(ordinaryDecision&&!strategic&&eligible(candidate)){
+    if(!review||!combatReply(candidate)||!wildPreferences&&!goal[alliedReply]&&planned.combat?.kind!=='team')return firstLocal??candidate;
+    firstLocal??=candidate;
+    review(candidate,score);
+   }else consider(candidate);
+   continue;
+  }
   for(const targetId of routeToward(s,a,destination)){
    const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
    if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)&&(goal.source!=='event'||leg.action.seconds+planned.action.seconds+(a.agency.routine?.interval??0)<=goal.deadline-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(ordinaryDecision&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}
   }
  }
+ if(firstLocal)return firstLocal;
  // An independently trained Covenant practitioner can request a new
  // cooperative strike against a witnessed foe. Drafting is its own paid
  // action and does not control, fund or predict the partner's decision.
@@ -8574,7 +8929,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   const pendingNetwork=n&&a.agency.memory.some(e=>e.actorId===id&&s.time-e.time<=90&&e.targetId.startsWith('covenant-combat-')&&e.targetId.endsWith('-prepare')&&s.targets[e.targetId]?.progress>0&&s.targets[e.targetId.slice(0,-8)]?.covenantUse?.network===integrated&&s.targets[e.targetId.slice(0,-8)]?.context.uses===1);
   if(n?.owner===id&&!pendingNetwork&&m.cru>=28&&!Object.values(n.state?.permissions??{}).some(p=>p.until>s.time)){
    const requests=[];
-   if(traits.ambition>traits.caution)for(const opponent of awareness.threats.keys())requests.push({network:integrated,mode:'network',opponent,tempo:'quick',investment:1});
+   for(const opponent of responseOpponents(s,id,awareness))requests.push({network:integrated,mode:'network',opponent,tempo:'quick',investment:1});
    if([...awareness.threats.values()].some(cue=>cue.kind==='spiritual'))requests.push({network:integrated,mode:'network',investment:1});
    for(const request of requests){
     const x=covenantCombatPlan(s,id,request);if(!x)continue;
@@ -8602,7 +8957,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
    for(const mode of modes){
     const proof={cooperative:'coordination',projection:'projection',embodiment:'embodiment'}[mode];
     if(!m.proofs.includes(proof))continue;
-    const nominal=({cooperative:10,projection:14,embodiment:18})[mode];
+    const load=cooperativeLoad(mode),nominal=load.cru;
     if(m.cru<nominal){
      // Drafting an exact request does not itself discharge CRU. A depleted
      // practitioner may seek consent if its own local replenishment is
@@ -8620,9 +8975,21 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
      if(!recoverable)continue;
     }
     const requests=[],learnedForms=new Map();
-    if(traits.ambition>traits.caution)for(const opponent of awareness.threats.keys()){
+    for(const opponent of responseOpponents(s,id,awareness)){
      const request={pact,mode,opponent,tempo:'quick',investment:1};
      requests.push(request);
+     // Request one extra stream only after this pact, delivery and
+     // opponent met real resistance. Never reuse or expand a prior grant.
+     const last=awareness.history.find(e=>e.opponent===opponent);
+     const previous=s.targets[last?.targetId],use=previous?.covenantUse;
+     if(last?.outcome==='combat-countered'&&last.strikeContact?.delivered===0&&use?.pact===pact&&use.mode===mode&&
+        !use.method&&!previous.combat.imbue&&previous.combat.outputCap===undefined&&previous.combat.damageKind==='spiritual'){
+      const next=last.investment+1;
+      if(next<=covenantInvestmentLimit(m)&&canRaisePactOffer(s,id,load,next)&&b.state.until>=s.time+12){
+       const focused={...request,investment:next};
+       requests.push(focused);learnedForms.set(focused,Math.floor((traits.diligence+traits.ambition)/8));
+      }
+     }
      if(remote||!withinContact(s,id,opponent)||!a.living.health.stamina)continue;
      for(const imbue of ['unarmed','weapon']){
       const item=s.goods?.equipment?.[id]?.weapon,skill=contactSkill(s,{combat:{imbue,weapon:imbue==='weapon'}},item);
@@ -8635,7 +9002,16 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
       if(closeTraining(s,id,skill).bonus>0)requests.push({...request,imbue});
      }
     }
-    if([...awareness.threats.values()].some(cue=>cue.kind==='spiritual'))requests.push({pact,mode,investment:1});
+    if([...awareness.threats.values()].some(cue=>cue.kind==='spiritual')){
+     requests.push({pact,mode,investment:1});
+     // One proposal for one prepaid guard. The spirit still chooses the
+     // exact application independently, and a prior grant cannot expand.
+     if(repeatedPressure(s,awareness,'spiritual').hits>=2&&covenantInvestmentLimit(m)>=2&&
+        b.state.until>=s.time+12&&canRaisePactOffer(s,id,load,2)){
+      const ward={pact,mode,investment:2};
+      requests.push(ward);learnedForms.set(ward,Math.floor((traits.diligence+traits.caution)/8));
+     }
+    }
     for(const request of requests){
      const x=covenantCombatPlan(s,id,request);
      if(!x)continue;
@@ -8658,7 +9034,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   if(h.hp<=Math.floor(h.maxHp/4))for(const opponent of awareness.threats.keys())survivalOptions.push({control:{mode:'surrender',opponent}});
   if(s.embodiedAscension===true&&(Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/4)||naturalRecovery(s,q.actorId,10,true)>0))survivalOptions.push({breathing:true});
   for(const opponent of awareness.threats.keys()){
-   const blocked=awareness.history.filter(x=>x.opponent===opponent).slice(0,3).filter(x=>x.outcome==='combat-countered').length;
+   const blocked=setbacks(awareness,opponent).filter(x=>x.outcome==='combat-countered').length;
    if(blocked>=2)counters.push({control:{mode:'grapple',opponent}});
   }
  }
@@ -8678,6 +9054,13 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   if(openCombat&&option.breathing)continue;
   const candidate=plannedContext(option);if(candidate)consider(candidate);
  }
+ // Some otherworld practitioners have a wildlife body. Offer their
+ // earned native replies without a human stance, weapon or free movement.
+ if(threat&&unpersonified(a)&&!biologicalBeast(s,id)&&!strategic&&!held)
+  for(const option of nativeOptions){
+   const candidate=plannedContext(option);
+   if(candidate&&['guard','strike'].includes(candidate.planned.combat?.kind))consider(candidate);
+  }
  if(!openCombat&&best&&threat&&!unpersonified(a)){
   for(const option of styleChoices(s,id,[...nativeOptions.filter(x=>Object.values(x).some(v=>v&&typeof v==='object'&&v.opponent===undefined)),...counters])){
    const candidate=plannedContext(option);
@@ -8686,11 +9069,13 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  }
  if((!best||openCombat)&&tactical&&!unpersonified(a)&&(threat||activeRecovery(s,q.actorId))){
   const options=threat?[{stance:'brace'},{stance:'evade'},...nativeOptions,...(openCombat?counters:[])]:[];
+  if(openCombat&&threat&&repeatedPressure(s,awareness).sources>=2)options.push({stance:'hold'});
   if(activeRecovery(s,q.actorId)||threat&&(Number.isSafeInteger(h?.stamina)&&h.stamina<=Math.floor(h.maxStamina/4)||naturalRecovery(s,q.actorId,10,true)>0))options.push({breathing:true});
 
   // Only observed assailants, and only when the actor's own preferences
   // justify retaliation. Existing authored actions retain priority.
-  if(a.agency.personality.ambition>a.agency.personality.caution){
+  const responders=responseOpponents(s,id,awareness);
+  if(responders.length){
    const id=q.actorId,enhancements=[],equipped=equipmentView(s,id).equipment?.weapon;
    // Only personally established native effects; the same composition
    // and planner check current reserves, injury, windows and disclosure.
@@ -8704,14 +9089,23 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
     const signature=hash([native.key,t[native.key],t.context.seconds,t.context.cost,t.context.requiresKnowledge]);
     if(known.has(signature))continue;known.add(signature);enhancements.push({nativeApplication:source});
    }
-   for(const opponent of awareness.threats.keys()){
+   for(const opponent of responders){
     options.push({unarmed:{opponent,tempo:'quick'}},{unarmed:{opponent,tempo:'committed'}});
+    // A stopped committed blow justifies considering a heavier one.
+    // The actor still pays the slower tempo, exertion and recovery.
+    if(openCombat&&steepEmbodiedLaw(s,id)&&withinContact(s,id,opponent)&&!activeRecovery(s,id)){
+     const blocked=setbacks(awareness,opponent).find(e=>e.kind==='kinetic'&&e.outcome==='combat-countered');
+     if(blocked&&s.targets[blocked.targetId]?.combat?.tempo==='committed'){
+      if(blocked.method==='unarmed:unrestricted:committed')options.push({unarmed:{opponent,tempo:'heavy'}});
+      else if(equipped?.channel==='kinetic'&&!equipped.system&&blocked.method==='weapon:'+s.targets[blocked.targetId].combat.weapon)
+       options.push({weapon:{opponent,tempo:'heavy'}});
+     }
+    }
     // Consider misdirection after a witnessed failure. No hidden guard
     // or opponent attribute enters candidate generation.
     if(openCombat&&withinContact(s,id,opponent)&&!activeRecovery(s,id)&&
        !a.agency.memory.some(e=>e.actorId===id&&s.time-e.time<12&&s.targets[e.targetId]?.combat?.mode==='feint')&&
-       awareness.history.filter(e=>e.opponent===opponent).slice(0,2).some(e=>
-        ['combat-countered','combat-suppressed','combat-miss'].includes(e.outcome))){
+       setbacks(awareness,opponent).length){
      options.push({feint:{opponent,carrier:'unarmed'}});
      if(equipped)options.push({feint:{opponent,carrier:'weapon'}});
     }
@@ -8731,7 +9125,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   for(const [template,t] of targetEntries(s)){
    if(!threat||template.startsWith('composed-combat-')||t.location!==a.location||t.secret||t.context?.actorId!==q.actorId||!t.combat?.repeatable)continue;
    if(t.combat.kind==='strike'&&!t.combat.fatal&&!t.combat.injury&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k))){
-    for(const opponent of awareness.threats.keys()){
+    for(const opponent of responders){
      if(opponent===t.combat.opponent||retargets>=16)continue;
      const candidate={template,opponent,tempo:t.combat.tempo??'committed',investment:1};
      if(composeCombat(s,q.actorId,candidate,awareness)){options.push(candidate);retargets++;}
@@ -8749,7 +9143,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   // No pressure to conserve if that very alternative has been stopped.
   const ordinary=new Map();
   const contacts=contactChoices(s,id,options);
-  const chained=combinationChoices(s,id,contacts,awareness.threats.keys());
+  const chained=combinationChoices(s,id,contacts,responders);
   for(const option of styleChoices(s,id,chained)){
    const candidate=plannedContext(option);if(!candidate)continue;
    const {planned}=candidate;
@@ -9456,14 +9850,23 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
  // Scene priority is a bounded preference in the existing due order.
  // With a one-turn budget, sufficiently overdue distant actors must still
  // be able to act. No new queue, saved cursor or extra elapsed time.
- const dueOrder=id=>s.actors[id].agency.routine.nextAt-300*relevance(id);
- const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&!absentBody(s.actors[id])&&!s.actors[id].possession&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)&&(!encounterOnly||focus&&s.actors[id].location===focus.location)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
+ const dueOrder=id=>Math.min(s.time,s.actors[id].agency.routine.nextAt)-300*relevance(id);
+ const replies=new Map();
+ const ready=id=>{
+  if(due(s.actors[id],s.time))return true;
+  const reply=urgentResponse(s,id);
+  if(reply)replies.set(id,reply);
+  return !!reply;
+ };
+ const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&!absentBody(s.actors[id])&&!s.actors[id].possession&&s.actors[id].agency?.routine&&populationAdult(s,id)&&ready(id)&&(!encounterOnly||focus&&s.actors[id].location===focus.location)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
  let requestId=`routine-${s.revision}`,i=0;
  while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
  for(const actorId of ids){
   if(occupied?.get(actorId)?.encounter||occupied?.get(actorId)?.practice||occupied?.get(actorId)?.calendar)continue;
   const q={requestId,campaignId:s.campaignId,expectedRevision:s.revision,actorId,intent:'npc-turn',targetId:actorId,rulesVersion:s.rulesVersion};
-  const selected=selectNpc(s,q,principal);
+  const reply=replies.get(actorId);
+  const selected=selectNpc(s,q,principal,reply);
+  if(reply&&!reply(selected))continue;
   // Do not change the NPC's chosen goal to fit an artificial time budget.
   // A goal that cannot finish before the boundary stays due for later play.
   if(selected){
@@ -9530,7 +9933,7 @@ export function resolveScheduledNpcTurn(s,principal,options){
  // The ordinary control planner prepares a new deadline from its start
  // clock. Concurrent contact settles now, not one further action later.
  if(next.parallelStart!==undefined&&planned.combat?.kind==='control'&&planned.combat.until!==undefined)selected.planned={...planned,combat:{...planned.combat,until:planned.combat.until-planned.action.seconds}};
- const out=resolveAction(s,next.q,principal,next.parallelStart===undefined&&a.agency.combatTactics===true,selected,true,undefined,next.parallelStart,next.parallelEnd);
+ const out=resolveAction(s,next.q,principal,next.parallelStart===undefined&&personalDefender(s,next.q.actorId),selected,true,undefined,next.parallelStart,next.parallelEnd);
  if(next.encounter&&out.result.status==='committed')for(const id of next.encounter){
   options.occupied.set(id,{encounter:true,through:out.state.time,actor:out.state.actors[id]});
   options.deferred?.delete(id);

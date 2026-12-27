@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolveCurrent,validate} from './engine.mjs';
 import {utilityView,utilitySpec,prepareBeastUtility,beastUtilityChoices,activeBeastManifestation} from './beast-utility.mjs';
-import {evolvedAttack} from './biological-evolution.mjs';
+import {evolvedAttack,evolvedProtection} from './biological-evolution.mjs';
 import {beastScale} from './native-durability.mjs';
 
 const dragon='dragon-veyrath',whale='leviathan-nhalor',tree='treant-ithral';
@@ -105,4 +105,31 @@ test('Empyrean care is bounded by real wounds, remaining reserves and working an
  assert.equal(failed.result.status,'rejected');
  assert.equal(failed.state.time,s.time);assert.equal(failed.state.evolvedAbilities?.[whale],undefined);
  assert.equal(failed.state.targets[skill.targetId],undefined);
+});
+
+test('the tail and branch manifestations resist their stated channel and never substitute for magical protection',()=>{
+ for(const [actorId,key,channel] of [['wildlife-redspire','surge-tail','kinetic'],[tree,'surge-branches','spiritual']]){
+  const fact='fact-early-surge',inputs={beastHistory:{[actorId]:{band:2,branch:'shelter',form:actorId===tree?'ancient-grovekeeper':'dreadspine-manticore',fact}},
+   facts:{[fact]:{entityId:'person-'+actorId,kind:'fact',discovery:'narrative',text:'An elder of its range tested the strength of its limbs.'}}};
+  const history=resolveCurrent(world,request(world,{intent:'gm-register',inputs}),'gm');
+  assert.equal(history.result.status,'committed',history.result.detail);
+  const s=history.state,location=s.actors[actorId].location;
+  s.actors.a.location=location;
+  s.targets.surgeTest={location,progress:0,context:{actorId:'a',description:'A lunge on the bank',cost:1,seconds:2,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},
+   combat:{kind:'strike',damageKind:'kinetic',damage:3,opponent:actorId}};
+  const start=resolveCurrent(s,request(s,{actorId:'a',intent:'attempt',targetId:'surgeTest'}),'player');
+  assert.equal(start.result.status,'committed',start.result.reason);
+  const ready=start.state,skill=utilityView(ready,actorId).find(x=>x.key===key);
+  assert.ok(skill,key);
+  const {state:t,result:r}=use(ready,actorId,skill);
+  assert.equal(r.status,'committed',r.reason);assert.equal(r.manaDelta,-skill.cost);
+  const defend=(state,damageKind)=>evolvedProtection(state,actorId,{onSuccess:{damage:1000,damageKind}},true);
+  const matched=defend(t,channel);
+  assert.equal(matched.report.manifestation,skill.name);
+  assert.equal(matched.report.absorbed,10*skill.resistance);
+  assert.deepEqual(defend(t,'magical'),defend(ready,'magical'));
+  const ended=structuredClone(t);ended.time=r.evolvedAbility.until;
+  assert.deepEqual(defend(ended,channel),defend(ready,channel));
+  validate(t);
+ }
 });

@@ -1432,10 +1432,26 @@ function matches(s,a,w,last,opponent,distance){
    distance!==undefined&&distance>=(w.minDistance??0)&&distance<=(w.maxDistance??Infinity);
 }
 
-export function choosePersonalResponse(s,a,key,d,hash,distance){
+// The autonomous planner can repeat a known combat response. It cannot
+// invent a design, unlock a branch, borrow an aspect or choose a sacrifice.
+// Mastery is evidence of prior training, never a live use or a free charge.
+export function* practisedResponses(s,a){
+ const history=artHistory(s);
+ if(!history.some(h=>h.personalArt?.owner===a||h.result.world?.personalArts?.some(x=>x.owner===a)))return;
+ for(const v of authoredArts(s,a,undefined,history)){
+  if(!liveArt(v)||v.bound||v.legacy)continue;
+  for(const response of v.responses){
+   if(!response.composition&&!response.invoke||
+      !(v.mastered?.includes(response.id)||v.demonstrations[response.id]>0))continue;
+   yield {record:v,response};
+  }
+ }
+}
+
+export function choosePersonalResponse(s,a,key,d,hash,distance,known){
  if(!disciplines.includes(key)||!onlyKeys(d,[...declaration,'from','response','develop','opponent','targetId','parts'])||
     ['opponent','targetId','response'].some(k=>has(d,k)&&!id(d[k]))||JSON.stringify(d).length>16384)return null;
- const records=authoredArts(s,a).filter(x=>x.discipline===key);
+ const records=(known?[known]:authoredArts(s,a)).filter(x=>x.owner===a&&x.discipline===key);
  let v,identity,develop;
  if(has(d,'from')){
   if(!onlyKeys(d.from,['form','id'])||d.from.form!=='personal'||declaration.some(k=>has(d,k)))return null;

@@ -14,6 +14,20 @@ Start with the current exchange and the people in it. Read the leading accounts 
 
 Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipline, profession and ordinary skill. Assume everyday competence. A person can recognise a pattern in an instant, even if they could never perform the feat. Let them guess, doubt or be wrong. Apply the Campaign Bible’s no-automatic-rolls rule before assigning any DC. An `interpretation-only` result leaves play where it is. Continue from the existing evidence without a replacement check or invented discovery. Compress routine work and show real changes once through [compact receipts](PANEL_STANDARD.md#compact-practice-and-work-receipts-23-december-2026).
 
+## Witnessed threats and defence
+
+Use [combat decisions under pressure](README.md#combat-decisions-under-pressure) when a practitioner or beast comes under attack. Consider the actor's aims, usable anatomy, position, recent contacts and actual reserves. A GM preview is a possible response. Resolve each chosen action once, including any preparation, then reconsider the next opportunity in the changed scene. Keep controlled practice, surrender and disengagement meaningful.
+
+Read physical, natural and breath recovery separately in the GM view. Use only ground the actor knows about. Recheck the attacker, range and time left after a move to cover or a flank.
+
+For [sustained fights and party support](README.md#sustained-fights-and-party-support), distinguish a miss from a stopped contact. Check what a companion witnessed and which attacks are already covered. Resolve the helper's effort separately and leave the ally's strike, flight or continued engagement to them. A stronger pact proposal still needs the spirit's own decision.
+
+When [sustaining a defence](README.md#sustaining-a-defence), check remaining capacity, contacts, anatomy and time. Record the chosen personal expression with its single underlying payment. A companion's opening can expose one opponent in one channel without deciding which technique the leader uses.
+
+For [longer fights and coordinated offensives](README.md#longer-fights-and-coordinated-offensives), judge exposure from the blows the actor has experienced. A companion needs to witness both the attack against their leader and the damaging reply to follow through. Recheck willingness and resolve each action separately. Use the linked contacts to narrate the exchange without spending the same reserve twice or assuming continued pursuit.
+
+When [building a fighting company](README.md#building-a-fighting-company), ground the manifestation, applications and behaviour in the individual's history and objectives. Give specialists the equipment, field, consenting partners or patron their situation supports. Record real preparation, costs, support used, recovery and why the fight ended. Preserve earned limits and keep a protected ally's survival separate from the damage a specialist personally dealt.
+
 ## Reserves and beast bodies
 
 Read [personal reserves and peaceful routines](README.md#personal-reserves-and-peaceful-routines) before judging a depleted NPC. Compare the recorded opening, actual spending, local recovery options and competing duties. Use ordinary paid actions for current deficits. Only an explicitly authorised older campaign correction may change historical allocations. Preserve authored balances, injuries, and all recorded outcomes. Runic cores remain external. For a beast compare the attained body and usable anatomy in [beast techniques](README.md#beast-techniques-and-higher-attainments), then inspect actual contact, costs and responses before judging a matchup.

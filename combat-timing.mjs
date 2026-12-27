@@ -64,6 +64,9 @@ function runePayment(r){
 }
 const formUses=new Set(['personal-blade-uses','soul-origin-uses','spatial-marker-uses','metamorphic-uses',
  'sacred-manifestation-uses','sacred-sanctification-uses','sacred-domain-uses','sacred-incarnation-uses']);
+// An independent spirit commits its own ward. Its beneficiary is neither
+// the source of the protection nor the owner of the spirit's payment.
+const wardOwner=v=>v.covenantProtection?.independentWard?v.covenantProtection.spirit:v.covenantProtection?.protector??v.opponent;
 function passageLedger(selected){
  const totals=new Map();
  function add(actor,resource,delta,owner){
@@ -136,7 +139,7 @@ function passageLedger(selected){
    add(v.opponent,'SU',-v.spiritualWard?.suSpent);
    add(v.opponent,'SRU',v.dimensionalWard?.sruDelta);
    strain(v.opponent,'spatial',v.dimensionalWard?.strainDelta);
-   const ward=v.covenantProtection,owner=ward?.protector??v.opponent;
+   const ward=v.covenantProtection,owner=wardOwner(v);
    add(owner,'CRU',-ward?.cruSpent);
    strain(owner,'covenant',ward?.strain);
    const field=v.sacredProtection;
@@ -156,6 +159,9 @@ function passageManifestations(out,selected,r,a,t,impacts){
  const art=r.personalExpression,blade=r.techniqueUse?.personalManifestation,raised=r.cultivation?.personalManifestation;
  const spell=r.spellUse,arc=r.arcaneCultivation,subject=t?.arcane?.subject;
  if(art)emit(a,art.discipline??art.system,'use',art.id??art.method,art.name,r.success,art.response?{response:art.response}:{});
+ const natural=r.evolvedAbility;
+ if(natural?.utility==='manifest')
+  emit(natural.actor,'beast','manifest',natural.form,natural.name,r.success,{until:natural.until});
  const form=r.manifestationForm,binding=r.manifestationAccess;
  if(binding&&['sustain','draw','release'].includes(form?.kind)){
   // Only the committed selection and actual draws can be named. A failed
@@ -234,7 +240,7 @@ function passageManifestations(out,selected,r,a,t,impacts){
    m.extraAbsorbed===undefined?{}:{extraAbsorbed:m.extraAbsorbed});
   const organ=v.metamorphicRenewal,ward=v.covenantProtection,field=v.sacredProtection;
   if(organ)emit(v.opponent,'transmutation',organ.kind,organ.id,organ.name,true,{organ:organ.organ});
-  if(ward?.manifestation&&ward.absorbed>0)emit(ward.protector??v.opponent,'covenant','defence',ward.pact??ward.scope,ward.manifestation,true,{absorbed:ward.absorbed});
+  if(ward?.manifestation&&ward.absorbed>0)emit(wardOwner(v),'covenant','defence',ward.pact??ward.scope,ward.manifestation,true,{absorbed:ward.absorbed});
   if(field?.absorbed>0)emit(field.owner,'mysticism','defence',field.site,undefined,true,{absorbed:field.absorbed,remaining:field.remaining});
  }
 }
@@ -288,22 +294,29 @@ export function combatPassages(s,actors,request){
    const guardian=t?.covenantUse?.guardian||r.covenant?.guardian;
    const withdrawal=encounterAction?.retreat&&r.movement;
    const care=encounterAction?.intent==='treat'&&r.health,request=encounterAction?.intent==='request-care'&&r.social;
-   if(!c&&!r.nativeExchange&&!native&&!r.personalExpression&&!form&&!guardian&&!withdrawal&&!care&&!request)continue;
-   const actor=encounterAction?.actorId??c?.actorId??personalArt?.owner??r.personalExpression?.actorId??r.spellUse?.actorId??t?.context?.actorId??(npc&&memory?.targetId===npc.targetId?memory.actorId:undefined);
+   // Natural releases and recovery have their own receipts. They can
+   // decide the encounter without producing an ordinary attack.
+   const natural=r.evolvedAbility;
+   if(!c&&!natural&&!r.nativeExchange&&!native&&!r.personalExpression&&!form&&!guardian&&!withdrawal&&!care&&!request)continue;
+   const actor=encounterAction?.actorId??c?.actorId??natural?.actor??personalArt?.owner??r.personalExpression?.actorId??r.spellUse?.actorId??t?.context?.actorId??(npc&&memory?.targetId===npc.targetId?memory.actorId:undefined);
    const impacts=c?.impacts??(c?.opponent?[c]:[]);
-   const involved=v=>selected.has(v.opponent)||selected.has(v.covenantProtection?.protector)||
+   const involved=v=>selected.has(v.opponent)||selected.has(wardOwner(v))||
     selected.has(v.sacredProtection?.owner)||v.domainRefraction?.some(x=>selected.has(x.owner));
    if(!selected.has(actor)&&!selected.has(care?.patientId??request?.npcId)&&!impacts.some(involved)&&!selected.has(r.nativeExchange?.reaction?.actorId))continue;
    ledger.record(actor,r,impacts,biologicalCosts);
    passageManifestations(manifestations,selected,r,actor,t,impacts);
-   const kind=withdrawal?'withdrawal':care?'treat':request?'request-care':c?.kind??t?.[native]?.kind??form?.kind??(guardian?'form-guardian':'preparation');
+   const kind=withdrawal?'withdrawal':care?'treat':request?'request-care':c?.kind??natural?.utility??t?.[native]?.kind??form?.kind??(guardian?'form-guardian':'preparation');
    const technique=r.techniqueUse?.technique,spell=r.spellUse?.spell??(native==='arcane'?t?.arcane?.subject:undefined);
-   const method=r.personalExpression?.name??r.manifestationAccess?.name??s.martialTechniques?.[technique]?.name??s.arcaneSpells?.[spell]?.name??technique??spell??c?.mode??t?.context?.description??t?.[native]?.subject;
+   const method=r.personalExpression?.name??r.manifestationAccess?.name??natural?.name??s.martialTechniques?.[technique]?.name??s.arcaneSpells?.[spell]?.name??technique??spell??c?.mode??t?.context?.description??t?.[native]?.subject;
    const investment=c?.execution?.investment??1;
    const patient=care?.patientId??request?.npcId;
-   const key=JSON.stringify([actor,kind,method,c?.opponent,investment,patient,withdrawal?.to]);
+   // Two techniques of a single expression may cost the same yet do
+   // different things. Preserve the selected motion in its own account.
+   const application=selected.has(actor)?r.personalExpression?.application:undefined;
+   const key=JSON.stringify([actor,kind,method,c?.opponent,investment,patient,withdrawal?.to,application]);
    if(!byActor.has(key)){
     const summary={...(actor?{actor}:{}),kind,...(method?{method}:{}),...(c?.opponent?{opponent:c.opponent}:{}),first:r.revision,attempts:0,successes:0};
+    if(application)summary.application=application;
     if(patient)summary.patient=patient;
     if(withdrawal)summary.to=withdrawal.to;
     if(investment>1)summary.investment=investment;
@@ -320,6 +333,9 @@ export function combatPassages(s,actors,request){
    if(c?.interrupted||r.nativeExchange?.interrupted)mark('interrupted',actor);
    if(c?.kind==='control'&&c.established)turningPoints.push({revision:r.revision,event:c.mode,actor,opponent:c.opponent,...(c.acceptedSurrender?{acceptedSurrender:true}:{})});
    if(withdrawal&&r.success)mark('withdrawal',actor);
+   const healed=c?.kind==='recover'?c.hpGain:natural?.utility==='rest'?r.health?.hpDelta:0;
+   if(selected.has(actor)&&int(healed,1))
+    turningPoints.push({revision:r.revision,event:'recovered',actor,hpDelta:healed});
    if(request)mark('care-'+request.outcome,patient);
    if(care&&r.success)turningPoints.push({revision:r.revision,event:'treated',actor,patient,hpDelta:care.hpDelta,...(care.treatedInjury?{treatedInjury:care.treatedInjury}:{})});
    if(c?.kind==='reinforce'&&c.established)mark('reinforced',actor);
@@ -330,11 +346,23 @@ export function combatPassages(s,actors,request){
     if(['strike','area'].includes(c?.kind)&&typeof v.hit==='boolean'&&v.opponent&&
        (selected.has(actor)||selected.has(v.opponent))){
      const contact={revision:r.revision,...(actor?{actor}:{}),opponent:v.opponent,...(method?{method}:{}),hit:v.hit};
+     if(application)contact.application=application;
+     // Keep the link between two independently settled attacks. Do not
+     // add either payment again or disclose helpers outside this group.
+     const follow=r.npcAction?.follow,support=v.coordination;
+     if(follow&&selected.has(actor)&&selected.has(follow.ally))
+      contact.follow={ally:follow.ally,revision:follow.revision};
+     if(support?.cover&&selected.has(support.cover))contact.cover={actor:support.cover,absorbed:support.absorbed??0};
+     if(support?.opening&&selected.has(support.opening))contact.opening=support.opening;
      if(c.combination)contact.combination={from:c.combination.from,mode:c.combination.mode,step:c.combination.step};
      if(int(v.damage))contact.damage=v.damage;
      if(v.contact)Object.assign(contact,{distance:v.contact.distance,reach:v.contact.reach});
      if(c.interrupted)contact.interrupted=c.interrupted;
      if(v.guard)contact.guard=v.guard;
+     // A declared guard, an intercepted attack and protection supplied
+     // by another actor are three different facts. Keep the actual
+     // absorption on the contact without adding any of it to damage.
+     if(selected.has(v.opponent)&&v.counter?.absorbed>0)contact.counterAbsorbed=v.counter.absorbed;
      if(v.incapacitated)contact.incapacitated=true;
      if(v.fatal)contact.fatal=true;
      contacts.push(contact);

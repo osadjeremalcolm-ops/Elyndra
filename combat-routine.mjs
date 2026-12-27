@@ -28,7 +28,7 @@ export function availableTacticalApplication(s,a,t){
 export function validCombatRoutine(s,t){
  const c=t.combat;
  if(!own(c,'repeatable'))return true;
- if(c.repeatable!==true||t.context.uses!==1||t.context.successFacts.length||!(['strike','area','guard','recover','battlefield','reposition','control','reinforce'].includes(c.kind)||c.kind==='position'&&c.mode==='soul-veiled'||c.kind==='team'&&c.mode==='cover'&&typeof c.agreement==='string') )return false;
+ if(c.repeatable!==true||t.context.uses!==1||t.context.successFacts.length||!(['strike','area','guard','recover','battlefield','reposition','control','reinforce'].includes(c.kind)||c.kind==='position'&&c.mode==='soul-veiled'||c.kind==='team'&&['cover','opening'].includes(c.mode)&&typeof c.agreement==='string') )return false;
  // Only renewable permissions may recur. A permission-consuming native
  // resolver still has to acquire a new permission or prepaid charge each time.
  if(t.covenantUse&&!['cooperative','projection','embodiment','network','spirit-form'].includes(t.covenantUse.mode))return false;

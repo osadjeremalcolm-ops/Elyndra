@@ -3,6 +3,7 @@ import {speakingBeast,willingBeast} from './beast-speech.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {regionAt,untrackedPopulation} from './world-scope.mjs';
+import {expeditionWitnesses,publicPartyStrike} from './combat-team.mjs';
 import {wildlifeWitnesses} from './wildlife-instincts.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
 import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals,prepareDirectChildSupport} from './families.mjs';
@@ -30,7 +31,7 @@ import {surveyGoals,frontierProvisionGoals} from './rift-emergence.mjs';
 import {validateRoutine,opportunityGoals,achieved,advanceRoutine} from './world-routines.mjs';
 import {validateMilitaryStrategy,militaryGoals} from './military-strategy.mjs';
 import {activeControl,activeSurrender,surrenderOffers} from './combat.mjs';
-import {combatAwareness,tacticalOutcome,observedStrikeContact,reactiveCombatGoals} from './npc-combat.mjs';
+import {combatAwareness,tacticalOutcome,observedStrikeContact,reactiveCombatGoals,personalDefender} from './npc-combat.mjs';
 // Private NPC state. Trusted campaign setup defines motives, goals and boundaries.
 // Scoring and thresholds are provisional; they are not setting-wide personality laws.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -68,6 +69,12 @@ function validateAgencyRecord(s,actorId,nonNpcControllers,allowedIntents){
  const goals=new Set();
  for(const g of n.goals){if(!rec(g)||!id(g.id)||goals.has(g.id)||!allowedIntents.has(g.intent)||!id(g.targetId)||!Object.hasOwn(s.targets,g.targetId)||!motives.includes(g.motive)||!bounded(g.priority,0,100)||typeof g.repeat!=='boolean'||typeof g.done!=='boolean'||g.repeat&&g.done||g.requiresKnowledge!==undefined&&!label(g.requiresKnowledge))throw Error('invalid NPC goal');if(Object.hasOwn(g,'tactic')&&(n.combatTactics!==true||g.tactic!=='retreat'||g.intent!=='move'||!s.targets[g.targetId].travel||g.motive!=='survival'))throw Error('invalid NPC retreat goal');goals.add(g.id);}
  for(const e of n.memory)if(!rec(e)||!uint(e.revision)||e.revision===0||e.revision>s.revision||!uint(e.time)||e.time>s.time||!id(e.actorId)||!Object.hasOwn(s.actors,e.actorId)||!id(e.targetId)||!allowedIntents.has(e.intent)||!label(e.outcome)||e.defence!==undefined&&(!rec(e.defence)||!['brace','evade','counter'].includes(e.defence.mode)||!uint(e.defence.damage)||!['attacked-hit','attacked-miss'].includes(e.outcome)||e.outcome==='attacked-miss'&&e.defence.damage!==0))throw Error('invalid NPC memory');
+ for(const e of n.memory)if(e.harmTaken!==undefined){
+  const t=s.targets[e.targetId],c=t?.combat;
+  if(!uint(e.harmTaken)||!e.harmTaken||e.outcome!=='attacked-hit'||e.actorId===actorId||
+     t?.context?.actorId!==e.actorId||!(c?.kind==='strike'&&c.opponent===actorId||c?.kind==='area'&&c.opponents.includes(actorId))||
+     e.defence&&e.defence.damage!==e.harmTaken)throw Error('invalid personal wound memory');
+ }
  // An exact projected contact is optional observation evidence, not
  // knowledge of the assailant's spellbook or private reserve.
  for(const e of n.memory)if(e.projectionContact!==undefined){
@@ -366,9 +373,17 @@ export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false
   remember(s,n,actorId,targetId,intent,result.combat.hit?'arena-hit':'arena-miss');
   return;
  }
- const combat=n.combatTactics&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null;
+ // A manifestation may open one follow-through decision after its paid
+ // recovery. No reserved attack, repeated setup, or change to the routine
+ // interval. An intervening turn still changes what will be possible.
+ if(a.wildlife&&goal.source==='combat'&&goal.followThrough&&n.routine&&result.success&&!traveling)
+  n.routine.nextAt=Math.min(n.routine.nextAt,s.time+goal.followThrough);
+ const combat=(personalDefender(s,actorId)||s.embodiedAscension===true&&a.wildlife)&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null;
  const contact=combat&&s.embodiedAscension===true?observedStrikeContact(result):null;
  remember(s,n,actorId,targetId,intent,combat??result.social?.outcome??(result.success?'success':'failure'),undefined,undefined,contact);
+ // A volunteered follow-up is experience with this method. It does
+ // not create an independent grudge after the ally stops fighting.
+ if(combat&&result.npcAction?.follow)n.memory.at(-1).partyFollow=true;
 }
 function carePossible(patient){const n=patient.agency,h=patient.living.health;return h.hp>0&&n.carePolicy!=='never'&&(h.hp<h.maxHp||h.injuries.length>0);}
 function willingCare(patient,actorId){
@@ -484,7 +499,23 @@ export function observeCombat(s,defender,attacker,targetId,hit,health,guard,proj
  // A recipient who attacks has declined the offer. A third party cannot
  // reject it on the recipient's behalf, and a failed blow still counts.
  if(s.actors[defender]?.combatSurrender?.recipient===attacker)delete s.actors[defender].combatSurrender;
- for(const a of partyWitnesses(s,defender))if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss',n.combatTactics&&['brace','evade','counter'].includes(guard)?{mode:guard,damage:Math.max(0,-(health?.hpDelta??0))}:undefined,n.combatTactics?projectionContact:undefined);for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
+ const witnesses=new Set([...partyWitnesses(s,defender),...expeditionWitnesses(s,defender)]);
+ for(const a of witnesses)if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');
+ // A companion may see a reply glance off or miss. Never copy the
+ // striker's private readings, costs or opponent's remaining health.
+ if(s.embodiedAscension&&publicPartyStrike(s.targets[targetId])){
+  const allies=new Set([...partyWitnesses(s,attacker),...expeditionWitnesses(s,attacker)]);
+  for(const a of allies)if(a!==defender)remember(s,s.actors[a].agency,attacker,targetId,'attempt',
+   !hit?'party-reply-miss':health?.hpDelta<0?'party-reply-through':'party-reply-stopped');
+ }
+ const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});
+ const trained=personalDefender(s,defender),guarded=trained||s.embodiedAscension===true&&s.actors[defender].wildlife;
+ remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss',guarded&&['brace','evade','counter'].includes(guard)?{mode:guard,damage:Math.max(0,-(health?.hpDelta??0))}:undefined,trained?projectionContact:undefined);
+ const t=s.targets[targetId],c=t?.combat;
+ if(s.embodiedAscension&&hit&&health?.hpDelta<0&&attacker!==defender&&t?.context?.actorId===attacker&&
+   (c?.kind==='strike'&&c.opponent===defender||c?.kind==='area'&&c.opponents.includes(defender)))
+  n.memory.at(-1).harmTaken=-health.hpDelta;
+ for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
 
 // Read the agreement and perception at the time of the action. A later
 // reunion, or learning a name afterwards, cannot grant a past observation.

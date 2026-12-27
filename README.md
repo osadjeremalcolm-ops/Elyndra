@@ -1624,6 +1624,85 @@ The private `beastPower.physiology` view explains the body behind an attack. Rea
 
 A beast at any of the nine stages may rest at home. A half hour can restore up to 25 mana to the species allowance, with health and stamina handled by the ordinary recovery rules. A remote, unoccupied beast can choose this during a wait. A break in a wait keeps only checked elapsed time. Recheck the beast's decision, location, dangers and costs before granting a result.
 
+### Combat decisions under pressure
+
+A trained person can answer an attack between ordinary shifts. In an embodied campaign the engine can recognise attained personal training on an older NPC whose combat policy was left unspecified. An explicit opt-out still stands. A recent attack must involve the person, and the aggressor must still be present. A controlled demonstration alone does not trigger this privilege. After one response, successful paid native preparation can allow a separate combat decision while the threat remains. Each action must still be legal when taken.
+
+When several threats remain, visible preparation and injuries the defender actually suffered can outweigh the most recent light blow. A successful contact clears the incentive to escalate a previously blocked application. For a depleted technique, the planner checks what a recovery would make affordable, including the time left on the relevant spell, charge or permission. Considering an action spends nothing. Only its resolution charges the actor.
+
+A beast weighs the power, effort, recovery and reach of usable attacks alongside defence, movement and care. An injured wing or depleted reserve can change the choice. For an offensive manifestation the beast needs a matching attack it can afford and deliver before the opening closes. Reconsider that attack on the next turn. After repeated wounds in the same channel, the beast may instead spend its last reserve on lasting protection if this improves its actual resistance. That choice schedules no attack. In contact, tracking can overcome passive movement. Paid active evasion retains its own effect, and a defensive manifestation supplies no extra aim to its owner.
+
+Use the GM's `inspectNpcCombatPreparation` view for the current preference, alternatives and any observed cues in `tactics.evidence`. A preview commits no action. Recheck after a change of position, injury, expenditure or surrender. Keep the fighter's inference private unless the scene gives someone else a way to notice it.
+
+#### After the opening exchange
+
+A trained, cautious defender can risk a reply after the same attacker repeatedly wounds them or breaks through their guard. A fresh assault is needed to justify another such reply. A blow that landed but delivered no damage counts as stopped, including in older contact records. No journal entries need rewriting.
+
+Known ground can change that decision. A fighter under pressure can use registered, unspent shelter against a suitable attack. A wall cannot stop a spiritual attack. After a miss, moving to an available flank costs its own action. A fresh decision can exploit that angle against the same opponent while the opening lasts. Check range, position, resources and willingness again before attacking.
+
+For beasts, compare the active clocks in `inspectNpcCombatPreparation(...).recovery`. Each entry shows the time remaining and when it ends. Physical exertion, natural techniques and territorial breath can recover separately. A leviathan whose scales are still recovering may have a usable tail. An ordinary defensive strike against another witnessed attacker still needs the right limb, reach, time and stamina. Permission to use lethal force against one target never transfers to another.
+
+A beast can change how it attacks after a stopped blow, reconsider a breached guard, catch its breath or move clear of several known threats. Check the defensive manifestation's stated channel against the incoming attack. In the GM preview, similar braces and evasions share space so an available attack can also be seen.
+
+#### Sustained fights and party support
+
+A miss tells a fighter little about armour. A solid hit that caused no injury gives them a reason to try a different method or commit more force. Compare the delivered attack with the last one that failed, the reserve left afterwards and the time before the next opportunity. A beast may keep enough stamina or mana for its next response. A stronger cooperative Covenant discharge needs a fresh proposal and a separate decision by the spirit.
+
+At the highest Martial realms the cost of circulating Vital Force still comes out of the user's reserve. Only the part conducted into the technique feeds its power. A practitioner can spend more on a deliberate release, and the target still applies its own protection. A Runic practitioner must distinguish wear from charge. Repairing an exhausted inscription leaves it exhausted.
+
+A willing party or expedition companion can respond to an attack they personally witnessed against their leader. Check their knowledge, position, movement, agreement and inclinations again when they act. An instinctive beast needs a bond. An awakened beast can join as a willing traveller. A companion who can speak for themselves keeps the same right to leave as any other party member.
+
+- **Cover.** Look for an exposed attack channel before duplicating a guard. The helper pays the bodily effort of a brace. For up to 30 seconds, one matching contact can lose a quarter of its damage, capped at the helper's committed physical impact. Use the lesser of the force paid for and the force still available. Ordinary cover retains its limit of 12.
+- **Opening.** A helper can set up a known, single-use strike against the observed assailant. If the helper also sees the leader's reply stopped or two replies miss, they can create an opening against that opponent in the same channel without naming the leader's next technique. The next matching public strike consumes the opening even on a miss. The leader decides whether to strike and pays separately.
+- **Withdrawal.** Repeated hits can prompt a companion to protect a known route. The leader chooses whether to take it. Losing the agreement ends the benefit.
+
+Use the GM combat preview again after each intervention. The exchange clock tracks costs and recovery. Leave the duration of the larger fight, pauses and changes of objective to the scene.
+
+#### Longer fights and coordinated offensives
+
+An NPC can judge whether there is time to catch their breath from the spacing of three recent damaging hits by the same attacker in the same channel. A feint is less attractive if the fighter cannot afford to exploit it or keeps failing to do so. A tired beast can spend ten seconds breathing under pressure. That restores stamina while the fight continues. It grants no mana and leaves each technique's own recovery in force. After repeated failed strikes a beast can turn on another attacker it has actually seen.
+
+For example, a leviathan strikes the expedition leader. The leader's reply cuts through its scales. A companion who witnessed both actions may now attack the leviathan on their own turn. Another companion might already be covering the leader. Each has a separate decision, an individual reach and a real cost.
+
+1. Check `inspectNpcCombatPreparation(...).tactics.preferred` for each willing companion. A follow-up strike identifies the `ally` and the revision of the reply in `following`. The opportunity lasts at most 30 seconds from the original assault. A fresh assault calls for a new decision.
+2. Resolve one `npc-turn` for the acting NPC. Recheck the agreement, witnesses, relationships, injuries, reach, resources and any spirit permission. Secret exchanges and controlled practice do not invite a follow-up. One intervention gives no authority to pursue a retreating opponent or use lethal force.
+3. In `combatPassages`, include the participants whose cooperation matters. A contact can identify an opening, cover with the amount absorbed, or a `follow` link to the ally's earlier strike. Count each action once. Use the recorded costs and recovery to inform the scene. The GM decides how much of the battle to narrate in detail and its fictional duration.
+
+#### Building a fighting company
+
+Start with a person, a reason to fight and something they will risk losing. Decide what their power looks like in action, where it came from, which part of it they rely on and what an opponent can exploit. Let the same idea shape their learned responses, equipment, relationships and conduct under pressure. A veteran can be reckless, sentimental, vindictive or simply wrong about a plan.
+
+For a historical NPC, give the GM a specific fact and a repertoire grounded in the native record. Use the existing biography or prior practice route for eligible records. Before battle check the local scene, healthy anatomy, reachable targets, functional equipment, fields, partners and permission. Quote the named applications through `inspectNativeManifestation`. A mastered application still needs to work here and now. When a power relies on someone else, play their decision as well. Keep the live party's authority, including the player's, with its owners.
+
+The independent Tidevault trials use Nhalor's existing history of guarding the reef, the Worldtide body and the Empyrean stage. The GM chooses the captains' tactics. Companion turns and the leviathan's replies use the ordinary NPC selector. In the heat and spatial trials the GM also chooses when Nhalor answers a witnessed attack with Trench Resonance. His fins, mana and natural recovery must permit it. These are trial biographies, separate from campaign history.
+
+| Captain | True manifestation | Role and price |
+|---|---|---|
+| Uren Bellhand · Martial | The Diver’s Belfry | Meet the crest with a counter, then spend Vital Force driving the clapper home. A distant target can escape his hands. |
+| Sefra Glasswife · Arcane | The Menagerie at White Heat | Break thin glass animals over the surface or carry furnace heat into the wave in the body of a bull. The heavy cast consumes mana and leaves her exposed. |
+| Vey of the Empty Seat · Soul | Choir of the Capsized | Sound out the shell with a single voice before risking a full chorus. Track both soul reserve and coherence. |
+| Nera Redheel · Runic | Encore, Little Emperor! | Conduct the puppet show with an engraved hook, paired footlights and a painted shield. Let Orra decide when to ring the borrowed bell. Track each charged core and wear. |
+| Inka Nine Knots · Dimensional | No Customs Beyond This Knot | Weave the net around a fixed point, then fold both shores together. Stabilising the anchor costs an opening. |
+| Garra Many-Mouthed · Living Transmutation | The Reef That Bites Back | Use the same hinged ribs as armour and jaws. A counter consumes a use that might otherwise drive a bite. Pay for new tissue and manage strain. |
+| Maren Ninepence · Spirit Covenant | The Ferry of Stolen Seas | Two spirits evolve, join a coastal network and approve each combined working. The hart can attack independently and the heron can promise a ward. The realm field requires a second world in the trial geography. |
+| Dessa Copperpot · Divine Mysticism | Room for One More | Defend a consecrated inn at the waterline. Aureth answers petitions, a chapel singer pays for the shared rite and Orra can spend an intercession. A shrine changes the fight. |
+
+Mirren's copper ark catches the crest. Orra's broken harpoon drives into the opening. Both have their own trained responses and reasons for coming. A leader who breaks through can still lose the fight. In `combatPassages`, count only damage actually delivered, absorption actually used and HP actually restored. Keep a loaned weapon's damage with its wielder. Credit an independent ward to the spirit who supplied it. An offered guard that expires unused prevented no injury.
+
+In the range trials, start from the creature's own instincts and anatomy. Give each individual its own place, behaviour and attained form. Compare a hunter targeting the animal with a robber targeting its travelling partner. Respect the difference between an instinctive bond and a speaking companion's agreement. Let a creature guard, recoil or refuse a follow-up. The first two builds fight without an active manifestation. The other seven have a distinct learned or evolved release. A stage by itself grants neither a specific morph nor a new personal history.
+
+The five independent captains also fight without Mirren and Orra. The three specialist expeditions exercise their own preparations, and the inn has two tactical branches from the same opening. Compare the current equipment, support, conditions and stopping point before drawing conclusions. The older constrained trials in `sustained-apex.test.mjs` remain useful for checking payment and timing.
+
+#### Sustaining a defence
+
+A fast brace takes two seconds and commits to one attack. Use `{stance:'hold'}` through `inspectCombatComposition` to set a longer brace. The defender spends four seconds and twice the base effort to brace for up to two incoming attacks in the same 30-second window. An evaded attack still costs one attempt. The original one-third limit and bodily ceiling apply on each hit. A beast's paid natural brace of at least four seconds and five effort can also withstand two attempts. Check the guarding part again before contact. Stagger or displacement can break the guard early.
+
+For a local, refined counter, the two to four streams the practitioner actually funds give the maximum number of interceptions. Every interception draws from **one** capacity. If the first hit breaks the ward, nothing remains. A miss or a different channel leaves the ward intact. Its original deadline still applies. Dedicated Runic reservoirs keep their separate glyph and stability rules. Regional defence, Godhood and borrowed blessings retain their existing limits. A Covenant proposal covers one particular guard, and the spirit must still agree to that exact investment.
+
+Check `interceptions` on the preview and `combatGuard` on the fighter's own view. For a counter, read `reserve` for the amount still available. A plain counter with neither field handles one contact. Old receipts keep their original behaviour.
+
+An independent practitioner may choose a learned personal response when it is mastered or previously demonstrated. A legal native action must match its discipline, conditions, opponent, reach and duration. A suitable response appears as `personalExpression` on the GM preview and the committed result. The named response and its technique share one action and one payment. Review actual harm and changes of channel before committing more energy.
+
 ### Personal reserves and peaceful routines
 
 An established NPC can prepare for trouble between encounters. Check local means, individual motives, current demands, funds and condition. Martial practitioners circulate Vital Force, mages tend mana and stability, and Soul practitioners meditate. Runic work needs an actual proven core. Dimensional practitioners recover resonance and integrity. Living Transmutation distinguishes metabolic nourishment, strain and charge. Spirit Covenant practitioners tend their own resonance and strain. Divine Mysticism requires a legal rite. Ordinary rest, paid work, urgent duties and combat still compete for the person's time. A cautious practitioner can stop a voluntary training block early to keep a margin.
