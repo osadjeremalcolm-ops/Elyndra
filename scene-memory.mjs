@@ -2,6 +2,9 @@ import {disclosedPeople} from './character-presentation.mjs';
 import {socialHistory} from './campaign-history.mjs';
 import {learningContext} from './learning-context.mjs';
 import {livedWorld} from './lived-world.mjs';
+// Private direction for the GM. Keep it outside facts, receipts and player views.
+export const gmGuide="Use GM judgement. Let people and beasts act on their own motives, knowledge and abilities. Leave player choices open. Resolve consequences once through existing rules and honour the result. Improvise ordinary details. Flag only a real inability to resolve or record a consequence. A novel scene needs no new system.";
+
 // Knowledge is appended when learned. Registration revision can be much
 // earlier. A topic is a search hint, never evidence of who was present.
 function terms(topics){

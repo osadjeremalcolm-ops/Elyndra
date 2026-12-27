@@ -38,7 +38,7 @@ import {installProduction} from './business-production.mjs';
 import {installRoutes} from './commercial-freight.mjs';
 import {installCirculation} from './economic-circulation.mjs';
 import {previewAppraisal} from './creation-grades.mjs';
-import {sceneMemory} from './scene-memory.mjs';
+import {sceneMemory,gmGuide} from './scene-memory.mjs';
 import {culturalRecord,localTraditions,culturalVoices} from './cultural-life.mjs';
 import {combatDirection,combatPassages} from './combat-timing.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
@@ -391,23 +391,23 @@ export function gmContext(s,principal,actorId,selection={}){
    own(x,'lesson')?cultureLesson(s,{...x.lesson,actorId}):
    own(x,'tradition')?cultureEncounter(s,{actorId,tradition:x.tradition}):
    own(x,'rehearsal')?culturePractice(s,{...x.rehearsal,actorId}):undefined;
-  return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,
+  return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,
    location:s.actors[actorId].location,peoples:{people,profiles,...(x.history?{history:livingHistory(s,x.history==='local'?s.actors[actorId].location:undefined)}:{}),...(x.population?{population:populationSurvey(s)}:{}),...(x.legacies?{legacies:{civilisations:legacySurvey(s),wars:warHistory(s)}}:{}),...(x.nations?{nations:nationalSurvey(s)}:{}),...(x.homelands?{homelands:homelandMap(s)}:{}),demigod:seedProfile(),...(encounters.length?{encounters}:{}),...(proposal?{proposal}:{})}});
  }
  if(only(selection,['recall'])&&own(selection,'recall')){
   const x=selection.recall;
   if(!only(x,['actorIds','topics','since','learning'])||own(x,'actorIds')&&(!list(x.actorIds,k=>id(k)&&own(s.actors,k))||x.actorIds.length>20)||
      own(x,'since')&&(!uint(x.since)||x.since>s.revision))throw Error('invalid scene recall');
-  return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,
+  return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,
    location:s.actors[actorId].location,recall:sceneMemory(s,actorId,x)});
  }
  if(only(selection,['creation'])&&own(selection,'creation')){
   const creation=previewAppraisal(s,selection.creation);
-  return {campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,creation};
+  return {campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,creation};
  }
  if(only(selection,['checks'])&&own(selection,'checks')){
   const checks=skillContext(s,actorId,selection.checks);
-  return structuredClone({campaignId:s.campaignId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,actorId,location:s.actors[actorId].location,checks});
+  return structuredClone({campaignId:s.campaignId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,actorId,location:s.actors[actorId].location,checks});
  }
  if(!only(selection,['location','actorIds','entityIds','contextual','combat','pacing'])||own(selection,'pacing')&&selection.combat!==true||selection.combat!==undefined&&typeof selection.combat!=='boolean'||selection.contextual!==undefined&&typeof selection.contextual!=='boolean'||selection.location!==undefined&&(!id(selection.location)||!own(s.world.entities,selection.location))||!list(selection.actorIds??[],k=>id(k)&&own(s.actors,k))||!list(selection.entityIds??[],k=>id(k)&&own(s.world.entities,k))||(selection.actorIds??[]).length>20||(selection.entityIds??[]).length>20)throw Error('invalid GM context selection');
  const combatGuide=selection.combat?{...combatDirection,...(own(selection,'pacing')?combatPassages(s,[actorId,...(selection.actorIds??[])],selection.pacing):{})}:undefined;
@@ -452,7 +452,7 @@ export function gmContext(s,principal,actorId,selection={}){
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));
  const civic=Object.fromEntries(Object.entries(s.civilianSettlements??{}).filter(([,c])=>c.location===location));
  const relatedPolitics={treaties:Object.fromEntries(Object.entries(s.politics?.treaties??{}).filter(([,t])=>own(organisations,t.from)||own(organisations,t.to))),rivalries:(s.politics?.rivalries??[]).filter(t=>own(organisations,t.from)||own(organisations,t.to))};
- return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,...(jurisdiction?{jurisdiction}:{}),...(community?{community}:{}),politics:relatedPolitics,routes,recentDialogue:dialogue,...(culture?{culture}:{}),...(combatGuide?{combatGuide}:{}),...(tasks?{contextualTasks:tasks}:{}),...(s.calendars?{date:localCalendarDate(s,location)}:{})});
+ return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,...(jurisdiction?{jurisdiction}:{}),...(community?{community}:{}),politics:relatedPolitics,routes,recentDialogue:dialogue,...(culture?{culture}:{}),...(combatGuide?{combatGuide}:{}),...(tasks?{contextualTasks:tasks}:{}),...(s.calendars?{date:localCalendarDate(s,location)}:{})});
 }
 // Context-specific attempts use the original hybrid d20 owner, not a generic power law.
 // Finite contextual work uses the ordinary opportunity capacity rather than
