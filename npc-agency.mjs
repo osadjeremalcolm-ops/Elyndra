@@ -1,3 +1,4 @@
+import {validateCompanyPractice} from './company-practice.mjs';
 import {otherworldAccord} from './otherworld-society.mjs';
 import {speakingBeast,willingBeast} from './beast-speech.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
@@ -61,6 +62,7 @@ function validateAgencyRecord(s,actorId,nonNpcControllers,allowedIntents){
  for(const [other,r] of Object.entries(n.relationships))if(!id(other)||other===actorId||!Object.hasOwn(s.actors,other)||!rec(r)||!dimensions.every(k=>bounded(r[k],-100,100)))throw Error('invalid NPC relationship');
  if(Object.hasOwn(n,'politicalStrategy')&&typeof n.politicalStrategy!=='boolean')throw Error('invalid NPC political strategy');
  if(Object.hasOwn(n,'combatTactics')&&typeof n.combatTactics!=='boolean')throw Error('invalid NPC combat tactics');
+ if(Object.hasOwn(n,'companyPractice'))validateCompanyPractice(s,actorId);
  if(Object.hasOwn(n,'combatStyle')){
   const style=n.combatStyle,weights=x=>rec(x)&&Object.entries(x).every(([k,v])=>label(k)&&k.length<=240&&!['__proto__','constructor','prototype'].includes(k)&&bounded(v,-40,40));
   if(n.combatTactics!==true||!rec(style)||!label(style.name)||Object.keys(style).some(k=>!['name','methods','actions'].includes(k))||!weights(style.methods)||!weights(style.actions))throw Error('invalid NPC combat style');

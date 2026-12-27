@@ -37,7 +37,10 @@ export function inspectGmContextState(s,principal,actorId,selection){
  for(const person of context.people){
   if(!selection?.actorIds?.includes(person.id)||s.actors[person.id].controller!=='world'||!s.actors[person.id].agency)continue;
   if(selection.contextual===true)person.livelihood=inspectLocalActions(s,person.id,principal);
-  if(selection.combat===true)person.combatPreparation=inspectNpcCombatPreparation(s,person.id,principal);
+  if(selection.combat===true){
+   person.combatPreparation=inspectNpcCombatPreparation(s,person.id,principal);
+   if(person.combatPreparation.company)person.company=person.combatPreparation.company;
+  }
  }
  return context;
 }

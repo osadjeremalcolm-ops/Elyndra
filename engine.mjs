@@ -1,3 +1,6 @@
+import {companyProfile,registerCompanyPractice,shrineApproach} from './company-practice.mjs';
+import {recordPriorInscriptions,runicHandOff} from './company-runic.mjs';
+import {registerSpiritLineages} from './company-devotions.mjs';
 import {historicalReserves,nativeCapacity,reserveFields} from './personal-reserves.mjs';
 import {reconcileReadiness} from './readiness-reconciliation.mjs';
 import {authoredPursuits} from './authored-pursuits.mjs';
@@ -4515,6 +4518,12 @@ function nativeApplicationPlanner(q){
 }
 function localNpcNativeApplication(s,a,t){
  if(!t?.context||t.location!==s.actors[a].location||Object.hasOwn(t,'secret')||t.context.actorId!==a||!t.context.uses||t.context.requiresKnowledge.some(k=>!s.actors[a].knowledge.includes(k)))return false;
+ // A willing recipient may spend another person's accepted blessing.
+ // Native planning still checks site, duration and consumption.
+ const blessing=s.mysticismBlessings?.[a];
+ if(t.mysticismUse&&blessing?.source&&blessing.source!==a&&blessing.status==='ready'&&blessing.site===t.mysticismUse.site&&
+    Object.keys(t.mysticismUse).every(k=>['law','site'].includes(k))&&
+    Object.keys(t).every(k=>['location','progress','context','mysticismUse'].includes(k)))return true;
  if(ordinarySoulObservation(t)||ordinarySpatialApplication(t,true)||ordinaryGenesisApplication(t,true))return true;
  if(['spirit-sense','spirit-work','spirit-ward','spirit-restoration'].includes(t.covenantUse?.mode)&&Object.keys(t).every(k=>['location','progress','context','covenantUse'].includes(k)))return true;
  if((ordinaryCovenantApplication(t)||t.covenantUse?.guardian)&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===a)return true;
@@ -4526,6 +4535,7 @@ function localNpcNativeApplication(s,a,t){
 // practitioner can perform. Autonomous training remains its deliberately
 // narrower catalogue; this is not a change to consent, roll or cost law.
 function registeredNpcNativeAction(s,a,intent,t){
+ if(intent==='cultivate-runic'&&runicHandOff(s,a,t))return true;
  // A patron is an independent decision owner, not necessarily a personal
  // Mysticism practitioner. The GM may portray its response to a real
  // petition through the ordinary native owner. No answer is bundled with
@@ -4783,7 +4793,26 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
  for(const [key,clock] of [['natural',s.evolvedAbilities?.[actorId]],['breath',s.creatureBreaths?.[actorId]]])
   if(clock?.readyAt>s.time)recovery[key]={until:clock.readyAt,remaining:clock.readyAt-s.time};
  const practice=practiceQuotes(s,actorId,principal);
- return {revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...(Object.keys(recovery).length?{recovery}:{}),...(beastOptions.length?{beastOptions}:{}),...(practice.length?{fightingPractice:practice}:{}),...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
+ const prepared={revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...(Object.keys(recovery).length?{recovery}:{}),...(beastOptions.length?{beastOptions}:{}),...(practice.length?{fightingPractice:practice}:{}),...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
+ const company=companyProfile(s,actorId,prepared.manifestations,prepared);
+ if(company){
+  prepared.company=company;
+  // A future invitation is a lead. Recheck its owner, party, time,
+  // consent and remaining uses on each GM read. Never execute it here.
+  for(const step of company.plans??[]){
+   const t=s.targets[step.targetId],q={actorId,intent:step.intent,targetId:step.targetId};
+   const permitted=t?.location===actor.location&&contextualInstitution(s,q,principal);
+   const p=permitted?planAction(s,q,principal):null;
+   if(!permitted&&step.initiative==='npc-turn')continue;
+   if(!p||p.reason){step.ready=false;step.reason=p?.reason??(t?.location!==actor.location?'location':'unavailable');continue;}
+   step.ready=true;step.seconds=p.action.seconds;
+   if(t.context)step.description=t.context.description;
+   const key=step.intent.startsWith('cultivate-')?step.intent.slice(10):null;
+   if(key&&t[key])step.expenditure=nativeTrainingExpenditure(key,t[key],p,s.soulLaws?.[s.souls?.[actorId]?.law]);
+   else step.expenditure=combatExpenditure(p);
+  }
+ }
+ return prepared;
 }
 // The private GM brief distinguishes an undeveloped biography from the
 // temporary absence of a paid form. An empty record is not a rank veto.
@@ -4858,6 +4887,9 @@ function contextualInstitution(s,q,principal,portable){
  if(q.inputs!=null)return null;
  if(t?.location===a.location&&!t.secret){
   if(q.intent==='attempt'&&t.context?.publicNotice&&t.context.successFacts.every(id=>id.startsWith('fact-culture-')))return 'research';
+  if(shrineApproach(s,q,t))return 'research';
+  if(q.intent==='attempt'&&q.targetId===a.agency.companyPractice?.field&&t.context?.actorId===q.actorId&&
+     t.context.uses>0&&t.context.check&&t.context.requiresKnowledge.includes(a.agency.companyPractice.source)&&Object.keys(t).every(k=>['location','context','progress'].includes(k)))return 'research';
   // A present NPC can choose a real, actor-bound drill without disguising it as research.
   if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&physicalTask(t))return 'native-development';
   if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&(t.context.manifestationLink||t.context.manifestation?.fusion||localArtTask(t)))return 'native-development';
@@ -6273,6 +6305,15 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
     if(Object.hasOwn(p,'expression'))priorExpression(n,id,p.expression,world,principal);
    }
    if(Object.keys(plans).length)recordPriorPractice(n,plans,world,principal);
+  }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'spiritLineages')){
+   if(Object.keys(q.inputs).length!==1)throw Error('spirit lineage requires a separate biography');
+   world={registered:{facts:[],targets:[]},spiritLineages:registerSpiritLineages(n,q.inputs.spiritLineages)};
+  }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'priorInscriptions')){
+   const {priorInscriptions:plans,...inputs}=q.inputs;
+   world=register(n,inputs);world.priorInscriptions=recordPriorInscriptions(n,plans,world,inputs);
+  }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'companyPractice')){
+   if(Object.keys(q.inputs).length!==1)throw Error('company practice is separate');
+   world=registerCompanyPractice(n,q.inputs.companyPractice,register,developNpcDisposition);
   }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'priorExpertise')){
    const {priorExpertise:plans,...inputs}=q.inputs;
    expertiseRegistration(inputs);
