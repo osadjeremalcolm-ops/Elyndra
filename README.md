@@ -1668,6 +1668,31 @@ For example, a leviathan strikes the expedition leader. The leader's reply cuts 
 2. Resolve one `npc-turn` for the acting NPC. Recheck the agreement, witnesses, relationships, injuries, reach, resources and any spirit permission. Secret exchanges and controlled practice do not invite a follow-up. One intervention gives no authority to pursue a retreating opponent or use lethal force.
 3. In `combatPassages`, include the participants whose cooperation matters. A contact can identify an opening, cover with the amount absorbed, or a `follow` link to the ally's earlier strike. Count each action once. Use the recorded costs and recovery to inform the scene. The GM decides how much of the battle to narrate in detail and its fictional duration.
 
+#### Building a fighting company
+
+Start with a person, a reason to fight and something they will risk losing. Decide what their power looks like in action, where it came from, which part of it they rely on and what an opponent can exploit. Let the same idea shape their learned responses, equipment, relationships and conduct under pressure. A veteran can be reckless, sentimental, vindictive or simply wrong about a plan.
+
+For a historical NPC, give the GM a specific fact and a repertoire grounded in the native record. Use the existing biography or prior practice route for eligible records. Before battle check the local scene, healthy anatomy, reachable targets, functional equipment, fields, partners and permission. Quote the named applications through `inspectNativeManifestation`. A mastered application still needs to work here and now. When a power relies on someone else, play their decision as well. Keep the live party's authority, including the player's, with its owners.
+
+The independent Tidevault trials use Nhalor's existing history of guarding the reef, the Worldtide body and the Empyrean stage. The GM chooses the captains' tactics. Companion turns and the leviathan's replies use the ordinary NPC selector. In the heat and spatial trials the GM also chooses when Nhalor answers a witnessed attack with Trench Resonance. His fins, mana and natural recovery must permit it. These are trial biographies, separate from campaign history.
+
+| Captain | True manifestation | Role and price |
+|---|---|---|
+| Uren Bellhand · Martial | The Diver’s Belfry | Meet the crest with a counter, then spend Vital Force driving the clapper home. A distant target can escape his hands. |
+| Sefra Glasswife · Arcane | The Menagerie at White Heat | Break thin glass animals over the surface or carry furnace heat into the wave in the body of a bull. The heavy cast consumes mana and leaves her exposed. |
+| Vey of the Empty Seat · Soul | Choir of the Capsized | Sound out the shell with a single voice before risking a full chorus. Track both soul reserve and coherence. |
+| Nera Redheel · Runic | Encore, Little Emperor! | Conduct the puppet show with an engraved hook, paired footlights and a painted shield. Let Orra decide when to ring the borrowed bell. Track each charged core and wear. |
+| Inka Nine Knots · Dimensional | No Customs Beyond This Knot | Weave the net around a fixed point, then fold both shores together. Stabilising the anchor costs an opening. |
+| Garra Many-Mouthed · Living Transmutation | The Reef That Bites Back | Use the same hinged ribs as armour and jaws. A counter consumes a use that might otherwise drive a bite. Pay for new tissue and manage strain. |
+| Maren Ninepence · Spirit Covenant | The Ferry of Stolen Seas | Two spirits evolve, join a coastal network and approve each combined working. The hart can attack independently and the heron can promise a ward. The realm field requires a second world in the trial geography. |
+| Dessa Copperpot · Divine Mysticism | Room for One More | Defend a consecrated inn at the waterline. Aureth answers petitions, a chapel singer pays for the shared rite and Orra can spend an intercession. A shrine changes the fight. |
+
+Mirren's copper ark catches the crest. Orra's broken harpoon drives into the opening. Both have their own trained responses and reasons for coming. A leader who breaks through can still lose the fight. In `combatPassages`, count only damage actually delivered, absorption actually used and HP actually restored. Keep a loaned weapon's damage with its wielder. Credit an independent ward to the spirit who supplied it. An offered guard that expires unused prevented no injury.
+
+In the range trials, start from the creature's own instincts and anatomy. Give each individual its own place, behaviour and attained form. Compare a hunter targeting the animal with a robber targeting its travelling partner. Respect the difference between an instinctive bond and a speaking companion's agreement. Let a creature guard, recoil or refuse a follow-up. The first two builds fight without an active manifestation. The other seven have a distinct learned or evolved release. A stage by itself grants neither a specific morph nor a new personal history.
+
+The five independent captains also fight without Mirren and Orra. The three specialist expeditions exercise their own preparations, and the inn has two tactical branches from the same opening. Compare the current equipment, support, conditions and stopping point before drawing conclusions. The older constrained trials in `sustained-apex.test.mjs` remain useful for checking payment and timing.
+
 #### Sustaining a defence
 
 A fast brace takes two seconds and commits to one attack. Use `{stance:'hold'}` through `inspectCombatComposition` to set a longer brace. The defender spends four seconds and twice the base effort to brace for up to two incoming attacks in the same 30-second window. An evaded attack still costs one attempt. The original one-third limit and bodily ceiling apply on each hit. A beast's paid natural brace of at least four seconds and five effort can also withstand two attempts. Check the guarding part again before contact. Stagger or displacement can break the guard early.

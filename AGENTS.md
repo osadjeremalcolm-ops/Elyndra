@@ -26,6 +26,8 @@ When [sustaining a defence](README.md#sustaining-a-defence), check remaining cap
 
 For [longer fights and coordinated offensives](README.md#longer-fights-and-coordinated-offensives), judge exposure from the blows the actor has experienced. A companion needs to witness both the attack against their leader and the damaging reply to follow through. Recheck willingness and resolve each action separately. Use the linked contacts to narrate the exchange without spending the same reserve twice or assuming continued pursuit.
 
+When [building a fighting company](README.md#building-a-fighting-company), ground the manifestation, applications and behaviour in the individual's history and objectives. Give specialists the equipment, field, consenting partners or patron their situation supports. Record real preparation, costs, support used, recovery and why the fight ended. Preserve earned limits and keep a protected ally's survival separate from the damage a specialist personally dealt.
+
 ## Reserves and beast bodies
 
 Read [personal reserves and peaceful routines](README.md#personal-reserves-and-peaceful-routines) before judging a depleted NPC. Compare the recorded opening, actual spending, local recovery options and competing duties. Use ordinary paid actions for current deficits. Only an explicitly authorised older campaign correction may change historical allocations. Preserve authored balances, injuries, and all recorded outcomes. Runic cores remain external. For a beast compare the attained body and usable anatomy in [beast techniques](README.md#beast-techniques-and-higher-attainments), then inspect actual contact, costs and responses before judging a matchup.
