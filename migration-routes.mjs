@@ -1,3 +1,4 @@
+import {housingCapacity} from './architecture-district.mjs';
 // An invitation travels with a host. An origin witness records volunteers,
 // and the treasury checks the petition and dispatches the party. These
 // people represent the two districts and never move with the cohort.
@@ -29,12 +30,11 @@ function treasury(s,k,id){
  return !!m&&o.roles?.[m.role]?.permissions?.includes('treasury');
 }
 const stock=(s,k)=>s.goods.stocks[k][s.civilianSettlements[k].food]??0;
-const space=c=>c.development.capacity-c.resident-c.allocated-c.displaced;
 function room(s,k){
  const c=s.civilianSettlements[k];
  if(!c.resident||c.shortageDays||c.infrastructure<60||c.stability<50||c.displaced*5>c.population||
     c.governance?.grievances>=60||terrainCondition(s,regionAt(s,c.location))<50)return 0;
- return Math.max(0,Math.min(4,space(c),1000000-c.population,Math.floor(stock(s,k)/3)*10-c.resident-c.displaced));
+ return Math.max(0,Math.min(4,housingCapacity(s,c)-c.resident-c.allocated-c.displaced,1000000-c.population,Math.floor(stock(s,k)/3)*10-c.resident-c.displaced));
 }
 function connected(s,r){
  const {origin,destination,route,org,destinationOrg}=r;

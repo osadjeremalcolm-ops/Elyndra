@@ -1,3 +1,4 @@
+import {earlierWork} from './architecture.mjs';
 import {creationGradeNames,finishedGradeView,knownAppraisals} from './creation-grades.mjs';
 import {workAssessment} from './authored-methods.mjs';
 import {createHash} from 'node:crypto';
@@ -238,8 +239,12 @@ export function validateCreation(s,r){
  if(d.gradeCeiling!==undefined&&!creationGradeNames.includes(d.gradeCeiling))throw Error('invalid creation grade classification');
  if(d.facility!==undefined){
   const x=d.facility,kind=s.goods.items[out[0][0]].kind;
+  if(own(x,'architecture')){
+   const plan=x.architecture,key=s.architecture?.[plan?.site]?.rooms?.[plan?.room];
+   if(!key||s.goods.recipes[key]!==r)throw Error('uncommissioned building plan');
+  }
   if(x?.production!==undefined&&(!only(x.production,['property','divisor'])||!own(d.properties,x.production.property)||!int(x.production.divisor,1)||!x.durability))throw Error('invalid facility production design');
-  if(process||d.manuscript||d.equipment||d.medicine||!['building','facility','structure','infrastructure'].includes(kind)||!only(x,['access','durability','production'])||!['private','public'].includes(x.access)||x.durability!==undefined&&(!only(x.durability,['property','divisor','wear'])||!own(d.properties,x.durability.property)||!int(x.durability.divisor,1)||!int(x.durability.wear,1)))throw Error('invalid fixed facility design');
+  if(process||d.manuscript||d.equipment||d.medicine||!['building','facility','structure','infrastructure'].includes(kind)||!only(x,['access','durability','production','architecture'])||!['private','public'].includes(x.access)||x.durability!==undefined&&(!only(x.durability,['property','divisor','wear'])||!own(d.properties,x.durability.property)||!int(x.durability.divisor,1)||!int(x.durability.wear,1)))throw Error('invalid fixed facility design');
  }
  if(d.manuscript!==undefined){
   const b=d.manuscript,kind=s.goods.items[out[0][0]].kind;
@@ -301,6 +306,10 @@ export function validateCreation(s,r){
   if(!id(prop)||!Array.isArray(sources)||!sources.length||new Set(sources).size!==sources.length||sources.some(k=>!own(r.inputs,k)||!sourceProperty(s,r,k,prop)))throw Error('invalid creation property sources');
  }
 }
+function totalComponents(r){
+ const shifts=r.creation?.facility?.architecture?.shifts??1;
+ return Object.fromEntries(Object.entries(r.inputs).map(([k,n])=>[k,n*shifts]));
+}
 function finishedGrade(s,r,quality){
  const ceiling=r.creation.manuscript?.subjectGrade??Math.max(1,...Object.keys(r.inputs).map(k=>s.goods.items[k].material?.grade??(s.goods.items[k].kind==='component'?s.goods.items[k].creationRecord?.grade:undefined)??1));
  return Math.max(1,Number(BigInt(ceiling)*BigInt(quality)/100n));
@@ -311,7 +320,7 @@ export function validateCreatedItem(s,k,item){
  const design=s.goods.recipes[x.design],selected=resolveCreationMaterials(s,design,x.selection??{});
  if(!selected||x.selection!==undefined&&(!Object.keys(selected.selection).length||JSON.stringify(x.selection)!==JSON.stringify(selected.selection)))throw Error('invalid crafted material selection');
  const r=selected.recipe,d=r.creation;
- if(!d||!validContributorRecord(s,design,x)||!validNativeWorkRecord(s,design,x.residue?`crafted-${x.revision}`:k,x)||JSON.stringify(x.components)!==JSON.stringify(r.inputs)||item.kind!==s.goods.items[Object.keys(r.outputs)[0]].kind||Object.keys(r.inputs).some(key=>s.goods.items[key].creationRecord?.revision>=x.revision))throw Error('invalid crafted item provenance');
+ if(!d||!validContributorRecord(s,design,x)||!validNativeWorkRecord(s,design,x.residue?`crafted-${x.revision}`:k,x)||JSON.stringify(x.components)!==JSON.stringify(totalComponents(r))||item.kind!==s.goods.items[Object.keys(r.outputs)[0]].kind||Object.keys(r.inputs).some(key=>s.goods.items[key].creationRecord?.revision>=x.revision))throw Error('invalid crafted item provenance');
  if(d.facility){
   const p=x.facility,t=s.targets[p?.target];
   if(!only(p,['target','location'])||!id(p.location)||t?.location!==p.location||t.goods?.kind!=='craft'||t.goods.recipe!==x.design||(t.goods.institution?.id??null)!==(x.institution??null))throw Error('invalid fixed facility provenance');
@@ -487,19 +496,24 @@ export function finishCreation(s,a,plan,total,dc,modifier,nativeWork,seconds){
  const selected=resolveCreationMaterials(s,s.goods.recipes[plan.recipe],plan.selection??{});if(!selected)throw Error('invalid resolved material selection');
  const r=selected.recipe,d=r.creation,template=s.goods.items[Object.keys(r.outputs)[0]];
  const margin=Math.max(0,(total??(modifier+1))-dc);
- const quality=creationQuality(plan,d,margin);
+ const shiftQuality=creationQuality(plan,d,margin),work=d.facility?.architecture;
+ if(work&&s.targets[plan.recipe].progress<work.shifts){
+  const growth=advanceMastery(s.actors[a].career[d.profession],d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s,{application:creationLearningApplication(s,plan.recipe),seconds});
+  return {shiftQuality,growth};
+ }
+ const quality=work?Math.floor((earlierWork(s,plan.recipe)+shiftQuality)/work.shifts):shiftQuality;
  const processed=d.process?processedProfile(s,r,quality):null;
  if(processed&&!processed.quantity)return {quantity:0,quality,growth:{}};
  const derived=processed?processed.material.properties:derivedProperties(s,r,quality);
  // A high-grade constituent or subject does not guarantee a high-grade result.
  const grade=processed?processed.material.grade:finishedGrade(s,r,quality);
  const key=`crafted-${s.revision}`;
- const creationRecord={design:plan.recipe,maker:a,revision:s.revision,quality,properties:derived,components:{...r.inputs},grade,...(plan.facility?{facility:{...plan.facility}}:{}),...(plan.institution?{institution:plan.institution}:{}),...(processed?{quantity:processed.quantity}:{}),...(Object.keys(selected.selection).length?{selection:{...selected.selection}}:{}),...(Object.keys(plan.contributors??{}).length?{contributors:structuredClone(plan.contributors)}:{}),...(nativeWork?{nativeWork:structuredClone(nativeWork)}:{})};
+ const creationRecord={design:plan.recipe,maker:a,revision:s.revision,quality,properties:derived,components:totalComponents(r),grade,...(plan.facility?{facility:{...plan.facility}}:{}),...(plan.institution?{institution:plan.institution}:{}),...(processed?{quantity:processed.quantity}:{}),...(Object.keys(selected.selection).length?{selection:{...selected.selection}}:{}),...(Object.keys(plan.contributors??{}).length?{contributors:structuredClone(plan.contributors)}:{}),...(nativeWork?{nativeWork:structuredClone(nativeWork)}:{})};
  s.goods.items[key]={name:template.name,kind:template.kind,creationRecord,...(processed?{material:processed.material}:{})};
  let residue;
  if(processed?.residue){const v=processed.residue,lot=key+'-residue',record={...creationRecord,residue:true,quantity:v.quantity,properties:v.material.properties};s.goods.items[lot]={name:s.goods.items[d.process.residue.item].name,kind:'material',creationRecord:record,material:v.material};residue={item:lot,quantity:v.quantity};}
  const growth=d.manuscript?.stationery?{}:advanceMastery(s.actors[a].career[d.profession],d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s,{application:creationLearningApplication(s,plan.recipe),seconds});
  const learned=d.insight&&!s.actors[a].knowledge.includes(d.insight)?[d.insight]:[];
  s.actors[a].knowledge.push(...learned);
- return {key,record:creationRecord,growth,quantity:processed?.quantity??1,learned,...(residue?{residue}:{})};
+ return {key,record:creationRecord,growth,...(work?{shiftQuality}:{}),quantity:processed?.quantity??1,learned,...(residue?{residue}:{})};
 }

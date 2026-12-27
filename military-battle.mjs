@@ -1,3 +1,4 @@
+import {rampartCover} from './architecture-district.mjs';
 import {militaryAllied,militaryHostile} from './military-territory.mjs';
 // Fantasy formation contests. Individual actors are not members of these
 // anonymous rosters, and every offensive participant authorizes its own support.
@@ -46,9 +47,10 @@ export function prepareFormationBattle(s,p,seconds){
  if(attackers.length+defenders.length>10000)return {reason:'military-formation-limit'};
  const a=attackers.map(k=>s.militaryUnits[k]),b=defenders.map(k=>s.militaryUnits[k]),attack=power(s,a,f.terrain,false,p.front),defend=power(s,b,f.terrain,true,p.front);
  const ward=militaryHostile(s,w,u.org,f.owner)?Math.ceil((f.fortification??0)/25):0;
- const dc=oppositionDC(attack,defend,ward);
+ const works=b.some(v=>v.org===f.owner)?rampartCover(s,f):0;
+ const dc=oppositionDC(attack,defend,ward+works);
  const weighted=key=>Math.floor(a.reduce((v,u)=>v+u.active*u[key],0)/a.reduce((v,u)=>v+u.active,0));
- return {p,certain:false,dc,modifier:Math.floor((weighted('training')-50)/10)+Math.floor((weighted('morale')-50)/20),attackers,defenders,attack,defend};
+ return {p,certain:false,dc,modifier:Math.floor((weighted('training')-50)/10)+Math.floor((weighted('morale')-50)/20),attackers,defenders,attack,defend,...(works?{rampartCover:works}:{})};
 }
 function impact(s,k,count,morale,front,pressure){
  const u=s.militaryUnits[k],spent=Math.min(u.supplies,ration(u));u.supplies-=spent;

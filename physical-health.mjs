@@ -1,5 +1,8 @@
 import {provisionableInstitutionalStorage} from './institutional-freight.mjs';
 import {practiceLoad} from './practice-recovery.mjs';
+import {facilitiesAt,effectiveFacilityProperty} from './material-creation.mjs';
+import {facilityOwner} from './facility-title.mjs';
+import {annihilatedLocation} from './world-scope.mjs';
 import {beastScale,earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance,steepEmbodiedLaw} from './native-durability.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {architectureCondition} from './native-trauma.mjs';
@@ -252,6 +255,28 @@ export function careMedicine(s,actorId,t){
  if(!item||s.goods?.items[item]?.kind!=='medicine'||(s.goods?.stocks?.[owner]?.[item]??0)<m.amount)return null;
  return {item,amount:m.amount,...(owner!==actorId?{owner}:{}),...(m.design?{potency:craftedMedicine(s,item).hp}:{})};
 }
+// One ordinary rest uses the best accessible room. Workmanship and the
+// load-bearing material limit its benefit, then wear reduces it further.
+// Only stamina already earned through rest can attract this bonus.
+function restQuarters(s,id,t,base){
+ const a=s.actors[id],h=a.living.health;
+ if(!s.architecture||!base||base>=h.maxStamina-h.stamina||!h.hp||a.location!==t.location||
+    a.wildlife||a.combatCoordinates||a.combatGuard?.until>s.time||a.combatHold?.until>s.time||blocked(a.living,['recovery'])||
+    annihilatedLocation(s,a.location)||Object.values(s.actors).some(x=>x.combatHold?.holder===id&&x.combatHold.until>s.time))return;
+ let best;
+ for(const [item,v] of facilitiesAt(s,a.location)){
+  const x=v.creationRecord,f=s.goods.recipes[x.design].creation.facility;
+  if(f.architecture?.service!=='quarters')continue;
+  const owner=facilityOwner(v);
+  if(f.access!=='public'&&owner!==id&&!Object.hasOwn(s.organisations?.[owner]?.members??{},id))continue;
+  const key=f.durability.property,raw=x.properties[key],effective=effectiveFacilityProperty(s,item,key);
+  if(!effective)continue;
+  const gain=BigInt(base)*BigInt(Math.min(x.quality,raw))*BigInt(effective)/(400n*BigInt(raw));
+  const stamina=Math.min(h.maxStamina-h.stamina-base,Number(gain));
+  if(stamina>(best?.stamina??0))best={item,name:v.name,stamina};
+ }
+ return best;
+}
 export function prepareCare(s,a,t,q,principal,fieldAid,handover){
  const c=t.healthCare;if(!c||c.kind!==q.intent)return {reason:'unsupported'};
  const patientId=fieldAid?.patient??c.patient??q.actorId;
@@ -292,12 +317,13 @@ export function prepareCare(s,a,t,q,principal,fieldAid,handover){
  if(c.manaRecovery){
   if(a.combatRecovery?.until>s.time)return {reason:'combat-recovery'};
   const manaGain=Math.max(0,Math.min(c.manaRecovery.amount,c.manaRecovery.ceiling-a.mana));
-  const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount,s.embodiedAscension===true,functionalStaminaCapacity(s,patientId)):0;
+  const base=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount,s.embodiedAscension===true,functionalStaminaCapacity(s,patientId)):0;
+  const quarters=restQuarters(s,patientId,t,base),staminaGain=base+(quarters?.stamina??0);
   // Settlement rest is a real time-consuming action. It can restore HP
   // from attained physiology, but not structural injuries or native charge.
   const hp=naturalRecovery(s,patientId,c.seconds);
   const rested=h.effortRemainder&&h.stamina===h.maxStamina&&!(s.embodiedAscension===true&&blocked(patient.living,['recovery']));
-  return manaGain||staminaGain||hp||rested||practiceLoad(a,s.time)?{patientId,actorId:q.actorId,hp,manaGain,staminaGain,ordinaryRest:true,...(rested?{rested:true}:{}),action:{cost:0,seconds:c.seconds,dc:0}}:{reason:'no-recovery-needed'};
+  return manaGain||staminaGain||hp||rested||practiceLoad(a,s.time)?{patientId,actorId:q.actorId,hp,manaGain,staminaGain,ordinaryRest:true,...(quarters?{quarters}:{}),...(rested?{rested:true}:{}),action:{cost:0,seconds:c.seconds,dc:0}}:{reason:'no-recovery-needed'};
  }
  if(c.injuryId&&!h.injuries.some(i=>i.id===c.injuryId))return {reason:'injury-absent'};
  const injuryId=c.remedy?fieldRemedy(c,h):c.injuryId;if(c.remedy&&!injuryId)return {reason:'injury-absent'};
@@ -321,7 +347,7 @@ export function applyCare(s,targetId,p){
  const treatedSite=p.injuryId&&h.injuries.find(i=>i.id===p.injuryId)?.site;
  const recovery=applyHealthRecovery(h,{hp:p.hp,injuryId:p.injuryId});
  if(p.food){const stock=s.goods.stocks[p.actorId],{item,amount}=p.food;stock[item]-=amount;if(!stock[item])delete stock[item];if(p.staminaGain)restoreStamina(h,p.staminaGain);return {patientId:p.patientId,hpDelta:0,hp:h.hp,foodConsumed:{...p.food},staminaDelta:p.staminaGain,...(Object.hasOwn(h,'stamina')?{stamina:h.stamina}:{}),incapacitated:false};}
- if(p.ordinaryRest||p.manaGain||p.staminaGain){s.actors[p.actorId].mana+=p.manaGain;if(p.staminaGain||p.rested)restoreStamina(h,p.staminaGain);return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,manaDelta:p.manaGain,...(p.staminaGain?{staminaDelta:p.staminaGain,stamina:h.stamina}:{}),incapacitated:h.hp===0};}
+ if(p.ordinaryRest||p.manaGain||p.staminaGain){s.actors[p.actorId].mana+=p.manaGain;if(p.staminaGain||p.rested)restoreStamina(h,p.staminaGain);return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,manaDelta:p.manaGain,...(p.staminaGain?{staminaDelta:p.staminaGain,stamina:h.stamina}:{}),...(p.quarters?{quarters:p.quarters}:{}),incapacitated:h.hp===0};}
  if(p.medicine){const stock=s.goods.stocks[p.medicine.owner??p.actorId],{item,amount}=p.medicine;stock[item]-=amount;if(!stock[item])delete stock[item];}
  if(!s.targets[targetId].healthCare.stockBacked)s.targets[targetId].healthCare.uses--;
  completeCare(s,p.patientId,p.actorId,targetId);

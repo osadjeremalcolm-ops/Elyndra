@@ -1,3 +1,4 @@
+import {housingCapacity} from './architecture-district.mjs';
 // The survey is private. A local reading contains only the country's
 // traditional practice in the voice of the place where it was heard.
 // Neither a delegation nor a school is proof of an individual allegiance.
@@ -205,7 +206,7 @@ export function nationalSociety(s,org){
   if(!territory.has(d.location)||annihilatedLocation(s,d.location))continue;
   livelihoods.push({district,site:d.location,food:d.food,shortageDays:d.shortageDays,
    infrastructure:d.infrastructure,stability:d.stability,grievances:d.governance?.grievances,
-   ...(d.development?{capacity:d.development.capacity,prosperity:d.development.prosperity}:{})});
+   ...(d.development?{capacity:housingCapacity(s,d),prosperity:d.development.prosperity}:{})});
  }
  const survey=civilisationAt(s,provinces[0].seat)?.polity;
  return {...survey,org,name:E[org].name,provinces,institutions:[...bodies.values()],

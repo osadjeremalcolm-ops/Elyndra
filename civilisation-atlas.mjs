@@ -1,3 +1,4 @@
+import {housingCapacity} from './architecture-district.mjs';
 import {communityBreakdown,aggregateCommunity,communityTies} from './community-rolls.mjs';
 import {districtBalance} from './population-cohorts.mjs';
 import {homelandSites} from './homeland-registry.mjs';
@@ -165,8 +166,8 @@ export function civilisationAt(s,location){
   counted.add(c.location);
   if(c.location===location&&!destroyed)local.districts.push({id,...(report?{communities:report}:{}),name:c.name,founder:c.founder,
     controller:ownerAt(s,location)??c.founder,resident:c.resident,displaced:c.displaced,allocated:c.allocated,
-    ...(c.generations?{balance:districtBalance(c)}:{}),
-    ...(c.development?{capacity:c.development.capacity,prosperity:c.development.prosperity}:{})});
+    ...(c.generations?{balance:districtBalance(c,false,s)}:{}),
+    ...(c.development?{capacity:housingCapacity(s,c),prosperity:c.development.prosperity}:{})});
  }
  result.institutions=destroyed?[]:institutions(s,location,j,local.districts);
  for(const [id,a] of Object.entries(s.actors??{})){

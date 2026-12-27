@@ -100,6 +100,8 @@ export function compactScene(s,actorId,selection={}){
  // merely because the caller omitted the redundant status flag.
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
  const guide=manifestationGuide(s,actorId,selection,scene);
+ if(['workshop','administration'].includes(selection.scene)||selection.records?.includes('architecture'))
+  scene.buildingGuide='Start with the intended use. Ground a site in a known local agreement and show the owner, full cost, time, requirements and risks. Use gm-register with architecture for the plans and gameplay-workshop for live craft targets. Resolve each authorised shift once. For a new town establish the charter and real population through gm-expand. For unusual uses tie a contextual task to the finished facility’s measured property.';
  if(selection.scene==='training')scene.practiceGuide='For mixed exercises name each participating NPC and their target in step.practiceWith. Only standing goals on the same exercise join automatically. Check practiceReview before describing progress.';
  // Keep the active scene in front of long offer lists and record windows
  // even when a host bounds the amount of text it can display.

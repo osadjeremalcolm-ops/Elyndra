@@ -4105,6 +4105,80 @@ Use the existing creation route that owns the result.
 
 The trusted `gameplay-workshop` inspection identifies local methods and whether this maker has produced the base design. A method still needs a successful design preview. When the actor has stationery or previous personal works, `writing.supplies` lists usable bundles and `writing.works` contains their own completed designs for reprinting or revision. These records belong to the author even if they sell the last copy. Keep the index and private passages out of other actors’ views.
 
+#### Free Creation for architecture
+
+The contextual GM translates a described place into a surveyed plot and one or more named works. Keep freeform appearance, layout, local history and occupants in the story. Use the smallest set of rooms and material properties needed for the requested effects. The same plan can describe one family room, an entire compound or a civic block. Free Creation owns every finished structure. See [Building a place](NARRATIVE_STANDARD.md#building-a-place).
+
+**Land and plans.** Use a separate trusted `gm-register` with `inputs` like the example below. Substitute actual local IDs. The owner or treasury officer must be present with a known, distinct fact documenting the agreement at this location. Establish it through the ordinary fact and knowledge routes once the fiction warrants it. A GM may recognise existing rights, a negotiated grant or a sale by a real organisation. A paid sale supplies both `seller` and a positive `price` in copper. The first successful shift transfers the fee once. Plans grant neither a building nor a change of sovereignty.
+
+```json
+{
+  "architecture": {
+    "site": "old-quay",
+    "title": {
+      "name": "The Old Quay",
+      "owner": "a",
+      "location": "yard",
+      "fact": "fact-lease",
+      "units": 12,
+      "seller": "guild",
+      "price": 6
+    },
+    "rooms": {
+      "loft": {
+        "name": "Upper Loft",
+        "service": "quarters",
+        "units": 2,
+        "profession": "builder",
+        "skill": "joinery",
+        "challenge": 30,
+        "inputs": {"beam": 2},
+        "tools": {"saw": 1},
+        "structure": "strength"
+      },
+      "kiln": {
+        "name": "The Mirror Kiln",
+        "service": "custom",
+        "purpose": "Fire blanks for navigators’ lenses.",
+        "units": 1,
+        "requires": ["loft"],
+        "profession": "builder",
+        "skill": "joinery",
+        "challenge": 40,
+        "inputs": {"beam": 2, "firebrick": 4},
+        "tools": {"saw": 1},
+        "structure": "strength",
+        "properties": ["heat"]
+      }
+    }
+  }
+}
+```
+
+Use the same `site` and new `rooms` without `title` to expand in the remaining area. One unit is 10 m² of usable floor or works area. Each plan reserves 1–1,000 units. A registration accepts up to 64 additions. List dependencies before dependants. Required rooms must be usable and still held by the site owner when each shift starts. For an organisation include `officer` alongside `site` and put the eligible `roles` and optional copper `wage` per successful shift in each plan. Stock comes from the existing local institutional store. Staff must know the necessary facts, have the skill, be able to work and meet any recipe `credential` and retained tool or workshop `capabilities`.
+
+**Cost and execution.** Inputs are actual material quantities per unit. Reusable tools stay on the job. An optional `batch` of 1–8 units must divide the area exactly. For challenge 10–100 a shift takes `batch × (1800 + 60 × challenge)` seconds. Its DC is `6 + ceil(challenge / 6)` before the normal maker and equipment adjustments. The example loft normally takes two hours and four beams. A failed shift consumes that shift’s time and materials and may wear tools. It leaves progress unchanged. Recheck the cost before retrying. Contractor wages come from the institution. Project progress, skill practice and payments are recorded once.
+
+Read `gm-context`, `gameplay-workshop` and the `architecture` record in the workshop, exploration or administration scene. A ready room supplies a `craft` target such as `build-old-quay-loft`. Use the ordinary controller or an eligible NPC action for each approved shift. Each shift uses current capability. Final workmanship averages successful shifts and the building retains total material provenance. A finished structure cannot be carried or produced twice. Wear and disaster damage affect the same object. A generated `mend-<item>` target uses the existing repair rules, current title, material and tool. A chartered site can also issue office controls.
+
+| Service | Live use |
+| --- | --- |
+| `quarters` | The best accessible room can add up to 25% to ordinary stamina recovery within the existing cap. No extra HP or mana. |
+| `hall` | A qualifying organisation may designate the completed hall as its headquarters or branch through `establish-office`. |
+| `workshop` | Measured material properties satisfy actual crafting capability requirements, with existing wear. |
+| `training` | Supply a real cultivation or apparatus property. Use the normal compatible discipline exercise and its thresholds, costs and permissions. |
+| `production` | Supply `production` with a real `property` and positive `divisor`. Accessible works support existing civilian production and cannot feed an empty district. |
+| `custom` | Give a `purpose` and a material capability. Attach one or more contextual jobs to the completed item. |
+| `housing` | Each sound unit adds a place for growth, resettlement or migration. Lost places can constrain new arrivals without erasing residents. |
+| `market` | Five sound units can support a local market with a supplied public outlet, access and sufficient prosperity and stability. |
+| `works` | A public work or housing block with at least four sound units counts once toward city improvements. |
+| `road` | Five or more units and `route` with `to` and positive `seconds` open a two-way local route in the same region and province. A ruined crossing closes until repaired. |
+| `rampart` | Four or more units can strengthen the holder’s defended formation. Only the strongest contribution counts, up to three DC points based on area and effective structural strength. |
+
+**Unusual effects.** Choose any meaningful name and optional purpose. Every functional property must already exist on an input. A completed room can enable a contextual task with `requirements: {"tools":{},"supplies":{},"facility":{"item":"crafted-42","property":"heat","minimum":40}}`. Use the real item ID. The existing task decides the check, additional supplies, elapsed time, reward and discovery. Each attempt checks current access and effective property value, then wears the facility. A described portal still needs the native transit system. A blueprint alone never grants knowledge or power.
+
+**Expanding into a city.** Use [settlement development](#settlement-development) and the normal `gm-expand` charter route to establish new territory and transfer a willing population and real supplies. For the five public services beginning with housing in the table, supply the existing civilian `district` and its founding organisation as owner. Public works require a local mandate. Other services default to private and may opt into `access: "public"`. Use existing projects for irrigation, storage and other civic work. The normal population, infrastructure, stability, road, trade and prosperity tests decide what the settlement can sustain. Loss of a building can change services and prices. Existing campaigns need no conversion.
+
 #### Grading a creation
 
 Give two independent judgements for any player or NPC creation worth examining. Identify the subject first. A game, the instructions for teaching it and a handwritten copy can each merit a different assessment.

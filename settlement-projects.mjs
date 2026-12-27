@@ -1,3 +1,4 @@
+import {housingCapacity} from './architecture-district.mjs';
 // District projects consume provisions when organised. A quoted wage is
 // paid from the local surplus only for completed hours. The project ledger
 // records work already done and never holds a second purse or food stock.
@@ -44,7 +45,7 @@ function districtHere(s,id){
 function useful(s,c,kind,officer){
  const d=c.development;
  if(d.improvements[kind]>=maxLevel(kind))return false;
- if(kind==='housing')return d.capacity<1000000;
+ if(kind==='housing')return housingCapacity(s,c)<1000000;
  if(kind==='granary')return c.storage<1000000000;
  if(kind==='irrigation')return c.productivity<100;
  return d.prosperity>=65&&marketSite(s,c.location,officer);
@@ -72,7 +73,7 @@ function resettlement(s,id,x,c){
     targetValues(s).some(t=>t.warfare?.kind==='resettle'&&t.warfare.settlement===k))return;
  const end=projectedMilitary(s,hour),after=end.civilianSettlements[k];
  const count=Math.min(c.displaced,after.displaced,Math.max(1,Math.ceil(c.development.initial/20)),
-  after.development.capacity-after.resident-after.allocated);
+  housingCapacity(end,after)-after.resident-after.allocated);
  if(count<1||food(end,k)<dailyCivilian(after).need*3+Math.ceil(count/10))return;
  const p={kind:'resettle',settlement:k,org:c.founder,count},q={actorId:id};
  const t={location:c.location,context:{actorId:id},warfare:p};
@@ -128,7 +129,10 @@ export function applyProject(n,q,p){
  delete d.project;d.lastProject=n.time;
  const improvement=++d.improvements[project];
  const done={...receipt,completed:true,improvement,remaining:0,wage:w.wage};
- if(project==='housing')done.capacity=d.capacity=housing(d.initial,improvement);
+ if(project==='housing'){
+  d.capacity=housing(d.initial,improvement);
+  done.capacity=housingCapacity(n,c);
+ }
  if(project==='granary')done.storage=c.storage=Math.min(1000000000,c.storage+Math.max(10,Math.ceil(d.initial/2)));
  if(project==='irrigation')done.productivity=c.productivity=Math.min(100,c.productivity+2);
  if(project==='market')done.markets=improvement;
@@ -155,7 +159,7 @@ function options(s,id,npc){
  // Address an immediate production shortfall first. Cautious officers
  // then secure reserve capacity before expansion if they know of danger.
  if(traits.caution>=50&&c.storage<need*30&&territorialConditions(s,c.location,id).hazard)choices.push('granary');
- if(d.prosperity>=55&&(c.resident+c.displaced)*10>=d.capacity*9)choices.push('housing');
+ if(d.prosperity>=55&&(c.resident+c.displaced)*10>=housingCapacity(s,c)*9)choices.push('housing');
  if(traits.ambition>=55&&d.prosperity>=65)choices.push('market');
  if(food(s,k)*10>=c.storage*9&&c.storage<need*30&&!choices.includes('granary'))choices.push('granary');
  for(const x of choices.map(offer))if(plan(s,id,x))return [x];

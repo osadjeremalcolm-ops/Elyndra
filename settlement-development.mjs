@@ -1,3 +1,4 @@
+import {districtBuildings,housingCapacity} from './architecture-district.mjs';
 // One development record per anonymous civilian cohort. A city district
 // does not enumerate the population of its city, and the party at an inn
 // never changes the census. Rank and service are derived from today's site.
@@ -50,8 +51,8 @@ export function communityAt(s,location){
  if(!s.settlementDevelopment||!location)return;
  for(const k in s.civilianSettlements)if(s.civilianSettlements[k].location===location)return k;
 }
-export function housingAvailable(c,count){
- return !c.development||living(c)+count<=c.development.capacity;
+export function housingAvailable(c,count,s){
+ return !c.development||living(c)+count<=housingCapacity(s,c);
 }
 // Only observed public service is described. An inhabited site keeps its
 // recorded name and charter even when its exchange is interrupted.
@@ -80,27 +81,32 @@ export function marketSite(s,location,officerId){
  return !annihilatedLocation(s,location)&&terrainCondition(s,regionAt(s,location))>0&&
   !marketInterrupted(s,location)&&trade(s,location,officerId)>0&&connections(s,location)>0;
 }
-function districtService(s,c,roads){
+function districtService(s,c,roads,buildings){
  const d=c.development;
  const disrupted=c.stability<40||d.prosperity<30||d.hunger>0||c.infrastructure<50||
   terrainCondition(s,regionAt(s,c.location))<50||jurisdictionAt(s,c.location)?.occupied;
  if(c.resident===0)return {scale:c.displaced?'refuge':'vacant',relief:0};
  if(disrupted)return {scale:'distressed',relief:0};
  if(c.resident<50)return {scale:'hamlet',relief:0};
- const access=d.improvements.market&&roads>0&&d.prosperity>=65&&c.stability>=60&&!marketInterrupted(s,c.location);
+ // A covered market provides space for merchants. It cannot stock
+ // a stall, disclose a private vendor or supply its own customers.
+ const market=d.improvements.market||buildings?.markets&&trade(s,c.location)>0;
+ const access=market&&roads>0&&d.prosperity>=65&&c.stability>=60&&!marketInterrupted(s,c.location);
  if(!access||c.resident<100)return {scale:'village',relief:0};
  // Population is necessary but insufficient for an urban centre. Physical
  // investment, multiple roads and sustained good conditions all matter.
  const city=c.resident>=2000&&roads>=2&&d.prosperity>=85&&c.infrastructure>=80&&
-  d.improvements.housing+d.improvements.granary+d.improvements.irrigation>=2;
+  d.improvements.housing+d.improvements.granary+d.improvements.irrigation+(buildings?.improvements??0)>=2;
  return city?{scale:'city',relief:15}:{scale:'market town',relief:10};
 }
 // A functioning square eases only the portion of the stock quote above
 // its ordinary level. The shop must still hold the goods and pay the bid.
 export function scarcityRelief(s,location){
  const k=communityAt(s,location),c=k&&s.civilianSettlements[k];
- if(!c?.development?.improvements.market||c.development.prosperity<65||annihilatedLocation(s,location))return 0;
- return districtService(s,c,connections(s,location)).relief;
+ if(!c?.development||c.development.prosperity<65||annihilatedLocation(s,location))return 0;
+ const buildings=districtBuildings(s,c);
+ if(!c.development.improvements.market&&!buildings?.markets)return 0;
+ return districtService(s,c,connections(s,location),buildings).relief;
 }
 const places=new Set(['town','city','hamlet','village','settlement']);
 export function settlementProfile(s,location,observer){
@@ -111,12 +117,13 @@ export function settlementProfile(s,location,observer){
  const outlets=trade(s,location,observer);
  const v={kind:site?.kind??'settlement',roads,outlets};
  if(!k)return v;
- const c=s.civilianSettlements[k],d=c.development,{scale,relief}=districtService(s,c,roads);
+ const c=s.civilianSettlements[k],d=c.development,architecture=districtBuildings(s,c);
+ const {scale,relief}=districtService(s,c,roads,architecture),capacity=housingCapacity(s,c,architecture);
  const condition=!c.resident?(c.displaced?'displaced':'vacant'):scale==='distressed'?'in decline':
   d.prosperity>=75?'flourishing':d.prosperity>=55?'improving':d.prosperity<45?'under strain':'steady';
  // Distinguish an established city or town from the scale of a single
  // district within it. An urban relief office cannot demote a capital.
  const service=['city','town'].includes(v.kind)&&['hamlet','village'].includes(scale)?'local district':scale;
  return {...v,district:c.name,service,condition,resident:c.resident,displaced:c.displaced,
-  capacity:d.capacity,room:Math.max(0,d.capacity-living(c)),improvements:{...d.improvements},relief};
+  capacity,room:Math.max(0,capacity-living(c)),improvements:{...d.improvements},relief,...(architecture?{architecture}:{})};
 }

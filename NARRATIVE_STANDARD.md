@@ -16,6 +16,16 @@ A ferryman may cut the mooring line when he sees the wounded arrive. Decide why 
 
 A new situation is an invitation to exercise judgement. A missing label, a failed attempt or a lawful refusal is no reason to stop play or propose a new system. If an otherwise legitimate consequence genuinely cannot be resolved or recorded, leave that outcome open, describe the precise limitation briefly and continue whatever is independent of it. Keep development to demonstrated defects, missing capabilities and expansions the user asks for. Keep this guidance private.
 
+### Building a place
+
+Ask what this place lets its occupants do. A family might convert a stable into a warm room for a recovering parent. A guild could build an observatory on an old watchtower to warn ships about rifts. Anchor the design in local terrain, customs, craft and relationships. Give it a specific limitation a character could actually encounter. A hall may need an interpreter. A kiln may need a particular sand. The architecture and its uses can be original.
+
+Read [Free Creation for architecture](README.md#free-creation-for-architecture). Establish the actual owner, negotiated rights, location, builders, measurements, materials, work and dependencies. Use a known local land agreement as evidence. A passing reference to a street establishes no ownership. Quote the total materials, tools, wages, land fee, elapsed work, risk, plausible effect and access before a consequential commitment. Let the player choose scope, price and timing. Do not resolve an action merely to preview it. NPC workers retain their own knowledge, independent choices and existing authority.
+
+Prefer occupied stages of construction. The party can live in finished quarters while the forge still lacks a roof. Track each named addition within the plot. A room may support several actions through its measured properties. Use an authorised contextual facility requirement for new functions and existing native rules for anything that needs a pact, patron, inscription, gate, staff or supply. Check wear and ownership each time. Describe the observable change when a service fails or returns.
+
+For a city, establish who will move, why they would stay and what the founders can afford. Use actual settlement expansion, civilian projects, construction, freight, employment, public roads and local markets. A district can grow inside an existing city. A group of buildings alone grants no residents, economic activity, city rank or political authority.
+
 ### A life beyond the power
 
 Apply this to first appearances, returning characters, profiles and play, including older records. It covers Martial, Arcane, Soul, Runic, Dimensional, Living Transmutation, Spirit Covenant and Divine Mysticism, hybrids, all nine beast stages, ordinary people, spirits and divine figures. Each keeps their own laws.

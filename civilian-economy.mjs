@@ -1,3 +1,4 @@
+import {housingCapacity} from './architecture-district.mjs';
 import {validateCommunities,shiftCommunity} from './community-rolls.mjs';
 import {availableResidents,nextMajority,ageCohorts,civilBirth,localShift,transferCohorts,validateCohorts} from './population-cohorts.mjs';
 // Anonymous civilian cohorts, distinct from named actors and military rosters.
@@ -151,12 +152,12 @@ const lostHomes=resident=>Math.ceil(resident/20);
 // One more productive resident can increase the food requirement at a
 // ten-person boundary. Admit only a cohort whose actual local harvest
 // can still feed everyone, with room for a three-day reserve.
-function nextCohort(c,s){
+function nextCohort(c,s,capacity){
  const eligible=availableResidents(c);
  if(eligible<2)return;
  const living=c.population-(c.deceased??0);
  let size=Math.min(Math.max(1,Math.floor(eligible/100)),MAX-c.population,
-  c.development.capacity-living,Math.floor(c.storage/3)*10-c.resident-c.displaced);
+  capacity-living,Math.floor(c.storage/3)*10-c.resident-c.displaced);
  while(size>0){
   const after=dailyCivilian({...c,resident:c.resident+size},s);
   if(after.production>=after.need)return {size,need:after.need};
@@ -171,7 +172,7 @@ function reserveDay({food,delta},need){
 // Work in spans bounded by changes of supply or population. Births
 // count at the end of the qualifying day, never in that day's harvest.
 function advanceCommunity(s,n,c,stock,days){
- const d=c.development;
+ const d=c.development,capacity=housingCapacity(s,c);
  const end=Math.floor(s.time/DAY)+days;
  const occupied=jurisdictionAt(s,c.location)?.occupied??(owner(s,c)!==c.founder);
  const unsafe=occupied||annihilatedLocation(s,c.location)||terrainCondition(s,regionAt(s,c.location))<60;
@@ -198,7 +199,7 @@ function advanceCommunity(s,n,c,stock,days){
    break;
   }
   d.hunger=0;
-  const harm=unsafe||!phase.adequate||!c.resident||c.population-(c.deceased??0)>d.capacity;
+  const harm=unsafe||!phase.adequate||!c.resident||c.population-(c.deceased??0)>capacity;
   let first=Infinity;
   if(!harm&&phase.delta>=0n&&c.storage>=phase.need*3){
    first=reserveDay(phase,phase.need);
@@ -213,7 +214,7 @@ function advanceCommunity(s,n,c,stock,days){
    if(harm)d.prosperity=bounded(d.prosperity-ordinary);
    else d.prosperity+=Math.sign(50-d.prosperity)*Math.min(ordinary,Math.abs(50-d.prosperity));
   }
-  const cohort=fed-ordinary+d.growth>=growthDays?nextCohort(c,s):undefined;
+  const cohort=fed-ordinary+d.growth>=growthDays?nextCohort(c,s,capacity):undefined;
   const birth=cohort?Math.max(ordinary+growthDays-d.growth,reserveDay(phase,cohort.need)):Infinity;
   const span=Math.min(fed,birth),healthy=span-ordinary;
   sustain(n,c,stock,span,phase);
@@ -419,7 +420,7 @@ export function prepareCivilian(s,q,t,departure=s){
   if((s.goods.stocks[p.destination][d.food]??0)<3*Math.ceil((d.resident+d.displaced+p.count)/10))return bad;
   // Settled voluntary migration requires a destination able to support
   // the new residents, not a grant of shelter or automatic resettlement.
-  if(p.kind==='relocate-residents'&&(!housingAvailable(d,p.count)||d.infrastructure<60||d.stability<50||d.displaced*5>d.population))return bad;
+  if(p.kind==='relocate-residents'&&(!housingAvailable(d,p.count,s)||d.infrastructure<60||d.stability<50||d.displaced*5>d.population))return bad;
   if(org!==p.destinationOrg){
    const treaty=s.politics?.treaties?.[route.treatyAccess?.treaty];
    if(treaty?.status!=='active'||![treaty.from,treaty.to].includes(org)||![treaty.from,treaty.to].includes(p.destinationOrg))return {reason:'treaty-access'};

@@ -5,7 +5,10 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {gmContext} from './world-registry.mjs';
 import {compactScene} from './gm-turn.mjs';
 import {marketPrice} from './goods.mjs';
-import {settlementProfile,marketSite,housing,communityAt} from './settlement-development.mjs';
+import {advanceCivilians} from './civilian-economy.mjs';
+import {districtBalance} from './population-cohorts.mjs';
+import {spendEquipmentWear} from './crafted-equipment.mjs';
+import {settlementProfile,marketSite,housing,communityAt,housingAvailable} from './settlement-development.mjs';
 
 const request=(s,inputs)=>({campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,
  requestId:'district-'+s.revision,intent:'gm-register',inputs});
@@ -105,4 +108,62 @@ test('private listings, unavailable stock and closed roads never qualify as publ
  t.secret=false;s.goods.stocks.shop.food=0;assert.equal(marketSite(s,loc,'a'),false);
  s.goods.stocks.shop.food=1;s.targets.road.secret=true;s.targets.lane.secret=true;
  assert.equal(marketSite(s,loc,'a'),false);
+});
+
+// District calculations consume the same fixed item and wear as the workshop.
+function building(s,key,service,units,location='yard',access='public',district='quarter'){
+ s.architecture??={};
+ s.goods.recipes[key]={creation:{facility:{access,durability:{property:'strength',divisor:1,wear:1},
+  architecture:{district,service,units}}}};
+ s.goods.items[key]={kind:'building',creationRecord:{design:key,properties:{strength:10},facility:{location}}};
+}
+test('only usable local public homes affect free places, migration and the next generation',()=>{
+ const s=enabled(),c=s.civilianSettlements.quarter,d=c.development;
+ c.resident=c.population=d.capacity;d.growth=179;
+ building(s,'private','housing',30,'yard','private');
+ building(s,'remote','housing',20,'port');
+ building(s,'other','housing',40,'yard','public','absent');
+ assert.equal(housingAvailable(c,1,s),false);
+ building(s,'terrace','housing',8);
+ const profile=()=>settlementProfile(s,'yard');
+ assert.equal(profile().capacity,140);assert.equal(profile().room,8);
+ assert.equal(housingAvailable(c,8,s),true);assert.equal(housingAvailable(c,9,s),false);
+ const tomorrow=()=>{
+  const n=structuredClone(s);n.time+=86400;n.revision++;
+  advanceCivilians(s,n);return n.civilianSettlements.quarter;
+ };
+ assert.equal(tomorrow().resident,133);
+ spendEquipmentWear(s,{item:'terrace',wear:6});
+ assert.equal(profile().room,3);assert.equal(housingAvailable(c,4,s),false);
+ assert.equal(districtBalance(c,false,s).freeHomes,3);
+ spendEquipmentWear(s,{item:'terrace',wear:4});
+ assert.equal(profile().architecture,undefined);
+ assert.equal(tomorrow().resident,132);
+ assert.equal(d.capacity,132);assert.equal(d.improvements.housing,0);
+});
+
+test('a supplied market hall and two substantial improvements unlock city services only while usable',()=>{
+ const s=enabled(),c=s.civilianSettlements.quarter,d=c.development;
+ c.resident=c.population=d.initial=2200;d.capacity=housing(d.initial,0);d.prosperity=90;
+ const profile=()=>settlementProfile(s,'yard');
+ const quote={kind:'buy',vendor:'shop',item:'food',quantity:1,price:100,market:{location:'yard',stockTarget:10,minPercent:70,maxPercent:190}};
+ building(s,'hall','market',5);building(s,'steps','works',3);
+ assert.equal(profile().service,'village');
+ s.economy.circulation={retail:{stall:{}}};
+ s.targets.stall={location:'yard',progress:0,goods:{kind:'buy',item:'food',vendor:'shop',quantity:1}};
+ building(s,'row','housing',5);
+ assert.equal(profile().service,'market town');
+ assert.equal(marketPrice(s,quote),140);
+ building(s,'quay','works',8);
+ assert.equal(profile().service,'city');
+ assert.deepEqual(profile().architecture,{places:5,markets:1,improvements:2});
+ assert.equal(marketPrice(s,quote),135);
+ s.targets.lane.secret=true;assert.equal(profile().service,'market town');delete s.targets.lane.secret;
+ s.goods.stocks.shop.food=0;assert.equal(profile().service,'village');s.goods.stocks.shop.food=5;
+ spendEquipmentWear(s,{item:'quay',wear:6});
+ assert.equal(profile().service,'market town');
+ spendEquipmentWear(s,{item:'hall',wear:1});
+ assert.equal(profile().service,'village');assert.equal(marketPrice(s,quote),150);
+ assert.deepEqual(d.improvements,{housing:0,market:0,irrigation:0,granary:0});
+ assert.equal(s.world.entities.yard.kind,'village');
 });
