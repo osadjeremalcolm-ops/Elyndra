@@ -1,3 +1,4 @@
+import {pursuitRole} from './company-roles.mjs';
 import {otherworldOrigin} from './otherworld-origins.mjs';
 import {nativeAttainments} from './ancestry-evidence.mjs';
 import {unpersonified} from './species.mjs';
@@ -418,9 +419,32 @@ export function soulTacticalForm(s,a,t){
 function styleWeight(weights,key){
  return key&&weights&&Object.hasOwn(weights,key)?weights[key]:0;
 }
+// Small preferences within the existing choice set. These cannot create
+// an attack, bypass willingness, cancel restraint or make a missed shot hit.
+function dutyPreference(s,a,g,t,awareness){
+ const n=s.actors[a].agency,practice=n.companyPractice??pursuitRole(s.actors[a],a),c=t?.combat;
+ if(!practice||n.combatTactics===false||!c||!awareness.threats.size)return 0;
+ const guard=c.kind==='guard',attack=c.kind==='strike',team=c.kind==='team',step=c.kind==='reposition';
+ if(attack&&setbacks(awareness,c.opponent,strikeMethod(t)).length)return 0;
+ switch(practice.approach){
+  case 'protect':return team&&c.mode==='cover'?15:guard?7:0;
+  case 'rescue':return team&&c.mode!=='opening'?16:step?6:0;
+  case 'screen':return team?10:guard?5:0;
+  case 'direct':return team&&c.mode==='opening'?14:attack&&c.tempo==='committed'?4:0;
+  case 'supply':return team?9:guard?4:0;
+  case 'breach':return attack&&c.tempo==='heavy'?9:0;
+  case 'contain':return guard&&c.mode==='counter'?11:team?6:0;
+  case 'harry':return attack&&c.tempo==='quick'?8:step?5:0;
+  case 'evade':return guard&&c.mode==='evade'||step?10:0;
+  case 'observe':return guard?6:attack&&c.tempo==='quick'?3:0;
+ }
+ return 0;
+}
 export function personalStyleAdjustment(s,a,g,awareness){
  const style=s.actors[a].agency.combatStyle,t=s.targets[g.targetId],c=t?.combat;
- if(!style||!awareness.threats.size||!t)return 0;
+ if(!awareness.threats.size||!t)return 0;
+ const duty=dutyPreference(s,a,g,t,awareness);
+ if(!style)return duty;
  const method=strikeMethod(t);
  // Repeated past contact can build or erode confidence in a technique.
  // This is a small preference, never mastery, access or a damage bonus.
@@ -441,7 +465,7 @@ export function personalStyleAdjustment(s,a,g,awareness){
   const owner=g.intent.slice('cultivate-'.length),kind=t[owner]?.kind;
   if(kind)preference+=styleWeight(style.actions,'prepare:'+owner+':'+kind);
  }
- return clamp(preference,-40,40);
+ return clamp(preference+duty,-40,40);
 }
 // Only the attacker's recent own contact evidence can justify looking
 // for a better-funded alternative. A new effective hit supersedes earlier

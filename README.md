@@ -1668,6 +1668,40 @@ For example, a leviathan strikes the expedition leader. The leader's reply cuts 
 2. Resolve one `npc-turn` for the acting NPC. Recheck the agreement, witnesses, relationships, injuries, reach, resources and any spirit permission. Secret exchanges and controlled practice do not invite a follow-up. One intervention gives no authority to pursue a retreating opponent or use lethal force.
 3. In `combatPassages`, include the participants whose cooperation matters. A contact can identify an opening, cover with the amount absorbed, or a `follow` link to the ally's earlier strike. Count each action once. Use the recorded costs and recovery to inform the scene. The GM decides how much of the battle to narrate in detail and its fictional duration.
 
+#### Individual company brief
+
+This is part of normal contextual GM work for new and returning NPCs. Select the people in the scene with `actorIds`. Each independent living actor’s private `people[].company` joins their history, preferred approach, practical skills, trained paths, personal manifestations and outstanding work. Generated specialists carry their pursuit into the briefing. An ordinary ruler can have a decisive civic role without taking a cultivation stage. A role can influence how an NPC responds to a witnessed threat. It cannot create an attack, override willingness or alter damage.
+
+Ask for `combat: true` through the bridge for current quotes. `inspectNpcCombatPreparation` also returns the brief. A step with `ready: true` has passed the normal planner at this revision. Read its time and expenditure, then submit the chosen action once. Recheck after any intervening turn. A step marked `initiative: 'npc-turn'` may remain an independent goal. An unconfirmed invitation or an action in another place can remain in the plan without being available now.
+
+| Practitioner | What to establish before choosing the response |
+|---|---|
+| Martial | Actual conditioning, awakened circulation, proven technique, weapon and Vital Force. Check personal deployment before pricing a volley. |
+| Arcane | Proven formula, intelligence about the target, mana, shape and available field. Keep a sustained spell distinct from its release. |
+| Soul | Earned access, present projection or incarnation, coherence and expenditure. A perceived echo can guide an investigation. |
+| Runic | Recognised pattern, real medium, integrity, stored charge, wielder and location. Price an inscription, repair, transfer or demonstration separately. |
+| Dimensional | Known anchor, local reach, strain, boundary and an actual route out. A mark cannot supply coordinates on its own. |
+| Living Transmutation | Modified and integrated anatomy, adaptation, remaining uses and metabolic cost. Preserve injury and bodily limits. |
+| Spirit Covenant | Individual spirit, perception, terms, willing participation and remaining permission for this action. Check each network member. |
+| Divine Mysticism | Patron, local site, petition, response, beneficiary, sacred charge and expiry. The patron can decline. |
+| Beast | Use the attained body at each of the nine stages. Check the signature, usable limbs, reach, recovery, alternative attack, group response and whether the manifestation leaves time and energy for a follow-up. |
+
+Write one coherent role from the actor’s own past. For an established actor, a separate GM registration can attach the role once. For example, with a previously known narrative fact linked to this person, pass the following as `gm-register` inputs.
+
+```js
+{companyPractice:{[actorId]:{
+  source:knownFactId, role:'Harbour rescue pilot', approach:'rescue',
+  field:{description:'Read the scuff marks on the model quay to find a route for the litter.',
+    finding:'The rail at the turn leaves room for two bearers walking sideways.',
+    skill:'observation', dc:13, seconds:240, motive:'aid', priority:46},
+  plans:[{intent:'attempt',targetId:registeredLocalAction}]
+}}}
+```
+
+The optional field task adds a discretionary goal and an unrevealed discovery. Only a successful attempt reveals the finding. Plans refer to existing actor-bound actions or compatible native preparation. Supply at least one plan or a field task. Choose an approach from `protect`, `harry`, `breach`, `screen`, `rescue`, `direct`, `supply`, `observe`, `evade` and `contain`. The GM can change tactics as the scene changes. For animals, `beastExercises` builds two anatomy-specific attempts where the second needs the first discovery.
+
+A historical maker missing their entire toolkit can receive a documented workshop once through `priorInscriptions` alongside its new entities, sites and narrative facts. The maker needs the historical order and mastery of each pattern. A personal inscription starts unproven. An untrained recipient may separately accept or return a real portable tool. For an established spirit missing its lineage, `spiritLineages` can supply a dormant route consistent with its potential and local trials. Evolution, materials, pacts and approvals still require independent actions. Keep existing gear, choices, rank, rewards and campaign events intact.
+
 #### Building a fighting company
 
 Start with a person, a reason to fight and something they will risk losing. Decide what their power looks like in action, where it came from, which part of it they rely on and what an opponent can exploit. Let the same idea shape their learned responses, equipment, relationships and conduct under pressure. A veteran can be reckless, sentimental, vindictive or simply wrong about a plan.
