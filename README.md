@@ -2,7 +2,7 @@
 
 Persistent fantasy RPG engine (Node.js 22+, Linux for local transaction locking). Run only relevant named tests, e.g. `node --test engine.test.mjs`, plus the existing small smoke coverage as appropriate. Whole-engine regression is explicitly retired; see [AGENTS.md](AGENTS.md).
 
-For play, start with [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play). The private `gmGuide` in `gm-scene`, `gm-context` and committed GM batch results reminds the GM to make creative decisions, use existing rules and preserve consequences. It stays outside campaign state and player panels.
+For play, start with [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play). The private `gmGuide` in `gm-scene`, `gm-context` and committed GM batch results reminds the GM to make creative decisions, use existing rules and preserve consequences. It stays outside campaign state and player panels. See [Local prices and availability](NARRATIVE_STANDARD.md#local-prices-and-availability) for the standing rule on all economic decisions, including previews and unlisted requests.
 
 ## Civilisations and living history
 
@@ -734,6 +734,12 @@ The campaign bible §§152–153 and the project’s people profiles govern the 
 The [National Park Service on wolf communication](https://home.nps.gov/yell/learn/nature/wolf.htm) informed the distinction between an animal's social relationships and a traveller’s ability to interpret signals. [Reincarnated as a Dragon Hatchling, volume 2](https://sevenseasentertainment.com/books/reincarnated-as-a-dragon-hatchling-light-novel-vol-2/) inspired the separation of physical change from acceptance into a community. The biological trees, personal disciplines, named places and transformations here follow Elyndra's setting and project profiles.
 
 ## Local trade and household money
+
+**Automatic local quotes.** The contextual GM supplies [prices and availability](NARRATIVE_STANDARD.md#local-prices-and-availability) in any scene, even without a market record or circulation enabled. Use the current actor’s known terms and the existing planner for actionable offers. The economy window lists executable choices. For a missing entry, check the relevant local records privately before drawing conclusions. A `buy` target sells to the actor. A `sell` target buys from them. For a posted lot, preserve its actual quantity, price rules and constraints. Recheck after each purchase when supply can affect prices.
+
+For example, a traveller needs six blankets. The stall can supply four today. Price the four at the live terms, then assess who could supply the other two, how soon and for how much delivered. Give the whole estimate and identify which part depends on the second supplier. If the traveller has too little money, show the shortfall without changing the price or stock. For something absent from the market altogether, use local evidence to judge the likely terms or explain why it cannot be sourced.
+
+A preview needs no registration. If play later calls for a new eligible supplier, use the existing `gm-register` paths for entities, finite opening stock, terms and targets. An existing seller must replenish through actual procurement, production or transfer. Use the appropriate service, contract, credit, organisation or property action for its own terms. Never use an estimate to restock an empty shop or settle a transaction.
 
 New copper worlds enable this policy when character creation finishes. To enrol an established campaign once, use an authenticated `gm-register` with the following inputs. Omit `supplyOrders` if no matching trade route exists yet. The example uses IDs for an existing public counter, supplier and simple recipe.
 
@@ -4106,6 +4112,8 @@ Use the existing creation route that owns the result.
 The trusted `gameplay-workshop` inspection identifies local methods and whether this maker has produced the base design. A method still needs a successful design preview. When the actor has stationery or previous personal works, `writing.supplies` lists usable bundles and `writing.works` contains their own completed designs for reprinting or revision. These records belong to the author even if they sell the last copy. Keep the index and private passages out of other actors’ views.
 
 #### Free Creation for architecture
+
+For estimates apply [Local prices and availability](NARRATIVE_STANDARD.md#local-prices-and-availability) to the site and every phase, including property terms and delivery. A hypothetical design needs no actual land grant. The title rules below apply when registering the project.
 
 The contextual GM translates a described place into a surveyed plot and one or more named works. Keep freeform appearance, layout, local history and occupants in the story. Use the smallest set of rooms and material properties needed for the requested effects. The same plan can describe one family room, an entire compound or a civic block. Free Creation owns every finished structure. See [Building a place](NARRATIVE_STANDARD.md#building-a-place).
 

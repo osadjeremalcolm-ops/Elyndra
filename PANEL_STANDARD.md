@@ -6,6 +6,8 @@ This is the single presentation standard for Elyndra development reports and gam
 
 ## 2. Common visual identity
 
+When cost or availability matters, give the local total and what can be supplied now in the same response. A simple purchase can fit in dialogue. In a larger estimate separate confirmed terms from projected costs, specify quantities, timing and any shortfall, and identify recurring or contingent charges. Label hypothetical contributions and leave private finances out. Reserve transaction receipts for resolved actions.
+
 Use the Sites and buildings record when the player examines a proposed or occupied site. Group rooms by plot. Give floor area, phase, outstanding materials per shift, time, dependencies and price before work. During construction show actual expenditure and progress. After completion show access, condition, quality and demonstrated use. Keep private unfinished rooms and financial terms out of visitors’ records.
 
 For profiles and status panels, give each earned manifestation one heading per personal discipline. Indent named forms beneath it and show their applications, mastery, active state, costs and limits where relevant. Separate available forms from deployed effects. A beast’s native manifestation has one heading at every stage where it has earned a release. Do not repeat it under utilities. Respect the viewer’s knowledge and omit hidden and unearned entries.

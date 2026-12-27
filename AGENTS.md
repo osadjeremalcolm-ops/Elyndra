@@ -4,6 +4,8 @@ Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered pa
 
 ## Contextual GM judgement — 27 December 2026
 
+Follow [Local prices and availability](NARRATIVE_STANDARD.md#local-prices-and-availability) whenever cost, supply or access matters in any campaign. Give the local answer at the first relevant decision, even for an unlisted request. Honour live offers and constraints. Use contextual judgement for gaps and give complete estimates before a commitment. A missing entry in the available actions does not establish a shortage. A preview never creates a seller, stock, consent or a transaction.
+
 Use [Building a place](NARRATIVE_STANDARD.md#building-a-place) and [Free Creation for architecture](README.md#free-creation-for-architecture) for any home, guild compound, district or settlement project. Ground the design in the setting. Price and preview before committing player resources. A registered plan grants no finished benefit. Read the standing building and the action that uses it.
 
 Follow [Personal manifestations in play](NARRATIVE_STANDARD.md#personal-manifestations-in-play) in creation, training, combat and returning profiles. One bearer has at most one manifestation per personal discipline. Use the grouped record and preserve each form’s exact action, costs, mastery, access and history. Apply the same distinction to earned beast releases at all nine stages.

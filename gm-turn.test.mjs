@@ -15,12 +15,15 @@ test('standing GM guidance stays private across scene changes and successful tur
  const s=world();s.world=emptyWorld('gm');
  const opening=JSON.stringify(s),snap={text:opening},guide=compactScene(s,'a').gmGuide;
  assert.match(guide,/GM judgement/);assert.match(guide,/once through existing rules/);
- for(const scene of ['ordinary','training','combat']){
+ assert.match(guide,/automatically determine local prices and availability/);
+ assert.match(guide,/unlisted goods/);assert.match(guide,/estimates from confirmed offers/);
+ for(const scene of ['ordinary','dialogue','exploration','workshop','training','combat','aftermath','divine','administration']){
   const view=compactScene(s,'a',{scene}),player=inspectScene(snap,'alpha','player','a',{scene});
   assert.equal(view.gmGuide,guide);assert.deepEqual(view.status,player.status);
-  assert.equal(JSON.stringify(player).includes('gmGuide'),false);
+  assert.doesNotMatch(JSON.stringify(player),/gmGuide|buildingGuide|automatically determine local prices/);
+  if(scene==='workshop'||scene==='administration')assert.match(view.buildingGuide,/delivery locally even without listings/);
  }
- for(const selection of [{},{combat:true},{recall:{actorIds:['a']}}])
+ for(const selection of [{},{contextual:true},{combat:true},{recall:{actorIds:['a']}},{creation:{}},{peoples:{}},{checks:{skill:'observation'}}])
   assert.equal(inspectGmContext(snap,'alpha','gm','a',selection).gmGuide,guide);
  assert.throws(()=>gmContext(s,'player','a'),/unauthorized/);
  assert.equal(JSON.stringify(s),opening);
