@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {continentalBeasts} from './starting-world-lives.mjs';
-import {inspectNpcCombatPreparation,inspectCombatComposition,resolveCurrent,validate} from './engine.mjs';
+import {view,inspectNpcCombatPreparation,inspectCombatComposition,resolveCurrent,validate} from './engine.mjs';
 import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
 import {nativeCapacity,reserveFields,personalReservoirs} from './personal-reserves.mjs';
 import {registerMartial} from './martial.mjs';
@@ -232,11 +232,18 @@ function budget(s,key,plate){
  if(key==='arcane')return s.actors.a.mana;
  return local(s,key)[reserveFields[key]];
 }
-for(const evade of [false,true])for(const key of (evade?['covenant','dimensional']:Object.keys(builds))){
- test(key+' vs an Empyrean leviathan'+(evade?' with a paid evasion':''),ctx=>{
+const comparisons=[
+ ...Object.keys(builds).map(key=>({key})),
+ {key:'covenant',evade:true},{key:'dimensional',evade:true},
+ {key:'arcane',surge:3},{key:'soul',surge:4},{key:'dimensional',surge:4}
+];
+for(const {key,evade=false,surge=0} of comparisons){
+ const variation=evade?' with a paid evasion':surge?' through stagger and recovery':'';
+ test(key+' vs an Empyrean leviathan'+variation,ctx=>{
  let s=ready(key);
  const [name]=Object.keys(forms[key]);
  const methods=new Set(),releases=[],start=s.time;
+ let recovered=false;
  // Open with ordinary then amplified applications. Risk a slower release
  // when badly wounded or after testing the creature at close quarters.
  for(let i=0;i<6&&s.actors.a.living.health.hp>0;i++){
@@ -251,6 +258,7 @@ for(const evade of [false,true])for(const key of (evade?['covenant','dimensional
   const finish=i===5||i>=2&&2*h0.hp<h0.maxHp;
   const native=i<2||finish;
   const choice=native?{[name]:{...forms[key][name],opponent:foe,tempo:finish?'heavy':'quick',investment:i===1?2:1}}:{unarmed:{opponent:foe,tempo:'committed'}};
+  if(finish&&surge)choice[name].investment=surge;
   if(finish&&key==='martial')choice.martialStrike={opponent:foe,tempo:'heavy',investment:1,technique:'mc-primordial',application:'primordial'};
   if(finish&&key==='covenant')choice.covenantCombat={...choice.covenantCombat,mode:'embodiment',investment:2};
   if(key==='runic'&&finish){
@@ -305,7 +313,18 @@ for(const evade of [false,true])for(const key of (evade?['covenant','dimensional
   if(finish&&s.actors[foe].combatRecovery?.cause==='stagger'&&s.actors[foe].combatRecovery.until>s.time){
    assert.ok(hit.result.combat.staggered);
    assert.equal(s.actors[foe].combatRecovery.until-s.time,4);
-   break;
+   if(!surge)break;
+   // Stagger buys a window, but the heavy attacker is still recovering.
+   // Take a real breath and let the leviathan decide what follows.
+   const breath=view(s,'a','player').combatOptions.find(x=>x.targetId.startsWith('combat-breath-'));
+   assert.ok(breath);
+   const clear=accepted(s,{actorId:'a',intent:'attempt',targetId:breath.targetId},'player');
+   assert.equal(clear.result.combat.kind,'recover');
+   assert.equal(clear.result.elapsed,10);
+   s=clear.state;
+   assert.ok(!(s.actors.a.combatRecovery?.until>s.time));
+   assert.ok(!(s.actors[foe].combatRecovery?.until>s.time));
+   recovered=true;
   }
   const response=accepted(s,{actorId:foe,intent:'npc-turn',targetId:foe},'world');
   const r=response.result;
@@ -320,11 +339,12 @@ for(const evade of [false,true])for(const key of (evade?['covenant','dimensional
  assert.equal(beastBand(s,foe),8);
  assert.ok(methods.size>1);
  assert.equal(releases.length,3);
+ if(surge){assert.ok(recovered);assert.ok(releases[2].paid>releases[1].paid);}
  if(key==='runic')assert.ok(releases[0].hit&&releases[0].damage>0);
  if(key==='covenant')assert.ok(releases[2].hit&&releases[2].damage>0);
  assert.ok(releases[1].paid>releases[0].paid);
  assert.ok(releases.some(x=>x.hit&&x.damage>0));
- ctx.diagnostic(JSON.stringify({key,evade,elapsed:s.time-start,releases,beastHp:s.actors[foe].living.health.hp,practitionerHp:s.actors.a.living.health.hp}));
+ ctx.diagnostic(JSON.stringify({key,evade,surge,elapsed:s.time-start,releases,beastHp:s.actors[foe].living.health.hp,practitionerHp:s.actors.a.living.health.hp}));
  validate(s);
 });
 }
