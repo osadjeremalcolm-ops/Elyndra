@@ -1,5 +1,8 @@
 import {createHash} from 'node:crypto';
 import {embodiedCapability} from './native-durability.mjs';
+import {beastPhysiology} from './beast-physiology.mjs';
+import {isPersonified,naturalCapabilities} from './species.mjs';
+import {beastified} from './ancestral-gifts.mjs';
 import {itemMass,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {itemFunctionValue,ordinaryIntegrity,functionalProperties} from './item-functions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -16,7 +19,7 @@ function within(s,p,stock){const u=usage(s,stock);return (!p.units||u.units<=Big
 // Carrying mass is derived from existing ownership, not a second inventory.
 // Count a container's shell once and its contents at the explicitly defined
 // carried fraction. Unknown mass is disclosed as a lower bound.
-export function carriedLoad(s,a){
+function baggage(s,a){
  let kg=0n,unknown=0n;
  // Called equipment is physically carried but excluded from trade stock.
  for(const item of Object.values(s.goods?.equipment?.[a]??{}))if(!s.goods.stocks[a]?.[item]){
@@ -30,25 +33,76 @@ export function carriedLoad(s,a){
    const m=itemMass(s.goods.items[item],item);if(m===undefined)unknown+=BigInt(count);else kg+=(BigInt(m)*BigInt(count)*BigInt(p.contentPercent)+99n)/100n;
   }
  }
- const capacity=Math.floor(embodiedCapability(s,a).loadKg??50),cap=BigInt(capacity);
- return {knownKg:kg.toString(),unknownUnits:unknown.toString(),capacityKg:capacity,overloaded:kg>cap,percent:cap>0n?Number(kg*100n/cap>100n?100n:kg*100n/cap):100};
+ return {kg,unknown};
 }
-export function carriedTravel(s,a,seconds){
- const load=carriedLoad(s,a);if(load.overloaded)return {reason:'carried-load'};
+function loadQuote(s,a,{kg,unknown},seconds=0){
+ const capacity=Math.floor(embodiedCapability(s,a,null,seconds).loadKg??50),cap=BigInt(capacity);
+ return {knownKg:kg.toString(),unknownUnits:unknown.toString(),capacityKg:capacity,overloaded:kg>cap,percent:kg>=cap?100:Number(kg*100n/cap)};
+}
+export function carriedLoad(s,a){
+ return loadQuote(s,a,baggage(s,a));
+}
+function travelBurden(load,seconds,minimum=0){
  // Small everyday possessions do not penalise ordinary movement. A known
  // burden above a quarter of supported capacity slows bodily travel.
- const extraPercent=Math.max(0,load.percent-25);if(!extraPercent)return null;
+ const extraPercent=Math.max(0,load.percent-25);if(!extraPercent&&!minimum)return null;
  const extra=(BigInt(seconds)*BigInt(extraPercent)+99n)/100n;
  if(extra+BigInt(seconds)>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
- return {...load,extraSeconds:Number(extra),stamina:Math.ceil(extraPercent/25)};
+ return {...load,extraSeconds:Number(extra),stamina:Math.max(minimum,Math.ceil(extraPercent/25))};
+}
+export function carriedTravel(s,a,seconds){
+ const load=carriedLoad(s,a);
+ return load.overloaded?{reason:'carried-load'}:travelBurden(load,seconds);
+}
+// These are provisional carrying allowances for existing frame classes.
+// Neither cultivated rank nor wounds change a patient's physical size.
+const frameKg={compact:35,medium:75,large:300,massive:3000,colossal:30000};
+function physicalFrame(s,id){
+ const actor=s.actors[id],body=actor?.living;
+ if(!body||s.spirits?.[id]?.artifact)return;
+ if(actor.wildlife&&(!isPersonified(actor)||beastified(s,id)))return beastPhysiology(s,id)?.size;
+ if(body.origin==='spirit'&&!s.covenant?.[id]?.spiritForm&&!body.health.maxStamina)return;
+ return naturalCapabilities(body,s).includes('compact-frame')?'compact':'medium';
+}
+// Replace the ordinary burden once for this leg. The patient and all
+// baggage travel together, without changing ownership or using a mount.
+export function evacuationLoad(s,carrier,patient,seconds,fixedSeconds=0){
+ const frame=physicalFrame(s,patient);
+ if(!frame||carrier===patient||!physicalFrame(s,carrier))return {reason:'evacuation-body'};
+ if(!Number.isSafeInteger(seconds)||seconds<0||!Number.isSafeInteger(fixedSeconds)||fixedSeconds<0||
+    seconds>Number.MAX_SAFE_INTEGER-fixedSeconds)return {reason:'overflow'};
+ // The lift and any inspection must fit inside an active form, but
+ // only time spent travelling is slowed by the additional weight.
+ const duration=seconds+fixedSeconds;
+ const bodyKg=frameKg[frame],a=baggage(s,carrier),b=baggage(s,patient);
+ const combined={kg:BigInt(bodyKg)+a.kg+b.kg,unknown:a.unknown+b.unknown};
+ const price=through=>{
+  const load=loadQuote(s,carrier,combined,through);
+  if(load.overloaded)return {reason:'evacuation-load'};
+  const quote=travelBurden({...load,bodyKg,frame},seconds,1);
+  if(!quote.reason&&quote.extraSeconds>Number.MAX_SAFE_INTEGER-duration)return {reason:'overflow'};
+  return quote;
+ };
+ const first=price(duration);
+ // Added travel time can outlast a temporary return to beast form.
+ if(!first.reason&&beastified(s,carrier,duration)&&!beastified(s,carrier,duration+first.extraSeconds))
+  return price(duration+first.extraSeconds);
+ return first;
 }
 // A permitted ride already covers the rider's body. This is the additional
 // baggage on both participants, not a second charge for the rider's weight.
 // Species can declare cargo capacity; permanent supernatural bodily growth
 // adds its existing supported-load increase above the ordinary baseline.
-export function mountedCargo(s,rider,beast,seconds,rating){
+export function mountedCargo(s,rider,beast,seconds,rating,patient){
  const a=carriedLoad(s,rider),b=carriedLoad(s,beast);
- const kg=BigInt(a.knownKg)+BigInt(b.knownKg),unknown=BigInt(a.unknownUnits)+BigInt(b.unknownUnits);
+ let kg=BigInt(a.knownKg)+BigInt(b.knownKg),unknown=BigInt(a.unknownUnits)+BigInt(b.unknownUnits);
+ // A second body and its own belongings use the same cargo allowance.
+ if(patient!==undefined){
+  const frame=physicalFrame(s,patient);
+  if(!frame||patient===rider||patient===beast)return {reason:'evacuation-body'};
+  const passenger=baggage(s,patient);
+  kg+=BigInt(frameKg[frame])+passenger.kg;unknown+=passenger.unknown;
+ }
  const cap=rating===undefined?BigInt(b.capacityKg):BigInt(rating)+BigInt(Math.max(0,b.capacityKg-50));
  if(kg>cap)return {reason:'mount-load'};
  if(!kg&&!unknown)return null;

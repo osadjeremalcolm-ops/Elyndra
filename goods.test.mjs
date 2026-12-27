@@ -1,8 +1,10 @@
+import {equipmentCondition} from './crafted-equipment.mjs';
+import {clinicalSupplyOptions,institutionalMedicineOptions} from './goods.mjs';
 import {heritageFoundation} from './starting-world-heritage.mjs';
 import {spellPracticeRequired} from './arcane.mjs';
 import {patternPracticeRequired} from './runic-refinement.mjs';
 import {moneyText} from './currency.mjs';
-import {storageTargetId} from './storage-items.mjs';
+import {storageTargetId,carriedTravel,evacuationLoad} from './storage-items.mjs';
 import {test} from 'node:test';
 import {actionWindows,contextualWindows} from './system-windows.mjs';
 import assert from 'node:assert/strict';
@@ -2805,4 +2807,237 @@ test('new effects follow the known work, independent of the author, proof status
  assert.equal(x.reason,'The fold now crosses otherwise impassable boundaries.');
  assert.deepEqual(s.world.facts[work],{...entry,revision:s.world.facts[work].revision});
  assert.equal(s.world.facts[work].method,undefined);
+});
+
+test('evacuation prices both travellers and their baggage once, preserving ownership and size after injury',()=>{
+ const s=currentFixture();
+ s.actors.a.living=ordinaryHuman('Carrier');
+ const patient=ordinaryHuman('Traveller');
+ patient.race='halfling';patient.health.hp=0;
+ s.actors.b={...structuredClone(s.actors.a),living:patient};
+ s.goods={items:{
+  pack:{name:'Sling',kind:'container',massKg:1,functionalProperties:{'storage-unit-capacity':4,'storage-carried-content-percent':50}},
+  brick:{name:'Brick',kind:'material',massKg:4},cord:{name:'Cord',kind:'tool'}
+ },stocks:{a:{brick:2},b:{pack:1,cord:1},pack:{brick:3}}};
+ const quote=()=>evacuationLoad(s,'a','b',20);
+ const before=structuredClone(s);
+ assert.equal(carriedTravel(s,'a',20),null);
+ assert.deepEqual(quote(),{frame:'compact',bodyKg:35,knownKg:'50',unknownUnits:'1',capacityKg:50,
+  percent:100,overloaded:false,extraSeconds:15,stamina:3});
+ assert.deepEqual(s,before);
+ assert.equal(evacuationLoad(s,'a','b',Number.MAX_SAFE_INTEGER).reason,'overflow');
+ s.goods.stocks.b.brick=1;
+ assert.equal(quote().reason,'evacuation-load');
+ delete s.goods;
+ assert.equal(quote().bodyKg,35);
+ patient.health.hp=patient.health.maxHp;
+ assert.equal(quote().bodyKg,35);
+ patient.race='human';
+ assert.equal(quote().reason,'evacuation-load');
+ delete patient.race;patient.origin='spirit';
+ assert.equal(quote().reason,'evacuation-body');
+});
+
+test('a returned beast form must last through the lift and inspection as well as the loaded road',()=>{
+ const s=currentFixture(),a=s.actors.a;
+ a.living=Object.assign(ordinaryHuman('Ebb'),{origin:'wildlife',race:'beastfolk',beastOrigin:'tideclaw'});
+ a.wildlife={species:'tideclaw',anatomy:['claw']};
+ s.beastAscents={a:{band:2,branch:'pursuit',form:'tideclaw'}};
+ s.actors.b={living:ordinaryHuman('Guard')};
+ s.ancestralGifts={a:{beastForm:true,effect:'might',until:s.time+24}};
+ const quote=fixed=>evacuationLoad(s,'a','b',20,fixed);
+ assert.ok(quote(3).capacityKg>quote(4).capacityKg);
+ assert.equal(quote(4).capacityKg,quote(5).capacityKg);
+ assert.equal(quote(Number.MAX_SAFE_INTEGER).reason,'overflow');
+});
+
+test('a local healer sources a complete medicine bill before spending and uses the actual resulting dose',()=>{
+ let s=setup(true);
+ const credential={profession:'alchemy',qualification:'field-alchemy'};
+ s.economy.professions.alchemy={skills:['preparation'],qualifications:['field-alchemy'],levels:[{cp:0,title:'Alchemist'}]};
+ s.actors.a.career={alchemy:{cp:0,skills:['preparation'],qualifications:['field-alchemy'],reputation:0}};
+ s.actors.a.living.health.hp=40;
+ Object.assign(s.goods.items,{
+  leaf:{name:'Hill leaf',kind:'material',material:{grade:2,rarity:'common',purity:90,condition:90,origin:'Hill garden',form:'herb',properties:{medicine:80},traits:[]}},
+  water:{name:'Spring water',kind:'material'},dose:{name:'Hill draught',kind:'medicine'}});
+ Object.assign(s.goods.stocks.shop,{leaf:1,water:1});
+ s.goods.recipes.brew={inputs:{leaf:1,water:1},tools:{hammer:1},outputs:{dose:1},failure:{scrap:1},credential};
+ Object.assign(s.targets,{
+  leaf:target('gather',{vendor:'shop',item:'leaf',price:0,quantity:1}),
+  water:target('buy',{vendor:'shop',item:'water',price:2,quantity:1}),
+  brew:target('craft',{recipe:'brew',dc:1,cost:2}),
+  course:{location:'yard',progress:0,healthCare:{kind:'treat',patient:'a',hp:30,cost:1,seconds:60,uses:2,credential,medicine:{item:'dose',amount:1}}}});
+ validate(s);
+ const next=n=>clinicalSupplyOptions(n,'a','course');
+ const urgent=structuredClone(s);
+ urgent.goods.stocks.shop.dose=1;
+ urgent.targets.slow=target('buy',{vendor:'shop',item:'dose',price:1,seconds:60,quantity:1});
+ urgent.targets.fast=target('buy',{vendor:'shop',item:'dose',price:3,seconds:8,quantity:1});
+ validate(urgent);
+ assert.equal(next(urgent)[0]?.targetId,'fast');
+ urgent.economy.balances.a=2;
+ assert.equal(next(urgent)[0]?.targetId,'slow');
+ for(const change of [
+  n=>delete n.goods.stocks.shop.hammer,n=>n.targets.water.secret=true,n=>n.targets.water.goods.uses=0,
+  n=>n.targets.water.goods.requiresKnowledge=['unread'],n=>n.targets.water.location='abroad',n=>n.economy.balances.a=4,
+  n=>n.actors.a.career.alchemy.qualifications=[],n=>n.actors.a.mana=2,n=>n.targets.brew.goods.uses=0
+ ]){
+  const variant=structuredClone(s);change(variant);assert.deepEqual(next(variant),[]);
+ }
+ const measured=structuredClone(s);
+ measured.goods.recipes.brew.creation={profession:'alchemy',skills:['preparation'],properties:{medicine:['leaf']},challenge:45,medicine:{property:'medicine',divisor:3,maximum:25,seconds:30}};
+ Object.assign(measured.targets.course.healthCare.medicine,{design:'brew',minimumPotency:25});
+ validate(measured);assert.deepEqual(next(measured),[]);
+ measured.targets.course.healthCare.medicine.minimumPotency=1;
+ for(const start of [s,measured]){
+  let current=start;
+  for(const [id,seconds] of [['leaf',20],['water',15],['hammer',10],['brew',5]]){
+   const before=JSON.stringify(current),[action]=next(current);
+   assert.equal(JSON.stringify(current)===before,true);
+   assert.equal(action?.targetId,id);assert.equal(action.supplySeconds,seconds);
+   current=step(current,action.intent,id);
+  }
+  assert.equal(current.economy.balances.a,5);assert.equal(current.goods.stocks.a.hammer,1);
+  assert.deepEqual(next(current),[]);
+  const done=act(current,'treat','course');
+  assert.equal(done.result.status,'committed',done.result.reason);
+  const dose=done.result.health.medicineConsumed.item;
+  assert.equal(done.state.goods.stocks.a[dose],undefined);
+  assert.ok(done.result.health.hpDelta>0);
+  assert.deepEqual(next(done.state),[]);
+  validate(done.state);
+ }
+});
+
+function dispensaryFixture(){
+ const s=setup(true);
+ s.world.entities.hall={kind:'guild',name:'The dispensary',summary:'A local dispensary.',links:[],revision:s.revision};
+ s.goods.stocks.hall={};s.goods.stocks.b={};s.economy.balances.hall=10;s.economy.balances.b=0;
+ s.organisations={hall:{entryRole:'worker',open:false,roles:{
+  worker:{title:'Brewer',rank:0,permissions:[]},manager:{title:'Steward',rank:1,permissions:['appoint','treasury']}},
+  members:{a:{role:'manager',standing:0,joinedAt:s.revision},b:{role:'worker',standing:0,joinedAt:s.revision}},
+  objectives:{},livelihood:{coinReserve:3,stock:{},opportunities:{}}}};
+ s.economy.professions.alchemy={skills:['preparation'],qualifications:['field-alchemy'],levels:[{cp:0,title:'Alchemist'}]};
+ s.actors.b={...structuredClone(s.actors.a),controller:'brewer',living:ordinaryHuman('Brewer'),
+  career:{alchemy:{cp:0,skills:['preparation'],qualifications:['field-alchemy'],reputation:0}}};
+ s.goods.items.leaf={name:'Hill leaf',kind:'material',material:{grade:2,rarity:'common',purity:90,condition:90,origin:'Hill garden',form:'herb',properties:{medicine:80},traits:[]}};
+ s.goods.items.dose={name:'Hill draught',kind:'medicine'};
+ s.goods.stocks.shop.leaf=2;
+ s.goods.recipes.brew={inputs:{leaf:2},tools:{hammer:1},outputs:{dose:1},failure:{scrap:1},credential:{profession:'alchemy',qualification:'field-alchemy'}};
+ const job=(kind,extra,role='manager',wage=0)=>({...target(kind,{institution:{id:'hall',wage},...extra}),affiliation:{id:'hall',roles:[role]}});
+ s.targets.herbs=job('buy',{vendor:'shop',item:'leaf',price:2,quantity:2,cost:1});
+ s.targets.tools=job('buy',{vendor:'shop',item:'hammer',price:3,quantity:1,cost:1});
+ s.targets.brew=job('craft',{recipe:'brew',dc:1,cost:2},'worker',2);
+ s.targets.doses=job('buy',{vendor:'shop',item:'dose',price:4,quantity:1});
+ validate(s);return s;
+}
+test('institutional medicine budgets the complete bill, reserves and a real local brewer before buying',()=>{
+ let s=dispensaryFixture();
+ const next=(n,a='a',amount=1)=>institutionalMedicineOptions(n,a,'hall',{item:'dose',amount});
+ assert.deepEqual(next(s,'a',0),[]);assert.deepEqual(next(s,'b'),[]);
+ assert.deepEqual(institutionalMedicineOptions(s,'a','hall',{item:'dose',amount:1,courierWage:1}),[]);
+ for(const change of [
+  n=>n.organisations.hall.roles.manager.permissions=['appoint'],n=>n.targets.herbs.affiliation.minimumStanding=1,
+  n=>n.targets.brew.affiliation.minimumStanding=1,n=>n.targets.brew.goods.requiresKnowledge=['unread'],
+  n=>n.organisations.hall.livelihood.opportunities.tools='unread',n=>n.organisations.hall.livelihood.stock.leaf=1,
+  n=>n.economy.balances.hall=9,n=>n.actors.a.mana=1,n=>n.actors.b.mana=1,n=>n.actors.b.location='abroad',
+  n=>n.actors.b.living.health.hp=0,n=>n.actors.b.career.alchemy.qualifications=[],n=>n.goods.stocks.shop.leaf=1,
+  n=>n.organisations.hall.logistics={offers:{cargo:{status:'offered',wage:1}}},
+  n=>n.organisations.hall.logistics={shipments:{cargo:{status:'in-transit',wage:1}}},
+  n=>{delete n.goods.stocks.shop.hammer;n.goods.stocks.a.hammer=1;}
+ ]){
+  const variant=structuredClone(s);change(variant);assert.deepEqual(next(variant),[],String(change));
+ }
+ s.actors.a.mana=2;s.actors.b.mana=2;
+ for(const healer of ['a','b'])
+  assert.deepEqual(institutionalMedicineOptions(s,'a','hall',{item:'dose',amount:1,healer,careCost:1}),[]);
+ for(const [actor,id,seconds] of [['a','herbs',15],['a','tools',10],['b','brew',5]]){
+  const before=JSON.stringify(s),[action]=next(s,actor,4);
+  assert.equal(JSON.stringify(s)===before,true);
+  assert.equal(action?.targetId,id);assert.equal(action.supplySeconds,seconds);
+  if(actor==='b')assert.deepEqual(next(s),[]);
+  const q=req(s,action.intent,id,actor),principal=s.actors[actor].controller;
+  const result=resolve(s,q,principal);
+  assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);
+  assert.deepEqual(resolve(result.state,q,principal),result);s=result.state;
+ }
+ assert.deepEqual(s.goods.stocks.hall,{hammer:1,dose:1});assert.deepEqual(s.goods.stocks.a,{});assert.deepEqual(s.goods.stocks.b,{});
+ assert.deepEqual(s.economy.balances,{a:10,b:2,hall:3,shop:25});assert.deepEqual(next(s),[]);validate(s);
+});
+test('institutional medicine checks achievable potency and the exact offered lot',()=>{
+ let s=dispensaryFixture();
+ s.goods.recipes.brew.creation={profession:'alchemy',skills:['preparation'],properties:{medicine:['leaf']},challenge:45,medicine:{property:'medicine',divisor:3,maximum:25,seconds:30}};
+ s.targets.doses.goods.medicineSupply={design:'brew',minimumPotency:1};
+ const next=(n,minimumPotency,a='a')=>institutionalMedicineOptions(n,a,'hall',{item:'dose',design:'brew',minimumPotency,amount:1});
+ validate(s);assert.deepEqual(next(s,25),[]);
+ for(const a of ['a','a','b']){
+  const [action]=next(s,1,a),result=act(s,action.intent,action.targetId,a,s.actors[a].controller);
+  assert.equal(result.result.status,'committed',JSON.stringify(result.result));s=result.state;
+ }
+ const lot=Object.keys(s.goods.stocks.hall).find(k=>s.goods.items[k]?.creationRecord?.design==='brew');
+ assert.ok(lot);
+ // This separate market scenario offers the same real, measured batch.
+ delete s.goods.stocks.hall[lot];s.goods.stocks.shop[lot]=1;s.economy.balances.hall=7;
+ validate(s);assert.deepEqual(next(s,25),[]);
+ const [action]=next(s,1);assert.equal(action.targetId,'doses');
+ s=step(s,action.intent,action.targetId);
+ assert.equal(s.goods.stocks.shop[lot],undefined);assert.equal(s.goods.stocks.hall[lot],1);assert.equal(s.economy.balances.hall,3);
+ validate(s);assert.deepEqual(next(s,1),[]);
+});
+test('institutional medicine opens a new branch depot only on a successful local purchase',()=>{
+ let s=dispensaryFixture();
+ s.actors.a.career=structuredClone(s.actors.b.career);
+ s.goods.items.timber={name:'Timber',kind:'material',material:{grade:2,rarity:'common',purity:90,condition:90,origin:'Saw mill',form:'timber',properties:{hardness:80},traits:[]}};
+ s.goods.items.clinic={name:'Clinic',kind:'building'};
+ s.goods.stocks.hall={timber:2,hammer:1,dose:1};s.goods.stocks.shop.dose=1;
+ s.goods.recipes.clinic={inputs:{timber:1},tools:{hammer:1},outputs:{clinic:1},failure:{scrap:1},
+  creation:{profession:'alchemy',skills:['preparation'],challenge:30,properties:{hardness:['timber']},facility:{access:'private',durability:{property:'hardness',divisor:1,wear:1}}}};
+ for(const location of ['yard','annex']){
+  s.targets['make-'+location]={...target('craft',{recipe:'clinic',institution:{id:'hall',wage:0},dc:1}),location,affiliation:{id:'hall',roles:['manager']}};
+  s.targets['open-'+location]={location,progress:0,organisation:{id:'hall',kind:'establish-office',variable:true,seconds:3,cost:0,uses:1}};
+ }
+ s.targets.toAnnex={location:'yard',progress:0,travel:{to:'annex',cost:0,seconds:10}};
+ s.targets.doses.location='annex';
+ s.targets.unrelated={...structuredClone(s.targets.doses),goods:{...s.targets.doses.goods,item:'ore'}};
+ const establish=(location,office)=>{
+  const built=act(s,'craft','make-'+location);assert.equal(built.result.status,'committed',JSON.stringify(built.result));
+  const facility=built.result.inventory.creation.item;
+  const opened=resolve(built.state,{...req(built.state,'establish-office','open-'+location),inputs:{facility,name:location,office}},'player');
+  assert.equal(opened.result.status,'committed',JSON.stringify(opened.result));s=opened.state;return facility;
+ };
+ establish('yard','headquarters');s=step(s,'move','toAnnex');
+ const branch=establish('annex','branch');
+ const next=n=>institutionalMedicineOptions(n,'a','hall',{item:'dose',amount:1});
+ const before=JSON.stringify(s),[action]=next(s);
+ assert.equal(action?.targetId,'doses');assert.equal(JSON.stringify(s)===before,true);
+ assert.equal(s.organisations.hall.logistics,undefined);
+ reject(s,'buy','unrelated','inventory-unavailable');
+ const empty=structuredClone(s);delete empty.goods.stocks.shop.dose;
+ assert.deepEqual(next(empty),[]);reject(empty,'buy','doses','stock');assert.equal(empty.organisations.hall.logistics,undefined);
+ // A supplier can also open the depot with real ingredients. The tool
+ // still at headquarters must be bought again for the branch.
+ empty.actors.b.location='annex';
+ for(const key of ['herbs','tools','brew'])empty.targets[key].location='annex';
+ assert.equal(next(empty)[0]?.targetId,'herbs');
+ const herbs=step(empty,'buy','herbs');
+ assert.equal(next(herbs)[0]?.targetId,'tools');
+ const stocked=step(herbs,'buy','tools'),local=stocked.organisations.hall.logistics.depots[branch];
+ assert.deepEqual(stocked.goods.stocks[local],{leaf:2,hammer:1});
+ const offered=structuredClone(stocked);
+ offered.organisations.hall.logistics.offers={parcel:{status:'offered',from:branch,item:'leaf',quantity:1}};
+ assert.deepEqual(institutionalMedicineOptions(offered,'b','hall',{item:'dose',amount:1}),[]);
+ assert.equal(institutionalMedicineOptions(stocked,'b','hall',{item:'dose',amount:1})[0]?.targetId,'brew');
+ const brewed=act(stocked,'craft','brew','b','brewer');
+ assert.equal(brewed.result.status,'committed');assert.deepEqual(brewed.state.goods.stocks[local],{hammer:1,dose:1});
+ assert.deepEqual(brewed.state.goods.stocks.hall,s.goods.stocks.hall);validate(brewed.state);
+ const closed=structuredClone(s);closed.goods.wear={[branch]:equipmentCondition(s,branch).maximum};
+ assert.deepEqual(next(closed),[]);reject(closed,'buy','doses','office-unavailable');
+ const q=req(s,action.intent,action.targetId),done=resolve(s,q,'player');
+ assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.deepEqual(resolve(done.state,q,'player'),done);
+ const depot=done.state.organisations.hall.logistics.depots[branch];
+ assert.equal(done.result.inventory.stockOwner,depot);assert.deepEqual(done.state.goods.stocks[depot],{dose:1});
+ assert.equal(done.state.goods.stocks.shop.dose,undefined);assert.deepEqual(done.state.goods.stocks.hall,s.goods.stocks.hall);
+ assert.equal(done.state.economy.balances.hall,6);validate(done.state);
+ const collision=structuredClone(s);collision.world.entities[depot]=structuredClone(s.world.entities.shop);collision.goods.stocks[depot]={};
+ assert.deepEqual(next(collision),[]);reject(collision,'buy','doses','inventory-unavailable');
 });

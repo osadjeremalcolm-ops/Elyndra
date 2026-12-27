@@ -1,8 +1,9 @@
+import {provisionableInstitutionalStorage} from './institutional-freight.mjs';
 import {practiceLoad} from './practice-recovery.mjs';
 import {beastScale,earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance,steepEmbodiedLaw} from './native-durability.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {architectureCondition} from './native-trauma.mjs';
-import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
+import {fieldMedicines,consumableProfile,fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
 import {hasCredential,advanceMastery} from './professions.mjs';
 import {naturalAccess,validNaturalRequirement,needsFood} from './species.mjs';
@@ -112,8 +113,22 @@ export function validateCare(t,s){
  if(c.knowledge!==undefined&&!label(c.knowledge))throw Error('invalid care knowledge');
  if(c.medicine!==undefined){const m=c.medicine;if(!record(m)||Object.keys(m).some(k=>!['item','amount','design','minimumPotency','institution'].includes(k))||!label(m.item)||!uint(m.amount)||!m.amount||c.kind!=='treat'||s&&(!Object.hasOwn(s.goods?.items??{},m.item)||s.goods.items[m.item].kind!=='medicine'))throw Error('invalid medicinal treatment');
   if(m.design!==undefined){if(m.amount!==1||t.portableItem||c.injuryId||c.remedy||!c.credential||!c.hp||s&&(!validMedicineSupply(s,m.item,m.design,m.minimumPotency)||c.seconds<s.goods.recipes[m.design].creation.medicine.seconds))throw Error('invalid crafted medicinal treatment');}
-  else if(m.minimumPotency!==undefined||m.institution!==undefined)throw Error('invalid medicinal treatment');
+  else if(m.minimumPotency!==undefined||m.institution!==undefined&&!c.clinic)throw Error('invalid medicinal treatment');
   if(m.institution!==undefined&&(!label(m.institution)||t.affiliation?.id!==m.institution||s&&(!Object.hasOwn(s.organisations??{},m.institution)||!Object.hasOwn(s.goods?.stocks??{},m.institution))))throw Error('invalid clinical stock owner');
+ }
+ // A receiving ward is an ordinary local, credentialed treatment.
+ // Its named worker and dose are part of the patient's decision.
+ if(c.clinic!==undefined){
+  const x=c.clinic,m=c.medicine;
+  if(!record(x)||Object.keys(x).length!==1||!label(x.healer)||x.healer===c.patient||
+     !label(c.patient)||!c.credential||!c.hp||!m||m.amount!==1||c.kind!=='treat'||
+     !c.consentSeconds||!(c.consentWindow>=c.seconds)||
+     Object.keys(t).some(k=>!['location','progress','healthCare','affiliation'].includes(k))||
+     s&&(!s.actors[x.healer]?.living||!s.actors[c.patient]?.living))throw Error('invalid receiving clinic');
+  if(s&&!m.design){
+   const dose=fieldMedicines[m.item]??craftedMedicine(s,m.item)??consumableProfile(s,m.item);
+   if(!dose||dose.site||!(dose.hp>=c.hp)||!(c.seconds>=dose.seconds))throw Error('invalid clinical dose');
+  }
  }
  if(c.study!==undefined){
   const x=c.study,d=s?.economy?.professions?.[c.credential?.profession];
@@ -164,21 +179,39 @@ export function applyPhysical(a,plan,success){
  if(e.injury)h.injuries.push({id:plan.id,site:e.injury.site,description:e.injury.description,...(e.injury.blocks?{blocks:[...e.injury.blocks]}:{})});
  return {hpDelta:h.hp-before,hp:h.hp,...(e.injury?{injuryId:plan.id}:{}),incapacitated:h.hp===0,...(e.fatal&&h.hp===0?{fatal:true}:{})};
 }
+// A legacy institution without offices has one stock account. Once
+// offices exist, a ward can draw only from its own usable local depot.
+// A branch's first delivery creates the account, never this lookup.
+export function clinicalStockOwner(s,t){
+ const id=t?.healthCare?.medicine?.institution;
+ if(id&&t.affiliation?.id===id)return provisionableInstitutionalStorage(s,id,t.location);
+}
 export function careMedicine(s,actorId,t){
  const c=t.healthCare,m=c?.medicine;if(!m)return null;
- const owner=m.institution??actorId;
- if(m.institution&&!t.affiliation?.roles.includes(s.organisations?.[owner]?.members[actorId]?.role))return null;
+ const owner=m.institution?clinicalStockOwner(s,t):actorId;
+ if(!owner||m.institution&&!t.affiliation?.roles.includes(s.organisations[m.institution].members[actorId]?.role))return null;
  const item=m.design?selectMedicineDose(s,owner,m.design,m.minimumPotency):m.item;
  if(!item||s.goods?.items[item]?.kind!=='medicine'||(s.goods?.stocks?.[owner]?.[item]??0)<m.amount)return null;
  return {item,amount:m.amount,...(owner!==actorId?{owner}:{}),...(m.design?{potency:craftedMedicine(s,item).hp}:{})};
 }
-export function prepareCare(s,a,t,q,principal){
+export function prepareCare(s,a,t,q,principal,fieldAid,handover){
  const c=t.healthCare;if(!c||c.kind!==q.intent)return {reason:'unsupported'};
- const patientId=c.patient??q.actorId;
+ const patientId=fieldAid?.patient??c.patient??q.actorId;
  if(!Object.hasOwn(s.actors,patientId))return {reason:'patient-unauthorized'};
  const patient=s.actors[patientId];
  if(deceased(s,patientId))return {reason:'patient-deceased'};
- if(patientId!==q.actorId&&(patient.agency?!hasCareConsent(s,patientId,q.actorId,q.targetId):patient.controller!==principal))return {reason:patient.agency?'patient-consent-required':'patient-unauthorized'};
+ if(c.clinic){
+  if(q.actorId!==c.clinic.healer)return {reason:'clinic-healer'};
+  if(!handover){
+   const grant=patient.agency?.consents.find(x=>x.actorId===q.actorId&&x.targetId===q.targetId);
+   if(!grant||grant.expiresAt-s.time<c.seconds)return {reason:'patient-consent-required'};
+  }
+  if(!a.living?.health.hp||blocked(a.living,['grip','exertion','perception'])||patient.possession)
+   return {reason:'physical-capability'};
+  if(c.injuryId&&!patient.living.health.injuries.some(i=>i.id===c.injuryId))return {reason:'injury-absent'};
+  if(!c.injuryId&&patient.living.health.hp===patient.living.health.maxHp)return {reason:'no-recovery-needed'};
+ }
+ if(!handover&&!fieldAid&&patientId!==q.actorId&&(patient.agency?!hasCareConsent(s,patientId,q.actorId,q.targetId):patient.controller!==principal))return {reason:patient.agency?'patient-consent-required':'patient-unauthorized'};
  if(patient.location!==a.location)return {reason:'access'};
  if(!a.living||!patient.living||blocked(a.living,c.requires))return {reason:'physical-capability'};
  if(c.knowledge&&!a.knowledge.includes(c.knowledge))return {reason:'care-unknown'};
@@ -206,7 +239,8 @@ export function prepareCare(s,a,t,q,principal){
  if(c.injuryId&&!h.injuries.some(i=>i.id===c.injuryId))return {reason:'injury-absent'};
  const injuryId=c.remedy?fieldRemedy(c,h):c.injuryId;if(c.remedy&&!injuryId)return {reason:'injury-absent'};
  const hp=Math.min(c.hp,h.maxHp-h.hp,medicine?.potency??Number.MAX_SAFE_INTEGER);if(!hp&&!injuryId)return {reason:'no-recovery-needed'};
- return {patientId,actorId:q.actorId,hp,injuryId,...(medicine?{medicine}:{}),action:{cost:c.cost,seconds:c.seconds,dc:0}};
+ return {patientId,actorId:q.actorId,hp,injuryId,
+  ...(c.clinic?{clinic:{healer:q.actorId,...(handover?{arrival:handover.arrival,agreement:handover.agreement}:{})}}:{}),...(fieldAid?{fieldAid}:{}),...(medicine?{medicine}:{}),action:{cost:c.cost,seconds:c.seconds,dc:0}};
 }
 // All restoration updates the existing living health owner. Native recovery
 // cannot exceed the patient's actual deficit or create an absent injury.
@@ -229,7 +263,11 @@ export function applyCare(s,targetId,p){
  completeCare(s,p.patientId,p.actorId,targetId);
  const c=s.targets[targetId].healthCare,a=s.actors[p.actorId],study=c.study;
  const mastery=study?advanceMastery(a.career[c.credential.profession],[study.skill],study.challenge,a,s.economy.professions[c.credential.profession],s,{seconds:c.seconds,application:'work:clinical-'+(c.medicine.design??c.medicine.item)}):null;
- return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,...(mastery&&Object.keys(mastery).length?{mastery}:{}),...(recovery.treatedInjury?{treatedInjury:recovery.treatedInjury,treatedSite}:{}),...(p.medicine?{medicineConsumed:{...p.medicine}}:{}),incapacitated:h.hp===0};
+ const aid=p.fieldAid;
+ return {patientId:p.patientId,hpDelta:recovery.hpDelta,hp:h.hp,
+  ...(p.clinic?{clinic:{...p.clinic,stabilised:recovery.hpDelta>0&&h.hp===recovery.hpDelta}}:{}),
+  ...(aid?{fieldAid:{agreement:aid.agreement,medicine:aid.medicine,route:aid.route,
+   stabilised:recovery.hpDelta>0&&h.hp===recovery.hpDelta}}:{}),...(mastery&&Object.keys(mastery).length?{mastery}:{}),...(recovery.treatedInjury?{treatedInjury:recovery.treatedInjury,treatedSite}:{}),...(p.medicine?{medicineConsumed:{...p.medicine}}:{}),incapacitated:h.hp===0};
 }
 
 // Physical endurance belongs to living health. Existing snapshots without

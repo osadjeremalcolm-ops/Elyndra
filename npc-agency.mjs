@@ -14,12 +14,12 @@ import {careMedicine,naturalRecovery} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
 import {ordinaryDialogue,speechOnly,dialogueDecision,prepareLoanDialogue,applyLoanDialogue,applyHouseholdSupport,prepareExchangeDialogue,applyExchangeDialogue,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
-import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals,preparePartyDialogue,partyWitnesses,partyAgreements,partyAftermath,canWitnessParty} from './adventurer-contracts.mjs';
+import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals,preparePartyDialogue,standingParties,partyWitnesses,partyAgreements,partyAftermath,canWitnessParty} from './adventurer-contracts.mjs';
 import {circleCompetitionGoals} from './academy-circle-contests.mjs';
 import {arenaGoals,isArenaTarget} from './academy-arena.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
 import {divineIntents} from './divine-identity.mjs';
-import {estateIntents} from './lifecycle.mjs';
+import {deceased,estateIntents} from './lifecycle.mjs';
 import {politicalIntents,politicalGoalAdjustment,politicalOpportunityAllowed} from './politics.mjs';
 import {justiceGoals} from './justice.mjs';
 import {audienceImpression} from './audience-reputation.mjs';
@@ -181,7 +181,7 @@ function careContact(s,a,patient,focus){
   if(!focus||[a,patient,e.actorId].includes(focus))return e;
  }
 }
-function freeToTend(s,a){
+export function freeToTend(s,a){
  if(activeControl(s,a)||activeSurrender(s,a)||surrenderOffers(s,a).length)return false;
  return ![...combatAwareness(s,a).threats.keys()].some(id=>s.actors[id].living?.health.hp&&activeControl(s,id)?.role!=='held');
 }
@@ -220,33 +220,52 @@ function affordableMedicine(s,a,t){
  const reserve=s.actors[a].agency.livelihood?.stock?.[dose.item]??0;
  return !!(dose.owner&&dose.owner!==a)||s.goods.stocks[a][dose.item]-dose.amount>=reserve;
 }
+// Follow the patient's own events. A course can span multiple ordinary
+// routine intervals. Resuming work, leaving or being hit again ends that
+// context. No elapsed time on its own grants another recovery interval.
+function followingCare(s,a){
+ const n=s.actors[a].agency;
+ for(let i=n.memory.length-1;i>=0;i--){
+  const e=n.memory[i];
+  if(e.outcome==='attacked-hit')return false;
+  if(e.intent==='treat'&&e.outcome==='treated'&&e.actorId!==a)return true;
+  if(e.actorId!==a)continue;
+  // A badly wounded companion may end the travelling agreement before
+  // resting. A farewell alone has not moved them or improved their HP.
+  if(e.intent==='interact'&&e.outcome==='withdrawn')continue;
+  if(e.outcome==='success'&&(e.intent==='rest'||e.intent==='treat'&&(s.targets[e.targetId]?.healthCare?.patient??a)===a))continue;
+  return e.intent==='move'&&e.outcome==='evacuated';
+ }
+ return false;
+}
 // A visible wound can change a person's priorities even if they would
 // usually postpone routine care. No new stock or treatment is generated.
 function rehabilitationGoals(s,a){
  const actor=s.actors[a],h=actor.living.health,n=actor.agency;
- if(!h.hp||h.hp===h.maxHp&&!h.injuries.length)return [];
- const recent=careContact(s,a,a);
- if(recent&&!freeToTend(s,a))return [];
- if(n.personality.caution<40&&(!recent||h.hp>h.maxHp/2&&!h.injuries.some(i=>i.blocks?.length)))return [];
+ if(!h.hp||deceased(s,a)||h.hp===h.maxHp&&!h.injuries.length)return [];
+ const recent=careContact(s,a,a),follow=followingCare(s,a);
+ if(!follow&&n.personality.caution<40&&(!recent||h.hp>h.maxHp/2&&!h.injuries.some(i=>i.blocks?.length)))return [];
+ if(!freeToTend(s,a))return [];
  const choices=[];
  for(const [id,t] of targetEntries(s)){
   const c=t.healthCare;
-  if(!c||t.secret||t.opportunity||t.location!==actor.location||!c.uses||c.patient&&c.patient!==a||
+  if(!c||c.clinic||t.secret||t.opportunity||t.location!==actor.location||!c.uses||c.patient&&c.patient!==a||
+     c.knowledge&&!actor.knowledge.includes(c.knowledge)||c.credential&&!hasCredential(actor,c.credential)||
      n.goals.some(g=>!g.done&&g.targetId===id&&g.intent===c.kind))continue;
   let priority;
-  if(c.kind==='rest'&&c.manaRecovery){
-   // A public rest lists zero fixed healing. Weigh the actual interval
-   // against other goals without granting HP, treating wounds or filling
-   // native reserves. A long rest cannot answer an active threat.
-   if(h.hp===h.maxHp||!freeToTend(s,a))continue;
-   const hp=naturalRecovery(s,a,c.seconds);
+  if(c.kind==='rest'&&(c.manaRecovery||follow)){
+   // Ordinary rest uses earned physiology. A finite bed retains its
+   // authored effect and stock. Only the chosen action charges either.
+   const missing=h.maxHp-h.hp;
+   if(!missing)continue;
+   const hp=c.manaRecovery?naturalRecovery(s,a,c.seconds):Math.min(missing,c.hp);
    if(!hp)continue;
-   priority=Math.min(60,15+Math.floor(100*hp/h.maxHp));
+   priority=follow?30+Math.floor(40*hp/missing):Math.min(60,15+Math.floor(100*hp/h.maxHp));
   }else{
    const wound=c.injuryId&&h.injuries.find(i=>i.id===c.injuryId);
-   if(!c.knowledge||!actor.knowledge.includes(c.knowledge)||!affordableMedicine(s,a,t)||
+   if(!c.knowledge||!affordableMedicine(s,a,t)||
      (c.injuryId?!wound:!c.hp||h.hp===h.maxHp))continue;
-   priority=recent&&c.kind==='treat'?(wound?.blocks?.length?85:wound?65:50):wound?35:15;
+   priority=(recent||follow)&&c.kind==='treat'?(wound?.blocks?.length?85:wound?65:50):wound?35:15;
   }
   choices.push({id,source:'rehabilitation',targetId:id,intent:c.kind,motive:'survival',priority,repeat:true,done:false});
  }
@@ -261,7 +280,7 @@ function healerGoals(s,a){
  const goals=[];
  for(const [targetId,t] of targetEntries(s)){
   const c=t.healthCare;
-  if(c?.kind!=='treat'||!c.patient||c.patient===a||t.secret||t.opportunity||t.location!==actor.location||
+  if(c?.kind!=='treat'||c.clinic||!c.patient||c.patient===a||t.secret||t.opportunity||t.location!==actor.location||
      !c.knowledge||!actor.knowledge.includes(c.knowledge)||!c.uses||!c.consentWindow||
      n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent==='treat'))continue;
   const patient=s.actors[c.patient];
@@ -397,7 +416,8 @@ export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false
   n.routine.nextAt=Math.min(n.routine.nextAt,s.time+goal.followThrough);
  const combat=(personalDefender(s,actorId)||s.embodiedAscension===true&&a.wildlife)&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null;
  const contact=combat&&s.embodiedAscension===true?observedStrikeContact(result):null;
- const outcome=result.npcAction?.approach?'party-approach':combat??result.social?.outcome??(result.success?'success':'failure');
+ const outcome=result.npcAction?.approach?'party-approach':result.health?.fieldAid?'party-field-aid':
+  result.social?.mount?.evacuate?'party-rescue-mount':combat??result.social?.outcome??(result.success?'success':'failure');
  remember(s,n,actorId,targetId,intent,outcome,undefined,undefined,contact);
  // A volunteered follow-up is experience with this method. It does
  // not create an independent grudge after the ally stops fighting.
@@ -503,6 +523,8 @@ export function applyInteraction(s,q,p){
  if(p.delta)adjust(n,q.actorId,p.delta);
  if(p.interpreter){const i=s.actors[p.interpreter.actor];remember(s,i.agency,q.actorId,q.targetId,q.intent,p.interpreter.accepted?(p.outcome==='shared'?'interpreted':'interpretation-declined-by-speaker'):'interpreter-declined');if(p.topic&&!i.knowledge.includes(p.topic))i.knowledge.push(p.topic);}
  if(!p.directProvision&&(!p.interpreter||p.interpreter.accepted))remember(s,n,p.decisionActor??q.actorId,q.targetId,q.intent,p.outcome);
+ if(p.party?.kind==='evacuation'&&p.outcome==='accepted'&&p.party.carrier===p.npcId)
+  remember(s,n,q.actorId,q.targetId,q.intent,'evacuation-request');
  return {npcId:p.npcId,outcome:p.outcome,...(p.interpreter?{interpreter:p.interpreter}:{}),...(p.expedition?{expedition:true,expeditionRecord:{agreement:q.targetId,leader:s.targets[q.targetId].social.leader,companion:p.npcId,time:s.time}}:{}) ,...(p.topic?{topic:p.topic}:{}),...(p.dialogue?{dialogue:p.dialogue}:{}),...(p.loan?{loan:p.loan}:{}),...(p.commitment?{commitment:p.commitment}:{}),...(p.bond?{bond:p.bond}:{}),...(p.support?{support:p.support}:{}),...(p.exchange?{exchange:p.exchange}:{}),...(p.marriage?{marriage:p.marriage}:{}),...(p.familyPlan?{familyPlan:p.familyPlan}:{}),...(p.mentorship?{mentorship:p.mentorship}:{}),...(p.party?{party:p.party}:{}),...(p.mount?{mount:p.mount}:{}),...(p.beastBreeding?{beastBreeding:p.beastBreeding}:{})};
 }
 
@@ -517,6 +539,16 @@ export function observeCombat(s,defender,attacker,targetId,hit,health,guard,proj
  // A recipient who attacks has declined the offer. A third party cannot
  // reject it on the recipient's behalf, and a failed blow still counts.
  if(s.actors[defender]?.combatSurrender?.recipient===attacker)delete s.actors[defender].combatSurrender;
+ // At zero HP the usual party view is already suspended. The standing
+ // agreement identifies witnesses here, without restoring ordinary support
+ // or exposing the assailant, the patient's sheet or a private attack.
+ if(hit&&health?.hpDelta<0&&s.actors[defender].living.health.hp===0&&!s.targets[targetId]?.secret){
+  for(const p of standingParties(s,defender)){
+   const other=p.leader===defender?p.companion:p.leader,observer=s.actors[other];
+   if(other!==attacker&&observer?.agency&&observer.location===s.actors[defender].location&&canWitnessParty(s,other))
+    remember(s,observer.agency,defender,defender,'attempt','party-collapse');
+  }
+ }
  const witnesses=new Set([...partyWitnesses(s,defender),...expeditionWitnesses(s,defender)]);
  for(const a of witnesses)if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');
  // A companion may see a reply glance off or miss. Never copy the

@@ -31,3 +31,19 @@ export function receiptAtRevision(s,revision){
  }
  return view.receipts.get(revision);
 }
+
+// All staff in one NPC scheduling pass share the same registry scan.
+// Only target identities are indexed. Demand and stock are always live.
+export function localClinics(s,location){
+ const view=s[lists];
+ if(view?.clinics)return view.clinics.get(location)??[];
+ const clinics=new Map();
+ for(const entry of targetEntries(s)){
+  const t=entry[1];
+  if(!t.healthCare?.clinic||!t.healthCare.medicine?.institution)continue;
+  if(!clinics.has(t.location))clinics.set(t.location,[]);
+  clinics.get(t.location).push(entry);
+ }
+ if(view)view.clinics=clinics;
+ return clinics.get(location)??[];
+}

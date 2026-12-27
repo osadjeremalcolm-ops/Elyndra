@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {currentFixture,inspectCombatComposition,inspectNpcCombatPreparation,resolveCurrent,validate,view} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
+import {partyAgreements} from './adventurer-contracts.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {decodeCurrent} from './cloud-adapter.mjs';
 
@@ -210,6 +211,60 @@ test('the call gives no knowledge, coercion or permanent entitlement to an escap
  const late=step(n,'a','wait','wait-31').state;
  assert.notEqual(brief(late,'d')?.preferred.mode,'withdrawal');
  assert.equal(step(n,'a','move','path').result.withdrawal,undefined);
+});
+
+test('a paid distress call can cover one injured companion without inventing an attack on the carrier',()=>{
+ const group=crossing();
+ delete group.targets.exit;
+ const agreements=partyAgreements(group,'a');
+ const pair=patient=>({patient,agreement:agreements.find(p=>p.companion===patient).id});
+ for(const id of ['b','c']){
+  group.actors[id].living.race='halfling';
+  const t=group.targets['fall-'+id]=structuredClone(group.targets.magical);
+  t.combat.opponent=id;t.combat.damage=1000;
+ }
+ const fell=(s,id)=>step(s,'foe','attempt','fall-'+id).state;
+ const wound=fell(group,'b');
+ assert.equal(wound.actors.b.living.health.hp,0);
+ assert.equal(brief(wound,'d'),undefined);
+ const called=callExit(wound);
+ assert.equal(called.result.combat.extractionAgreement,pair('b').agreement);
+ assert.ok(called.result.staminaDelta<0);
+ const asked=called.state;
+ const plan=brief(asked,'d');
+ assert.equal(plan?.preferred.mode,'withdrawal');
+ assert.equal(plan.preferred.ally,'a');assert.equal(plan.preferred.mission,'path');
+ assert.ok(plan.evidence.includes('withdrawal-requested'));
+ assert.ok(!plan.evidence.includes('witnessed-attack-on-ally'));
+ assert.equal(asked.actors.d.agency.memory.at(-1).outcome,'party-withdrawal-call');
+ const paid=reply(asked,'d');
+ assert.ok(paid.result.staminaDelta<0);assert.equal(paid.result.elapsed,3);
+ assert.equal(paid.result.combat.requested,true);
+ const screened=decodeCurrent(JSON.stringify(paid.state),group.campaignId);
+ assert.equal(step(screened,'a','move','path').result.withdrawal,undefined);
+ const carry=(s,id)=>step(s,'a','move','path',{evacuate:pair(id)});
+ const escaped=carry(screened,'b');
+ assert.equal(escaped.result.withdrawal?.provider,'d');
+ assert.equal(escaped.state.actors.b.location,'shelter');
+ assert.equal(escaped.state.actors.d.location,'yard');
+ assert.equal(escaped.state.actors.d.combatTeam,undefined);
+ const another=fell(screened,'c');
+ assert.equal(carry(another,'c').result.withdrawal,undefined);
+ assert.equal(carry(another,'b').result.withdrawal.provider,'d');
+ // A prior call cannot be repurposed, and a vague signal does not
+ // choose whose stretcher to protect when two casualties are present.
+ for(const s of [fell(callExit(group).state,'b'),callExit(fell(wound,'c')).state])
+  assert.notEqual(brief(s,'d')?.preferred.mode,'withdrawal');
+ for(const change of [
+  s=>s.actors.b.agency.carePolicy='never',
+  s=>s.actors.b.combatCoordinates.y=5,
+  s=>s.actors.b.living.health.hp=2,
+  s=>s.actors.d.agency.personality.compassion=5,
+  s=>s.actors.d.knowledge=[]
+ ]){
+  const s=structuredClone(asked);change(s);
+  assert.notEqual(brief(s,'d')?.preferred.mode,'withdrawal');
+ }
 });
 
 test('a cautious partner can screen a sole known road under repeated attack without guessing between forks',()=>{

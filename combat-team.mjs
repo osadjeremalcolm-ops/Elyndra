@@ -8,7 +8,7 @@ import {isArenaTarget} from './academy-arena.mjs';
 import {knownLocalRoute,prepareTravel} from './travel-law.mjs';
 import {combatDeparture} from './combat-pursuit.mjs';
 import {completedCombat} from './combat-routine.mjs';
-import {canWitnessParty,ordinaryPartyPerson,expeditionDecision,expeditionWithdrawalWilling,partyAgreements,partyEntry,partyCanSupport} from './adventurer-contracts.mjs';
+import {evacuationPartners,canWitnessParty,ordinaryPartyPerson,expeditionDecision,expeditionWithdrawalWilling,partyAgreements,partyEntry,partyCanSupport} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),only=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.includes(k));
 const int=(x,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const kinds=['kinetic','magical','spiritual'],WINDOW=30;
@@ -150,7 +150,7 @@ export function alliedContact(s,a){
  }
 }
 // A signal is a paid request. Only its named witness can act on it, once,
-// and only after personally observing contact under the same agreement.
+// after seeing pressure on the caller or a nearby casualty to extract.
 function requestedExit(s,a,leader,revision,seconds=0){
  const call=active(s,leader,'team',seconds);
  if(call?.mode!=='withdrawal-call'||call.ally!==a||call.revision<=revision||
@@ -164,6 +164,20 @@ function requestedExit(s,a,leader,revision,seconds=0){
   if(m.revision===call.revision&&m.outcome==='party-withdrawal-call'&&
      m.targetId===s.actors[leader].combatTeam.targetId)return call.mission;
  }
+}
+// A nearby casualty can motivate an exit screen even if the caller was
+// never attacked. A generic signal cannot pick between multiple patients.
+// Only the caller's own receipt identifies the evacuation agreement.
+function casualties(s,leader,helper,mission){
+ if(!canWitnessParty(s,leader)||!canWitnessParty(s,helper))return [];
+ return evacuationPartners(s,leader).filter(x=>x.patient!==helper&&(!x.route||x.route===mission)&&
+  withinContact(s,leader,x.patient)&&withinContact(s,helper,x.patient));
+}
+function extractionReady(s,callId,leader,helper,mission){
+ const call=s.history[callId]?.result?.combat;
+ if(call?.mode!=='withdrawal-call'||!call.established||!call.extractionAgreement||
+    call.actorId!==leader||call.ally!==helper||call.mission!==mission)return;
+ return casualties(s,leader,helper,mission).find(x=>x.agreement===call.extractionAgreement);
 }
 // Under repeated pressure a cautious partner can improvise a screen
 // at a single shared exit. Several possible routes need an actual choice.
@@ -190,7 +204,7 @@ function withdrawalOffer(actor,a,leader,agreement,mission,priority){
 // personally registered corridors that end in contact. Native access,
 // stamina, actual arrival (including thresholds) and timing stay with
 // the movement planner. Reassess before spending anything on cover.
-function rescueRoutes(s,a,leader,pressure){
+export function rescueRoutes(s,a,leader,pressure){
  const actor=s.actors[a],from=actor.combatCoordinates,ally=s.actors[leader].combatCoordinates;
  const hit=pressure.find(x=>x.hit);
  if(!from||!ally||!hit||s.time-hit.time>=WINDOW||actor.agency.personality.compassion<40)return [];
@@ -211,13 +225,13 @@ function rescueRoutes(s,a,leader,pressure){
 export function companionResponses(s,a){
  const actor=s.actors[a],n=actor.agency;
  if(!n||!actor.living?.health.hp||n.combatTactics===false||
-    n.militaryStrategy||!canWitnessParty(s,a)||!n.memory.some(witnessed))return [];
+    n.militaryStrategy||!canWitnessParty(s,a)||!n.memory.some(m=>witnessed(m)||m.outcome==='party-withdrawal-call'))return [];
  const out=[],person=n.personality,prior=active(s,a,'team');
  for(const {agreement,leader,revision} of partners(s,a)){
   const requested=requestedExit(s,a,leader,revision,3);
   if(prior&&(!requested||prior.ally!==leader||!['cover','opening'].includes(prior.mode)))continue;
   const pressure=partyPressure(s,a,leader,revision,!!requested);
-  if(!pressure.length)continue;
+  if(!pressure.length&&(!requested||!extractionReady(s,s.actors[leader].combatTeam.receipt,leader,a,requested)))continue;
   const activeHelp=activeHelpFor(s,a,leader);
   const channels=[...new Set(pressure.map(x=>x.channel))];
   const close=!s.embodiedAscension||withinContact(s,a,leader);
@@ -320,7 +334,7 @@ export function groupDefinition(s,t){
  return null;
 }
 const field=k=>k==='team'?'combatTeam':'combatPosition';
-function active(s,a,k,seconds=0){
+function active(s,a,k,seconds=0,departure){
  const x=s.actors[a]?.[field(k)],t=s.targets[x?.targetId];
  if(!x||!t||!live(s,a)||x.until<=s.time||x.until-s.time<seconds||t.location!==s.actors[a].location)return null;
  const d=groupDefinition(s,t);
@@ -330,6 +344,12 @@ function active(s,a,k,seconds=0){
  if(d.mode==='opening'&&d.agreement&&!signalling(s,a,d.ally,d.opponent))return null;
  const paid=k==='team'&&s.history[x.receipt]?.result?.combat;
  if(paid?.supportAgreement&&!expeditionCoverActive(s,a,d.ally,paid.supportAgreement))return null;
+ if(paid?.extractionCall){
+  const grant=extractionReady(s,paid.extractionCall,d.ally,a,d.mission);
+  if(!grant)return null;
+  // A solo departure or substitute casualty cannot use the screen.
+  if(departure&&(grant.agreement!==departure.evacuation?.agreement||grant.patient!==departure.evacuation?.patient))return null;
+ }
  if(['cover','withdrawal','withdrawal-call'].includes(d.mode)&&s.embodiedAscension&&(!withinContact(s,a,d.ally)||
     s.actors[a].living.health.injuries.some(i=>i.blocks?.includes('movement'))))return null;
  if(d.mode==='soul-veiled'){
@@ -358,6 +378,8 @@ export function prepareGroup(s,q,t,seconds){
   if(!s.embodiedAscension||!s.actors[d.ally].agency||!canWitnessParty(s,d.ally)||!knownLocalRoute(s,a,d.mission)||
      prepareTravel(s.actors[a],s.targets[d.mission],s).reason||
      !partners(s,d.ally).some(x=>x.leader===a))return bad;
+  const available=casualties(s,a,d.ally,d.mission);
+  if(available.length===1)d.extractionAgreement=available[0].agreement;
  }
  if(d.agreement){
   if(!expeditionCoverActive(s,a,d.ally,d.agreement)||s.actors[a].agency.personality.compassion<40)return bad;
@@ -367,7 +389,12 @@ export function prepareGroup(s,q,t,seconds){
   const request=d.mode==='withdrawal'&&requestedExit(s,a,d.ally,start.revision,seconds);
   const pressure=partyPressure(s,a,d.ally,start.revision,!!request);
   if(d.mode==='withdrawal'){
-   if(!pressure.length||!withinContact(s,a,d.ally)||s.actors[a].agency.combatTactics===false||
+   if(!pressure.length){
+    const call=request&&s.actors[d.ally].combatTeam.receipt;
+    if(!call||!extractionReady(s,call,d.ally,a,d.mission))return bad;
+    d.extractionCall=call;
+   }
+   if(!withinContact(s,a,d.ally)||s.actors[a].agency.combatTactics===false||
       activeHelpFor(s,a,d.ally).some(v=>v.mode==='withdrawal'&&v.mission===d.mission)||
       (request||obviousExit(s,a,d.ally,pressure))!==d.mission)return bad;
    if(request)d.requested=true;
@@ -409,7 +436,9 @@ export function applyGroup(s,q,p,success){
  if(p.requested)delete s.actors[p.ally].combatTeam;
  if(p.mode==='withdrawal-call')s.actors[p.ally].agency.memory.push({revision:s.revision,time:s.time,
   actorId:q.actorId,targetId:q.targetId,intent:'attempt',outcome:'party-withdrawal-call'});
- return {kind:p.kind,mode:p.mode,actorId:q.actorId,targetId:q.targetId,established:true,until,...(p.requested?{requested:true}:{}),...(p.bodilyForce?{coverForce:p.bodilyForce}:{}),...(p.supportAgreement?{supportAgreement:p.supportAgreement}:{}),...(p.ally?{ally:p.ally}:{}),...(p.opponent?{opponent:p.opponent}:{}),...(p.mission?{mission:p.mission}:{}),...(p.against?{against:p.against}:{})};
+ return {kind:p.kind,mode:p.mode,actorId:q.actorId,targetId:q.targetId,established:true,until,
+  ...(p.extractionAgreement?{extractionAgreement:p.extractionAgreement}:{}),
+  ...(p.extractionCall?{extractionCall:p.extractionCall}:{}),...(p.requested?{requested:true}:{}),...(p.bodilyForce?{coverForce:p.bodilyForce}:{}),...(p.supportAgreement?{supportAgreement:p.supportAgreement}:{}),...(p.ally?{ally:p.ally}:{}),...(p.opponent?{opponent:p.opponent}:{}),...(p.mission?{mission:p.mission}:{}),...(p.against?{against:p.against}:{})};
 }
 // Only registered local ground can be used for shelter or a flank.
 // A one-use opening is still spent by the normal position transaction.
@@ -502,9 +531,9 @@ export function groupView(s,a){
 // A screen and an interception contest the first steps off the field.
 // The travel owner still charges the entire route and any inspection.
 const breakaway=seconds=>Math.min(seconds,3);
-export function withdrawalSupport(s,a,targetId,seconds){
+export function withdrawalSupport(s,a,targetId,seconds,evacuation){
  return Object.keys(s.actors).filter(id=>id!==a&&local(s,a,id))
-  .map(id=>active(s,id,'team',breakaway(seconds))).filter(x=>x?.mode==='withdrawal'&&x.ally===a&&x.mission===targetId)
+  .map(id=>active(s,id,'team',breakaway(seconds),{evacuation})).filter(x=>x?.mode==='withdrawal'&&x.ally===a&&x.mission===targetId)
   .sort((x,y)=>x.revision-y.revision||(x.provider<y.provider?-1:x.provider>y.provider?1:0))[0]??null;
 }
 

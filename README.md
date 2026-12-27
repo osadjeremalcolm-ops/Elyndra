@@ -1678,6 +1678,125 @@ A witnessed departure ends the old exchange against that person. A pursuer needs
 
 A wounded NPC can weigh the healing available from local rest against other plans once the threat has passed. Ordinary rest uses attained physiology and elapsed time. Circulation, pact renewal, treatment of structural wounds and other specialist recovery still have their own requirements.
 
+#### Battlefield evacuation
+
+A travelling companion can carry a party member who has collapsed or whose injury prevents walking. Use the original party greeting to discuss a specific route while both can answer. The leader can offer to carry the companion or ask to be carried. For example, the leader can ask in advance with these interaction inputs.
+
+```js
+const inputs = {
+  purpose: 'request-evacuation', agreement, patient: leader, route,
+  utterance: 'If I fall, get me down the scree path.'
+}
+```
+
+An accepted answer gives this pair 120 seconds to start the lift. The journey may take longer. A refusal, departure or ended agreement invalidates permission. The player must personally agree even if they later lose consciousness. A conscious casualty needs a specific agreement. In the absence of a prior decision a collapsed world character can receive emergency help from an existing travelling partner, subject to their care policy, trust, fear and prior aggression. An ordinary invitation gives no authority over an unwilling companion.
+
+Check the combat or aftermath window, or read `evacuationOptions` in the carrier's view or GM combat preparation. Submit the selected move once.
+
+```js
+const action = {
+  actorId: carrier, intent: 'move', targetId: route,
+  inputs: { evacuate: { patient, agreement } }
+}
+```
+
+A witness can interrupt their routine to approach and help. With tactical positions in use, the carrier must reach within two metres. A distant helper first needs a feasible approach. Without an agreed exit a helper acting independently needs one unambiguous public road. The GM can weigh other known routes, injuries, personality, threats and available cover.
+
+The lift takes three seconds. All eight disciplines and nine beast stages use the carrier's actual bodily capacity. Both travellers' gear counts once. Current frame allowances are provisional estimates of 35, 75, 300, 3,000 and 30,000 kg for compact through colossal bodies. Unweighed items stay visible as an uncertainty. Temporary strength must last through the lift, burden delay and any road inspection. The ordinary road cost and carrying effort belong to the carrier.
+
+An established interception can stop the lift. In an encounter, a known hostile may land an earlier strike during that window. A damaging hit interrupts the rescue. An absorbed blow still uses time. A third companion can cover that exit through the existing withdrawal action. On interruption both stay in place and the road remains unspent. On success both arrive together with the patient's injuries and reserves intact. Resolve pursuit, care and recovery separately.
+
+#### Expedition evacuation
+
+Use the same `request-evacuation` and `move` as above. A provisioned journey, mounted ride, rift, guild gate, spirit procession or sacred passage requires an accepted agreement naming the exit. Both travellers must know it. The standing offer to help an unconscious companion covers ordinary roads only. A conscious traveller can survey a disclosed local rift through a normal `attempt`. The contextual GM can choose it for a present NPC from `inspectLocalActions`. Each observer earns their own knowledge and bears the survey risk.
+
+Read `evacuationOptions` for the actual party before selecting a leg. The quote includes the lift, weather, load and any public inspection in the elapsed time. A timed passage has to stay open through arrival. A stopped lift spends no fare, passage, mount mana or expedition supplies. Check the receipt before narrating arrival, treatment or another attempt.
+
+| Passage | What the engine checks and spends |
+| --- | --- |
+| Provisioned trail | The carrier brings the route supplies for both travellers. A pitched shelter wears once. Each traveller retains their own clothing and innate resistance. A leg that would incapacitate either traveller through exposure is unavailable. A patient at zero HP needs complete protection from exposure. |
+| Bonded mount | Ask the animal separately for this rider, casualty and road. The rider must lift the casualty. The animal supports the extra body and all three inventories. It can refuse or lose the capacity to carry them. On a provisioned route the rider packs for three. Rider and mount pay fatigue and the mount pays its own mana. |
+| Walkable rift | Both travellers need the discovered passage. The carrier supplies both mana costs. Opening windows, instability and severance still apply. |
+| Institutional gate | Both need gate access. The carrier pays two fares and both mana costs. The gate supplies two places. A single remaining place still permits a solo crossing. |
+| Spirit Covenant procession | Two travellers spend two crossings. The conducting field, network, participating spirits and pacts must last the entire passage. |
+| Divine Mysticism | A climbing or swimming form supports its bearer's own exertion. On a bridge the intercessor must carry the exact beneficiary named by the patron-approved expression. Both use a place. A private bridge for one cannot carry an extra passenger. |
+
+For a mounted rescue, obtain the patient's permission first. Once they need carrying, use the existing greeting for the bonded animal. The animal's reply is independent.
+
+```js
+const boarding = {
+  actorId: carrier, intent: 'interact', targetId: greetMount,
+  inputs: { purpose: 'request-mount', route, patient, agreement,
+    utterance: 'Will you take Mirren and me down the ridge?' }
+}
+// After acceptance, use the boarding request ID as the mount permission.
+const ride = {
+  actorId: carrier, intent: 'move', targetId: route,
+  inputs: { mount: boardingRequestId, evacuate: { patient, agreement } }
+}
+```
+
+A solo ride permission cannot be reused for the patient. Recheck contact, independent willingness, expiry, territory and load before departure. Newly generated thornstags have a provisional 100 kg allowance beyond their rider. Existing animals retain their saved profiles. Mounts remain subject to the existing restrictions on contested exits, special crossings and personal passage powers. A named receiving ward may still meet the party when the journey succeeds.
+
+#### Emergency treatment and coordinated extraction
+
+A fallen companion may need medicine before they can answer, and a leg injury may still prevent walking after they regain consciousness. Agree on the dose in advance. A rescue request can include one named portable treatment alongside its route. Both people must still be in a position to decide when the request is made.
+
+```js
+const medicine = 'use-wintermoss-salve'
+const permission = {
+  actorId: leader, intent: 'interact', targetId: originalGreeting,
+  inputs: { purpose: 'request-evacuation', patient, agreement, route, medicine,
+    utterance: 'May I use wintermoss on you and carry you down the coast road?' }
+}
+```
+
+Omitting the medicine leaves the agreement for transport alone. Standing emergency assistance never grants permission to administer a dose. Consent is specific to the two people, the chosen direction, the road and the named treatment. The medicine must finish inside the 120-second window. Leaving, withdrawing or replacing the agreement invalidates the earlier permission.
+
+Read the combat or aftermath window, or the helper's `fieldAidOptions`. Only feasible actions appear. An accepted request creates no supplies. When the medicine is missing, consider an authorised carry or obtain the actual dose. The helper must be in reach, able to handle it and free to work. With an available treatment, submit the quoted action once.
+
+```js
+const aid = { actorId: helper, intent: 'treat', targetId: medicine,
+  inputs: { fieldAid: { patient, agreement } } }
+```
+
+A completed application spends the helper's stock, ordinary treatment time and moderate effort. A damaging early strike in an encounter interrupts the work. Charge elapsed effort, keep the unspent dose and check authority again before retrying. An absorbed hit overlaps the work. The treatment clock never starts over for that hit.
+
+Stabilisation is the transition from zero to positive HP on a living patient. Wintermoss restores up to 14 HP in 30 seconds. Each other dose uses its own potency and any specific remedy rules. Structural injury, depleted reserves and death keep their own rules. If walking is still blocked, check the route and lift separately. A witness can choose treatment, reconsider transport or prefer to escape under fire.
+
+When a single eligible casualty is in reach, the carrier can use the existing withdrawal call to ask another companion to clear the exit. The witness can choose to pay for a screen even when the attack hit only the casualty. That rescue screen protects the original pair on the requested road. It cannot be used for a solo escape or a substitute passenger. The helper stays behind. A normal withdrawal under direct attack retains its own rules.
+
+#### Hospital handover and rehabilitation
+
+Use a patient-specific treatment target at the end of an ordinary evacuation road. For example, register a ward through `gm-register` with an existing healer, patient, credential and medicine. The healer must be distinct from the two travellers.
+
+```js
+const ward = {
+  location: state.targets[route].travel.to, progress: 0,
+  healthCare: {
+    kind: 'treat', patient, clinic: { healer },
+    credential: { profession: 'alchemy', qualification: 'field-alchemy' },
+    medicine: { item: 'wintermoss-salve', amount: 1 },
+    hp: 14, seconds: 30, cost: 0, uses: 1,
+    consentSeconds: 2, consentWindow: 3600
+  }
+}
+```
+
+Register this target with `inputs: { targets: { ward } }`. Add `clinic: 'ward'` to the original `request-evacuation` inputs while the patient can answer. The optional field dose and the hospital procedure require separate permission. The carrier still has 120 seconds to start. Check `movement.evacuation.handover` on arrival. A missing or incapacitated healer leaves the pair at the destination without a handover. A received handover starts the clinic window, one hour in this example. The named healer must finish the procedure within that window. For a conscious NPC already on site, the healer can instead use `request-care` on the ward and await the patient's decision.
+
+Check the healer's `clinicOptions` for the next feasible action. Submit each quoted intent and target once, then read again. If personal stock is short, the healer can buy a dose, gather or buy ingredients, obtain tools and craft locally. The planner checks available supplies, preparation time, credentials and reserves. A failed batch costs real materials. Only a successful `treat` spends the dose and applies recovery.
+
+After evacuation or treatment a conscious NPC can choose further rest or known care at later routine intervals. A finite bed spends a use. Public rest uses the patient's attained physiology. Duties and danger can interrupt recovery. Check walking restrictions, structural injuries and native reserves separately before returning anyone to action.
+
+#### Supplying a dispensary
+
+For a hospital ward, set `ward.healthCare.medicine.institution` to the organisation ID and give the ward a matching `affiliation` that admits the healer's role. Register local goods targets with their own permitted roles and `goods.institution` containing that ID and a `wage`. Use zero for purchases and gathering. A treasury member can obtain ingredients and tools for a different qualified brewer on site. The planner checks the full bill for one dose, including the brewer's wage, protected stock, treasury reserves, outstanding courier wages and time left for care.
+
+Read the **Dispensary** panel or `medicalSupply` in the actor view or GM preview. Members see shortages they manage, supply or treat. The report gives counts for the ward or dispatch route and keeps patient identities private. Two patients needing a dose each and one dose in transit leave one dose to source. Neither can use cargo until delivery. Resolve the returned `option` or the corresponding `medical-supply` local action once, then inspect again. A shortage can have no feasible local action.
+
+An institution without offices uses its shared store. Otherwise the ward draws from its own usable office. The first successful branch purchase or gathering action for medicine or a local preparation can open an empty depot. For a measured dose, use the recipe's output item with `design` and `minimumPotency` on the medicine requirement and on any matching `configure-supply` route. A shop can specify the pair under `goods.medicineSupply`. Only qualifying lots count. A route can prompt work at the sending office. Dispatch, courier acceptance when hired, travel and delivery remain separate actions.
+
 #### Longer fights and coordinated offensives
 
 An NPC can judge whether there is time to catch their breath from the spacing of three recent damaging hits by the same attacker in the same channel. A feint is less attractive if the fighter cannot afford to exploit it or keeps failing to do so. A tired beast can spend ten seconds breathing under pressure. That restores stamina while the fight continues. It grants no mana and leaves each technique's own recovery in force. After repeated failed strikes a beast can turn on another attacker it has actually seen.
@@ -4141,7 +4260,7 @@ An authorised manager may dispatch actual portable goods from one established of
 
 ### Organisation and Dynasty X — site-local production
 
-At established branch locations, institutional goods actions now use that branch's existing goods stock account for input selection, recipe execution, output storage, repairs and purchases/sales. The organisation remains the legal owner of creations and fixed works, and its existing central treasury pays wages and market prices; fixed facility access uses actual institutional ownership. Autonomous livelihood planning selects the same local stock, not remote reserves. Headquarters and unassigned legacy worksites retain their existing inventory behavior. A branch's depot is created through its first freight delivery or local store action before ordinary goods transactions can use it. No existing campaign migration. This package does not yet localise legacy unassigned sites, add freight hiring/recovery or automatically distribute all branch supplies.
+At established branches, institutional goods actions use local stock for inputs, tools, outputs, repairs and trade. The organisation owns creations and fixed works. Its central treasury pays wages and market prices. Autonomous livelihood planning uses the same local stock. A first freight delivery, local store action or qualifying [dispensary purchase or gathering action](#supplying-a-dispensary) can open the depot.
 
 ### Organisation and Dynasty XI — independent freight contracts
 

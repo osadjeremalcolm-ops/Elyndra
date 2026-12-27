@@ -1,12 +1,12 @@
 import {handleableBeast,speakingBeast,willingBeast} from './beast-speech.mjs';
 import {isPersonified,unpersonified} from './species.mjs';
-import {partyHistory} from './campaign-history.mjs';
+import {partyHistory,rescueHistory} from './campaign-history.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
 // Guild fieldwork uses existing careers, inventory, payment, knowledge and
 // combat. No separate quest ledger, experience pool or encounter simulator.
 import {beastSenseSignal} from './beast-utility.mjs';
-import {prepareTravel} from './travel-law.mjs';
+import {knownLocalRoute,prepareTravel} from './travel-law.mjs';
 import {mountedCargo} from './storage-items.mjs';
 import {managedBreedingReady} from './families.mjs';
 import {wildlifeRelocation} from './world-scope.mjs';
@@ -143,7 +143,8 @@ export function expeditionWithdrawalWilling(s,agreementId){
  const a=s.actors[p.npc],leader=s.actors[p.leader],r=a.agency.relationships[p.leader],h=a.living.health;
  return a.location===leader.location&&h.hp>0&&leader.living.health.hp>0&&(h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20);
 }
-const activePerson=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.otherworld?.[a]?.released&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
+const presentPerson=(s,a)=>!!s.actors[a]?.living?.health&&!s.otherworld?.[a]?.released&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
+const activePerson=(s,a)=>presentPerson(s,a)&&s.actors[a].living.health.hp>0;
 const naturalSpirit=(s,a)=>!!s.spirits?.[a]?.lineage&&!s.spirits[a].artifact;
 // A free spirit is an independent party member, not a beast or a host.
 export function ordinaryPartyPerson(s,a){return activePerson(s,a)&&(s.actors[a].wildlife&&speakingBeast(s,a)&&!handleableBeast(s,a)||!s.actors[a].wildlife&&(s.actors[a].living.origin==='mortal'||naturalSpirit(s,a)));}
@@ -242,7 +243,7 @@ export function partyEntry(s,id){
  const r=s.history?.[id]?.result,p=r?.social?.party;
  return r?.success===true&&p?.kind==='accepted'&&p.id===id&&p.revision===r.revision?p:undefined;
 }
-export function partyAgreements(s,a){
+export function standingParties(s,a){
  const active=[],ended=new Set();
  for(const [id,h] of partyHistory(s)){
   const p=h.result?.social?.party;if(h.result?.success!==true||!p||![p.leader,p.companion].includes(a))continue;
@@ -258,12 +259,179 @@ export function partyAgreements(s,a){
   }
   else if(p.kind==='left'){const entry=partyEntry(s,p.id);if(entry?.leader===p.leader&&entry.companion===p.companion&&h.result.revision>entry.revision&&[p.leader,p.companion].includes(p.by))ended.add(p.id);}
  }
+ return active.filter(p=>!ended.has(p.id));
+}
+export function partyAgreements(s,a){
  // The companionship and its history survive awakening or personification. Prior
  // permission for handling, riding or managed breeding does not.
- return active.filter(p=>!ended.has(p.id)&&activePerson(s,p.leader)&&activePerson(s,p.companion)).map(p=>{
+ return standingParties(s,a).filter(p=>activePerson(s,p.leader)&&activePerson(s,p.companion)).map(p=>{
   if(!p.beastBond||handleableBeast(s,p.companion))return p;
   const {beastBond,...agreement}=p;return agreement;
  });
+}
+// A collapse suspends ordinary support. For rescue only, keep the exact
+// original cooperation until it ends. Never create a new party, replace
+// care consent, or treat a lethal outcome as an incapacitation.
+function evacuationWilling(s,p,carrier,patient){
+ if(!activePerson(s,carrier)||!presentPerson(s,patient)||!together(s,p)||
+    s.actors[carrier].possession||s.actors[patient].possession||
+    handleableBeast(s,p.companion)&&!p.beastBond)return false;
+ const h=s.actors[carrier].living.health,conscious=s.actors[patient].living.health.hp>0;
+ if(p.companion===carrier&&h.hp*2<h.maxHp)return false;
+ for(const [self,other] of [[patient,carrier],[carrier,patient]]){
+  const n=s.actors[self].agency;
+  if(!n)continue;
+  const r=n.relationships[other],standing=(r?.trust??0)-(r?.resentment??0);
+  // The ordinary speech check requires two conscious participants for
+  // an otherworld visitor. At collapse, rely on established cooperation
+  // and the same fear and violence evidence without eliciting a reply.
+  if(conscious&&!willingBeast(s,self,other)||standing<0||(r?.fear??0)>40)return false;
+  const contact=n.memory.findLast(m=>m.actorId===other&&
+   ['attacked-hit','attacked-miss','accepted-apology'].includes(m.outcome));
+  if(contact&&contact.outcome!=='accepted-apology')return false;
+  // A player has no NPC journal. The escort's own committed aggression
+  // still invalidates an earlier agreement, even when the player fell.
+  if(self===carrier&&!s.actors[patient].agency&&n.memory.some(m=>{
+   if(m.revision<=p.revision||m.actorId!==self||m.intent!=='attempt'||m.outcome.startsWith('arena-'))return false;
+   const c=s.targets[m.targetId]?.combat;
+   return partyAttack(c)&&c.forceCap===undefined&&c.outputCap===undefined&&
+    (c.opponent===patient||c.opponents?.includes(patient));
+  }))return false;
+  if(self===patient&&(n.carePolicy==='never'||n.carePolicy==='trusted'&&
+     standing<20+Math.floor(n.personality.caution/4)))return false;
+ }
+ return true;
+}
+// A specific portable dose can be discussed before anyone is hurt.
+// Clinical authority, supply and actual healing remain with the care owner.
+function fieldDose(s,id){
+ const t=s.targets[id],c=t?.healthCare,m=c?.medicine;
+ if(t?.portableItem===true&&c?.kind==='treat'&&c.hp>0&&!c.patient&&!c.credential&&!c.study&&
+    m?.amount===1&&!m.design&&!m.institution&&s.goods?.items[m.item]?.kind==='medicine')return c;
+}
+function rescueDecision(s,p,carrier,patient){
+ let decision;
+ for(const [,entry] of partyHistory(s)){
+  const r=entry.result,v=r?.social?.party;
+  if(r?.success&&v?.kind==='evacuation'&&v.agreement===p.id&&v.carrier===carrier&&v.patient===patient&&
+     r.revision>p.revision&&r.revision>(decision?.revision??0))decision=r;
+ }
+ return decision;
+}
+// The destination owns the procedure. A traveller can discuss one
+// public clinic, without inspecting a healer's location, tools or stock.
+function receivingHealer(s,id,route,patient,carrier){
+ const t=s.targets[id],c=t?.healthCare,healer=c?.clinic?.healer;
+ if(!healer||healer===patient||healer===carrier||!presentPerson(s,healer)||
+    t.secret||t.opportunity||t.portableItem||c.kind!=='treat'||c.patient!==patient||
+    t.location!==s.targets[route]?.travel?.to)return;
+ return healer;
+}
+function acceptsHealer(s,patient,healer){
+ const n=s.actors[patient].agency;
+ if(!n)return true;
+ const r=n.relationships[healer],standing=(r?.trust??0)-(r?.resentment??0);
+ return n.carePolicy!=='never'&&(r?.fear??0)<=40&&
+  standing>=(n.carePolicy==='trusted'?20+Math.floor(n.personality.caution/4):-20);
+}
+// One timed decision belongs to one pair, direction and road. Its optional
+// medicine is single-use. Giving a dose does not spend the right to carry
+// the same patient if they still cannot walk.
+function rescuePermission(s,p,carrier,patient,aid){
+ const h=s.actors[patient]?.living?.health;
+ if(!h)return;
+ const needsHelp=aid?h.hp<h.maxHp||h.injuries.length>0:
+  !h.hp||h.injuries.some(i=>i.blocks?.some(k=>k==='movement'||k==='walk'));
+ if(!needsHelp||!evacuationWilling(s,p,carrier,patient))return;
+ const decision=rescueDecision(s,p,carrier,patient);
+ if(!decision){
+  // Standing help is for transporting an unresponsive, willing world
+  // member only. It never authorises medicine or moving a player.
+  return !aid&&h.hp===0&&s.actors[patient].agency&&s.actors[patient].controller==='world'?{}:undefined;
+ }
+ const v=decision.social.party;
+ if(decision.social.outcome!=='accepted'||v.expiresAt<=s.time||
+    !knownLocalRoute(s,carrier,v.route)||!knownLocalRoute(s,patient,v.route))return;
+ if(aid){
+  const dose=v.medicine&&fieldDose(s,v.medicine);
+  if(!dose||aid.medicine!==undefined&&v.medicine!==aid.medicine)return;
+  const seconds=aid.seconds??dose.seconds;
+  if(!Number.isSafeInteger(seconds)||seconds<=0||seconds>v.expiresAt-s.time)return;
+ }
+ for(const {result:r} of rescueHistory(s)){
+  if(r.revision<=decision.revision)continue;
+  if(aid&&r.success&&r.health?.patientId===patient&&r.health.fieldAid?.agreement===p.id)return;
+  if(r.movement&&[r.departure?.actorId,r.movement.mount?.beast,r.movement.evacuation?.patient].some(id=>id===patient||id===carrier))return;
+ }
+ return {route:v.route,...(aid?{medicine:v.medicine}:{})};
+}
+function rescuePartners(s,carrier,aid){
+ const out=[];
+ for(const p of standingParties(s,carrier)){
+  const patient=p.leader===carrier?p.companion:p.leader;
+  const grant=rescuePermission(s,p,carrier,patient,aid);
+  if(grant)out.push({patient,agreement:p.id,...grant});
+ }
+ return out;
+}
+export function evacuationPartners(s,carrier){return rescuePartners(s,carrier);}
+export function fieldAidPartners(s,carrier){return rescuePartners(s,carrier,{});}
+function rescuePair(s,carrier,patient,agreement){
+ return standingParties(s,carrier).find(x=>x.id===agreement&&
+  (x.leader===carrier?x.companion===patient:x.leader===patient));
+}
+export function evacuationAgreement(s,carrier,patient,agreement,route,{explicit=false}={}){
+ const p=rescuePair(s,carrier,patient,agreement);
+ if(!p||carrier===patient)return;
+ const grant=rescuePermission(s,p,carrier,patient);
+ if(grant&&(grant.route?grant.route===route:!explicit))return p;
+}
+export function fieldAidAgreement(s,carrier,patient,agreement,medicine,seconds){
+ if(!medicine||carrier===patient)return;
+ const p=rescuePair(s,carrier,patient,agreement);
+ const grant=p&&rescuePermission(s,p,carrier,patient,{medicine,seconds});
+ if(grant)return {patient,agreement,...grant};
+}
+// A handover is optional. Failure to qualify for treatment must never
+// prevent an otherwise authorised rescue from leaving the battlefield.
+export function evacuationClinic(s,carrier,patient,agreement,route){
+ const p=evacuationAgreement(s,carrier,patient,agreement,route);
+ const v=p&&rescueDecision(s,p,carrier,patient)?.social.party;
+ if(v?.clinic&&v.healer&&v.healer===receivingHealer(s,v.clinic,route,patient,carrier)&&
+    acceptsHealer(s,patient,v.healer))return v.clinic;
+}
+// The clinic clock starts at actual arrival. Permission is for a single
+// procedure, even after a long road or if several doses are available.
+export function clinicConsent(s,healer,targetId,seconds){
+ const t=s.targets[targetId],c=t?.healthCare,patient=c?.patient;
+ if(!healer||c?.clinic?.healer!==healer||!activePerson(s,healer)||!presentPerson(s,patient)||
+    s.actors[healer].location!==t.location||s.actors[patient].location!==t.location||
+    s.actors[patient].possession||!acceptsHealer(s,patient,healer))return;
+ let arrived,ended=0;
+ for(const {result:r,encounterAction:x} of rescueHistory(s)){
+  const m=r.movement;
+  if(r.success&&m?.evacuation?.patient===patient&&m.evacuation.clinic===targetId){
+   if(r.revision>(arrived?.revision??0))arrived=r;
+  }else if(m&&[r.departure?.actorId,m.mount?.beast,m.evacuation?.patient].some(id=>id===patient||id===healer)||
+    x?.targetId===targetId&&x.actorId===healer&&
+    (x.intent==='request-care'||x.intent==='treat'&&r.success&&r.health?.patientId===patient))
+   ended=Math.max(ended,r.revision);
+ }
+ if(!arrived||arrived.revision<=ended||arrived.movement.to!==t.location||!arrived.departure)return;
+ const {time:arrival,actorId:carrier,targetId:route}=arrived.departure;
+ const {agreement}=arrived.movement.evacuation;
+ const p=partyEntry(s,agreement);
+ if(!p||![p.leader,p.companion].includes(carrier)||carrier===patient||
+    ![p.leader,p.companion].includes(patient)||receivingHealer(s,targetId,route,patient,carrier)!==healer)return;
+ const decision=rescueDecision(s,p,carrier,patient),v=decision?.social.party;
+ const start=arrived.nativeExchange?.startedAt??arrival-arrived.elapsed;
+ if(!v||decision.revision>=arrived.revision||decision.social.outcome!=='accepted'||
+    v.clinic!==targetId||v.healer!==healer||v.route!==route||!Number.isSafeInteger(start)||
+    !(start>=v.expiresAt-120&&start<v.expiresAt)||arrival>s.time||start>=arrival)return;
+ const expiresAt=arrival+c.consentWindow;
+ seconds??=c.seconds;
+ if(!Number.isSafeInteger(expiresAt)||!Number.isSafeInteger(seconds)||seconds<1||seconds>expiresAt-s.time)return;
+ return {patient,agreement,carrier,clinic:targetId,healer,arrival,expiresAt};
 }
 function partyWithdrawalWilling(s,p){
  const a=s.actors[p.companion],r=a.agency.relationships[p.leader],h=a.living.health;
@@ -292,8 +460,22 @@ function fieldConfidence(s,leader,companion){
 }
 export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,b=s.actors[npcId];
- if(!['invite-party','bond-beast','leave-party','share-party-expense','read-beast-signals','request-mount','request-combat-mount','plan-beast-breeding'].includes(p?.purpose))return null;
+ if(!['invite-party','bond-beast','request-evacuation','leave-party','share-party-expense','read-beast-signals','request-mount','request-combat-mount','plan-beast-breeding'].includes(p?.purpose))return null;
  const reply=(outcome,text,party)=>({outcome,...(party?{party}:{}),dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,...(text?{reply:text}:{})}});
+ if(p.purpose==='request-evacuation'){
+  const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.leader===a&&x.companion===npcId&&x.targetId===q.targetId);
+  if(!x||!together(s,x)||![a,npcId].includes(p.patient)||!knownLocalRoute(s,a,p.route))return {reason:'evacuation-agreement'};
+  if(p.medicine!==undefined&&!fieldDose(s,p.medicine))return {reason:'field-aid-medicine'};
+  const patient=p.patient,carrier=patient===a?npcId:a;
+  const healer=p.clinic&&receivingHealer(s,p.clinic,p.route,patient,carrier);
+  if(p.clinic!==undefined&&!healer)return {reason:'evacuation-clinic'};
+  const accepted=knownLocalRoute(s,npcId,p.route)&&evacuationWilling(s,x,carrier,patient)&&
+   (!healer||acceptsHealer(s,patient,healer));
+  if(s.time>Number.MAX_SAFE_INTEGER-seconds-120)return {reason:'overflow'};
+  const grant={kind:'evacuation',agreement:x.id,leader:a,companion:npcId,patient,carrier,route:p.route,
+   ...(accepted?{expiresAt:s.time+seconds+120,...(p.medicine?{medicine:p.medicine}:{}),...(healer?{clinic:p.clinic,healer}:{})}:{})};
+  return reply(accepted?'accepted':'declined',undefined,grant);
+ }
  if(p.purpose==='plan-beast-breeding'){
   const other=s.actors[p.partner],law=s.wildSpecies?.[b.wildlife?.species]?.breeding;
   if(!law||!trainedInterpreter(s.actors[a])||!other?.wildlife||!managedBreedingReady(s,npcId,p.partner,law)||s.actors[a].location!==law.nursery)return {reason:'breeding-capability'};
@@ -306,10 +488,11 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
   const bond=partyAgreements(s,a).find(x=>x.beastBond&&x.leader===a&&x.companion===npcId);
   if(!bond||!trainedInterpreter(s.actors[a]))return {reason:'mount-capability'};
   const tactical=p.purpose==='request-combat-mount';
-  const plan=tactical?combatMountFeasibility(s,a,bond,p.route):mountFeasibility(s,a,bond,p.route);
+  const evacuate=p.patient?{patient:p.patient,agreement:p.agreement}:undefined;
+  const plan=tactical?combatMountFeasibility(s,a,bond,p.route):mountFeasibility(s,a,bond,p.route,evacuate);
   if(plan.reason||tactical&&(disposition<45||(b.agency.relationships[a]?.fear??0)>20))return reply('declined');
   if(s.time>Number.MAX_SAFE_INTEGER-seconds-120)return {reason:'overflow'};
-  return {...reply('accepted'),mount:{agreement:bond.id,beast:npcId,rider:a,route:p.route,expiresAt:s.time+seconds+120,...(tactical?{mode:'combat'}:{})}};
+  return {...reply('accepted'),mount:{agreement:bond.id,beast:npcId,rider:a,route:p.route,expiresAt:s.time+seconds+120,...(evacuate?{evacuate}:{}),...(tactical?{mode:'combat'}:{})}};
  }
  if(p.purpose==='read-beast-signals'){
   const bond=partyAgreements(s,a).find(x=>x.beastBond&&x.leader===a&&x.companion===npcId);
@@ -475,16 +658,30 @@ function mountCapability(s,rider,bond){
  if(!p||isPersonified(b)||b.possession||!partyCanSupport(s,bond.id)||!together(s,bond)||!trainedInterpreter(a)||!b.wildlife.anatomy.includes(p.part)||b.living.health.hp<p.minimumHp||b.living.health.injuries.some(i=>i.blocks?.includes(p.part))||a.living.health.injuries.some(i=>i.blocks?.includes('grip')||i.blocks?.includes('walk'))||b.mana<p.manaCost)return {reason:'mount-capability'};
  return p;
 }
-function mountFeasibility(s,rider,bond,routeId){
+function mountFeasibility(s,rider,bond,routeId,evacuate){
  const b=s.actors[bond.companion],a=s.actors[rider],t=s.targets[routeId],p=mountCapability(s,rider,bond);if(p.reason)return p;
  if(!t?.travel||t.location!==a.location||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||t.travel.rift||t.travel.natural?.length)return {reason:'mount-route'};
- const leg=prepareTravel(a,t,s);if(leg.reason||prepareTravel(b,t,s).reason)return {reason:'mount-route'};
+ if(evacuate){
+  const {patient,agreement}=evacuate;
+  if(t.travel.journey&&Object.entries(t.travel.journey.supplies).some(([k,n])=>
+     !(s.goods?.stocks[rider]?.[k]>=3*n)))return {reason:'journey-supplies'};
+  if(patient===bond.companion||!evacuationAgreement(s,rider,patient,agreement,routeId,{explicit:true}))return {reason:'evacuation-agreement'};
+  // A bond with the rider does not make a frightened mount accept
+  // a second passenger. Recheck both directions before departure.
+  for(const [self,other] of [[bond.companion,patient],[patient,bond.companion]]){
+   const n=s.actors[self].agency,r=n?.relationships[other];
+   const contact=n?.memory?.findLast(m=>m.actorId===other&&['attacked-hit','attacked-miss','accepted-apology'].includes(m.outcome));
+   if((r?.fear??0)>40||(r?.trust??0)-(r?.resentment??0)<-20||contact&&contact.outcome!=='accepted-apology')return {reason:'mount-unwilling'};
+  }
+ }
+ const leg=prepareTravel(a,t,s),animal=prepareTravel(b,t,s,evacuate?{provisioner:rider}:undefined);
+ if(leg.reason||animal.reason||leg.journey&&!evacuate)return {reason:'mount-route'};
  const relocation=wildlifeRelocation(s,bond.companion,t.travel.to);if(relocation?.reason)return relocation;
- const seconds=Number((BigInt(t.travel.seconds)*BigInt(p.secondsPercent)+99n)/100n);
- const cargo=mountedCargo(s,rider,bond.companion,Math.max(1,seconds),p.cargoKg);if(cargo?.reason)return cargo;
+ const seconds=Number((BigInt(leg.journey?.seconds??t.travel.seconds)*BigInt(p.secondsPercent)+99n)/100n);
+ const cargo=mountedCargo(s,rider,bond.companion,Math.max(1,seconds),p.cargoKg,evacuate?.patient);if(cargo?.reason)return cargo;
  const duration=Math.max(1,seconds)+(cargo?.extraSeconds??0)+(leg.inspectionSeconds??0);
  if(!Number.isSafeInteger(duration))return {reason:'overflow'};
- return {beast:bond.companion,cost:p.manaCost,seconds:duration,agreement:bond.id,...(cargo?{cargo}:{}),...(relocation?{relocation}:{})};
+ return {beast:bond.companion,cost:p.manaCost,seconds:duration,agreement:bond.id,...(animal.journey?{leg:animal.journey}:{}),...(cargo?{cargo}:{}),...(relocation?{relocation}:{})};
 }
 // An unmounted creature follows only a witnessed departure through its
 // independently selected existing NPC action.
@@ -513,8 +710,29 @@ export function prepareMountedTravel(s,q){
  if(!q.inputs?.mount)return null;
  const r=s.history?.[q.inputs.mount]?.result,m=r?.social?.mount,bond=m&&partyCanSupport(s,m.agreement);
  if(r?.success!==true||r.social.outcome!=='accepted'||m?.mode||!bond?.beastBond||m.rider!==q.actorId||m.beast!==bond.companion||bond.leader!==q.actorId||m.route!==q.targetId||m.expiresAt<s.time||Object.values(s.history).some(h=>h.result?.movement?.mount?.permission===q.inputs.mount))return {reason:'mount-permission'};
- const plan=mountFeasibility(s,q.actorId,bond,q.targetId);
+ const x=q.inputs.evacuate;
+ if(m.evacuate||x){
+  if(!x||!m.evacuate||m.evacuate.patient!==x.patient||m.evacuate.agreement!==x.agreement||m.expiresAt<=s.time)
+   return {reason:'mount-permission'};
+  // A subsequent departure invalidates the boarding arrangement even
+  // if the mount has since come back to the original location.
+  if(rescueHistory(s).some(({result:v})=>v.revision>r.revision&&v.movement&&
+    [v.departure?.actorId,v.movement.mount?.beast,v.movement.evacuation?.patient].includes(m.beast)))return {reason:'mount-permission'};
+ }
+ const plan=mountFeasibility(s,q.actorId,bond,q.targetId,x);
  return plan.reason?plan:{...plan,permission:q.inputs.mount};
+}
+// Expose only actual, still usable boarding decisions. The movement
+// planner must independently check the final route, contact and lift.
+export function evacuationMounts(s,rider,patient,agreement,route){
+ const choices=[];
+ for(const [mount,h] of Object.entries(s.history)){
+  const m=h.result?.social?.mount;
+  if(m?.rider!==rider||m.route!==route||m.expiresAt<=s.time||m.evacuate?.patient!==patient||m.evacuate.agreement!==agreement)continue;
+  const plan=prepareMountedTravel(s,{actorId:rider,targetId:route,inputs:{mount,evacuate:{patient,agreement}}});
+  if(!plan.reason)choices.push({mount,revision:h.result.revision});
+ }
+ return choices.sort((a,b)=>b.revision-a.revision).map(x=>x.mount);
 }
 export function partyView(s,a){
  return partyAgreements(s,a).map(p=>{

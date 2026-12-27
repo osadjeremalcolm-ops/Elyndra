@@ -676,3 +676,71 @@ test('charted natural frontier passages distinguish historical coordinates from 
  const lost=localPassageOptions(s,'a').find(x=>x.targetId===base+'-pass-out');assert.equal(lost.available,false);assert.equal(lost.reason,'world-annihilated');
  s.actors.a.location=base+'-landing';assert.deepEqual(frontierOptions(s,'a'),[]);assert.deepEqual(localSurveyOptions(s,'a'),[]);
 });
+
+test('a surveyed walkable rift must remain open through the entire lift and loaded crossing for two',async()=>{
+ const {resolveCurrent,inspectLocalActions}=await import('./engine.mjs');
+ const {mortalBody}=await import('./species.mjs');
+ const patient='scout',route=base+'-pass-out',survey=base+'-survey-out',rift=base+'-out';
+ let s=setup(undefined,true,undefined,undefined,undefined,undefined,false,true);
+ Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});
+ s=act(act(s,'practice','wait').state,'practice','wait2').state;
+ s=act(s,'attempt',survey).state;
+ s.actors.scout={location:'yard',controller:'world',mana:80,attribute:60,proficiency:5,knowledge:[],living:mortalBody('Ash','halfling'),
+  agency:{personality:{ambition:70,diligence:80,caution:40,compassion:70,sociability:75},
+   relationships:{a:{trust:90,respect:70,affection:50,fear:0,resentment:0,loyalty:60,dependence:0,compatibility:70}},
+   goals:[{id:'survey',intent:'attempt',targetId:survey,motive:'duty',priority:100,repeat:false,done:false}],
+   memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ s.targets.greet={location:'yard',progress:0,social:{npc:patient,kind:'greet',seconds:2}};
+ s.actors.guard={location:'yard',controller:'other',attribute:200,proficiency:99,mana:100,knowledge:[],living:ordinaryHuman('Guard')};
+ s.targets.fall={location:'yard',progress:0,context:{actorId:'guard',description:'Topple the wall on the scout.',cost:1,dc:1,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'strike',opponent:patient,damageKind:'magical',damage:100000,injury:{site:'leg',description:'Crushed ankle',blocks:['walk','movement']}}};
+ function commit(intent,targetId,inputs,actorId='a'){
+  const out=resolveCurrent(s,{...q(s,intent,targetId),actorId,...(inputs?{inputs}:{})},s.actors[actorId].controller);
+  assert.equal(out.result.status,'committed',out.result.reason);
+  s=out.state;return out.result;
+ }
+ const join=commit('interact','greet',{purpose:'invite-party',utterance:'Will you explore Violet Dawn with me?'});
+ const agreement=join.social.party.id;
+ const ask={purpose:'request-evacuation',patient,agreement,route,utterance:'May I carry you through the opening if you fall?'};
+ assert.equal(commit('interact','greet',ask).social.outcome,'declined');
+ const gmSurvey={...q(s,'attempt',survey),actorId:patient};
+ assert.ok(inspectLocalActions(s,patient,'gm').options.some(x=>x.targetId===survey));
+ const byChoice=resolveCurrent(s,gmSurvey,'gm');
+ assert.equal(byChoice.result.status,'committed',byChoice.result.reason);
+ assert.ok(byChoice.state.actors[patient].knowledge.includes(s.dimensionalRifts[rift].fact));
+ assert.equal(inspectLocalActions(byChoice.state,patient,'gm').options.some(x=>x.targetId===survey),false);
+ assert.equal(commit('npc-turn',patient,undefined,patient).npcAction.targetId,survey);
+ assert.ok(s.actors.scout.knowledge.includes(s.dimensionalRifts[rift].fact));
+ const request=n=>({...q(n,'move',route),inputs:{evacuate:{patient,agreement}}});
+ const alone=resolveCurrent(s,{...q(s,'attempt','fall'),actorId:'guard'},'other').state;
+ assert.equal(alone.actors.scout.living.health.hp,0);
+ assert.equal(resolveCurrent(alone,request(alone),'player').result.reason,'evacuation-agreement');
+ const end=s.dimensionalRifts[rift].closesAt;
+ commit('wait','wait-'+(end-60-s.time));
+ assert.equal(commit('interact','greet',ask).social.outcome,'accepted');
+ commit('attempt','fall',undefined,'guard');
+ assert.equal(s.actors.scout.living.health.hp,0);
+ const inspect=n=>inspectLocalActions(n,'a','player').options.find(x=>x.kind==='evacuation'&&x.targetId===route);
+ const preview=inspect(s),mana=s.dimensionalRifts[rift].mana;
+ assert.equal(preview.mana,2*mana);
+ assert.ok(preview.evacuation.extraSeconds>0);
+ assert.equal(preview.seconds,s.targets[route].travel.seconds+preview.evacuation.liftSeconds+preview.evacuation.extraSeconds);
+ const poor=structuredClone(s);poor.actors.a.mana=2*mana-1;
+ assert.equal(resolveCurrent(poor,request(poor),'player').result.reason,'resource');
+ commit('wait','wait-'+(end-preview.seconds-s.time));
+ const exact=s;
+ commit('wait','wait-1');
+ assert.equal(inspect(s),undefined);
+ assert.equal(resolveCurrent(s,q(s,'move',route),'player').result.status,'committed');
+ const late=resolveCurrent(s,request(s),'player');
+ assert.equal(late.result.reason,'rift-closed');assert.equal(late.state,s);
+ const crossed=resolveCurrent(exact,request(exact),'player'),n=crossed.state;
+ assert.equal(crossed.result.status,'committed',crossed.result.reason);
+ assert.equal(crossed.result.movement.evacuation.rift,rift);
+ assert.equal(n.time,end);
+ assert.equal(n.actors.a.mana,exact.actors.a.mana-2*mana);
+ assert.equal(n.actors.scout.mana,exact.actors.scout.mana);
+ assert.deepEqual(n.actors.scout.living.health,exact.actors.scout.living.health);
+ for(const id of ['a',patient])assert.equal(n.actors[id].location,base+'-landing');
+ assert.equal(resolveCurrent(n,request(exact),'player').state,n);validate(n);
+});

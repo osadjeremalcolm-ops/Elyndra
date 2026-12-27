@@ -1,10 +1,26 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — [Supplying a dispensary](README.md#supplying-a-dispensary).** Local ward shortages and configured branch routes can prompt authorised purchases, gathering and paid preparation. Staff see counts without patient identities. Measured doses retain their potency and custody through dispatch and delivery.
+
+In an isolated trial on Ren's revision 2222, Nima Heel evacuated Hay Dun to Elaris. With a temporary ward and purchasing arrangements, Master Talia Moss of the Ferncross Independent Herbalists spent six copper on moonleaf, solvent and tools. Elia Oren brewed the medicine and restored Hay from 0 to 20 HP in fourteen minutes after arrival. The guild kept the tools. The campaign was unchanged.
+
+**Remaining limits.** Distant supply depends on configured routes, real stock and a carrier who can reach the receiving office. A shortage alone creates no supplier, route or delivery.
+
+**27 December 2026 — [Expedition evacuation](README.md#expedition-evacuation).** An agreed rescue can now use provisioned routes, willing mounts, public rifts, staffed dimensional gates, Covenant processions and patron-authorised sacred passage. The eight discipline and nine beast stage trials now cover a provisioned leg from field aid to handover. Separate passage trials check weather, carrying limits, joint costs, permissions and exact arrival windows.
+
+In an isolated copy of Ren's campaign, Ho Qin carried Ho Mir from Windreach Hold to Duskmarrow Landing after both surveyed the rift. Nine seconds, ten mana and one stamina moved them both. Mir remained incapacitated. No trial events entered the campaign.
+
+**27 December 2026 — [Hospital handover and rehabilitation](README.md#hospital-handover-and-rehabilitation).** A patient can authorise one named receiving healer and procedure. The treatment window starts on actual reception. Healers can source personal supplies and prepare a real dose locally. Recovering NPCs weigh further care and rest against danger and duties at later routine intervals.
+
+**Scope at handover.** The first local planner covered personal supplies. Institutional replenishment followed in the dispensary work above.
+
+**27 December 2026 — [Emergency care and coordinated extraction](README.md#emergency-treatment-and-coordinated-extraction).** The rescue agreement can include a single named dose. Real stock, time, effort, interruption and renewed movement checks govern treatment and transport. A third traveller can answer a paid call to screen a specific casualty's exit. Across eight disciplines and all nine stages of Veyrath in both roles, 26 treatment trials reached positive HP. Of those, 25 led to a carry. Instinct Veyrath could administer the salve but lacked the strength to lift the traveller. The trial from Ren's revision 2222 found no medicine in stock. A simulated single dose let Cassian stabilise Livia and take her to the academy with her leg injury intact. No trial outcomes entered the campaign.
+
+**27 December 2026 — [Battlefield evacuation](README.md#battlefield-evacuation).** After [#121](https://github.com/osadjeremalcolm-ops/Elyndra/pull/121), a party member can carry one incapacitated companion down a known road. The same approach, consent, burden, interception and withdrawal rules apply to all eight disciplines and nine beast stages. A damaging early strike can stop the lift. A companion covering the exit can protect it. The casualty keeps their condition on arrival. The current scope ends at ordinary roads. Provisioned journeys and special passages still require their own treatment.
+
 **27 December 2026 — [Changing the objective in a fight](README.md#changing-the-objective-in-a-fight).** A companion can approach an ally, cover a chosen exit or withdraw their cooperation. A screen protects the departure. Each traveller still pays for their own route. The eight personal disciplines exercised the Tidevault roads and all nine beast stages were checked for fresh contact on return. A separate mixed encounter kept the remaining attacker active after the other left.
 
 A trial using copies of Ren's campaign exposed a rest decision the engine had missed. Briin chose half an hour of rest in Lythria and recovered 2,752,080 HP. Rest left his Vital Force at 202,853. A separate circulation action restored 1,304. No trial events entered the campaign.
-
-**Remaining boundary.** The rescue response reaches an ally who can still decide how to withdraw. Transport of an incapacitated person through contested ground requires separate handling of carrying capacity, authority to assist, interrupted movement and where both bodies end up.
 
 **27 December 2026 — Individual applications and tactical adaptation.** After [#120](https://github.com/osadjeremalcolm-ops/Elyndra/pull/120), the [private company brief](README.md#developing-an-individual-response) recognises repeated arts and points to the bearer’s own practice. A different application can earn its own appearance and principle without rewriting the existing foundation. [Tactical memory](README.md#changing-tactics-after-misses) distinguishes repeated misses by delivery and opponent. A matched comparison of five heavy exchanges found the same balances for a personal strike and its underlying Martial technique at equal investment. No general damage adjustment follows from that example.
 
