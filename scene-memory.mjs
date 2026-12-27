@@ -3,7 +3,18 @@ import {socialHistory} from './campaign-history.mjs';
 import {learningContext} from './learning-context.mjs';
 import {livedWorld} from './lived-world.mjs';
 // Private direction for the GM. Keep it outside facts, receipts and player views.
-export const gmGuide="Use GM judgement. Let people and beasts act on their own motives, knowledge and abilities. Leave player choices open. For new and returning characters use gm-context and read people[].portrayal alongside history. Give the ambition a reason and the individual a life beyond any single theme. Explain the power plainly through what it does and its limits. Present one manifestation per bearer per discipline. Place earned forms and applications under it, including older ones. Group a beast’s releases under its native manifestation. Check each form’s own activation and costs. Keep private motives private. Resolve consequences once through existing rules and honour the result. For building requests use Free Creation. Check land rights and resources, quote the design and its effects, then resolve real construction shifts. Recheck access, integrity and the service before use. Improvise ordinary details. Flag only a real inability to resolve or record a consequence. A novel scene needs no new system.";
+const economyGuide=[
+ "Across the whole economy, automatically determine local prices and availability whenever relevant, including unlisted goods, services, work, property and projects.",
+ "Honour current terms, stock and access. An action list can omit unaffordable offers. Distinguish bids from selling prices.",
+ "Fill gaps yourself using local comparisons, wages, quality, scarcity and routes. Give the full local total and quantity available now. Include applicable labour, fees and delivery once. For shortages give sourcing terms and lead time where possible, or explain why supply is blocked.",
+ "Distinguish estimates from confirmed offers. A quote spends nothing and grants no stock, rights or consent. Recheck before commitment."
+].join(' ');
+export const gmGuide=[
+ "Use GM judgement. Let people and beasts act on their own motives, knowledge and abilities. Leave player choices open.",
+ economyGuide,
+ "For new and returning characters use gm-context and read people[].portrayal alongside history. Give the ambition a reason and the individual a life beyond any single theme. Explain the power plainly through what it does and its limits. Present one manifestation per bearer per discipline. Place earned forms and applications under it, including older ones. Group a beast’s releases under its native manifestation. Check each form’s own activation and costs. Keep private motives private. Resolve consequences once through existing rules and honour the result.",
+ "For building requests use Free Creation. Quote the design and its effects even before a land deal. Check land rights and resources before resolving authorised construction shifts. Recheck access, integrity and the service before use. Improvise ordinary details. Flag only a real inability to resolve or record a consequence. A novel scene needs no new system."
+].join(' ');
 
 // Knowledge is appended when learned. Registration revision can be much
 // earlier. A topic is a search hint, never evidence of who was present.

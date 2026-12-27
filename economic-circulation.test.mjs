@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture,resolveCurrent,validate,inspectLocalActions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {marketPrice,prepareTrade} from './goods.mjs';
 import {compactScene} from './gm-turn.mjs';
 import {decodeCurrent} from './cloud-adapter.mjs';
 import {settleCirculation,validateCirculation} from './economic-circulation.mjs';
@@ -97,6 +98,23 @@ test('new public offers join the same market; private finances and hidden jobs n
  assert.equal(panel.sections[1].rows.length,3);
  assert.doesNotMatch(JSON.stringify(panel),/books|payroll|hidden|unlisted/);
  assert.ok(inspectLocalActions(s,'a','player').options.find(x=>x.name==='Market assistance · Baker'));
+});
+test('a local quote can exceed the purse while the seller still has stock',()=>{
+ const s=enabled(),lot=s.targets.grain.goods;
+ s.economy.balances.a=1;validate(s);
+ const before=JSON.stringify(s),quote=compactScene(s,'a',{records:['economy']});
+ assert.match(quote.gmGuide,/unaffordable offers/);
+ assert.match(quote.gmGuide,/full local total and quantity available/);
+ assert.doesNotMatch(JSON.stringify(quote.status),/gmGuide|unaffordable offers/);
+ assert.equal(inspectLocalActions(s,'a','player').options.some(x=>x.targetId==='grain'),false);
+ assert.equal(marketPrice(s,lot),2);assert.equal(lot.quantity,2);
+ assert.equal(s.goods.stocks.mill.grain,6);
+ assert.equal(prepareTrade(s,'a',lot).reason,'funds');
+ assert.equal(JSON.stringify(s),before);
+ const empty=structuredClone(s);
+ delete empty.goods.stocks.mill.grain;validate(empty);
+ assert.equal(prepareTrade(empty,'a',lot).reason,'stock');
+ assert.equal(compactScene(empty,'a',{scene:'dialogue'}).gmGuide,quote.gmGuide);
 });
 test('a completed public food bundle leaves a separate serving on sale while the order stays spent',()=>{
  const s=opening();Object.assign(s.targets.roll.goods,{quantity:2,price:2,uses:1});
