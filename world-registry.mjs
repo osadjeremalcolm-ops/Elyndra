@@ -371,6 +371,20 @@ function peopleContext(s,actorId){
   ...(beast?{beastAncestry:beast}:{}),...(actor.wildlife?{species:actor.wildlife.species,...(biologicalBeast(s,actorId)?{beast:beastDevelopment(s,actorId)}:{})}:{}),
   ...(seed?{divineSeed:seed}:{}),culture:cultureContext(s,actorId),ancestry:ancestralDevelopment(s,actorId)};
 }
+// GM-authored interpretation belongs beside the individual's history. It
+// conveys no knowledge, decision or capability to the subject or observer.
+// Require a real person link even for a correctly named narrative fact.
+function privatePortrayal(s,actor){
+ const portrayal={};
+ for(const part of ['motive','beyond','expression']){
+  const f=s.world.facts['fact-'+part+'-'+actor];
+  if(f?.kind!=='fact'||f.discovery!=='narrative')continue;
+  const e=s.world.entities[f.entityId];
+  if(e?.kind==='person'&&e.links.some(l=>l.kind==='actor'&&l.id===actor))portrayal[part]=f.text;
+ }
+ if(Object.keys(portrayal).length)return portrayal;
+}
+
 export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
  if(only(selection,['peoples'])&&own(selection,'peoples')){
@@ -382,6 +396,10 @@ export function gmContext(s,principal,actorId,selection={}){
      own(x,'rehearsal')&&!only(x.rehearsal,['fact','discipline'])||
      own(x,'lesson')&&!only(x.lesson,['teacher','student','fact','discipline']))throw Error('invalid peoples selection');
   const people=[...new Set([actorId,...(x.actorIds??[])])].map(k=>peopleContext(s,k));
+  for(const p of people){
+   const portrayal=privatePortrayal(s,p.id);
+   if(portrayal)p.portrayal=portrayal;
+  }
   const profiles=Object.fromEntries([...new Set(people.flatMap(p=>[p.race?.id,p.race?.mixedHeritage?.race]).filter(Boolean))]
    .map(k=>[k,peopleProfile(k,s)]));
   const encounters=otherworldEncounters(s,actorId);
@@ -398,8 +416,13 @@ export function gmContext(s,principal,actorId,selection={}){
   const x=selection.recall;
   if(!only(x,['actorIds','topics','since','learning'])||own(x,'actorIds')&&(!list(x.actorIds,k=>id(k)&&own(s.actors,k))||x.actorIds.length>20)||
      own(x,'since')&&(!uint(x.since)||x.since>s.revision))throw Error('invalid scene recall');
+  // Keep GM interpretation separate from what the viewpoint can recall.
+  const portrayals=Object.fromEntries((x.actorIds??[]).flatMap(id=>{
+   const p=privatePortrayal(s,id);
+   return p?[[id,p]]:[];
+  }));
   return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,
-   location:s.actors[actorId].location,recall:sceneMemory(s,actorId,x)});
+   location:s.actors[actorId].location,recall:sceneMemory(s,actorId,x),...(Object.keys(portrayals).length?{portrayals}:{})});
  }
  if(only(selection,['creation'])&&own(selection,'creation')){
   const creation=previewAppraisal(s,selection.creation);
@@ -446,7 +469,8 @@ export function gmContext(s,principal,actorId,selection={}){
   const selectedCombat=selection.combat===true&&(selection.actorIds??[]).includes(id);
   const readiness=selectedCombat&&a.living?{cultivationRestricted:restrictedTitle(s,id),attribute:a.attribute,proficiency:a.proficiency,body:embodiedCapability(s,id),guards:intrinsicDurability(s,id),manifestations:personalManifestations(s,id),...evolutionView(s,id)}:{};
   const company=selection.actorIds?.includes(id)?companyProfile(s,id,readiness.manifestations):undefined;
-  return {id,...(company?{company}:{}),...(direction?{direction}:{}),...(practice[id]?{practiceContext:practice[id]}:{}),...(tasks||selectedCombat?{...ordinarySkillView(s,id),...(s.checkProfiles?.[id]?{checkProfile:s.checkProfiles[id]}:{})}:{}),name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id,selectedCombat),...(selectedCombat?{combat:{...readiness,style:n?.combatStyle,coordinates:a.combatCoordinates,health:a.living?.health,mana:a.mana,...equipmentView(s,id),...inheritanceView(s,id),...(a.living?{naturalCapabilities:naturalCapabilities(a.living,s)}:{})}}:{}),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
+  const portrayal=privatePortrayal(s,id);
+  return {id,...(portrayal?{portrayal}:{}),...(company?{company}:{}),...(direction?{direction}:{}),...(practice[id]?{practiceContext:practice[id]}:{}),...(tasks||selectedCombat?{...ordinarySkillView(s,id),...(s.checkProfiles?.[id]?{checkProfile:s.checkProfiles[id]}:{})}:{}),name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id,selectedCombat),...(selectedCombat?{combat:{...readiness,style:n?.combatStyle,coordinates:a.combatCoordinates,health:a.living?.health,mana:a.mana,...equipmentView(s,id),...inheritanceView(s,id),...(a.living?{naturalCapabilities:naturalCapabilities(a.living,s)}:{})}}:{}),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
  });
  const culture=culturalVoices(s,local,facts,people);
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));

@@ -700,3 +700,30 @@ test('automatic grounding retrieves the introduction, keeps asides private and d
  privateView.people[1].personality.caution=0;g.facts[0].text='edited';
  assert.equal(JSON.stringify(s),before);
 });
+
+test('the GM can read a life beyond a power without changing anyone’s knowledge or decisions',()=>{
+ const s=world();s.world=emptyWorld('gm');
+ const entities={traveller:{kind:'person',name:'Traveller',summary:'A visitor',links:[{kind:'actor',id:'a'}]},
+  bystander:{kind:'person',name:'Ash',summary:'A stranger',links:[]}};
+ const note=(text,entityId='traveller')=>({entityId,kind:'fact',discovery:'narrative',text});
+ const facts={'fact-motive-a':note('She wants to cross before her friend departs.'),
+  'fact-beyond-a':note('She misses singing with other people.'),
+  'fact-expression-a':note('A cold flame follows a fingertip.','bystander')};
+ const b=batch([{principal:'gm',action:{requestId:'private-portrayal',campaignId:'alpha',rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities,facts}}}]);
+ const {state:n,result}=runGmBatch(s,b);
+ assert.equal(result.status,'committed');assert.match(result.gmGuide,/life beyond any single theme/);
+ assert.equal(gmContext(s,'gm','a').people[0].portrayal,undefined);
+ const expected={motive:facts['fact-motive-a'].text,beyond:facts['fact-beyond-a'].text};
+ const ctx=selection=>gmContext(n,'gm','a',selection);
+ assert.deepEqual(ctx().people[0].portrayal,expected);
+ assert.deepEqual(ctx({peoples:{actorIds:['a']}}).peoples.people[0].portrayal,expected);
+ const recall=ctx({recall:{actorIds:['a']}});
+ assert.deepEqual(recall.portrayals,{a:expected});
+ for(const v of [recall.recall,compactScene(n,'a',{allFacts:true}),inspectScene({text:JSON.stringify(n)},'alpha','player','a')])
+  assert.ok(!JSON.stringify(v).includes(expected.beyond));
+ assert.deepEqual(n.actors,s.actors);assert.equal(n.time,s.time);
+ const f=n.world.facts['fact-expression-a'];f.entityId='traveller';
+ assert.equal(ctx().people[0].portrayal.expression,f.text);
+ f.kind='rumour';assert.equal(ctx().people[0].portrayal.expression,undefined);
+ f.kind='fact';f.discovery='resolved';assert.equal(ctx().people[0].portrayal.expression,undefined);
+});

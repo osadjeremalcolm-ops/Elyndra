@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — [A life beyond the power](NARRATIVE_STANDARD.md#a-life-beyond-the-power).** The contextual GM draws on private character motives, independent interests and plain descriptions of powers in new and returning casts across all eight disciplines and nine beast stages. Existing knowledge and native rules still govern disclosure and action.
+
 **27 December 2026 — [Standing GM guidance](NARRATIVE_STANDARD.md#gm-judgement-during-play).** After [#123](https://github.com/osadjeremalcolm-ops/Elyndra/pull/123), the default is play. The GM handles new situations through judgement and existing mechanics. Earlier lists record past work and optional possibilities. Resume development for a demonstrated defect, a consequence the engine cannot resolve or preserve, or an explicitly requested expansion. Combat proposals remain open for the user's decision.
 
 **27 December 2026 — [Triage and shared wards](README.md#triage-and-shared-wards).** Following [#122](https://github.com/osadjeremalcolm-ops/Elyndra/pull/122), rescuers can compare several witnessed calls. Healers share finite beds and reassess waiting cases as injuries, consent, occupancy and stock change. A branch can request emergency relief along an authorised supply route while the source protects its own patients and reserve.
