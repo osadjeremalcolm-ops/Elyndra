@@ -122,7 +122,29 @@ const systems=[
  ['mysticism','Mysticism','consecration','Consecration',v=>[pair('Sacred charge',v.charge),meter('Liturgy: '+(v.liturgy?.rite??''),v.liturgy?.current,v.liturgy?.required)],v=>[row('Minimum charge for breakthrough',v.breakthroughCharge?.minimum)]],
  ['godhood','Divine Firmament','rank','Divine rank',v=>[pair('Divine essence',v.essence,'DEU'),meter('Firmament',v.firmament?.opened,v.firmament?.total),meter('Alignment: '+(v.alignment?.rank??''),v.alignment?.current,v.alignment?.required)],()=>[]]
 ];
+// Only an earned repertoire supplies the identity and available forms.
+// Current effects still come from the active, unexpired release.
+function beastManifestationPanel(power){
+ const group=power.manifestationGroup,active=power.manifestation;
+ const effects=active?[row('Active until',active.until),row('Natural '+active.channel+' damage bonus',active.attackBonus),
+  row('Magical resistance',active.resistance,'%'),row('Environmental resistance',active.environment,'%')]:[];
+ const sections=(group?.forms??[]).map(x=>({
+  title:'Form · '+x.name,
+  rows:[row('Anatomy',label(x.part)),row('Damage channel',label(x.channel)),
+   row('Mana cost',x.cost),row('Activation',x.seconds,'s'),row('Duration',x.duration,'s'),
+   row('Recovery',x.recovery,'s'),row('Recovery until',x.readyAt),
+   row('Damage bonus on release',x.attackBonus),row('Magical resistance on release',x.resistance,'%'),
+   row('Environmental resistance on release',x.environment,'%')].filter(r=>r.value!=null)
+ }));
+ return panel('beast-manifestation','Beast manifestation',[row('Manifestation',group?.name??active.name),
+  row('Active form',active?.name),row('Status',active?'Active':'Inactive'),...effects],[],{sections});
+}
 export function statusWindows(v){
+ const raw=baseStatusWindows(v);
+ if(v.manifestationGroups?.length)disciplineDetails(raw.windows,v,{expanded:false});
+ return raw;
+}
+function baseStatusWindows(v){
  const out=[],h=v.living?.health;
  if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Evolved form',v.ancestralForm),row('Gift control',v.giftControl),row('Gender',v.living.gender),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',anatomyName(v.living.race?.mixedHeritage?.expression)),row('Location',v.locationName??label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Birthday',v.lifecycle?.birthDate?`${v.lifecycle.birthDate.day} ${v.lifecycle.birthDate.month}, ${v.lifecycle.birthDate.year} (${v.lifecycle.birthDate.era})`:undefined),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length),...(v.genesisImplant?[row('Cultivated reserve',label(v.genesisImplant.organ)),row('Reserve condition',label(v.genesisImplant.status))]:[])],[meter('Health',h?.hp,h?.maxHp,'HP')]));
  // Full HP does not imply a healed injury. Report only the current
@@ -160,8 +182,9 @@ export function statusWindows(v){
   return row(p.name,p.damage+' '+p.channel+' · '+p.reach+' m · '+cost+' · '+p.seconds+'s · '+p.recovery+'s recovery'+(p.practice?' · practice '+p.practice.practice:''));
  })));
  if(v.beastPower?.nature){const n=v.beastPower.nature;out.push(panel('creature-nature',n.existence,[row('Manifestation anchor',n.anchor),...Object.entries(n.resistances).map(([k,v])=>row(k+' resistance',v,'%')),...Object.entries(n.vulnerabilities).map(([k,v])=>row(k+' vulnerability',v,'%'))]));}
- if(v.beastPower?.utilities?.length)out.push(panel('beast-utilities','Natural utility powers',v.beastPower.utilities.map(p=>row(p.name,p.kind==='rest'?p.hp+' HP':p.kind==='guard'?'30s '+p.mode:p.kind==='reposition'?p.distance+' m withdrawal':p.kind==='move'?p.seconds+'s flight':p.kind==='manifest'?p.duration+'s primordial release':'Scent discovery'))));
- if(v.beastPower?.manifestation){const m=v.beastPower.manifestation;out.push(panel('beast-manifestation',m.name,[row('Active until',m.until),row('Natural '+m.channel+' damage bonus',m.attackBonus),row('Magical resistance',m.resistance,'%'),row('Environmental resistance',m.environment,'%')]));}
+ const utilities=v.beastPower?.utilities?.filter(x=>x.kind!=='manifest');
+ if(utilities?.length)out.push(panel('beast-utilities','Natural utility powers',utilities.map(p=>row(p.name,p.kind==='rest'?p.hp+' HP':p.kind==='guard'?'30s '+p.mode:p.kind==='reposition'?p.distance+' m withdrawal':p.kind==='move'?p.seconds+'s flight':'Scent discovery'))));
+ if(v.beastPower?.manifestationGroup||v.beastPower?.manifestation)out.push(beastManifestationPanel(v.beastPower));
  if(v.beastPower?.heritage){const h=v.beastPower.heritage;out.push(panel('beast-heritage',h.bloodline+' bloodline',[row('Constitution',h.constitution),row('Biological aptitude',h.aptitude),row('Capability trial bonus',h.talent),row('Inherited power',h.ability.name),row('Damage',h.ability.damage),row('Mana cost',h.ability.cost),row('Recovery until',h.ability.readyAt),...Object.entries(h.resistances).map(([k,n])=>row(k+' resistance',n,'%'))]));}
  if(v.covenant?.spiritEvolution){const e=v.covenant.spiritEvolution;out.push(panel('spirit-evolution',e.name??e.lineage,[row('Lineage',e.lineage),row('Attained form',e.name),row('Appearance',e.appearance),row('Assessed potential',e.potential),row('Bloodline',e.heritage?.bloodline),row('Constitution',e.heritage?.constitution),row('Added resonance capacity',e.reserveBonus,'CRU'),...Object.entries(e.resistance??{}).map(([k,n])=>row(k+' resistance',n,'%')),...e.abilities.map(a=>row(a.name,a.damage+' '+a.channel+' · '+a.cru+' CRU')),...(e.senses??[]).map(a=>row(a.name,'Environmental perception · '+a.cru+' CRU · '+a.seconds+'s')),...(e.work??[]).map(a=>row(a.name,'Route clearance · '+a.cru+' CRU · '+a.seconds+'s')),...(e.wards??[]).map(a=>row(a.name,a.capacity+' '+a.channel+' protection · '+a.cru+' CRU')),...(e.refinements??[]).map(a=>row(a.name,label(a.property)+' ceiling '+a.ceiling+' · '+a.cru+' CRU · '+a.seconds+'s')),...(e.restorations??[]).map(a=>row(a.name,[a.hp?a.hp+' HP':null,a.stamina?a.stamina+' stamina':null,a.surface?'Surface wounds':null,a.cru+' CRU'].filter(Boolean).join(' · ')))]));}
  if(v.biologicalForm)out.push(panel('biological-form',v.biologicalForm.name,[row('Natural attack bonus',v.biologicalForm.naturalAttackBonus),row('Kinetic resistance',v.biologicalForm.kineticResistance,'%'),row('Environmental resistance',v.biologicalForm.environmentResistance,'%'),row('Previous form',v.biologicalForm.previousForm),row('Natural ability',v.biologicalForm.ability?.name),row('Ability ready at',v.biologicalForm.ability?.readyAt)]));
@@ -309,42 +332,94 @@ function knownLineage(v,actorId){
 }
 // Expand only already authorised records, with separate native anatomy,
 // possessions and professional requirements. No generic rank conversion.
-function recordDetails(all,v,actorId,noble){
- const section=(title,rows)=>({title,rows:rows.filter(x=>x.value!==undefined&&x.value!==null&&x.value!=='')});
- const attach=(kind,sections)=>{const p=all.find(x=>x.kind===kind),shown=sections.filter(x=>x.rows.length);if(p&&shown.length)p.sections=shown;};
+const section=(title,rows)=>({title,rows:rows.filter(x=>x.value!==undefined&&x.value!==null&&x.value!=='')});
+function attachSections(all,kind,sections){
+ const p=all.find(x=>x.kind===kind),shown=sections.filter(x=>x?.rows.length);
+ if(p&&shown.length)p.sections=shown;
+}
+const formNames={
+ personal:'Expression',blade:'Blade form',body:'Body form',concept:'Concept',projection:'Projection',release:'Release',
+ domain:'Domain',world:'Personal World',vessel:'Identity vessel',chorus:'Personal Chorus',mark:'Spatial mark',
+ aperture:'Pocket aperture',anatomy:'Body form',nursery:'Living graft nursery',guardian:'Joint guardian',
+ procession:'Spirit procession',sacred:'Sacred form',votive:'Sacred votive',inscription:'Inscription',
+ method:'Technique',benediction:'Benediction',communion:'Communion'
+};
+const expressionRow=(kind,name)=>({...row(kind,name),expression:true});
+function disciplineDetails(all,v,{noble,expanded=true,patternsOnly}){
+ const attach=(kind,sections)=>{if(expanded)attachSections(all,kind,sections);};
+ const members=new Map();
+ for(const x of v.manifestationGroups??v.personalArts??[]){
+  if(!members.has(x.discipline))members.set(x.discipline,[]);
+  members.get(x.discipline).push(x,...(x.expressions??[]));
+ }
+ // Native views carry the live reserves and demonstrations. Join them by
+ // foundation, never by display name or by an ID from a different discipline.
+ const details=new Map(),supplements=new Map();
+ function native(path,form,id,name,rows){
+  const records=members.get(path);
+  const record=records?.find(x=>x.foundation.form===form&&id!==undefined&&
+   (form==='inscription'?x.pattern:x.foundation.id)===id);
+  if(record&&!(path==='runic'&&patternsOnly)){
+   details.set(record,rows);
+   return;
+  }
+  // Associated practice has its own evidence and may predate a form.
+  if(records&&(['method','nursery','communion','benediction','votive','procession','body','blade','concept'].includes(form)||
+     form==='inscription'&&!patternsOnly)){
+   if(!supplements.has(path))supplements.set(path,[]);
+   supplements.get(path).push(expressionRow(formNames[form],name),...rows);
+   return;
+  }
+  return section(name,[row('Form',formNames[form]),...rows]);
+ }
  const groups=(o,formed='open')=>Object.entries(o??{}).map(([k,x])=>row(label(k),num(x)?x:num(x[formed])&&num(x.total)?x[formed]+' / '+x.total:undefined));
  
  const timed=(title,x)=>x?section(title,[row('Status',typeof x.active==='boolean'?(x.active?'Active':'Inactive'):undefined),row('Remaining uses',x.remaining),row('Expires at',x.until)]):section(title,[]);
  const m=v.martial?.anatomy;
- if(m)attach('martial',[...(v.martial.personalManifestations??[]).map(x=>section(x.name,[row('Manifestation maturity',x.stage),row('Practice',x.practice+' / '+x.benchmark),row('Status',x.active?'Active':'Inactive'),row(x.concept||x.bodyForm?'Deployments remaining':'Condensed blades remaining',x.remaining),row('Embodied focus',x.activeFocus??x.bodyForm?.focus),row('Stride trigger',x.bodyForm?.minimumAbsorption?x.bodyForm.minimumAbsorption+' extra damage absorbed':undefined),row('Blade capacity',x.maximumBlades),row('Deployment capacity',x.maximumDeployments),row('Concept',x.concept),row('Demonstrated',x.concept?(x.demonstrated?'Yes':'Not yet'):undefined),row('Activation Vital Force',x.activationCost),row('Duration seconds',x.duration),row('Expires at',x.until),...(x.developedApplications??[]).map(p=>row(p.name,p.demonstrated?'Demonstrated':p.proven?'Proven':p.practice+' / '+p.benchmark))])),section('Meridian anatomy',[row('Independent manifestations',v.martial.manifestationControl?v.martial.manifestationControl.active+' / '+v.martial.manifestationControl.capacity:undefined),row('Meridians',num(m.meridians)&&num(m.totalMeridians)?m.meridians+' / '+m.totalMeridians:undefined),row('Gates',num(m.gates)&&num(m.totalGates)?m.gates+' / '+m.totalGates:undefined),row('Refined meridians',m.refined),...(m.dantians??[]).map(d=>row(d.name,d.formed?'Formed':'Unformed'))])]);
- attach('arcane',[section('Opened magical structures',[row('Structures',list(v.arcane?.structures))]),timed('Sustained circuit',v.arcane?.intermediate?.sustained),timed('Parallel sustained circuit',v.arcane?.intermediate?.parallelSustained),...(v.arcane?.intermediate?.projections??[]).map(x=>section(x.name,[row('Manifestation','Personal projection'),row('Status',x.active?'Active':'Inactive'),row('Position',x.point?`${x.point.x}, ${x.point.y}`:undefined),row('Demonstrated foundation casts',x.uses),row('Transformed identity',x.division?.name),row('Secondary figure',x.echo?`${x.echo.x}, ${x.echo.y}`:undefined),...Object.entries(x.applications??{}).map(([id,n])=>row(v.arcane.spells?.[id]?.name??label(id),`${n} demonstrated casts`))])),...['release','domain'].flatMap(form=>Object.entries(form==='release'?v.arcane?.advanced?.personalReleases??{}:v.arcane?.advanced?.personalDomains??{}).filter(([,x])=>x.maturation?.length||x.mode==='relay').map(([id,x])=>{
-  const live=form==='release'&&v.arcane.advanced.release;
-  return section(v.arcane.spells?.[id]?.name??label(id),[row('Manifestation',label(form)),row('Refinement',list(x.maturation)),...(x.mode==='relay'?[
+ if(v.martial)attach('martial',[...(v.martial.personalManifestations??[]).map(x=>
+  native('martial',x.bodyForm?'body':x.concept?'concept':'blade',x.id,x.name,[row('Form maturity',x.stage),row('Practice',x.practice+' / '+x.benchmark),row('Status',x.active?'Active':'Inactive'),row(x.concept||x.bodyForm?'Deployments remaining':'Condensed blades remaining',x.remaining),row('Embodied focus',x.activeFocus??x.bodyForm?.focus),row('Stride trigger',x.bodyForm?.minimumAbsorption?x.bodyForm.minimumAbsorption+' extra damage absorbed':undefined),row('Blade capacity',x.maximumBlades),row('Deployment capacity',x.maximumDeployments),row('Concept',x.concept),row('Demonstrated',x.concept?(x.demonstrated?'Yes':'Not yet'):undefined),row('Activation Vital Force',x.activationCost),row('Duration seconds',x.duration),row('Expires at',x.until),...(x.developedApplications??[]).filter(p=>!members.get('martial')?.some(r=>r.shared&&r.foundation.id===p.id)).map(p=>row(p.name,p.demonstrated?'Demonstrated':p.proven?'Proven':p.practice+' / '+p.benchmark))])),
+  section('Meridian anatomy',m?[row('Active forms',v.martial.manifestationControl?v.martial.manifestationControl.active+' / '+v.martial.manifestationControl.capacity:undefined),row('Meridians',num(m.meridians)&&num(m.totalMeridians)?m.meridians+' / '+m.totalMeridians:undefined),row('Gates',num(m.gates)&&num(m.totalGates)?m.gates+' / '+m.totalGates:undefined),row('Refined meridians',m.refined),...(m.dantians??[]).map(d=>row(d.name,d.formed?'Formed':'Unformed'))]:[])]);
+ attach('arcane',[section('Opened magical structures',[row('Structures',list(v.arcane?.structures))]),timed('Sustained circuit',v.arcane?.intermediate?.sustained),timed('Parallel sustained circuit',v.arcane?.intermediate?.parallelSustained),...(v.arcane?.intermediate?.projections??[]).map(x=>native('arcane','projection',x.spell,x.name,[row('Status',x.active?'Active':'Inactive'),row('Position',x.point?`${x.point.x}, ${x.point.y}`:undefined),row('Demonstrated foundation casts',x.uses),row('Transformed form',x.division?.name),row('Secondary figure',x.echo?`${x.echo.x}, ${x.echo.y}`:undefined),...Object.entries(x.applications??{}).map(([id,n])=>row(v.arcane.spells?.[id]?.name??label(id),`${n} demonstrated casts`))])),...['release','domain'].flatMap(form=>Object.entries(form==='release'?v.arcane?.advanced?.personalReleases??{}:v.arcane?.advanced?.personalDomains??{}).map(([id,x])=>{
+  const live=v.arcane.advanced[form],active=live?.active&&live.signature===id;
+  return native('arcane',form,id,v.arcane.spells?.[id]?.name??label(id),[row('Status',active?'Active':'Inactive'),row('Expires at',active?live.until:undefined),row('Refinement',list(x.maturation)),
+  ...(x.mode==='relay'?[
    row('Outlet formation',x.form),row('Demonstrated outlets',x.relayWitnesses.length+' / '+x.anchors.length),
-   row('Live outlets',live?.active&&live.signature===id?live.anchors?.map(p=>p.x+', '+p.y).join(' · '):undefined)]:[])]);
- })),...Object.entries(v.arcane?.apex?.personalWorlds??{}).map(([id,x])=>section(v.arcane.spells?.[id]?.name??label(id),[row('Manifestation','Personal World'),row('Domain lineage',v.arcane.spells?.[x.domain]?.name??label(x.domain)),row('Status',v.arcane.apex.world?.signature===id&&v.arcane.apex.world.active?'Active':'Inactive'),row('Developed applications',list((x.applications??[]).map(k=>v.arcane.spells?.[k]?.name??label(k)))),row('Demonstrated',list(x.witnessed.map(k=>v.arcane.spells?.[k]?.name??label(k)))),row('Refinement',list(x.maturation??[])),row('Conceptual law',x.layerLaw?.name),row('Layer',x.layerLaw?.form),row('Demonstrated overwrites',x.layerLaw?.uses),row('Expires at',v.arcane.apex.world?.signature===id&&v.arcane.apex.world.active?v.arcane.apex.world.until:undefined)]))]);
- attach('soul',[...(v.soul?.personalVessels??[]).map(x=>section(x.name,[row('Manifestation','Identity vessel'),row('Architecture',x.presence?.embodied?'Embodied':x.embodied?'Embodiment learned':'Anchored'),row('Appearance',x.appearance),row('Status',x.presence?.active?'Active':'Inactive'),row('Recorded integrity',x.presence?.integrity),row('Recorded consciousness',x.presence?.consciousness),row('Restorations remaining',x.presence?.remaining),row('Witnessed restorations',x.restorations),row('Expires at',x.presence?.until)])),...(v.soul?.personalChoruses??[]).map(x=>section(x.name,[row('Manifestation','Personal Chorus'),row('Appearance',x.appearance),row('Status',x.presence?.active?'Active':'Inactive'),row('Witnessed contacts',x.contacts),row('Transmissions',x.transmissions),row('Active links',x.presence?.active?x.presence.links.length:0),...Object.values(x.applications??{}).map(p=>row(p.name,(p.mode==='relay'?label(p.direction)+' relay · ':'')+p.contacts+' demonstrations'))])),...(v.personalSoulExpressions??[]).map(x=>section(x.name,[row('Personal expression',x.stage),row('Facets',list(x.facets)),row('Active presence required',label(x.presence)),row('Practical applications demonstrated',x.practicalUses)])),section('Soul anatomy',groups(v.soul?.anatomy,'formed')),section('Soul condition',[row('Integrity',v.soul?.integrity),row('Consciousness',v.soul?.consciousness),row('Authority',v.soul?.authority)]),...Object.entries(v.soul?.manifestations??{}).map(([k,x])=>timed(label(k),x))]);
- attach('dimensional',[...(v.dimensional?.pocket?.personalForm?[section(v.dimensional.pocket.personalForm.name,[row('Manifestation','Personal pocket aperture'),row('Appearance',v.dimensional.pocket.personalForm.appearance),row('Architecture',v.dimensional.pocket.personalForm.interior?'Mobile and Inner World':'Mobile'),row('Status',v.dimensional.pocket.personalForm.presence?.active?'Active':'Inactive'),row('Current expression',v.dimensional.pocket.personalForm.presence?.mode),row('Remaining transfers',v.dimensional.pocket.personalForm.presence?.remaining),row('Witnessed transfers',v.dimensional.pocket.personalForm.transfers),row('Expires at',v.dimensional.pocket.personalForm.presence?.until)])]:[]),...(v.dimensional?.personalMarks??[]).map(x=>section(x.name,[
-  row('Manifestation','Spatial mark'),row('Appearance',x.appearance),row('Exchanges',x.exchanges),row('Remaining exchanges',x.manifested?.active?x.manifested.remaining:undefined),
-  ...Object.values(x.applications??{}).map(p=>row(p.name,(p.mode==='approach'?p.percent+'% approach':label(p.mode))+' · '+p.uses+' uses'))])),...(v.personalSpatialExpressions??[]).map(x=>section(x.name,[row('Personal expression',x.stage),row('Routing',list(x.routing)),row('Native application',label(x.application)),row('Practical applications demonstrated',x.practicalUses)])),section('Spatial lattice',groups(v.dimensional?.lattice)),section('Spatial architecture',[row('Anchor capacity',v.dimensional?.anchorCapacity),row('Load capacity',v.dimensional?.loadCapacity),row('Established anchors',list(v.dimensional?.anchors)),row('Pocket occupancy',v.dimensional?.pocket?.used),row('Pocket capacity',v.dimensional?.pocket?.capacity)]),...['boundary','sanctuary','authority'].map(k=>timed(label(k),v.dimensional?.[k]))]);
- attach('transmutation',[...(v.transmutation?.personalForms??[]).map(x=>section(x.name,[row('Manifestation',x.evolves?'Graft nursery':x.response==='ablative'?'Ablative living armor':x.expressionKind==='renewal-seed'?'Regenerative seed form':'Reserve-organ body'),row('Status',x.active?'Active':'Inactive'),row('Appearance',x.appearance),row('Plate response',x.active&&x.reserve==='critical'?'Only on a disabling hit':undefined),row(x.response==='ablative'?'Cultivated plate anatomy':'Cultivated organs',list(x.organs.map(label))),row(x.response==='ablative'?'Intact plates':'Expressed spare organs',list(x.spares.map(label))),row(x.response==='ablative'?'Witnessed ablation':'Witnessed replacement',list(x.witnessed.map(label))),...Object.values(x.applications??{}).map(p=>row(p.name,p.uses>0?'Demonstrated · '+p.uses:'Learned')), ...(x.active&&!x.evolves&&v.transmutation.activeManifestationPresence?.foundation===x.id?[row('Metabolic relief',v.transmutation.activeManifestationPresence.metabolicRelief),row('Regulatory strain relief',v.transmutation.activeManifestationPresence.strainRelief),row('Tissue reconstruction bonus',v.transmutation.activeManifestationPresence.tissuePercent? v.transmutation.activeManifestationPresence.tissuePercent+'%':undefined),row('Locomotion efficiency',v.transmutation.activeManifestationPresence.locomotionEfficiency+'%')]:[])])),...(v.transmutation?.livingStructures??[]).filter(x=>x.nursery).map(x=>section(x.nursery.name,[row('Manifestation','Persistent living graft nursery'),row('Site',x.id),row('Appearance',x.nursery.appearance),row('Cultivated reserve',list(x.nursery.spares.map(label))),row('Growth cycles',x.nursery.cycles),row('Foundation',x.nursery.foundation)])),...(v.personalGenesisExpressions??[]).map(x=>section(x.name,[row('Personal expression',x.stage),row('Native application',label(x.application)),row('Cellular node',label(x.coupling.node)),row('Metabolic channel',label(x.coupling.channel)),row('Practical applications demonstrated',x.practicalUses)])),section('Genesis matrix',groups(v.transmutation?.matrix?.axes)),section('Biological adaptations',[row('Strain',v.transmutation?.strain?.current),row('Strain limit',v.transmutation?.strain?.maximum),row('Modifications',list(v.transmutation?.modifications)),row('Integrated modifications',list(v.transmutation?.integrated)),row('Metamorphic form',label(v.transmutation?.metamorphosis?.kind))]),timed('Metamorphosis',v.transmutation?.metamorphosis),...(v.transmutation?.parallelAdaptation?[section('Parallel biological adaptation',[row('Response',label(v.transmutation.parallelAdaptation.mode)),row('Status',v.transmutation.parallelAdaptation.active?'Active':'Inactive'),row('Remaining uses',v.transmutation.parallelAdaptation.uses),row('Expires at',v.transmutation.parallelAdaptation.until)])]:[])]);
- attach('covenant',[...(v.covenant?.personalGuardians??[]).map(x=>section(x.name,[row('Manifestation','Joint guardian'),row('Protecting',x.protect==='spirit'?'Spirit':'Practitioner'),row('Appearance',x.appearance),row('Spirit',label(x.spirit)),row('Pact',label(x.pact)),row('Status',x.active?'Active':'Inactive'),row('Expression',x.mode==='projection'?'Distant projection':'Local cooperation'),row('Protection channel',label(x.channel)),row('Remaining contacts',x.remaining),row('Prepaid capacity',x.capacity)])),...(v.covenant?.personalProcessions??[]).map(x=>section(x.name,[row('Manifestation','Spirit procession'),row('Status',x.active?'Active':'Inactive'),row('Witnessed crossings',x.crossings),row('Ward channel',label(x.ward)),row('Founding route',label(x.route)),row('Founding route demonstrations',x.routes[x.route]??0),...Array.from(new Map([...(x.applications??[]),...(x.approvedDesigns??[]).flatMap(d=>d.applications??[])].map(p=>[p.route,p])).values()).map(p=>row(p.name,(x.routes[p.route]??0)+' demonstrated crossings'))])),...(v.covenant?.personalCommunions??[]).map(x=>section(x.name,[row('Personal expression',x.stage),row('Spirit',label(x.spirit)),row('Facets',list(x.facets)),row('Voluntarily shared teachings',x.teachings)])),section('Covenant nexus',groups(v.covenant?.nexus?.groups)),section('Known pacts',(v.covenant?.pacts??[]).map(p=>row(label(p.id),p.overdue?'Overdue':label(p.state?.status)??'Not sealed'))),section('Resonance strain',[row('Current',v.covenant?.strain?.current),row('Limit',v.covenant?.strain?.maximum)])]);
- attach('mysticism',[...(v.mysticism?.manifestation?.personal?[section(v.mysticism.manifestation.personal.name,[row('Manifestation',v.mysticism.manifestation.personal.capability==='radiance'?'Sacred radiance':v.mysticism.manifestation.personal.capability==='bridge'?'Evolved sacred passage':'Sacred traversal embodiment'),row('Appearance',v.mysticism.manifestation.personal.appearance),row('Granted function',label(v.mysticism.manifestation.personal.capability)),row('Traveller',label(v.mysticism.manifestation.personal.traveller)),row('Radiance channel',v.mysticism.manifestation.personal.channel?label(v.mysticism.manifestation.personal.channel):undefined),row('Status',v.mysticism.manifestation.active?'Active':'Inactive'),row('Remaining manifestations',v.mysticism.manifestation.remaining)])]:[]),...(v.mysticism?.personalVotives??[]).map(x=>section(x.name,[row('Manifestation','Sacred votive'),row('Status',x.active?'Active':'Inactive'),...(x.applications??[]).map(p=>row(p.name,(x.demonstrated[p.mode]??0)+' demonstrations')),row('Last-contact sacrifices',x.demonstrated.sacrifice??0)])),...(v.mysticism?.personalBenedictions??[]).map(x=>section(x.name,[row('Personal expression',x.stage),row('Sacred site',label(x.site)),row('Concentration',x.focus),row('Demonstrations',x.demonstrations)])),...['manifestation','sanctification','domain','incarnation','sanctum'].map(k=>timed(label(k),v.mysticism?.[k]))]);
- attach('godhood',[...(v.godhood?.personalResonances??[]).map(x=>section(x.name,[row('Personal expression',x.stage),row('Essence investment',x.investment),row('Sources examined',x.sourcesExamined)])),section('Divine firmament',groups(v.godhood?.firmament?.groups,'opened')),section('Established domain',[row('Domain',label(v.godhood?.domain)),row('Reservoir balance',v.godhood?.reservoir?.balance,'DEU')]),timed('Manifestation',v.godhood?.manifestation)]);
+   row('Live outlets',active?live.anchors?.map(p=>p.x+', '+p.y).join(' · '):undefined)]:[])]);
+ })),...Object.entries(v.arcane?.apex?.personalWorlds??{}).map(([id,x])=>native('arcane','world',id,v.arcane.spells?.[id]?.name??label(id),[row('Domain lineage',v.arcane.spells?.[x.domain]?.name??label(x.domain)),row('Status',v.arcane.apex.world?.signature===id&&v.arcane.apex.world.active?'Active':'Inactive'),row('Developed applications',list((x.applications??[]).map(k=>v.arcane.spells?.[k]?.name??label(k)))),row('Demonstrated',list(x.witnessed.map(k=>v.arcane.spells?.[k]?.name??label(k)))),row('Refinement',list(x.maturation??[])),row('Conceptual law',x.layerLaw?.name),row('Layer',x.layerLaw?.form),row('Demonstrated overwrites',x.layerLaw?.uses),row('Expires at',v.arcane.apex.world?.signature===id&&v.arcane.apex.world.active?v.arcane.apex.world.until:undefined)]))]);
+ attach('soul',[...(v.soul?.personalVessels??[]).map(x=>native('soul','vessel',x.method,x.name,[row('Architecture',x.presence?.embodied?'Embodied':x.embodied?'Embodiment learned':'Anchored'),row('Appearance',x.appearance),row('Status',x.presence?.active?'Active':'Inactive'),row('Recorded integrity',x.presence?.integrity),row('Recorded consciousness',x.presence?.consciousness),row('Restorations remaining',x.presence?.remaining),row('Witnessed restorations',x.restorations),row('Expires at',x.presence?.until)])),
+  ...(v.soul?.personalChoruses??[]).map(x=>native('soul','chorus',x.id,x.name,[row('Appearance',x.appearance),row('Status',x.presence?.active?'Active':'Inactive'),row('Witnessed contacts',x.contacts),row('Transmissions',x.transmissions),row('Active links',x.presence?.active?x.presence.links.length:0),...Object.values(x.applications??{}).map(p=>row(p.name,(p.mode==='relay'?label(p.direction)+' relay · ':'')+p.contacts+' demonstrations'))])),
+  ...(v.personalSoulExpressions??[]).map(x=>native('soul','method',x.id,x.name,[row('Practice stage',x.stage),row('Facets',list(x.facets)),row('Active presence required',label(x.presence)),row('Practical applications demonstrated',x.practicalUses)])),
+  section('Soul anatomy',groups(v.soul?.anatomy,'formed')),
+  section('Soul condition',[row('Integrity',v.soul?.integrity),row('Consciousness',v.soul?.consciousness),row('Authority',v.soul?.authority)]),...Object.entries(v.soul?.manifestations??{}).map(([k,x])=>timed(label(k),x))]);
+ attach('dimensional',[...(v.dimensional?.pocket?.personalForm?[native('dimensional','aperture',v.dimensional.pocket.id,v.dimensional.pocket.personalForm.name,[row('Appearance',v.dimensional.pocket.personalForm.appearance),row('Architecture',v.dimensional.pocket.personalForm.interior?'Mobile and Inner World':'Mobile'),row('Status',v.dimensional.pocket.personalForm.presence?.active?'Active':'Inactive'),row('Current expression',v.dimensional.pocket.personalForm.presence?.mode),row('Remaining transfers',v.dimensional.pocket.personalForm.presence?.remaining),row('Witnessed transfers',v.dimensional.pocket.personalForm.transfers),row('Expires at',v.dimensional.pocket.personalForm.presence?.until)])]:[]),...(v.dimensional?.personalMarks??[]).map(x=>native('dimensional','mark',x.id,x.name,[
+  row('Appearance',x.appearance),row('Exchanges',x.exchanges),row('Remaining exchanges',x.manifested?.active?x.manifested.remaining:undefined),
+  ...Object.values(x.applications??{}).map(p=>row(p.name,(p.mode==='approach'?p.percent+'% approach':label(p.mode))+' · '+p.uses+' uses'))])),
+  ...(v.personalSpatialExpressions??[]).map(x=>native('dimensional','method',x.id,x.name,[row('Practice stage',x.stage),row('Routing',list(x.routing)),row('Native application',label(x.application)),row('Practical applications demonstrated',x.practicalUses)])),
+  section('Spatial lattice',groups(v.dimensional?.lattice)),
+  section('Spatial architecture',[row('Anchor capacity',v.dimensional?.anchorCapacity),row('Load capacity',v.dimensional?.loadCapacity),row('Established anchors',list(v.dimensional?.anchors)),row('Pocket occupancy',v.dimensional?.pocket?.used),row('Pocket capacity',v.dimensional?.pocket?.capacity)]),...['boundary','sanctuary','authority'].map(k=>timed(label(k),v.dimensional?.[k]))]);
+ attach('transmutation',[...(v.transmutation?.personalForms??[]).map(x=>native('transmutation','anatomy',x.id,x.name,[row('Anatomy',x.evolves?'Graft nursery':x.response==='ablative'?'Ablative living armor':x.expressionKind==='renewal-seed'?'Regenerative seed form':'Reserve-organ body'),row('Status',x.active?'Active':'Inactive'),row('Appearance',x.appearance),row('Plate response',x.active&&x.reserve==='critical'?'Only on a disabling hit':undefined),row(x.response==='ablative'?'Cultivated plate anatomy':'Cultivated organs',list(x.organs.map(label))),row(x.response==='ablative'?'Intact plates':'Expressed spare organs',list(x.spares.map(label))),row(x.response==='ablative'?'Witnessed ablation':'Witnessed replacement',list(x.witnessed.map(label))),...Object.values(x.applications??{}).map(p=>row(p.name,p.uses>0?'Demonstrated · '+p.uses:'Learned')), ...(x.active&&!x.evolves&&v.transmutation.activeManifestationPresence?.foundation===x.id?[row('Metabolic relief',v.transmutation.activeManifestationPresence.metabolicRelief),row('Regulatory strain relief',v.transmutation.activeManifestationPresence.strainRelief),row('Tissue reconstruction bonus',v.transmutation.activeManifestationPresence.tissuePercent? v.transmutation.activeManifestationPresence.tissuePercent+'%':undefined),row('Locomotion efficiency',v.transmutation.activeManifestationPresence.locomotionEfficiency+'%')]:[])])),
+  ...(v.transmutation?.livingStructures??[]).filter(x=>x.nursery).map(x=>native('transmutation','nursery',x.id,x.nursery.name,[row('Site',x.id),row('Appearance',x.nursery.appearance),row('Cultivated reserve',list(x.nursery.spares.map(label))),row('Growth cycles',x.nursery.cycles),row('Foundation',x.nursery.foundation)])),
+  ...(v.personalGenesisExpressions??[]).map(x=>native('transmutation','method',x.id,x.name,[row('Practice stage',x.stage),row('Native application',label(x.application)),row('Cellular node',label(x.coupling.node)),row('Metabolic channel',label(x.coupling.channel)),row('Practical applications demonstrated',x.practicalUses)])),
+  section('Genesis matrix',groups(v.transmutation?.matrix?.axes)),
+  section('Biological adaptations',[row('Strain',v.transmutation?.strain?.current),row('Strain limit',v.transmutation?.strain?.maximum),row('Modifications',list(v.transmutation?.modifications)),row('Integrated modifications',list(v.transmutation?.integrated)),row('Metamorphic form',label(v.transmutation?.metamorphosis?.kind))]),timed('Metamorphosis',v.transmutation?.metamorphosis),...(v.transmutation?.parallelAdaptation?[section('Parallel biological adaptation',[row('Response',label(v.transmutation.parallelAdaptation.mode)),row('Status',v.transmutation.parallelAdaptation.active?'Active':'Inactive'),row('Remaining uses',v.transmutation.parallelAdaptation.uses),row('Expires at',v.transmutation.parallelAdaptation.until)])]:[])]);
+ attach('covenant',[...(v.covenant?.personalGuardians??[]).map(x=>native('covenant','guardian',x.target,x.name,[row('Protecting',x.protect==='spirit'?'Spirit':'Practitioner'),row('Appearance',x.appearance),row('Spirit',label(x.spirit)),row('Pact',label(x.pact)),row('Status',x.active?'Active':'Inactive'),row('Expression',x.mode==='projection'?'Distant projection':'Local cooperation'),row('Protection channel',label(x.channel)),row('Remaining contacts',x.remaining),row('Prepaid capacity',x.capacity)])),
+  ...(v.covenant?.personalProcessions??[]).map(x=>native('covenant','procession',x.mission,x.name,[row('Status',x.active?'Active':'Inactive'),row('Witnessed crossings',x.crossings),row('Ward channel',label(x.ward)),row('Founding route',label(x.route)),row('Founding route demonstrations',x.routes[x.route]??0),...Array.from(new Map([...(x.applications??[]),...(x.approvedDesigns??[]).flatMap(d=>d.applications??[])].map(p=>[p.route,p])).values()).map(p=>row(p.name,(x.routes[p.route]??0)+' demonstrated crossings'))])),
+  ...(v.covenant?.personalCommunions??[]).map(x=>native('covenant','communion',x.id,x.name,[row('Practice stage',x.stage),row('Spirit',label(x.spirit)),row('Facets',list(x.facets)),row('Voluntarily shared teachings',x.teachings)])),
+  section('Covenant nexus',groups(v.covenant?.nexus?.groups)),
+  section('Known pacts',(v.covenant?.pacts??[]).map(p=>row(label(p.id),p.overdue?'Overdue':label(p.state?.status)??'Not sealed'))),
+  section('Resonance strain',[row('Current',v.covenant?.strain?.current),row('Limit',v.covenant?.strain?.maximum)])]);
+ attach('mysticism',[...(v.mysticism?.manifestation?.personal?[native('mysticism','sacred',v.mysticism.manifestation.mission,v.mysticism.manifestation.personal.name,[row('Embodiment',v.mysticism.manifestation.personal.capability==='radiance'?'Sacred radiance':v.mysticism.manifestation.personal.capability==='bridge'?'Evolved sacred passage':'Sacred traversal embodiment'),row('Appearance',v.mysticism.manifestation.personal.appearance),row('Granted function',label(v.mysticism.manifestation.personal.capability)),row('Traveller',label(v.mysticism.manifestation.personal.traveller)),row('Radiance channel',v.mysticism.manifestation.personal.channel?label(v.mysticism.manifestation.personal.channel):undefined),row('Status',v.mysticism.manifestation.active?'Active':'Inactive'),row('Remaining uses',v.mysticism.manifestation.remaining),row('Expires at',v.mysticism.manifestation.until)])]:[]),...(v.mysticism?.personalVotives??[]).map(x=>native('mysticism','votive',x.mission,x.name,[row('Status',x.active?'Active':'Inactive'),...(x.applications??[]).map(p=>row(p.name,(x.demonstrated[p.mode]??0)+' demonstrations')),row('Last-contact sacrifices',x.demonstrated.sacrifice??0)])),
+  ...(v.mysticism?.personalBenedictions??[]).map(x=>native('mysticism','benediction',x.id,x.name,[row('Practice stage',x.stage),row('Sacred site',label(x.site)),row('Concentration',x.focus),row('Demonstrations',x.demonstrations)])),...['manifestation','sanctification','domain','incarnation','sanctum'].filter(k=>k!=='manifestation'||!v.mysticism?.manifestation?.personal).map(k=>timed(label(k),v.mysticism?.[k]))]);
+ attach('godhood',[...(v.godhood?.personalResonances??[]).map(x=>section(x.name,[row('Personal expression',x.stage),row('Essence investment',x.investment),row('Sources examined',x.sourcesExamined)])),
+  section('Divine firmament',groups(v.godhood?.firmament?.groups,'opened')),
+  section('Established domain',[row('Domain',label(v.godhood?.domain)),row('Reservoir balance',v.godhood?.reservoir?.balance,'DEU')]),timed('Manifestation',v.godhood?.manifestation)]);
  attach('arcane-spells',Object.values(v.arcane?.spells??{}).map(x=>section(x.name,[row('Formula status',x.proven?'Proven':'Unproven'),row('Minimum circle',x.minimum),row('Effective minimum',x.effectiveMinimum),row('Applications',list(x.applications)),row('Sustained circuit required',x.sustained?'Yes':undefined)])));
- attach('runic-patterns',[...(v.runic?.personalManifestations??[]).map(x=>section(x.name,[row('Personal manifestation',x.stage),row('Demonstrated',list(x.demonstrated)),row('Intended applications',list(x.applications)),row('Calibration',x.calibration),...(x.threshold?.mode==='return'?[row('Return threshold',x.threshold.active?(x.threshold.awaitingReturn?'Awaiting return':'Awaiting first crossing'):'Inactive'),row('Contacts left',x.threshold.remaining)]:[]),...(x.lattice?[row('Lattice',x.lattice.active?'Active':'Inactive'),row('Conduit',x.lattice.conduit?'Established':'Not established'),...(x.lattice.applications??[]).map(p=>row(p.name,p.demonstrated?.length?'Demonstrated: '+p.demonstrated.map(label).join(', '):'Coordinated; not yet demonstrated'))]:[])])),...Object.entries(v.runic?.patterns??{}).map(([k,x])=>section(label(k),[row('Applications',list(x.applications)),row('Glyph load',x.load),row('Nominal activation cost',x.mu,'MU'),row('Wear',x.wear)]))]);
+ attach('runic-patterns',[...(v.runic?.personalManifestations??[]).map(x=>native('runic','inscription',x.id,x.name,[row('Inscription stage',x.stage),row('Demonstrated',list(x.demonstrated)),row('Intended applications',list(x.applications)),row('Calibration',x.calibration),...(x.threshold?.mode==='return'?[row('Return threshold',x.threshold.active?(x.threshold.awaitingReturn?'Awaiting return':'Awaiting first crossing'):'Inactive'),row('Contacts left',x.threshold.remaining)]:[]),...(x.lattice?[row('Lattice',x.lattice.active?'Active':'Inactive'),row('Conduit',x.lattice.conduit?'Established':'Not established'),...(x.lattice.applications??[]).map(p=>row(p.name,p.demonstrated?.length?'Demonstrated: '+p.demonstrated.map(label).join(', '):'Coordinated; not yet demonstrated'))]:[])])),...Object.entries(v.runic?.patterns??{}).map(([k,x])=>section(label(k),[row('Applications',list(x.applications)),row('Glyph load',x.load),row('Nominal activation cost',x.mu,'MU'),row('Wear',x.wear)]))]);
  const balance=x=>!x.contest?'Source controls the form':
   ({source:'Source has stronger Soul output',aspect:'Other bearer has stronger Soul output',equal:'Soul output is equal'})[x.control];
- for(const art of v.personalArts??[]){
-  let p=all.find(x=>x.kind===art.discipline);
-  if(!p&&!noble&&art.legacy){
-   const title=systems.find(x=>x[0]===art.discipline)?.[1]??'Martial';
-   p=panel(art.discipline,title,[row('Native training','Not begun')]);all.push(p);
-  }
-  if(!p)continue;
+ function authoredRows(art,relative,root){
   const risk=x=>x.controlState==='steady'?' · Full bodily control':x.controlState==='partial'?' · Partial bodily control':
    x.bodily?' · Movement at risk':'';
-  const relative=id=>v.personalArts.find(x=>x.foundation.id===id)?.name;
   const growth=art.passedOn?row('Status','Passed on'):art.sacrificedFor?row('Permanently sacrificed for',art.sacrificedFor):
    art.retiredBy?row('Surrendered for',relative(art.retiredBy)):art.refinementOnly?row('Growth','Refinement only'):null;
   const applicationName=k=>art.responses.find(r=>r.id===k)?.name;
@@ -359,8 +434,8 @@ function recordDetails(all,v,actorId,noble){
    const evidence=uses?uses+' successful '+(uses===1?'use':'uses'):'Untried';
    return row(x.name,missing.length?'Requires '+missing.join(' · '):art.mastered?.includes(x.id)?'Mastered · '+evidence:evidence);
   });
-  (p.sections??=[]).push(section(art.name,[row('Appearance',art.appearance),row('Principle',art.principle),
-   row('Manifestation maturity',maturityName[art.maturity]),row('Latest milestone',art.milestones?.at(-1)?.name),
+  return [row('Appearance',art.appearance),row('Principle',art.principle),
+   row(root?'Manifestation maturity':'Expression maturity',maturityName[art.maturity]),row('Latest milestone',art.milestones?.at(-1)?.name),
    ...(art.anchor?anchorRows(art.anchor):[]),...(art.resets?[row('Manifestation resets',art.resets)]:[]),
    ...(art.archive??[]).map(x=>row('Archived manuscript',x.title+' · '+x.passages+(x.passages===1?' passage':' passages'))),
    ...(art.activeForms??[]).flatMap(x=>formRows(x,v.time)),
@@ -372,8 +447,35 @@ function recordDetails(all,v,actorId,noble){
    ...(art.origins?originRows(art.origins):[]),
    ...(art.tie?[row('Form',art.dismissed?'Dismissed':art.suppressed?'Suppressed':'Linked'),row('Control',balance(art.tie)),row('Reach',art.tie.reach),backlashRisk(art.tie),voluntaryRow(art.tie)]:[]),
    ...(art.aspects??[]).flatMap(x=>[row(x.name,x.dismissed?'Dismissed':(x.suppressed?'Suppressed · ':'')+balance(x)+risk(x)),backlashRisk(x),voluntaryRow(x)]),
-   ...(art.evolves?[row(art.evolution==='replace'?'Replaced':'Evolved from',relative(art.evolves))]:[]),...(growth?[growth]:[]),...techniques]));
+   ...(art.evolves?[row(art.evolution==='replace'?'Replaced':'Evolved from',relative(art.evolves))]:[]),...(growth?[growth]:[]),...techniques];
  }
+ for(const [path,records] of members){
+  const root=records[0];
+  let p=all.find(x=>x.kind===path);
+  if(!p&&!noble&&records.some(x=>x.legacy)){
+   const title=systems.find(x=>x[0]===path)?.[1]??'Martial';
+   p=panel(path,title,[row('Native training','Not begun')]);all.push(p);
+  }
+  if(!p)continue;
+  const relative=id=>records.find(x=>x.foundation.form==='personal'&&x.foundation.id===id)?.name;
+  const rows=records.flatMap(art=>{
+   const form=art.foundation.form,kind=art.shared?'Application':formNames[form]??'Expression';
+   const heading=art===root?row('Foundation',kind):expressionRow(kind,art.name);
+   if(form==='personal')return [heading,...authoredRows(art,relative,art===root)];
+   const source=art.evolves??art.parent;
+   const ancestor=source&&records.find(x=>x!==art&&(form==='inscription'?x.pattern:x.foundation.id)===source&&
+    (form==='concept'?['blade','concept'].includes(x.foundation.form):x.foundation.form===form));
+   return [heading,...(ancestor?[row('Evolved from',ancestor.name)]:[]),
+    ...(details.get(art)??[row('Appearance',art.appearance),row('Form maturity',art.stage),row('Concept',art.effect),row('Focus',art.focus)]),
+    row('Peak absorption',art.peakAbsorption),row('Traversal',art.traversed?'Demonstrated':undefined),
+    row('Demonstrated',!details.has(art)&&art.witnessed===true?'Yes':undefined)];
+  });
+  (p.sections??=[]).push(section(root.name,[...rows,...(supplements.get(path)??[])]));
+ }
+}
+function recordDetails(all,v,actorId,noble,patternsOnly){
+ disciplineDetails(all,v,{noble,patternsOnly});
+ const attach=(kind,sections)=>attachSections(all,kind,sections);
  const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
  if(Object.keys(runes).length)all.push(panel('runic-artifacts','Owned Runic artifacts',Object.entries(runes).map(([k,x])=>row(label(k),x.proven?'Proven':'Unproven')),[],{sections:Object.entries(runes).map(([k,x])=>section(label(k),[row('Pattern',label(x.pattern)),row('Charge',x.charge),row('Charge capacity',x.capacity),row('Integrity',x.integrity),row('Grade',x.grade),row('Location',label(x.location))]))}));
  attach('inventory',(v.inventory??[]).map(x=>section(x.name,[row('Quantity',x.quantity,x.material?.unit),row('Mass per item',x.massKg,'kg'),...gradeRows(x.creation),row(x.creation?'Material grade':'Grade',x.material?.grade),row('Rarity',label(x.material?.rarity)),row('Form',label(x.material?.form)),row('Purity',x.material?.purity,'%'),row('Condition',x.material?.condition,'%'),row('Origin',x.material?.origin),row('Workmanship',x.creation?.quality,'%'),row('Time to consume',x.creation?.serving?.seconds,'s'),...(x.work?.transcript?[row('Copy',x.work.excerpt?'Extract':'Full transcript'),row('Edition',x.work.edition),row('Passages',x.work.passages),row('Reading time',x.work.readingSeconds,'s')]:[]),...(x.creation?.work?[row('Edition',x.creation.work.edition),row('Passages',x.creation.work.passages),row('Reading time',x.creation.work.readingSeconds,'s')]:[]),row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined),...Object.entries(x.material?(x.material.properties??{}):(x.creation?.properties??x.functionalProperties??{})).map(([k,n])=>row(label(k),n)),row('Known traits',list(x.material?.traits))])));
@@ -519,7 +621,7 @@ function passageRows(x){
 export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,purchasingPower,administration,jurisdiction,community,estates,court,diplomacy,territory,defence,war,annals,settlementHearing}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const selected=records??[...sceneRecords[scene],'combat-condition','justice-condition','institution-offers'],personal=selected.includes('personal');
- const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
+ const raw=baseStatusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
  if(settlementHearing?.length)all.push(panel('allegiance','Territorial hearing',settlementHearing.map(x=>row(x.label,x.value))));
  if(annals?.length)all.push(panel('annals','Public annals',annals.map(x=>row(x.label,x.value))));
  if(war?.length)all.push(panel('war','War and occupation',war.map(x=>row(x.label,x.value))));
@@ -646,9 +748,9 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  if(!noble&&Object.keys(v.runic?.study??{}).length)all.push(panel('runic-glyphs','Glyph comprehension',Object.entries(v.runic.study).map(([k,n])=>row(label(k),v.runic.studyRequirements?.[k]===undefined?n:n+' / '+v.runic.studyRequirements[k]))));
  if(!noble&&Object.keys(v.runic?.patterns??{}).length)all.push(panel('runic-patterns','Inscription practice',Object.entries(v.runic.patterns).flatMap(([k,x])=>[row(label(k),x.requiredPractice===undefined?x.practice:x.practice+' / '+x.requiredPractice),row('Minimum order',x.minimum)])));
  all.push(...specialisedRecords(v,academies));
- recordDetails(all,v,actorId,noble);
+ recordDetails(all,v,actorId,noble,!personal&&selected.includes('runic-patterns')&&!selected.includes('runic'));
  contextualActivityRecords(all,v,localOptions,administration,noble);
- const usable=all.filter(x=>x.rows.length||x.meters.length||x.options?.length||x.dialogue||x.lineage?.edges.length);
+ const usable=all.filter(x=>x.rows.length||x.meters.length||x.sections?.length||x.options?.length||x.dialogue||x.lineage?.edges.length);
  const available=usable.map(x=>({kind:x.kind,title:x.title}));
  // Show a live condition by default even during dialogue or aftermath.
  // Explicit record selections retain their existing meaning.
@@ -847,14 +949,14 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  }
  if(r.personalExpression){
   const x=r.personalExpression;
-  rows.push(row('Personal manifestation',x.name),row('Application',x.application),row('Surrendered',x.replaced));
+  rows.push(row('Personal expression',x.name),row('Application',x.application),row('Surrendered',x.replaced));
   if(r.success&&x.variation)rows.push(row('Appearance',x.variation.appearance));
   if(r.success&&x.origins)rows.push(...originRows(x.origins));
  }
  if(r.fusion)rows.push(row(r.success?'Combined working':'Attempted combination',r.fusion.parts.map(x=>x.name).join(' · ')));
  if(r.manifestationGrowth){
   const x=r.manifestationGrowth;
-  rows.push(row('Personal manifestation',x.name),x.stage?row('Manifestation maturity',maturityName[x.stage]):row('Application mastered',x.application));
+  rows.push(row('Personal expression',x.name),x.stage?row('Expression maturity',maturityName[x.stage]):row('Application mastered',x.application));
   if(x.appearance)rows.push(row('Appearance',x.appearance));
  }
  if(r.manifestationAccess){
@@ -893,7 +995,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
    embody:'Embodiment offered',suppress:'Form suppressed',restore:'Form restored',liberate:'Form granted independence',usurp:'Control of the art seized',
    accept:x.mode==='embody'?'Form linked':x.mode==='share'?'Access accepted':'Inheritance accepted',
    decline:'Offer declined',withdraw:'Permission withdrawn',release:x.voluntary?'Partner withdrew':'Access relinquished'};
-  rows.push(row('Manifestation',x.name),row('Decision',decision[x.kind]));
+  rows.push(row('Expression',x.name),row('Decision',decision[x.kind]));
   if(x.archive?.length&&['share','accept'].includes(x.kind))rows.push(...archiveRights(x,x.kind==='accept'));
   if(x.controlState)rows.push(row('Control',({steady:'Full control',partial:'Partial control',contested:'Contested'})[x.controlState]));
   if(x.controlBonus)rows.push(row('Control bonus',signed(x.controlBonus)));
@@ -991,7 +1093,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   const x=r.spiritualInsight;
   out.push(panel('soulCultivation','Soul insight',[row(label(x.study),signed(x.gain)),row('Study',x.value+' / '+x.benchmark)]));
  }
- const expression=r.cultivation?.personalManifestation??r.techniqueUse?.personalManifestation;if(expression)out.push(panel('martial','Personal manifestation · '+expression.name,[row('Maturity',expression.stage),row(expression.concept||expression.bodyForm?'Deployments remaining':'Condensed blades remaining',expression.remaining),row('Embodied focus',expression.activeFocus??expression.bodyForm?.focus),row('Concept',expression.concept),row('Developed application',expression.developedApplication?.name),row('Expires at',expression.until)]));
+ const expression=r.cultivation?.personalManifestation??r.techniqueUse?.personalManifestation;if(expression)out.push(panel('martial',(expression.bodyForm?'Body form':expression.concept?'Concept':'Blade form')+' · '+expression.name,[row('Maturity',expression.stage),row(expression.concept||expression.bodyForm?'Deployments remaining':'Condensed blades remaining',expression.remaining),row('Embodied focus',expression.activeFocus??expression.bodyForm?.focus),row('Concept',expression.concept),row('Developed application',expression.developedApplication?.name),row('Expires at',expression.until)]));
  if(r.martialMastery){const x=r.martialMastery;out.push(panel('martial-techniques','Technique refinement',[row('Technique',label(x.technique)),row('Application',label(x.application)),row('Mastery',x.stage),row('Mastery points',x.points),row('Practice gain',x.practice?.gain?signed(x.practice.gain):undefined),row('Training experience',x.practice?.experience),row('Learning from failure',x.practice?.learnedFromFailure?'Yes':undefined)]));}
  if(r.formulaInsight){const x=r.formulaInsight;out.push(panel('arcane-principles','Principle comprehension',[row('Principle',label(x.principle)),row('Understanding gained',signed(x.gain)),row('Study',x.study),row('Learning from failure',x.learnedFromFailure?'Yes':undefined)]));}
  for(const [kind,title,p] of [['runic-presence','Runic lattice presence',r.runeUse?.manifestationPresence],['soul-presence','Spiritual manifestation presence',r.soulUse?.manifestationPresence],['spatial-presence','Spatial manifestation presence',r.dimensional?.manifestationPresence],['genesis-presence','Living manifestation presence',r.transmutation?.manifestationPresence]])if(p)out.push(panel(kind,title,[row('Foundation',label(p.foundation)),row('Control',p.control),row('Native output','+'+p.outputPercent+'%'),row('Expires at',p.until)]));
@@ -1156,7 +1258,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  }
  if(r.transmutation?.scopeEffect){const x=r.transmutation.scopeEffect;out.push(panel('ecological-consequence','Ecological consequence',[row('Scope',label(x.scope)),row('Effect',label(x.kind)),row('Affected population',x.affected),row('Population before',x.populationBefore),row('Population after',x.populationAfter),row('Regions affected',x.regions?.length)]));}
  if(r.wildlifeMeal)out.push(panel('wildlife-meal','Foraging resolved',[row('Prey',label(r.wildlifeMeal.prey)),row('Consumed',r.wildlifeMeal.consumed)]));
- if(r.evolvedAbility)out.push(panel('natural-ability',r.evolvedAbility.name,[row('Manifestation',r.evolvedAbility.utility),row('Recovery until',r.evolvedAbility.readyAt),row('Active until',r.evolvedAbility.until)]));
+ if(r.evolvedAbility)out.push(panel('natural-ability',r.evolvedAbility.name,[row('Natural ability',label(r.evolvedAbility.utility)),row('Recovery until',r.evolvedAbility.readyAt),row('Active until',r.evolvedAbility.until)]));
  if(r.evolution)out.push(panel('evolution',r.evolution.name,[row('Previous form',r.evolution.previousForm),row('Maximum health',signed(r.evolution.maxHpDelta),'HP'),row('Natural attack bonus',r.evolution.naturalAttackBonus)]));
  if(r.military?.settlement&&r.military.governance){const x=r.military;out.push(panel('civic-update','Settlement administration',[row('Settlement',label(x.settlement)),row('Action',label(x.kind)),row('Coins transferred',x.coinsTransferred,'coins'),row('Coins spent',x.coinsSpent,'coins'),row('Service',label(x.service)),row('Wage',x.wage,'coins'),row('Material consumed',x.consumed),row('Confidence',x.governance.confidence),row('Grievances',x.governance.grievances)]));}
  if(r.military&&!r.military.settlement){const x=r.military;out.push(panel('military-update','Military dispatch',[row('Order',label(x.kind)),

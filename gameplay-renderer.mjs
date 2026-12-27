@@ -61,7 +61,7 @@ function renderLineage(lineage){
  return links.length?'<ul class="lineage" aria-label="Disclosed family relationships">'+links.join('')+'</ul>':'';
 }
 function renderRows(rows){
- return (rows??[]).filter(x=>text(x.value)!=='').map(x=>'<dt'+(Number.isSafeInteger(x.receiptRevision)?' data-receipt-revision="'+x.receiptRevision+'"':'')+'>'+esc(x.label)+(x.change?' <span class="gain">'+esc(x.change)+'</span>':'')+'</dt><dd>'+esc(x.value)+(x.unit?' <small>'+esc(x.unit)+'</small>':'')+'</dd>').join('');
+ return (rows??[]).filter(x=>text(x.value)!=='').map(x=>'<dt'+(x.expression?' class="expression"':'')+(Number.isSafeInteger(x.receiptRevision)?' data-receipt-revision="'+x.receiptRevision+'"':'')+'>'+esc(x.label)+(x.change?' <span class="gain">'+esc(x.change)+'</span>':'')+'</dt><dd>'+esc(x.value)+(x.unit?' <small>'+esc(x.unit)+'</small>':'')+'</dd>').join('');
 }
 // LC-01: combine only records already selected by the caller. The
 // character is the header, not an extra status/resource panel. Tabs are
@@ -113,6 +113,9 @@ const css=`
 .record.warning h2{color:#efbbab}
 .record-detail>summary{min-height:44px;align-content:center;line-height:1.4}
 .record-detail>summary:focus-visible{outline:2px solid #f0d9a4;outline-offset:2px}
+.record-detail dt.expression,.record-detail dt.expression+dd{border-top:1px solid #68583f;margin-top:.45rem;padding-top:.6rem;color:#f0d9a4}
+.record-detail dt.expression+dd{font-family:Georgia,serif;font-weight:600}
+@media(max-width:480px){.profile .record-detail dt.expression+dd{border:0;padding-top:0}}
 .profile .record{outline:0}
 
 .record .attainment{width:3.2rem;height:3.2rem;flex:none;vertical-align:middle;margin-right:.5rem}

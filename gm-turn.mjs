@@ -16,7 +16,7 @@ import {combatDirection} from './combat-timing.mjs';
 import {gameplayActionWindows as actionWindows,missingFormCount} from './system-windows.mjs';
 import {personalJusticeChanges} from './justice.mjs';
 import {gmAuthorized} from './world-registry.mjs';
-import {authoredArts,openDesign,stageReached} from './personal-manifestations.mjs';
+import {personalManifestations,manifestationForms,groupManifestations,mapManifestations,openDesign,stageReached} from './personal-manifestations.mjs';
 import {restrictedTitle} from './families.mjs';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -32,11 +32,13 @@ function manifestationGuide(s,a,selection,scene){
  const request=selection.manifestation,training=selection.scene==='training';
  if(request===false||!request&&!training&&selection.scene!=='combat')return;
  if(restrictedTitle(s,a))return;
- const arts=(training?(scene.manifestations??[]).filter(x=>x.foundation.form==='personal'):authoredArts(s,a))
+ const forms=manifestationForms(training?scene.manifestations??[]:personalManifestations(s,a))
   .filter(x=>!x.retiredBy&&!x.sacrificedFor&&!x.passedOn&&!x.dismissed&&!x.suppressed&&!x.usurped);
- if(!request&&!training&&!arts.length)return;
+ if(!request&&!training&&!forms.length)return;
+ const arts=forms.filter(x=>x.foundation.form==='personal');
  const guide={
   reveal:'Start with one unmistakable change and what someone can do immediately. Any of the eight disciplines can express it. A simple power used brilliantly is enough.',
+  identity:'Show one manifestation per bearer and discipline. Nest earned forms and applications under it. For beasts group earned releases under one native power. Use the exact form for activation, cost and proof. Separate slots and inherited links never grant another power.',
   play:'Show the sustained advantage separately from a chosen technique. An active form grants only its stated benefit. Check the bearer’s authority, costs and consent on each action. Give the other side a real decision.',
   links:'Distinguish equipment held in reserve from equipment in use. Explain withdrawal rights and any backlash before a bearer accepts a link. Refill only from a declared finite source. Reveal only consequences the character can observe.',
   stakes:'Before forging, name the components consumed and the art permanently surrendered on success. Before anchoring, explain what resets if the anchor is destroyed and any backlash the bearer risks.',
@@ -48,8 +50,9 @@ function manifestationGuide(s,a,selection,scene){
  }
  // Training already carries full records. In combat keep only what helps
  // the GM recognise the art and ask for an exact, actor-scoped preview.
- if(!training&&arts.length)guide.repertoire=arts.map(x=>({
-  discipline:x.discipline,from:x.foundation,name:x.name,principle:x.principle,
+ if(!training&&forms.length)guide.repertoire=mapManifestations(groupManifestations(s,a,forms),x=>({
+  discipline:x.discipline,from:x.foundation,name:x.name,...(x.principle?{principle:x.principle}:{}),
+  ...(x.stage?{stage:x.stage}:{}),
   ...(x.maturity?{maturity:x.maturity}:{}),...(x.origins?{origins:x.origins}:{}),
   ...(x.activeForms?.length?{activeForms:x.activeForms}:{}),
   ...(x.emptyForms?.length?{emptyForms:x.emptyForms}:{}),
@@ -60,7 +63,7 @@ function manifestationGuide(s,a,selection,scene){
   ...(x.appearance?{appearance:x.appearance}:{}),...(x.refinementOnly?{refinementOnly:true}:{}),
   ...(x.legacy?{...(x.generation?{generation:x.generation}:{}),legacy:x.legacy}:{}),
   ...(x.tie?{tie:x.tie}:{}),...(x.aspects?{aspects:x.aspects}:{}),...(x.independent?{independent:true}:{}),
-  techniques:x.responses.map(r=>{
+  techniques:(x.responses??[]).map(r=>{
    const missing=r.when?.mastered?.filter(k=>!x.mastered?.includes(k));
    const inactive=missingFormCount(x,r);
    return {response:r.id,name:r.name,...(r.variation?{variation:structuredClone(r.variation)}:{}),

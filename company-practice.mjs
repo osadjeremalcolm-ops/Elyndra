@@ -4,7 +4,7 @@
 import {pursuitRole} from './company-roles.mjs';
 import {createHash} from 'node:crypto';
 import {ordinarySkillNames} from './contextual-checks.mjs';
-import {absentBody,personalManifestations,authoredArts,knownSource,expressionUses,responseWorking} from './personal-manifestations.mjs';
+import {absentBody,personalManifestations,manifestationForms,groupManifestations,mapManifestations,authoredArts,knownSource,expressionUses,responseWorking} from './personal-manifestations.mjs';
 import {nativeAttainments} from './ancestry-evidence.mjs';
 import {restrictedTitle} from './families.mjs';
 import {beastRole} from './company-beasts.mjs';
@@ -185,11 +185,12 @@ export function companyProfile(s,id,arts,prepared){
  const restricted=restrictedTitle(s,id),p=a.agency.companyPractice,original=p??pursuitRole(a,id);
  const special=s.checkProfiles?.[id]?.specialties??[];
  const native=restricted?[]:nativeAttainments(s,id);
- const repertoire=native.length?(arts??personalManifestations(s,id)).filter(x=>!x.retiredBy&&!x.sacrificedFor&&!x.passedOn&&!x.dismissed&&!x.usurped):[];
+ const repertoire=native.length?manifestationForms(arts??personalManifestations(s,id)).filter(x=>!x.retiredBy&&!x.sacrificedFor&&!x.passedOn&&!x.dismissed&&!x.usurped):[];
  const personal=original?.source??['fact-direction-'+id,'fact-'+id+'-outlook','fact-life-'+id,...(s.backgrounds?.[id]?.events??[]).map(x=>x.fact),...a.knowledge].find(k=>knownSource(s,id,k));
  const development=personalDevelopment(s,id,repertoire,personal,p?.plans??[]);
+ const groups=groupManifestations(s,id,repertoire);
  const route=native.map(({path,stage})=>{
-  const forms=repertoire.filter(x=>x.discipline===path).map(x=>({name:x.name,foundation:x.foundation,
+  const forms=mapManifestations(groups.filter(x=>x.discipline===path),x=>({name:x.name,foundation:x.foundation,
    ...(x.principle?{principle:x.principle}:{}),...(x.appearance?{appearance:x.appearance}:{}),
    ...(x.maturity||x.stage?{maturity:x.maturity??x.stage}:{}),
    ...(development.has(x.foundation.id)?{development:development.get(x.foundation.id)}:{}),
@@ -229,7 +230,7 @@ export function companyProfile(s,id,arts,prepared){
  const needs=[];
  if(!personal)needs.push('individual history');
  for(const x of route){
-  for(const form of x.forms)if(form.development?.repeated)
+  for(const form of manifestationForms(x.forms))if(form.development?.repeated)
    needs.push(x.path+' · '+form.name+' shares its applications and presentation');
   if(!x.forms.length&&!x.development)needs.push(x.path+' practice');
   if(x.practice?.requires)needs.push(x.practice.requires);
