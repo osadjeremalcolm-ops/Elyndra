@@ -72,7 +72,7 @@ test('a solitary beast can earn every height, paying once per attempt with no fr
   assert.equal(view().stage,['Sovereign','Mythic','Primordial','Worldheart','Starborne','Empyrean'][band-3]);
   assert.ok(read().maxHp>body.maxHp&&read().maxStamina>body.maxStamina);
   assert.ok(beastScale(s,id)>scale&&intrinsicDurability(s,id).kinetic>guard);
-  assert.equal(evolutionView(s,id).beastPower.ability.damage,96*beastScale(s,id));
+  assert.equal(evolutionView(s,id).beastPower.ability.damage,[442368,2752512,3703582,4172365,4400125,4548155][band-3]);
   assert.equal(view().court,undefined);
   assert.equal(s.actors[id].living.race,undefined);
   validate(JSON.parse(JSON.stringify(s)));

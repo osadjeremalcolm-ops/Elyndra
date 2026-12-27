@@ -259,3 +259,5 @@ export function originalFormula(s,a,name,components,sustained=false){
  if(!int(p.seconds,1,1000)||p.sustained&&p.seconds>l.middle.sustainDuration||!eligibleFor(s,a,l,m,p)||!learned(s,a,l,m,p))return null;
  return p;
 }
+
+export {capacity as arcaneReserveCapacity};

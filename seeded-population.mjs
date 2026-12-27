@@ -129,7 +129,7 @@ export function seededPopulationBatches(s,seed,h,era){
     route=historicalSpatialRoute({...s,dimensionalAnchors:{...s.dimensionalAnchors,...b.dimensionalAnchors}},loc);
    }
    const practice=steep?specialistStudy(s,system,profile,hours,focus,false,route):null;
-   const native=steep?practice?.native:spatial?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
+   const native=steep?practice?.native:spatial?{attainment:2}:{stage:years>=15?3:2};
    const landmarks=native?.anchors??[];
    actor.knowledge.push(...landmarks.map(k=>(b.dimensionalAnchors?.[k]??s.dimensionalAnchors[k]).fact));
    const experience=!native?'began ordinary personal study alongside their apprenticeship':spatial?(native.attainment>=3?'attained Spatial Attainment '+native.attainment+' through earlier survey, personal lattice work and attunement to '+landmarks.map(k=>(b.entities[k]??s.world.entities[k]).name).join(' and '):native.attainment===2?'developed spatial orientation during earlier survey work, learning to sense and orient their own lattice':'awakened personal spatial perception during earlier survey work'):native.stage>=5?'attained Genesis Stage '+native.stage+' through earlier personal organ and biological architecture work':native.stage===4?'integrated personal tissue control through earlier Genesis work':native.stage===3?'developed cellular control through earlier personal Genesis practice':native.stage===2?'established personal Genesis attunement through earlier biological practice':'awakened personal Genesis perception through earlier biological practice';
@@ -195,7 +195,7 @@ export function seededPopulationBatches(s,seed,h,era){
     actor.knowledge.push(key);actor.agency.shareable.push(key);
     b.backgrounds[id].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
     if(attained){
-     actor.knowledge.push(info);const native={grade:attained,spirit,cru:0,strain:0};
+     actor.knowledge.push(info);const native={grade:attained,spirit,strain:0};
      if(attained>=2){actor.knowledge.push(song);native.communionFact=song;}
      b.historicalAttainment={[id]:{fact:key,native:{covenant:native}}};
      if(attained>=4){
@@ -219,7 +219,7 @@ export function seededPopulationBatches(s,seed,h,era){
       b.facts[spiritBio]=fact('person-'+spirit,other.living.name+' established independent spiritual perception before agreeing to the former archive cooperation.');
       other.knowledge.push(spiritBio);other.agency.shareable.push(spiritBio);
       b.backgrounds[spirit].events.push({fact:spiritBio,ageSeconds:46*year});b.backgrounds[spirit].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
-      b.historicalAttainment[spirit]={fact:spiritBio,native:{covenant:{grade:1,spirit,cru:0,strain:0}}};
+      b.historicalAttainment[spirit]={fact:spiritBio,native:{covenant:{grade:1,spirit,strain:0}}};
       priorHarmony(s,b,id);
      }
     }
@@ -274,7 +274,7 @@ export function seededPopulationBatches(s,seed,h,era){
    b.facts[key]=fact('person-'+worker,workerName+' and '+name+' previously agreed to and completed communion.'+(attained>=2?' The practitioner subsequently consecrated their own vessel.':'')+(attained>=3?' The deity later answered a separate petition for a benediction, which was used and exhausted.':'')+' These past rites impose no present duty, permission or blessing.');
    actor.knowledge.push(key);actor.agency.shareable.push(key);deity.knowledge.push(key);deity.agency.shareable.push(key);
    b.backgrounds[worker].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[worker].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
-   b.historicalAttainment={[worker]:{fact:key,native:{mysticism:{consecration:attained,site,charge:0}}}};
+   b.historicalAttainment={[worker]:{fact:key,native:{mysticism:{consecration:attained,site}}}};
   }
  }
  b.inheritanceGenerate={[worker]:[nativePool('mysticism')],[god]:[nativePool('godhood')]};

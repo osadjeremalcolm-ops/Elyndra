@@ -272,7 +272,7 @@ export function preparePhysicalExertion(a,t,combat,action,technique,martialLaw){
 
 // Only earned bodily capabilities extend endurance. Aptitude affects the
 // route to attainment, not an arbitrary second stamina grade.
-export function enduranceDevelopment(s,id,functional=false){
+export function enduranceDevelopment(s,id,functional=false,beast){
  const m=s.martial?.[id],g=s.transmutation?.[id];
  const realm=m?.mc01?mcRealm(m):m?.proofs?.length??0;
  const integrated=['heart','lung'].every(k=>g?.integrated?.includes(k));
@@ -283,7 +283,9 @@ export function enduranceDevelopment(s,id,functional=false){
  // This changes only subsequent earned growth and functional recovery;
  // stored stamina and historical maxima are not rewritten.
  const original=s.embodiedAscension===true?Math.max(martial,genesis):martial+genesis;
- return Math.max(original,...embodiedDevelopment(s,id).map(([system,depth])=>Math.floor(embodiedEndurance(s,id,system,depth)*condition(system)/100)),...earlyEmbodiment(s,id).map(([system,rank,first])=>Math.floor(10*rank*condition(system)/(first*100))));
+ return Math.max(original,...embodiedDevelopment(s,id).map(([system,depth])=>
+  Math.floor(embodiedEndurance(s,id,system,depth,system==='beast'?beast:undefined)*condition(system)/100)),
+  ...earlyEmbodiment(s,id).map(([system,rank,first])=>Math.floor(10*rank*condition(system)/(first*100))));
 }
 export function growEndurance(before,after,id,initialStamina=100){
  const h=after.actors[id].living?.health;
@@ -301,12 +303,7 @@ export function growEndurance(before,after,id,initialStamina=100){
  // Capacity is earned, not a free refill of spent stamina.
  return delta;
 }
-// The existing opt-in bodily capability pilot grows actual health capacity
-// alongside force. Only newly earned depth changes apply; no save migration,
-// retroactive rank bonus, injury cure, or active-reserve conversion.
-export function growEmbodiedHealth(before,after,id,fill=true){
- const h=after.actors[id].living?.health;
- if(!h?.hp||!embodiedEnabled(after,id))return 0;
+export function healthDevelopment(s,id,beast,linear=false){
  // A native body's physical output and total living tolerance need not
  // increase in lockstep. The steep curriculum retains early embodiment,
  // but caps runaway force-to-HP amplification. Mature integrated magical,
@@ -314,15 +311,21 @@ export function growEmbodiedHealth(before,after,id,fill=true){
  // tolerance independently of their lower direct physical force.
  // These are native health coefficients, not equivalent ranks, free wards,
  // or new pools. A hybrid receives the strongest contribution, never a sum.
- const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([system,depth])=>{
-  const scale=embodiedScale(s,id,system,depth);
+ return Math.max(0,...embodiedDevelopment(s,id).map(([system,depth])=>{
+  const scale=system==='beast'&&beast!==undefined?beast:embodiedScale(s,id,system,depth);
+  if(linear)return 25*(scale-1);
   const current=s.embodiedAscension===true&&steepEmbodiedLaw(s,id,system);
   const growth=s.embodiedAscension===true?Math.max(1,Math.min(current?8:32,Math.sqrt(scale/16))):1;
   const mature=Math.max(0,Math.min(1,Math.log2(Math.max(1,scale/256))/4));
   const tolerance={beast:2,martial:1,arcane:3,soul:4,runic:5,dimensional:3,transmutation:2,covenant:5,mysticism:4,godhood:1}[system]??1;
   return Math.floor(25*(scale-1)*growth*(current?1+(tolerance-1)*mature:1));
  }),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
- const delta=Math.min(Math.max(0,capacity(after)-capacity(before)),Number.MAX_SAFE_INTEGER-h.maxHp);
+}
+// Ordinary advancement still credits only newly earned capacity.
+export function growEmbodiedHealth(before,after,id,fill=true){
+ const h=after.actors[id].living?.health;
+ if(!h?.hp||!embodiedEnabled(after,id))return 0;
+ const delta=Math.min(Math.max(0,healthDevelopment(after,id)-healthDevelopment(before,id)),Number.MAX_SAFE_INTEGER-h.maxHp);
  // As with ordinary living health advancement, retain the existing absolute
  // wound deficit; newly formed capacity is not treatment of recorded wounds.
  h.maxHp+=delta;

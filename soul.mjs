@@ -369,3 +369,5 @@ export function soulView(s,a){const m=s.souls?.[a];if(!m)return {};const l=lawFo
 
 export function prepareAppliedSoulInsight(s,q,t){if(!t.soulInsight)return null;const a=q.actorId,m=s.souls?.[a];if(!m)return {reason:'soul-capability'};const l=lawFor(s,a);return prepareSoulInsight(s,q,t,soulStudyLearning(s,a,l,m,t.soulInsight.study));}
 export {applySoulInsight};
+
+export {capacity as soulReserveCapacity};

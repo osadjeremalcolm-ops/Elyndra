@@ -41,9 +41,9 @@ function establishedTeacher(s,b,id,system,seed,age,fact,era){
   native={order,learnedPatterns:patterns,learnedGlyphs:['structure-bind','light-illuminate'].filter(k=>s.runicLaws[law].glyphs[k]?.minimum<=order)};
   description='established personal inscription practice and learned the warming design and foundational glyphs';
  }else if(system==='martial'){
-  native={realm:6+d(2),vital:10};description='completed bodily conditioning and awakened personal vital energy before taking up instruction';
+  native={realm:6+d(2)};description='completed bodily conditioning and awakened personal vital energy before taking up instruction';
  }else{
-  native={stage:2+d(2),su:0,essence:0};description='developed personal soul perception through earlier spiritual practice';
+  native={stage:2+d(2),essence:0};description='developed personal soul perception through earlier spiritual practice';
  }
  b[system+'Enroll'][id]=system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus};
  b.facts[key]=fact('person-'+id,actor.living.name+' '+description+'. This was established before the current story.');

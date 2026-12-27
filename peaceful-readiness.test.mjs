@@ -1,0 +1,152 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createStartingWorld} from './starting-world.mjs';
+import {resolve,resolveCurrent,resolveWithinTime,validate} from './engine.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {historicalMC01} from './martial-mc01.mjs';
+import {historicalArcane} from './arcane.mjs';
+import {historicalSoul} from './soul.mjs';
+import {historicalGenesis} from './transmutation.mjs';
+import {historicalRunic} from './runic.mjs';
+import {historicalDimensional} from './dimensional.mjs';
+import {historicalMysticism} from './mysticism.mjs';
+import {historicalCovenant} from './covenant.mjs';
+import {nativeCapacity} from './personal-reserves.mjs';
+import {growEndurance,growEmbodiedHealth} from './physical-health.mjs';
+
+const systems=['martial','arcane','soul','dimensional','transmutation','covenant','mysticism','runic'];
+const who=k=>'prepared-'+k;
+const scope=(s,id)=>({campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:id});
+let base;
+function setup(){
+ if(base)return base;
+ const start=createStartingWorld({campaignId:'peaceful-reserve',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const site='sacred-site-hearth',shrine=start.mysticismSites[site],location=shrine.location;
+ const design='continental-runic-pattern-expanded',artisan=who('runic');
+ const inputs={actors:{},entities:{stone:{kind:'object',name:'Heat stone',summary:'A hearth core.',links:[{kind:'actor',id:artisan}]}},
+  facts:{'fact-stone':{entityId:'stone',text:'The hearth core and its maker',kind:'fact',discovery:'narrative'}},runicSites:{stone:{location,pattern:design}}};
+ for(const key of systems){
+  const id=who(key),knowledge=key==='mysticism'?[shrine.fact]:key==='runic'?['fact-stone']:key==='covenant'?[start.spirits['root-echo'].fact]:[];
+  inputs.actors[id]={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge,living:ordinaryHuman(id),agency:{personality:{ambition:65,diligence:70,caution:82,compassion:20,sociability:15},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+  inputs[key+'Enroll']={[id]:{law:'foundation-'+key,...(key==='runic'?{talent:'B',focus:'inscription-control'}:{talent:{group:key,disciplines:[key],profile:'B'}})}};
+ }
+ const o=resolve(start,{...scope(start,'enroll'),intent:'gm-register',inputs},'gm');
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));const s=o.state;
+ const before=structuredClone(s);
+ for(const [key,make,params] of [
+  ['martial',historicalMC01,{realm:20,vital:100}],['arcane',historicalArcane,{circle:0,learnedSpells:[],stability:s.arcaneLaws['foundation-arcane'].stability}],
+  ['soul',historicalSoul,{stage:8,su:2}],['dimensional',historicalDimensional,{attainment:1,sru:2,strain:0}],
+  ['transmutation',historicalGenesis,{stage:1,gcu:2,metabolic:10,strain:0}],['covenant',historicalCovenant,{grade:1,spirit:'root-echo',cru:2,strain:0}],
+  ['mysticism',historicalMysticism,{consecration:2,site,charge:1}],
+  ['runic',historicalRunic,{order:9,learnedPatterns:[design],inscriptions:{stone:{charge:1}}}]
+ ]){
+  const id=who(key);
+  Object.assign(s[key==='soul'?'souls':key][id],make(s,id,params,{registered:{entities:['stone'],runicSites:['stone']}},'fact-stone'));
+  growEmbodiedHealth(before,s,id);growEndurance(before,s,id);const h=s.actors[id].living.health;if(h.maxStamina)h.stamina=h.maxStamina;
+ }
+ s.actors[who('arcane')].mana=4;
+ for(const a of Object.values(s.actors))if(a.agency?.routine)a.agency.routine.nextAt=s.time+86400;
+ validate(s);return base=s;
+}
+function turn(s,key){
+ const id=who(key),q={...scope(s,'reserve-'+key+'-'+s.revision),actorId:id,intent:'npc-turn',targetId:id};
+ const o=resolveCurrent(s,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));
+ const action=o.state.targets[o.result.npcAction.targetId];
+ assert.ok(o.state.time>s.time);
+ return {...o,action};
+}
+const values={martial:s=>s.martial[who('martial')].vital,arcane:s=>s.actors[who('arcane')].mana,soul:s=>s.souls[who('soul')].su,dimensional:s=>s.dimensional[who('dimensional')].sru,transmutation:s=>s.transmutation[who('transmutation')].gcu,covenant:s=>s.covenant[who('covenant')].cru,mysticism:s=>s.mysticism[who('mysticism')].charge,runic:s=>s.runicArtifacts.stone.charge};
+test('each practitioner can restore a partly spent reserve during a peaceful turn through their own paid action',()=>{
+ const s=setup();
+ for(const [i,kind] of ['circulate','circulate','meditate','recover','generate-charge','resonate','prepare-rite','charge-core'].entries()){
+  const key=systems[i],id=who(key),before=values[key](s),o=turn(s,key);
+  assert.equal(o.action[key]?.kind,kind,key+' chose '+JSON.stringify(o.result.npcAction));
+  assert.ok(before>0&&values[key](o.state)>before,key);
+  if(i>=3)assert.ok(o.state.actors[id].mana<s.actors[id].mana,key);
+  if(key==='transmutation')assert.ok(o.state.transmutation[id].metabolic<s.transmutation[id].metabolic);
+  if(key==='covenant')assert.ok(o.state.covenant[id].strain>s.covenant[id].strain);
+  if(key==='mysticism')assert.deepEqual(o.state.mysticismRequests,s.mysticismRequests);
+  if(key==='runic')assert.equal(o.state.runicArtifacts.stone.owner,id);
+  assert.equal(values[key](s),before);
+ }
+});
+
+test('a weary practitioner rests, a charged one studies, and an urgent commitment wins over optional readiness',()=>{
+ const s=structuredClone(setup()),id=who('soul'),a=s.actors[id],h=a.living.health,m=s.souls[id];
+ a.agency.combatTactics=true;
+ h.stamina=Math.floor(h.maxStamina/5);
+ const rested=turn(s,'soul');
+ assert.equal(rested.result.npcAction.intent,'rest');
+ assert.ok(rested.state.actors[id].living.health.stamina>h.stamina);
+ assert.equal(rested.state.souls[id].su,m.su);
+ h.stamina=h.maxStamina;
+ a.practiceLoad={at:s.time,load:57600};
+ const breakTime=turn(s,'soul');
+ assert.equal(breakTime.result.npcAction.intent,'rest');
+ assert.ok(breakTime.state.actors[id].practiceLoad.load<a.practiceLoad.load);
+ delete a.practiceLoad;
+ m.su=nativeCapacity(s,id,'soul')-1;
+ const study=turn(s,'soul');
+ assert.equal(study.action.soul.kind,'study-refinement');
+ assert.ok(study.state.souls[id].refinement>m.refinement);
+ m.su=2;
+ const recovered=turn(s,'soul');
+ assert.equal(recovered.action.soul.kind,'meditate');
+ const task='watch-crossing';
+ s.targets[task]={location:a.location,progress:0,context:{actorId:id,description:'Check the road.',seconds:30,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]}};
+ a.agency.goals.push({id:task,targetId:task,intent:'attempt',motive:'duty',priority:95,done:false,repeat:false});
+ validate(s);
+ assert.equal(turn(s,'soul').result.npcAction.targetId,task);
+});
+
+test('real calendar time funds sustained recovery and respects the subsequent routine interval',()=>{
+ const s=structuredClone(setup()),id=who('martial'),a=s.actors[id];
+ a.agency.routine={interval:3600,nextAt:s.time};
+ validate(s);
+ const wait=(state,duration)=>{
+  const q={...scope(state,'passage-'+state.time),intent:'wait',actorId:'a',targetId:'wait-'+(duration>3600?'period-':'')+duration};
+  const out=resolveWithinTime(state,q,'player',state.time+duration,true,true);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result).slice(0,300));
+  assert.equal(out.state.time-state.time,duration);
+  return out.state;
+ };
+ const tactical=structuredClone(s);
+ tactical.actors[id].agency.combatTactics=true;
+ const first=turn(s,'martial'),next=wait(s,3601);
+ assert.equal(wait(tactical,3601).martial[id].vital,next.martial[id].vital);
+ assert.ok(next.martial[id].vital>first.state.martial[id].vital);
+ const result=Object.values(next.history).map(h=>h.result).find(r=>r.npcAction?.targetId===first.result.npcAction.targetId);
+ assert.ok(result.sustained.sessions>1);
+ assert.equal(next.martial[id].vital-s.martial[id].vital,result.sustained.sessions*(first.state.martial[id].vital-s.martial[id].vital));
+ assert.equal(next.actors[id].agency.routine.nextAt,result.concurrent.completedAt+3600);
+ const split=wait(wait(s,1800),1801);
+ assert.equal(split.martial[id].vital,next.martial[id].vital);
+ assert.equal(split.actors[id].agency.routine.nextAt,next.actors[id].agency.routine.nextAt);
+ validate(next);validate(split);
+});
+
+test('safety work respects native headroom and pays from the practitioner’s own food and mana',()=>{
+ const s=structuredClone(setup());
+ for(const key of ['dimensional','covenant','transmutation']){
+  const id=who(key),m=s[key][id],l=s[key+'Laws'][m.law];
+  m.strain=(l.maxStrain??l.strain)-1;
+  const out=turn(s,key);
+  assert.equal(out.action[key].kind,key==='dimensional'?'stabilize':'regulate');
+  assert.ok(out.state[key][id].strain<m.strain);
+  assert.ok(out.state.actors[id].mana<s.actors[id].mana);
+ }
+ const biologist=who('transmutation'),m=s.transmutation[biologist],food=s.transmutationLaws[m.law].nutrient;
+ m.strain=0;m.metabolic=0;
+ s.goods.stocks[biologist]={[food]:1};
+ const nourished=turn(s,'transmutation');
+ assert.equal(nourished.action.transmutation.kind,'nourish');
+ assert.ok(nourished.state.transmutation[biologist].metabolic>0);
+ assert.equal(nourished.state.goods.stocks[biologist][food]??0,0);
+ const smith=who('runic');s.actors[smith].mana=0;
+ const replenished=turn(s,'runic');
+ assert.equal(replenished.result.npcAction.intent,'rest');
+ assert.ok(replenished.state.actors[smith].mana>0);
+ assert.equal(replenished.state.runicArtifacts.stone.charge,1);
+ assert.equal(turn(replenished.state,'runic').action.runic.kind,'charge-core');
+ validate(s);
+});

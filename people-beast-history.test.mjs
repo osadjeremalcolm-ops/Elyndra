@@ -48,7 +48,7 @@ test('prior forms and personal attainment use the living combat body and preserv
  const health=s.actors[leviathan].living.health;
  assert.ok(health.maxHp>1000000);assert.equal(health.maxHp,health.hp);
  assert.equal(health.maxStamina-health.stamina,11);
- assert.equal(embodiedCapability(s,leviathan).force,3584);
+ assert.equal(embodiedCapability(s,leviathan).force,28672);
  assert.ok(intrinsicDurability(s,leviathan).kinetic>30000);
  assert.equal(beastDevelopment(s,leviathan).line.depth,2);
  assert.equal(beastDevelopment(s,dragon).stage,'Sovereign');
@@ -60,7 +60,7 @@ test('prior forms and personal attainment use the living combat body and preserv
  for(const id of [dragon,leviathan]){
   const {ability}=evolutionView(s,id).beastPower;
   assert.ok(s.actors[id].knowledge.includes(past[id].fact));
-  assert.equal(ability.damage,id===dragon?Math.floor(34*384*1.2):96*3584);
+  assert.equal(ability.damage,id===dragon?Math.floor(34*2784*1.2):96*28672);
   const arena=structuredClone(s);
   arena.actors.a.location=arena.actors[id].location;
   const targetId=id===dragon?arena.creatureTerritories[id].breath:

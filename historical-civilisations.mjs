@@ -659,7 +659,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
     b.covenantPacts={[pact]:{law,initiator:mentor,spirit:peer,fact:f,duration:x.pastPact.duration,terms:{initiator:x.pastPact.initiator,spirit:x.pastPact.spirit}}};
     native.completedPact=pact;
     if(s.embodiedAscension&&native.grade>=5){
-     b.historicalAttainment[peer]={fact:sf,native:{covenant:{grade:1,spirit:peer,cru:0,strain:0}}};
+     b.historicalAttainment[peer]={fact:sf,native:{covenant:{grade:1,spirit:peer,strain:0}}};
      priorHarmony(s,b,mentor);
     }
    }
@@ -855,7 +855,7 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  const law='foundation-'+p.ancient,profile=eraTalent(rng,era),focus=p.elder?.focus??{martial:'physical-architecture',soul:'spiritual-perception',runic:'glyph-comprehension'}[p.ancient],f='fact-'+elder+'-biography';
  // A separate living master, not the ruler, preserves the noble offensive
  // restriction. Historical attainment is validated by the native owner.
- const native=p.elder?structuredClone(p.elder.native):p.ancient==='martial'?{realm:19,vital:100}:p.ancient==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1','continental-warm-pattern-3'],learnedGlyphs:['structure-bind','light-illuminate']};
+ const native=p.elder?structuredClone(p.elder.native):p.ancient==='martial'?{realm:19}:p.ancient==='soul'?{stage:8,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1','continental-warm-pattern-3'],learnedGlyphs:['structure-bind','light-illuminate']};
  b.facts[f].text+=p.elder?' '+p.elder.history:' This person has established '+(p.ancient==='martial'?'Martial embodiment':p.ancient==='soul'?'Soul Refinement':'Fifth Order inscription practice')+' through earlier personal study. Their age and knowledge confer no civic authority.';
  b.entities['person-'+elder].summary=b.facts[f].text;
  // Known historical references may be private; do not publish or grant them
