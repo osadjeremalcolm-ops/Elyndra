@@ -52,6 +52,42 @@ test('activation is prospective, respects the real purse and has no effect on ac
   assert.equal(resolveCurrent(n,register(n,inputs),'gm').state,n);
  assert.equal(resolveCurrent(s,register(s,{economicMobility:{version:1}}),'gm').state,s);
 });
+function historicalResident(coins){
+ const name='Nara',fact='fact-nara';
+ return {actors:{nara:{controller:'world',location:'yard',mana:100,attribute:14,proficiency:2,knowledge:[fact],living:ordinaryHuman(name),
+  agency:{personality:{ambition:40,diligence:65,caution:55,compassion:50,sociability:45},relationships:{},goals:[],memory:[],consents:[],
+   shareable:[],carePolicy:'trusted',routine:{interval:3600,nextAt:3600}}}},
+  entities:{'person-nara':{kind:'person',name,summary:'A lamp maker.',links:[{kind:'actor',id:'nara'}]}},
+  facts:{[fact]:{kind:'fact',discovery:'narrative',entityId:'person-nara',text:'Nara brings the proceeds of her earlier work.'}},
+  lifecycles:{nara:{ageSeconds:39*31536000}},accounts:['nara'],stocks:{nara:{}},historicalAttainment:{nara:{fact,coins}}};
+}
+test('historical wealth opens a new purse without windfall, hardship or changes to older accounts',()=>{
+ let s=start();
+ s=step(s,request(s,'save-coins',3));s=step(s,act(s,'buy','bread'));
+ const earlier=structuredClone(policy(s).people),q=register(s,historicalResident(26));
+ const {state:n,result}=resolveCurrent(s,q,'gm');
+ assert.equal(result.status,'committed',result.detail);assert.equal(result.world.historicalAttainment.nara.coins,26);
+ assert.equal(n.time,s.time);assert.equal(total(n),total(s)+26n);
+ for(const [id,r] of Object.entries(earlier))assert.deepEqual(policy(n).people[id],r);
+ const restored=decodeCurrent(JSON.stringify(n),n.campaignId),v=financialView(restored,'nara');
+ assert.equal(v.opening,26);assert.equal(v.peak,'26');assert.equal(v.liquid,'26');assert.equal(v.change,'0');
+ assert.equal(v.received,'0');assert.equal(v.earned,'0');assert.equal(policy(restored).people.nara.lowSince,undefined);
+ assert.equal(strainView(restored,'nara').recoveries,0);
+ assert.equal(resolveCurrent(restored,q,'gm').state,restored);
+ const overwrite=register(restored,{historicalAttainment:historicalResident(50).historicalAttainment});
+ assert.equal(resolveCurrent(restored,overwrite,'gm').result.status,'rejected');
+});
+test('historical wealth below reserve remains strained whether mobility starts at registration or later',()=>{
+ for(const simultaneous of [true,false]){
+  const s=yard(),q=register(s,{...historicalResident(1),...(simultaneous?config:{})});
+  const {state:n,result}=resolveCurrent(s,q,'gm');assert.equal(result.status,'committed',result.detail);
+  const active=simultaneous?n:step(n,register(n));
+  const v=financialView(active,'nara');
+  assert.equal(v.opening,1);assert.equal(v.peak,'1');assert.equal(v.change,'0');
+  assert.equal(policy(active).people.nara.lowSince,active.time);assert.equal(strainView(active,'nara').deficit,1);
+  assert.equal(financialView(active,'a').opening,10);
+ }
+});
 test('savings require actual coins, forbid double spending and stay out of earned income through reload',()=>{
  const s=start(),n=step(s,request(s,'save-coins',10));
  assert.equal(n.time-s.time,60);assert.equal(n.economy.balances.a,0);assert.equal(n.economy.balances.shop,36);

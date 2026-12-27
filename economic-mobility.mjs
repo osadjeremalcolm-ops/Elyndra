@@ -20,9 +20,11 @@ const account=(s,id)=>policy(s)?.people[id];
 const counts=['earned','received','spent','inherited','dividends','support'];
 const fields=['since','opening','peak','saved','lowSince','recoveries','lastSaving',...counts];
 
-function enrol(s,id){
- const m=policy(s);
- if(own(m.people,id))return;
+// New accounts are enrolled during registration, before the GM's validated
+// historical holdings are applied. Both stages use the same opening record.
+// Never run settlement or count opening money as wages, aid or recovery.
+export function initializePurseHistory(s,id){
+ const m=policy(s);if(!m)return;
  const budget=householdBudget(s,id);if(!budget)return;
  const cash=s.economy.balances[id];
  m.people[id]={since:s.time,opening:cash,peak:String(cash),saved:0,recoveries:0,
@@ -39,7 +41,7 @@ export function installMobility(s,config){
  if(policy(s)){
   const locations=new Set();
   for(const [id,a] of Object.entries(s.actors)){
-   enrol(s,id);
+   if(!own(e.mobility.people,id))initializePurseHistory(s,id);
    if(account(s,id))locations.add(a.location);
   }
   for(const location of locations){const key=ensurePurse(s,location);if(key)added.push(key);}
@@ -74,7 +76,7 @@ export function settleMobility(s,n,q,result){
  const dawn=Math.floor(s.time/day)!==Math.floor(n.time/day);
  for(const id of Object.keys(n.actors)){
   if(!own(after,id))continue;
-  if(!own(m.people,id)){enrol(n,id);if(m.people[id])ensurePurse(n,n.actors[id].location);continue;}
+  if(!own(m.people,id)){initializePurseHistory(n,id);if(m.people[id])ensurePurse(n,n.actors[id].location);continue;}
   if(s.actors[id]?.location!==n.actors[id].location)ensurePurse(n,n.actors[id].location);
   const r=m.people[id],old=account(s,id);
   if(!old)continue;
