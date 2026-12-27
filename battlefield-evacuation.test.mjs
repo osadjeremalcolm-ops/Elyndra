@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {actionWindows,contextualWindows} from './system-windows.mjs';
-import {inspectLocalActions,resolveCurrent,resolveEncounter,validate,inspectNpcCombatPreparation,view} from './engine.mjs';
+import {gameplaySceneData,inspectCombatComposition,inspectLocalActions,resolveCurrent,resolveEncounter,validate,inspectNpcCombatPreparation,view} from './engine.mjs';
 import {decodeCurrent} from './cloud-adapter.mjs';
 import {accepted,builds,ready,recruit} from './tidevault-fixture.mjs';
 import {createStartingWorld} from './starting-world.mjs';
-import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
+import {conditioning,effortUnit,growEmbodiedHealth,growEndurance} from './physical-health.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {partyAgreements} from './adventurer-contracts.mjs';
 import {beastBand,beastStages} from './beast-ranks.mjs';
@@ -66,7 +66,70 @@ function evacuate(s,actorId,patient,agreement,targetId){
  return n;
 }
 
-test('all eight native paths can pay to carry a fallen volunteer out of Tidevault',()=>{
+// A separate branch from the same invitation. The carer has two real
+// doses, so a second treatment can fail on authority rather than stock.
+const medicine='use-wintermoss-salve',salve='wintermoss-salve';
+function careRequest(s,actorId,patient,agreement,targetId=medicine){
+ return {campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'aid-'+s.revision,
+  actorId,intent:'treat',targetId,inputs:{fieldAid:{patient,agreement}}};
+}
+function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false){
+ const stocked=structuredClone(start),principal=actorId==='a'?'player':'gm';
+ Object.assign(stocked.goods.stocks[actorId],{[salve]:2,'moonleaf-draught':1});
+ const grant=accepted(stocked,{actorId:'a',intent:'interact',targetId,inputs:{purpose:'request-evacuation',
+  patient,agreement,route,medicine,utterance:patient==='a'?'Use the wintermoss on me first, then carry me out.':'May I use wintermoss before carrying you out?'}},'player');
+ assert.equal(grant.result.social.outcome,'accepted');
+ const s=fall(grant.state,patient,patient==='a'?'rockslide':'blast');
+ const q=careRequest(s,actorId,patient,agreement);
+ function refused(before,action,reason='field-aid-agreement'){
+  const out=resolveCurrent(before,action,principal);
+  assert.equal(out.result.status,'rejected');assert.equal(out.result.reason,reason);assert.equal(out.state,before);
+ }
+ if(probe){
+  const noPromise=fall(stocked,patient);
+  refused(noPromise,careRequest(noPromise,actorId,patient,agreement));
+  refused(s,careRequest(s,actorId,patient,agreement,'use-moonleaf-draught'));
+  const empty=structuredClone(s);delete empty.goods.stocks[actorId][salve];
+  refused(empty,q,'medicine-stock');
+  const distant=structuredClone(s);distant.actors[patient].combatCoordinates.y=9;
+  refused(distant,q,'field-aid-reach');
+ }
+ const {state:n,result:r}=resolveCurrent(s,q,principal),c=s.targets[medicine].healthCare;
+ assert.equal(r.status,'committed',JSON.stringify({actorId,patient,reason:r.reason,detail:r.detail}));
+ assert.equal(r.success,true);
+ assert.deepEqual(r.health.fieldAid,{agreement,medicine,route,stabilised:true});
+ assert.equal(r.health.patientId,patient);assert.equal(r.health.incapacitated,false);
+ assert.equal(r.health.hpDelta,c.hp);assert.equal(r.elapsed,c.seconds);
+ assert.equal(n.time-s.time,c.seconds);assert.equal(n.revision,s.revision+1);
+ // A short treatment accrues moderate effort even before a full point
+ // of stamina is deducted.
+ const before=s.actors[actorId].living.health,after=n.actors[actorId].living.health;
+ const spent=(before.stamina-after.stamina)*effortUnit+(after.effortRemainder??0)-(before.effortRemainder??0);
+ assert.equal(spent,2*c.seconds*(10-conditioning(s,actorId)));
+ assert.deepEqual(r.health.medicineConsumed,{item:salve,amount:1});
+ assert.equal(n.goods.stocks[actorId][salve],1);
+ assert.equal(n.goods.stocks[actorId]['moonleaf-draught'],1);
+ assert.equal(n.targets[medicine].healthCare.uses,c.uses-1);
+ assert.deepEqual(n.actors[patient].living.health,{...s.actors[patient].living.health,hp:c.hp});
+ for(const id of [actorId,patient]){
+  assert.equal(n.actors[id].location,s.actors[id].location);
+  assert.equal(n.actors[id].mana,s.actors[id].mana);
+  assert.deepEqual(personalReservoirs(n,id),personalReservoirs(s,id));
+ }
+ if(s.runicArtifacts?.plate)assert.equal(n.runicArtifacts.plate.charge,s.runicArtifacts.plate.charge);
+ const replay=resolveCurrent(n,q,principal);
+ assert.equal(replay.state,n);assert.deepEqual(replay.result,r);
+ refused(n,careRequest(n,actorId,patient,agreement));
+ // Regaining consciousness did not repair the leg. The separate
+ // permission for that route still works and the carry costs once.
+ if(actorId===dragon&&beastBand(n,dragon)===0){
+  refused(n,request(n,actorId,patient,agreement,route),'evacuation-load');
+  return n;
+ }
+ return evacuate(n,actorId,patient,agreement,route);
+}
+
+test('all eight native paths can carry a fallen volunteer or treat then evacuate them at Tidevault',()=>{
  const paths=Object.keys(builds);
  assert.equal(paths.length,8);
  for(const key of paths){
@@ -76,7 +139,9 @@ test('all eight native paths can pay to carry a fallen volunteer out of Tidevaul
   const route='road-tidevault-return',back=evacuate(wounded,'a','warden',agreement,route);
   assert.deepEqual(personalReservoirs(back,'a'),personalReservoirs(wounded,'a'));
   if(key==='runic')assert.equal(back.runicArtifacts.plate.charge,wounded.runicArtifacts.plate.charge);
+  const aided=fieldRescue(group,'a','warden',agreement,route,'greetWarden',key==='martial');
   if(key==='martial'){
+   decodeCurrent(JSON.stringify(aided),aided.campaignId);
    decodeCurrent(JSON.stringify(back),back.campaignId);
    const exhausted=structuredClone(wounded);
    exhausted.actors.a.living.health.stamina=0;
@@ -121,7 +186,7 @@ function pair(base,band){
  assert.equal(result.social.party.kind,'accepted');
  return {s:state,agreement:result.social.party.id};
 }
-test('Instinct through Empyrean respect the same consent, territory and burden rules in either direction',()=>{
+test('Instinct through Empyrean respect medicine, consent, territory and burden in both roles',()=>{
  const base=roost();
  assert.equal(beastStages.length,9);
  for(const band of beastStages.keys()){
@@ -130,6 +195,11 @@ test('Instinct through Empyrean respect the same consent, territory and burden r
   const back=evacuate(wounded,'a',dragon,agreement,exit);
   assert.equal(beastBand(back,dragon),band);
   assert.deepEqual(back.actors[dragon].wildlife,wounded.actors[dragon].wildlife);
+
+  const aided=fieldRescue(s,'a',dragon,agreement,exit,greet);
+  assert.equal(beastBand(aided,dragon),band);
+  assert.deepEqual(aided.actors[dragon].wildlife,s.actors[dragon].wildlife);
+  fieldRescue(s,dragon,'a',agreement,exit,greet);
 
   // On a separate branch the player asks in advance. The beast's own
   // functional load determines whether it can actually honour the request.
@@ -212,7 +282,7 @@ test('paid interception stops a lift in place unless another companion screens t
  for(const id of ['a','warden'])assert.equal(safe.state.actors[id].location,s.targets[road].travel.to);
 });
 
-test('a damaging strike during the lift leaves both travellers at the origin and charges no road toll',()=>{
+function contest(medical=false){
  const group=recruit(ready('martial')),agreement=partyAgreements(group,'a')[0].id;
  raider(group,'warden');
  Object.assign(group.actors.raider.agency,{combatTactics:true,routine:{interval:3600,nextAt:3600},
@@ -221,8 +291,17 @@ test('a damaging strike during the lift leaves both travellers at the origin and
   group.targets[target]={location:group.actors.a.location,progress:0,context:{actorId,description:'Strike across the shoulder.',
    cost:1,dc:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damageKind:'kinetic',damage,repeatable:true}};
  }
- const clash=accepted(group,{actorId:'a',intent:'attempt',targetId:'challenge'},'player');
- const s=fall(clash.state,'warden'),q=request(s,'a','warden',agreement,road);
+ let start=group;
+ if(medical){
+  group.goods.stocks.a[salve]=1;
+  start=accepted(group,{actorId:'a',intent:'interact',targetId:'greetWarden',inputs:{purpose:'request-evacuation',
+   patient:'warden',agreement,route:road,medicine,utterance:'May I apply the salve and carry you out?'}},'player').state;
+ }
+ const clash=accepted(start,{actorId:'a',intent:'attempt',targetId:'challenge'},'player');
+ return {s:fall(clash.state,'warden'),agreement};
+}
+test('a damaging strike during the lift leaves both travellers at the origin and charges no road toll',()=>{
+ const {s,agreement}=contest(),q=request(s,'a','warden',agreement,road);
  // The same opening with a weaker blow is fully absorbed. Its two
  // seconds overlap the lift and neither participant pays twice.
  const glancing=structuredClone(s);
@@ -262,4 +341,89 @@ test('a witness out of reach must first spend a separate action approaching the 
  const back=respond(step.state);
  assert.equal(back.result.movement.evacuation.patient,'a');
  assert.equal(back.state.actors.a.location,s.targets[road].travel.to);
+});
+
+test('a field dressing can be interrupted, or finish on time after an absorbed response',()=>{
+ const {s,agreement}=contest(true),q=careRequest(s,'a','warden',agreement);
+ const {view:v,local:{options:localOptions}}=gameplaySceneData(s,'a','player',{local:true,scene:'combat'});
+ const {windows}=contextualWindows(v,{scene:'combat',actorId:'a',localOptions});
+ assert.deepEqual(windows.find(w=>w.kind==='field-aid').options[0].inputs,q.inputs);
+ const {state:n,result:r}=resolveEncounter(s,q,'player');
+ assert.equal(r.nativeExchange.reaction.actorId,'raider');
+ assert.ok(r.nativeExchange.reaction.damage>0);
+ assert.equal(r.fieldAid?.interrupted,'field-aid-interrupted');
+ assert.equal(r.success,false);assert.equal(r.health,undefined);
+ assert.equal(n.time-s.time,2);
+ assert.equal(n.goods.stocks.a[salve],1);
+ assert.deepEqual(n.targets[medicine],s.targets[medicine]);
+ assert.deepEqual(n.actors.warden.living.health,s.actors.warden.living.health);
+ assert.match(JSON.stringify(actionWindows(r)),/Treatment interrupted/);
+ assert.deepEqual(resolveEncounter(n,q,'player').result,r);
+ validate(n);
+
+ const shielded=structuredClone(s);
+ shielded.targets.lash.combat.damage=100000;
+ const completed=resolveEncounter(shielded,q,'player');
+ assert.equal(completed.result.nativeExchange.reaction.damage,0);
+ assert.equal(completed.state.time-s.time,30);
+ assert.equal(completed.result.health.hpDelta,14);
+ assert.equal(completed.state.goods.stocks.a[salve],undefined);
+ assert.match(JSON.stringify(actionWindows(completed.result)),/Casualty stabilised/);
+ validate(completed.state);
+});
+
+test('a willing companion chooses a dose and separately rechecks the exit after stabilisation',()=>{
+ const group=recruit(ready('martial')),agreement=partyAgreements(group,'a')[0].id;
+ raider(group,'a');
+ group.goods.stocks.warden={[salve]:1};
+ const call=accepted(group,{actorId:'a',intent:'interact',targetId:'greetWarden',
+  inputs:{purpose:'request-evacuation',agreement,patient:'a',route:road,medicine,utterance:'Use the salve if I fall, then get me off this beach.'}},'player');
+ const s=fall(call.state,'a');
+ const act=state=>accepted(state,{actorId:'warden',intent:'npc-turn',targetId:'warden'},'world');
+ const brief=state=>inspectNpcCombatPreparation(state,'warden','gm');
+ assert.equal(brief(s).tactics?.preferred.kind,'field-aid');
+ const spent=structuredClone(s);delete spent.goods.stocks.warden[salve];
+ assert.equal(brief(spent).tactics.preferred.kind,'evacuate');
+ const treated=act(s);
+ assert.equal(treated.result.health.fieldAid.stabilised,true);
+ assert.equal(treated.state.actors.a.living.health.hp,14);
+ assert.equal(treated.state.actors.a.location,s.actors.a.location);
+ const resumed=decodeCurrent(JSON.stringify(treated.state),s.campaignId);
+ assert.equal(brief(resumed).fieldAidOptions,undefined);
+ assert.equal(brief(resumed).tactics?.preferred.kind,'evacuate');
+ const stopped=structuredClone(resumed);stopped.actors.warden.living.health.stamina=0;
+ assert.equal(brief(stopped).evacuationOptions,undefined);
+ const carried=act(resumed);
+ assert.equal(carried.result.movement.evacuation.patient,'a');
+ assert.equal(carried.state.actors.a.location,s.targets[road].travel.to);
+ assert.deepEqual(carried.state.actors.a.living.health,treated.state.actors.a.living.health);
+});
+
+test('stabilisation, a third companion’s screen and extraction each settle once on the same clock',()=>{
+ const group=recruit(recruit(ready('martial')),'lancer');
+ const agreement=partyAgreements(group,'a').find(p=>p.companion==='warden').id;
+ raider(group,'warden');
+ group.goods.stocks.a[salve]=1;
+ const grant=accepted(group,{actorId:'a',intent:'interact',targetId:'greetWarden',
+  inputs:{purpose:'request-evacuation',patient:'warden',medicine,agreement,route:road,utterance:'Salve first, then the coast road?'}},'player');
+ const s=fall(grant.state,'warden');
+ const treated=accepted(s,careRequest(s,'a','warden',agreement),'player');
+ const call=inspectCombatComposition(treated.state,'a','player',{withdrawalCall:{companion:'lancer',route:road}});
+ assert.equal(call.ready,true);
+ const signal=accepted(treated.state,{actorId:'a',intent:call.intent,targetId:call.targetId,inputs:call.inputs},'player');
+ assert.equal(signal.result.combat.extractionAgreement,agreement);
+ const helper=accepted(signal.state,{actorId:'lancer',intent:'npc-turn',targetId:'lancer'},'world');
+ assert.equal(helper.result.combat.mode,'withdrawal');
+ assert.equal(helper.result.combat.extractionCall,signal.state.actors.a.combatTeam.receipt);
+ const q=request(helper.state,'a','warden',agreement,road);
+ const {state:n,result:r}=resolveEncounter(helper.state,q,'player');
+ assert.equal(r.withdrawal?.provider,'lancer');
+ assert.equal(n.actors.lancer.location,s.actors.a.location);
+ assert.equal(n.time-s.time,30+3+3+3+s.targets[road].travel.seconds);
+ assert.equal(n.actors.warden.location,n.actors.a.location);
+ assert.equal(n.actors.warden.living.health.hp,14);
+ assert.deepEqual(n.actors.warden.living.health.injuries,s.actors.warden.living.health.injuries);
+ assert.equal(n.goods.stocks.a[salve],undefined);
+ assert.deepEqual(resolveEncounter(n,q,'player').result,r);
+ validate(n);
 });

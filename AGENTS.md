@@ -26,6 +26,8 @@ When [changing the objective](README.md#changing-the-objective-in-a-fight), dist
 
 For [battlefield evacuation](README.md#battlefield-evacuation), establish who fell, who saw it, who agreed to the route and who can actually lift them. Honour a player's own decision. Use the chosen companion's approach, cover and carrying costs. On interruption keep both bodies at the origin. On arrival preserve injuries and resolve any treatment separately.
 
+For [field aid](README.md#emergency-treatment-and-coordinated-extraction), check the actual dose, the patient's separate permission and the time left to finish. A traveller may be fit to apply salve and too weak to lift the casualty. Recheck walking injuries after treatment. If a third companion answers a rescue call, resolve their screen before lifting the named patient. Leave the helper at the origin unless they move independently.
+
 When [sustaining a defence](README.md#sustaining-a-defence), check remaining capacity, contacts, anatomy and time. Record the chosen personal expression with its single underlying payment. A companion's opening can expose one opponent in one channel without deciding which technique the leader uses.
 
 For [longer fights and coordinated offensives](README.md#longer-fights-and-coordinated-offensives), judge exposure from the blows the actor has experienced. A companion needs to witness both the attack against their leader and the damaging reply to follow through. Recheck willingness and resolve each action separately. Use the linked contacts to narrate the exchange without spending the same reserve twice or assuming continued pursuit.

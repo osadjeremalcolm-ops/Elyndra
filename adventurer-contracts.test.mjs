@@ -258,7 +258,7 @@ test('a travelling pair can part locally beyond the invitation town and a distre
 import {currentFixture,resolveCurrent} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {evacuationPartners,evacuationAgreement} from './adventurer-contracts.mjs';
+import {evacuationPartners,evacuationAgreement,fieldAidPartners,fieldAidAgreement} from './adventurer-contracts.mjs';
 function rescuePair(){
  const s=currentFixture('reach');s.world=emptyWorld('gm');
  s.actors.a.living=ordinaryHuman('Ash');
@@ -356,4 +356,67 @@ test('an assailant cannot collect the player on the strength of an earlier promi
  assert.equal(attack.result.status,'committed',attack.result.reason);
  assert.equal(attack.state.actors.a.living.health.hp,0);
  assert.deepEqual(evacuationPartners(attack.state,'b'),[]);
+});
+
+function medicinePair(){
+ const {base,agreement,ask,act}=rescuePair();
+ const medicine='use-moonleaf-draught';
+ base.goods={items:{'moonleaf-draught':{name:'Moonleaf draught',kind:'medicine'}},recipes:{},
+  stocks:{a:{'moonleaf-draught':2},b:{'moonleaf-draught':2}}};
+ base.targets[medicine]={location:'yard',progress:0,portableItem:true,
+  healthCare:{kind:'treat',hp:20,cost:0,seconds:30,uses:4,medicine:{item:'moonleaf-draught',amount:1}}};
+ base.targets.clinic={location:'yard',progress:0,healthCare:{kind:'treat',hp:20,cost:0,seconds:30,uses:2,patient:'b',
+  medicine:{item:'moonleaf-draught',amount:1}}};
+ const request=patient=>({...ask(patient),medicine,utterance:'Use one moonleaf draught if necessary, then take the pass.'});
+ return {base,agreement,ask,act,medicine,request};
+}
+test('a specific field dose needs its own live authority for either patient and time to finish',()=>{
+ const {base,agreement,ask,act,medicine,request}=medicinePair();
+ for(const patient of ['a','b']){
+  const helper=patient==='a'?'b':'a';
+  const travelOnly=act(base,ask(patient)).state;
+  travelOnly.actors[patient].living.health.hp=0;
+  assert.deepEqual(fieldAidPartners(travelOnly,helper),[]);
+  assert.equal(fieldAidAgreement(travelOnly,helper,patient,agreement,medicine,30),undefined);
+  const grant=act(base,request(patient));
+  assert.equal(grant.result.social?.party?.medicine,medicine,grant.result.reason);
+  const s=grant.state;
+  assert.deepEqual(fieldAidPartners(s,helper),[]);
+  const expected={patient,agreement,route:'pass',medicine};
+  s.actors[patient].living.health.hp=7;
+  assert.deepEqual(evacuationPartners(s,helper),[]);
+  assert.deepEqual(fieldAidPartners(s,helper),[expected]);
+  assert.equal(fieldAidAgreement(s,helper,patient,agreement,'clinic',30),undefined);
+  assert.equal(fieldAidAgreement(s,helper,patient,'other',medicine,30),undefined);
+  assert.equal(fieldAidAgreement(s,patient,helper,agreement,medicine,30),undefined);
+  s.actors[patient].living.health.hp=0;
+  s.time+=90;
+  assert.deepEqual(fieldAidAgreement(s,helper,patient,agreement,medicine,30),expected);
+  assert.deepEqual(fieldAidPartners(s,helper),[expected]);
+  s.time++;
+  assert.deepEqual(fieldAidPartners(s,helper),[]);
+  assert.equal(fieldAidAgreement(s,helper,patient,agreement,medicine,30),undefined);
+  assert.equal(evacuationAgreement(s,helper,patient,agreement,'pass').id,agreement);
+ }
+});
+test('a carry promise cannot extend, substitute or resurrect field treatment permission',()=>{
+ const {base,agreement,ask,act,medicine,request}=medicinePair();
+ for(const wrong of ['clinic','pass','missing',null,{medicine}]){
+  assert.equal(act(base,{...request('b'),medicine:wrong}).result.status,'rejected');
+ }
+ const agreed=act(base,request('b')).state;
+ agreed.actors.b.living.health.hp=65;
+ assert.equal(fieldAidPartners(agreed,'a').length,1);
+ const carryOnly=act(agreed,ask('b')).state;
+ assert.deepEqual(fieldAidPartners(carryOnly,'a'),[]);
+ const refused=structuredClone(agreed);
+ refused.actors.b.agency.carePolicy='never';
+ const answer=act(refused,request('b'));
+ assert.equal(answer.result.social?.outcome,'declined');
+ answer.state.actors.b.agency.carePolicy='open';
+ assert.deepEqual(fieldAidPartners(answer.state,'a'),[]);
+ const left=act(agreed,{purpose:'leave-party',agreement,utterance:'I will travel alone.'}).state;
+ assert.deepEqual(fieldAidPartners(left,'a'),[]);
+ const returned=act(act(agreed,undefined,'stairs').state,undefined,'back').state;
+ assert.deepEqual(fieldAidPartners(returned,'a'),[]);
 });

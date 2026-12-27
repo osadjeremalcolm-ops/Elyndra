@@ -1708,6 +1708,34 @@ An established interception can stop the lift. In an encounter, a known hostile 
 
 The current move covers one patient on an ordinary known road. It respects territory, custody and physical restrictions. Mounts, rifts, gates, personal passages and journeys that require provisioning retain their own permissions and costs.
 
+#### Emergency treatment and coordinated extraction
+
+A fallen companion may need medicine before they can answer, and a leg injury may still prevent walking after they regain consciousness. Agree on the dose in advance. A rescue request can include one named portable treatment alongside its route. Both people must still be in a position to decide when the request is made.
+
+```js
+const medicine = 'use-wintermoss-salve'
+const permission = {
+  actorId: leader, intent: 'interact', targetId: originalGreeting,
+  inputs: { purpose: 'request-evacuation', patient, agreement, route, medicine,
+    utterance: 'May I use wintermoss on you and carry you down the coast road?' }
+}
+```
+
+Omitting the medicine leaves the agreement for transport alone. Standing emergency assistance never grants permission to administer a dose. Consent is specific to the two people, the chosen direction, the road and the named treatment. The medicine must finish inside the 120-second window. Leaving, withdrawing or replacing the agreement invalidates the earlier permission.
+
+Read the combat or aftermath window, or the helper's `fieldAidOptions`. Only feasible actions appear. An accepted request creates no supplies. When the medicine is missing, consider an authorised carry or obtain the actual dose. The helper must be in reach, able to handle it and free to work. With an available treatment, submit the quoted action once.
+
+```js
+const aid = { actorId: helper, intent: 'treat', targetId: medicine,
+  inputs: { fieldAid: { patient, agreement } } }
+```
+
+A completed application spends the helper's stock, ordinary treatment time and moderate effort. A damaging early strike in an encounter interrupts the work. Charge elapsed effort, keep the unspent dose and check authority again before retrying. An absorbed hit overlaps the work. The treatment clock never starts over for that hit.
+
+Stabilisation is the transition from zero to positive HP on a living patient. Wintermoss restores up to 14 HP in 30 seconds. Each other dose uses its own potency and any specific remedy rules. Structural injury, depleted reserves and death keep their own rules. If walking is still blocked, check the route and lift separately. A witness can choose treatment, reconsider transport or prefer to escape under fire.
+
+When a single eligible casualty is in reach, the carrier can use the existing withdrawal call to ask another companion to clear the exit. The witness can choose to pay for a screen even when the attack hit only the casualty. That rescue screen protects the original pair on the requested road. It cannot be used for a solo escape or a substitute passenger. The helper stays behind. A normal withdrawal under direct attack retains its own rules.
+
 #### Longer fights and coordinated offensives
 
 An NPC can judge whether there is time to catch their breath from the spacing of three recent damaging hits by the same attacker in the same channel. A feint is less attractive if the fighter cannot afford to exploit it or keeps failing to do so. A tired beast can spend ten seconds breathing under pressure. That restores stamina while the fight continues. It grants no mana and leaves each technique's own recovery in force. After repeated failed strikes a beast can turn on another attacker it has actually seen.

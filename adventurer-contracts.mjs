@@ -1,6 +1,6 @@
 import {handleableBeast,speakingBeast,willingBeast} from './beast-speech.mjs';
 import {isPersonified,unpersonified} from './species.mjs';
-import {partyHistory} from './campaign-history.mjs';
+import {partyHistory,rescueHistory} from './campaign-history.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
 // Guild fieldwork uses existing careers, inventory, payment, knowledge and
@@ -302,13 +302,22 @@ function evacuationWilling(s,p,carrier,patient){
  }
  return true;
 }
-// One timed consent belongs to one pair, direction and road. A later
-// refusal, departure or completed transport supersedes that decision.
-// An interrupted attempt does not consume the unused permission.
-function evacuationPermission(s,p,carrier,patient){
+// A specific portable dose can be discussed before anyone is hurt.
+// Clinical authority, supply and actual healing remain with the care owner.
+function fieldDose(s,id){
+ const t=s.targets[id],c=t?.healthCare,m=c?.medicine;
+ if(t?.portableItem===true&&c?.kind==='treat'&&c.hp>0&&!c.patient&&!c.credential&&!c.study&&
+    m?.amount===1&&!m.design&&!m.institution&&s.goods?.items[m.item]?.kind==='medicine')return c;
+}
+// One timed decision belongs to one pair, direction and road. Its optional
+// medicine is single-use. Giving a dose does not spend the right to carry
+// the same patient if they still cannot walk.
+function rescuePermission(s,p,carrier,patient,aid){
  const h=s.actors[patient]?.living?.health;
- if(!h||h.hp>0&&!h.injuries.some(i=>i.blocks?.some(k=>k==='movement'||k==='walk'))||
-    !evacuationWilling(s,p,carrier,patient))return;
+ if(!h)return;
+ const needsHelp=aid?h.hp<h.maxHp||h.injuries.length>0:
+  !h.hp||h.injuries.some(i=>i.blocks?.some(k=>k==='movement'||k==='walk'));
+ if(!needsHelp||!evacuationWilling(s,p,carrier,patient))return;
  let decision;
  for(const [,entry] of partyHistory(s)){
   const r=entry.result,v=r?.social?.party;
@@ -316,34 +325,52 @@ function evacuationPermission(s,p,carrier,patient){
      r.revision>p.revision&&r.revision>(decision?.revision??0))decision=r;
  }
  if(!decision){
-  // Standing aid applies only to an unresponsive, willing world member.
-  // A player must have chosen their own evacuation in advance.
-  return h.hp===0&&s.actors[patient].agency&&s.actors[patient].controller==='world'?{}:undefined;
+  // Standing help is for transporting an unresponsive, willing world
+  // member only. It never authorises medicine or moving a player.
+  return !aid&&h.hp===0&&s.actors[patient].agency&&s.actors[patient].controller==='world'?{}:undefined;
  }
  const v=decision.social.party;
  if(decision.social.outcome!=='accepted'||v.expiresAt<=s.time||
     !knownLocalRoute(s,carrier,v.route)||!knownLocalRoute(s,patient,v.route))return;
- for(const {result:r} of Object.values(s.history)){
-  if(r.revision<=decision.revision||!r.movement)continue;
-  if([r.departure?.actorId,r.movement.mount?.beast,r.movement.evacuation?.patient].some(id=>id===patient||id===carrier))return;
+ if(aid){
+  const dose=v.medicine&&fieldDose(s,v.medicine);
+  if(!dose||aid.medicine!==undefined&&v.medicine!==aid.medicine)return;
+  const seconds=aid.seconds??dose.seconds;
+  if(!Number.isSafeInteger(seconds)||seconds<=0||seconds>v.expiresAt-s.time)return;
  }
- return {route:v.route};
+ for(const {result:r} of rescueHistory(s)){
+  if(r.revision<=decision.revision)continue;
+  if(aid&&r.success&&r.health?.patientId===patient&&r.health.fieldAid?.agreement===p.id)return;
+  if(r.movement&&[r.departure?.actorId,r.movement.mount?.beast,r.movement.evacuation?.patient].some(id=>id===patient||id===carrier))return;
+ }
+ return {route:v.route,...(aid?{medicine:v.medicine}:{})};
 }
-export function evacuationPartners(s,carrier){
+function rescuePartners(s,carrier,aid){
  const out=[];
  for(const p of standingParties(s,carrier)){
   const patient=p.leader===carrier?p.companion:p.leader;
-  const grant=evacuationPermission(s,p,carrier,patient);
+  const grant=rescuePermission(s,p,carrier,patient,aid);
   if(grant)out.push({patient,agreement:p.id,...grant});
  }
  return out;
 }
-export function evacuationAgreement(s,carrier,patient,agreement,route){
- const p=standingParties(s,carrier).find(x=>x.id===agreement&&
+export function evacuationPartners(s,carrier){return rescuePartners(s,carrier);}
+export function fieldAidPartners(s,carrier){return rescuePartners(s,carrier,{});}
+function rescuePair(s,carrier,patient,agreement){
+ return standingParties(s,carrier).find(x=>x.id===agreement&&
   (x.leader===carrier?x.companion===patient:x.leader===patient));
+}
+export function evacuationAgreement(s,carrier,patient,agreement,route){
+ const p=rescuePair(s,carrier,patient,agreement);
  if(!p||carrier===patient)return;
- const grant=evacuationPermission(s,p,carrier,patient);
+ const grant=rescuePermission(s,p,carrier,patient);
  if(grant&&(!grant.route||grant.route===route))return p;
+}
+export function fieldAidAgreement(s,carrier,patient,agreement,medicine,seconds){
+ if(!medicine||carrier===patient)return;
+ const p=rescuePair(s,carrier,patient,agreement);
+ const grant=p&&rescuePermission(s,p,carrier,patient,{medicine,seconds});
+ if(grant)return {patient,agreement,...grant};
 }
 function partyWithdrawalWilling(s,p){
  const a=s.actors[p.companion],r=a.agency.relationships[p.leader],h=a.living.health;
@@ -377,11 +404,12 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
  if(p.purpose==='request-evacuation'){
   const x=partyAgreements(s,a).find(x=>x.id===p.agreement&&x.leader===a&&x.companion===npcId&&x.targetId===q.targetId);
   if(!x||!together(s,x)||![a,npcId].includes(p.patient)||!knownLocalRoute(s,a,p.route))return {reason:'evacuation-agreement'};
+  if(p.medicine!==undefined&&!fieldDose(s,p.medicine))return {reason:'field-aid-medicine'};
   const patient=p.patient,carrier=patient===a?npcId:a;
   const accepted=knownLocalRoute(s,npcId,p.route)&&evacuationWilling(s,x,carrier,patient);
   if(s.time>Number.MAX_SAFE_INTEGER-seconds-120)return {reason:'overflow'};
   const grant={kind:'evacuation',agreement:x.id,leader:a,companion:npcId,patient,carrier,route:p.route,
-   ...(accepted?{expiresAt:s.time+seconds+120}:{})};
+   ...(accepted?{expiresAt:s.time+seconds+120,...(p.medicine?{medicine:p.medicine}:{})}:{})};
   return reply(accepted?'accepted':'declined',undefined,grant);
  }
  if(p.purpose==='plan-beast-breeding'){

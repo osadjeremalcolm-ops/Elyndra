@@ -4,7 +4,7 @@
 const index=Symbol('history for one read');
 
 export function historyView(state,arts,checks,reading){
- const rows=reading?{social:[],parties:[],mentorships:[],commitments:[]}:null;
+ const rows=reading?{social:[],parties:[],rescue:[],mentorships:[],commitments:[]}:null;
  // The view is private to this synchronous read. Neither a new draft nor a
  // spread of the state carries the index into a changed campaign.
  Object.defineProperty(state,index,{value:{arts,checks,...rows}});
@@ -15,12 +15,15 @@ export function collectRelationships(rows,id,h){
  const r=h.result,x=r.social;
  if(x)rows.social.push(h);
  if(x?.party)rows.parties.push([id,h]);
+ if(r.movement||r.health?.fieldAid)rows.rescue.push(h);
  if(x?.mentorship||r.occupation?.mentorship||r.trainingMentorship?.id)rows.mentorships.push(h);
  if(r.commitment||x?.commitment||r.gameplayService?.length||x?.dialogue?.completedServices?.length)rows.commitments.push(h);
 }
 
 // Standalone planners still operate directly on their supplied history.
 export const socialHistory=s=>s[index]?.social??Object.values(s.history??{});
+// Rescue permissions need only completed treatment and departure receipts.
+export const rescueHistory=s=>s[index]?.rescue??Object.values(s.history??{});
 export const partyHistory=s=>s[index]?.parties??Object.entries(s.history??{});
 export const mentorshipHistory=s=>s[index]?.mentorships??Object.values(s.history??{});
 export const commitmentHistory=s=>s[index]?.commitments??Object.values(s.history??{});

@@ -172,13 +172,13 @@ export function careMedicine(s,actorId,t){
  if(!item||s.goods?.items[item]?.kind!=='medicine'||(s.goods?.stocks?.[owner]?.[item]??0)<m.amount)return null;
  return {item,amount:m.amount,...(owner!==actorId?{owner}:{}),...(m.design?{potency:craftedMedicine(s,item).hp}:{})};
 }
-export function prepareCare(s,a,t,q,principal){
+export function prepareCare(s,a,t,q,principal,fieldAid){
  const c=t.healthCare;if(!c||c.kind!==q.intent)return {reason:'unsupported'};
- const patientId=c.patient??q.actorId;
+ const patientId=fieldAid?.patient??c.patient??q.actorId;
  if(!Object.hasOwn(s.actors,patientId))return {reason:'patient-unauthorized'};
  const patient=s.actors[patientId];
  if(deceased(s,patientId))return {reason:'patient-deceased'};
- if(patientId!==q.actorId&&(patient.agency?!hasCareConsent(s,patientId,q.actorId,q.targetId):patient.controller!==principal))return {reason:patient.agency?'patient-consent-required':'patient-unauthorized'};
+ if(!fieldAid&&patientId!==q.actorId&&(patient.agency?!hasCareConsent(s,patientId,q.actorId,q.targetId):patient.controller!==principal))return {reason:patient.agency?'patient-consent-required':'patient-unauthorized'};
  if(patient.location!==a.location)return {reason:'access'};
  if(!a.living||!patient.living||blocked(a.living,c.requires))return {reason:'physical-capability'};
  if(c.knowledge&&!a.knowledge.includes(c.knowledge))return {reason:'care-unknown'};
@@ -206,7 +206,7 @@ export function prepareCare(s,a,t,q,principal){
  if(c.injuryId&&!h.injuries.some(i=>i.id===c.injuryId))return {reason:'injury-absent'};
  const injuryId=c.remedy?fieldRemedy(c,h):c.injuryId;if(c.remedy&&!injuryId)return {reason:'injury-absent'};
  const hp=Math.min(c.hp,h.maxHp-h.hp,medicine?.potency??Number.MAX_SAFE_INTEGER);if(!hp&&!injuryId)return {reason:'no-recovery-needed'};
- return {patientId,actorId:q.actorId,hp,injuryId,...(medicine?{medicine}:{}),action:{cost:c.cost,seconds:c.seconds,dc:0}};
+ return {patientId,actorId:q.actorId,hp,injuryId,...(fieldAid?{fieldAid}:{}),...(medicine?{medicine}:{}),action:{cost:c.cost,seconds:c.seconds,dc:0}};
 }
 // All restoration updates the existing living health owner. Native recovery
 // cannot exceed the patient's actual deficit or create an absent injury.
@@ -229,7 +229,10 @@ export function applyCare(s,targetId,p){
  completeCare(s,p.patientId,p.actorId,targetId);
  const c=s.targets[targetId].healthCare,a=s.actors[p.actorId],study=c.study;
  const mastery=study?advanceMastery(a.career[c.credential.profession],[study.skill],study.challenge,a,s.economy.professions[c.credential.profession],s,{seconds:c.seconds,application:'work:clinical-'+(c.medicine.design??c.medicine.item)}):null;
- return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,...(mastery&&Object.keys(mastery).length?{mastery}:{}),...(recovery.treatedInjury?{treatedInjury:recovery.treatedInjury,treatedSite}:{}),...(p.medicine?{medicineConsumed:{...p.medicine}}:{}),incapacitated:h.hp===0};
+ const aid=p.fieldAid;
+ return {patientId:p.patientId,hpDelta:recovery.hpDelta,hp:h.hp,
+  ...(aid?{fieldAid:{agreement:aid.agreement,medicine:aid.medicine,route:aid.route,
+   stabilised:recovery.hpDelta>0&&h.hp===recovery.hpDelta}}:{}),...(mastery&&Object.keys(mastery).length?{mastery}:{}),...(recovery.treatedInjury?{treatedInjury:recovery.treatedInjury,treatedSite}:{}),...(p.medicine?{medicineConsumed:{...p.medicine}}:{}),incapacitated:h.hp===0};
 }
 
 // Physical endurance belongs to living health. Existing snapshots without
