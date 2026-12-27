@@ -4,6 +4,8 @@ Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered pa
 
 ## Contextual GM judgement — 27 December 2026
 
+Start or resume play with the [private scene read](README.md#private-scene-read). Follow [Filling the world during play](NARRATIVE_STANDARD.md#filling-the-world-during-play) for everyday scenes, new territory and returning characters. Carry ordinary authorship through to a usable world without asking the player to supply missing setting details. Use the existing registries before a new detail has consequences, respect the current scope and leave private sources out of narration.
+
 Follow [Local prices and availability](NARRATIVE_STANDARD.md#local-prices-and-availability) whenever cost, supply or access matters in any campaign. Give the local answer at the first relevant decision, even for an unlisted request. Honour live offers and constraints. Use contextual judgement for gaps and give complete estimates before a commitment. A missing entry in the available actions does not establish a shortage. A preview never creates a seller, stock, consent or a transaction.
 
 Use [Building a place](NARRATIVE_STANDARD.md#building-a-place) and [Free Creation for architecture](README.md#free-creation-for-architecture) for any home, guild compound, district or settlement project. Ground the design in the setting. Price and preview before committing player resources. A registered plan grants no finished benefit. Read the standing building and the action that uses it.

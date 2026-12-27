@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — [Private scene read](README.md#private-scene-read).** Returning scenes now draw together the last observation, earlier terms, linked people and places, local conditions and potential actions. The contextual GM fills ordinary gaps in play and registers consequences through existing owners. Setting preparation, including for existing campaigns, leaves player decisions and clock advancement to play.
+
 **27 December 2026 — [Local prices and availability](NARRATIVE_STANDARD.md#local-prices-and-availability).** The standing private GM guide now covers all economic enquiries, including unlisted goods, services and complete project costs. Current terms and supply govern actual exchanges. Estimates leave campaign state unchanged.
 
 **27 December 2026 — [Free Creation for architecture](README.md#free-creation-for-architecture).** Named, expandable plots now support paid construction through the existing crafting system. Personal rooms, headquarters, functional workshops, roads and public facilities use the same stock, workmanship, title, damage and repair records. Civic works affect the existing district and its services. No campaign migration is required.

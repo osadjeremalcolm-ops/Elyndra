@@ -11,6 +11,8 @@ const economyGuide=[
 ].join(' ');
 export const gmGuide=[
  "Use GM judgement. Let people and beasts act on their own motives, knowledge and abilities. Leave player choices open.",
+ "Before narrating use the private gm-context play read with the current exchange. Start at the last observed moment. Check earlier terms, who heard them, what is still happening and what the latest receipt changed. Treat links as leads, never as attendance or permission.",
+ "Give the place a life of its own. Where the record is silent, decide the ordinary answer from local life, history, resources and the people involved. Follow a motive through to a concrete choice or interruption when it matters. Create the missing person, place or opportunity in the existing registry before it needs to act. Carry lasting details forward, disclose only what is learned, and keep guesses, distant news and previews separate from events.",
  economyGuide,
  "For new and returning characters use gm-context and read people[].portrayal alongside history. Give the ambition a reason and the individual a life beyond any single theme. Explain the power plainly through what it does and its limits. Present one manifestation per bearer per discipline. Place earned forms and applications under it, including older ones. Group a beast’s releases under its native manifestation. Check each form’s own activation and costs. Keep private motives private. Resolve consequences once through existing rules and honour the result.",
  "For building requests use Free Creation. Quote the design and its effects even before a land deal. Check land rights and resources before resolving authorised construction shifts. Recheck access, integrity and the service before use. Improvise ordinary details. Flag only a real inability to resolve or record a consequence. A novel scene needs no new system."
@@ -117,6 +119,51 @@ function subjectSearch(focus,context,names,people){
  };
 }
 
+// Literal terms only. Apply to place and offer ranking in the trusted
+// read as well as the known accounts. Preserve non-Latin names.
+export function subjectTerms(lines){
+ const out=new Set();
+ for(const line of lines)for(const w of words(line).trim().split(' ')){
+  if((w.length>2||/[^a-z0-9]/.test(w))&&!stopWords.has(w)&&!omitted.has(w))out.add(w);
+ }
+ return out;
+}
+const omitted=new Set(('again back being down end first from good got here like made make master next now off one only '+
+ 'out over should some still take time under want went').split(' '));
+
+// Search hints only. A quoted time can be a proposal, an old plan or a
+// cancellation. Never turn prose into an appointment or advance a clock.
+function earlierTerms(known,focus,observation,recent){
+ const lines=focus.length?focus:[observation?.text??recent[0]?.text??''];
+ const query=subjectTerms(lines);
+ if(!query.size)return [];
+ const pool=known.filter(f=>narrative(f)&&f!==observation);
+ const frequency=new Map(),matches=[];
+ for(const f of pool){
+  const keys=[...new Set(words(f.text).trim().split(' '))].filter(k=>query.has(k));
+  for(const key of keys)frequency.set(key,(frequency.get(key)??0)+1);
+  if(keys.length&&/\b(?:paid|costs?|price|owes?|due|timetable|promis\w*|agree\w*|accept\w*|arrang\w*|declin\w*|refus\w*|invited|offered|booked|reserved|postpon\w*|cancel\w*|moved to|instead|no longer|still open|tomorrow|appointment|begins?|scheduled|starts?|ends?)\b/i.test(f.text))
+   matches.push({f,keys});
+ }
+ const pairs=lines.flatMap(line=>{
+  const terms=words(line).trim().split(' ');
+  return terms.slice(1).flatMap((w,i)=>query.has(terms[i])&&query.has(w)?[' '+terms[i]+' '+w+' ']:[]);
+ });
+ const ranked=matches.map(({f,keys})=>{
+  const text=words(f.text);
+  const score=keys.reduce((n,k)=>n+1/frequency.get(k),0)+pairs.filter(pair=>text.includes(pair)).length;
+  return {f,score,keys};
+ })
+  .filter(x=>x.keys.length>=2||query.size===1||x.keys.some(k=>k.length>=5&&frequency.get(k)<=2));
+ ranked.sort((a,b)=>b.score-a.score||older(b.f,a.f));
+ if(!ranked.length)return [];
+ const best=ranked[0],rare=best.keys.filter(k=>frequency.get(k)<=Math.max(2,pool.length/8));
+ const latest=matches.findLast(x=>x.f.revision>=best.f.revision&&
+  x.keys.filter(k=>rare.includes(k)).length>=Math.min(2,Math.max(1,rare.length))&&
+  /\b(?:postpon\w*|cancel\w*|instead|declin\w*|moved to|no longer|changed|withdr\w*|refus\w*)\b/i.test(x.f.text));
+ return latest&&latest.f!==best.f?[latest.f,best.f]:[best.f];
+}
+
 // Subject hints extend the same dialogue search without claiming a witness.
 const learningTerms=guide=>guide?[
  ...(guide.paths??[]).map(p=>p.discipline),...(guide.skills??[]),...(guide.professions??[])
@@ -124,6 +171,7 @@ const learningTerms=guide=>guide?[
 
 export function narrationGrounding(s,viewer,selection={},practice){
  const {actorIds,topics=[],exchange}=selection;
+ terms(topics);
  if(exchange!==undefined&&(typeof exchange!=='string'||!exchange.trim()||exchange.length>4000))
   throw Error('invalid scene exchange');
  const actor=s.actors[viewer],names=disclosedPeople(s,viewer);
@@ -231,7 +279,12 @@ export function narrationGrounding(s,viewer,selection={},practice){
  const learning=learningContext(s,viewer,{selection,people,known,focus,recent,practice,include});
  // Use the actual subject, including completed work when no exchange was
  // supplied. Never use private target descriptions as spoken scene text.
- const world=livedWorld(s,viewer,{known,people,topic:[...focus,...learningTerms(learning)],recent,include});
+ const subject=[...focus,...learningTerms(learning)];
+ const world=livedWorld(s,viewer,{known,people,topic:subject,recent,include});
+ // Terms agreed earlier can fall out of both the latest dialogue pair
+ // and the last twelve memories. Keep the original account and holders.
+ const arrangements=earlierTerms(known,subject,observation,recent);
+ for(const f of arrangements)include(f);
  const search=subjectSearch([...focus,...learningTerms(learning)],context,[...names.values(),actor.living?.name??''],people);
  // Keep room for both what was said and what was independently learned.
  for(const discovery of ['narrative','resolved']){
@@ -242,11 +295,11 @@ export function narrationGrounding(s,viewer,selection={},practice){
  if(!learning&&!cast.size&&!known.length&&!spoken.length)return {};
  // Put the active exchange and its local evidence ahead of older callbacks.
  // The historical tail remains chronological. One account can serve both.
- const lead=new Set([observation?.id,...(world?.context??[]).map(x=>x.fact),
+ const lead=new Set([observation?.id,...arrangements.map(f=>f.id),...(world?.context??[]).map(x=>x.fact),
   ...(learning?.discoveries??[]),...(learning?.transfer??[]).map(x=>x.fact)]);
  const order=new Map([...lead].map((id,i)=>[id,i]));
  const ordered=[...sources].sort((a,b)=>(order.get(a.id)??order.size)-(order.get(b.id)??order.size)||older(a,b));
- return {grounding:{...(world?{world}:{}),...(learning?{learning}:{}),
+ return {grounding:{...(arrangements.length?{earlierTerms:arrangements.map(f=>f.id)}:{}),...(world?{world}:{}),...(learning?{learning}:{}),
   facts:ordered.map(f=>({...f,knownBy:[viewer,...people.filter(p=>s.actors[p.id].knowledge.includes(f.id)).map(p=>p.id)]})),
   people:people.map(({shared,...p})=>p),...(earlierDialogue.length?{earlierDialogue}:{})}};
 }

@@ -42,7 +42,7 @@ import {installProduction} from './business-production.mjs';
 import {installRoutes} from './commercial-freight.mjs';
 import {installCirculation} from './economic-circulation.mjs';
 import {previewAppraisal} from './creation-grades.mjs';
-import {sceneMemory,gmGuide} from './scene-memory.mjs';
+import {sceneMemory,gmGuide,narrationGrounding,subjectTerms} from './scene-memory.mjs';
 import {culturalRecord,localTraditions,culturalVoices} from './cultural-life.mjs';
 import {combatDirection,combatPassages} from './combat-timing.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
@@ -389,8 +389,110 @@ function privatePortrayal(s,actor){
  if(Object.keys(portrayal).length)return portrayal;
 }
 
+// Trusted GM read only. Look through the existing local graph in both
+// directions. A street may have been registered before the shop on it.
+// This is a source lookup, never a declaration of presence or availability.
+function playContext(s,actorId,selection){
+ const {grounding}=narrationGrounding(s,actorId,selection);
+ const viewer=s.actors[actorId],location=viewer.location,known=new Set(viewer.knowledge);
+ const {entities,facts}=s.world,rows=grounding?.facts??[];
+ const latest=rows.filter(f=>f.sceneAt!==undefined).sort((a,b)=>b.revision-a.revision)[0];
+ const explicit=[selection.exchange,...(selection.topics??[])].filter(Boolean);
+ const names=subjectTerms([viewer.living?.name??'',...(grounding?.people??[]).map(p=>p.name)]);
+ const query=subjectTerms(explicit),recent=subjectTerms([latest?.text??rows.at(-1)?.text??'']);
+ for(const name of names)recent.delete(name);
+ const overlap=(keys,words)=>keys.filter(w=>words.has(w)).length;
+ const cast=new Map((grounding?.people??[]).map(p=>[p.id,'account']));
+ const local=new Map(),references=new Set(rows.map(f=>f.entityId));
+ const latestTerms=rows.filter(f=>grounding.earlierTerms?.includes(f.id));
+ const recalled=subjectTerms(latestTerms.map(f=>f.text));
+ const targets=new Set();
+ for(const [key,e] of Object.entries(entities)){
+  if(key===location||e.kind==='person'||e.kind==='spirit'||!e.links.some(l=>l.kind==='entity'&&l.id===location))continue;
+  const words=[...subjectTerms([e.name])],matches=overlap(words,query),near=overlap(words,recent);
+  const score=(matches>=2||matches&&words.length===1?100+matches:0)+
+   (near>=2||near&&words.length===1?30+near:0)+(references.has(key)?5:0)+
+   (query.size&&overlap(words,recalled)>=2?45:0);
+  local.set(key,{key,e,score});
+ }
+ const rank=(a,b)=>b.score-a.score||a.key.localeCompare(b.key);
+ const ranked=[...local.values()].filter(x=>x.score).sort(rank);
+ const primary=ranked.filter(x=>x.score>=Math.min(45,ranked[0]?.score??0)).slice(0,3);
+ const first=new Set(primary.map(x=>x.key));
+ const related=new Set(primary.flatMap(x=>x.e.links.filter(l=>l.kind==='entity').map(l=>l.id)));
+ const neighbours=[...local.values()].filter(x=>!first.has(x.key)&&(related.has(x.key)||
+  x.e.links.some(l=>l.kind==='entity'&&first.has(l.id)))).sort(rank).slice(0,3);
+ const places=[...primary,...neighbours].map(({key,e})=>{
+  for(const l of e.links){
+   if(l.kind==='target')targets.add(l.id);
+   const link=l.kind==='actor'?l.id:l.kind==='entity'&&entities[l.id]?.kind==='person'?
+    entities[l.id].links.find(t=>t.kind==='actor')?.id:null;
+   if(link&&link!==actorId&&s.actors[link]?.location===location&&!cast.has(link)&&cast.size<8)cast.set(link,key);
+  }
+  return {id:key,name:e.name,summary:e.summary,via:first.has(key)?'subject':'linked'};
+ });
+ const sites=new Set([location,...places.map(p=>p.id)]),notes=[];
+ for(const [key,f] of Object.entries(facts)){
+  if(f.kind!=='fact'||f.discovery!=='narrative'||!sites.has(f.entityId)||f.sceneAt!==undefined)continue;
+  const words=[...subjectTerms([f.text])];
+  const direct=overlap(words,query),near=overlap(words,recent);
+  if(f.entityId===location&&!direct&&(places.length||near<2))continue;
+  const score=direct*10+Math.min(6,near)+(f.entityId===location?0:first.has(f.entityId)?5:4);
+  notes.push({key,score,f});
+ }
+ const people=[];
+ for(const [id,via] of cast){
+  const a=s.actors[id],agency=a.agency;
+  if(!agency||s.lifecycles?.[id]?.death)continue;
+  const goals=agency.goals.filter(g=>!g.done&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge)))
+   .sort((x,y)=>y.priority-x.priority).slice(0,2)
+   .map(g=>({targetId:g.targetId,intent:g.intent,motive:g.motive,...(g.nextAt!==undefined?{nextAt:g.nextAt}:{})}));
+  people.push({id,via,name:a.living?.name,portrayal:privatePortrayal(s,id),
+   voice:a.living?.presentation?.profile.voice,work:Object.keys(a.career??{}),goals,
+   shared:rows.filter(f=>a.knowledge.includes(f.id)).map(f=>f.id)});
+ }
+ // Keep the source and the actual owner. Do not describe a reward,
+ // hidden result, reserved shift or unavailable path as a public offer.
+ const leads=[];
+ for(const [id,t] of Object.entries(s.targets)){
+  if(t.location!==location||own(t,'secret'))continue;
+  const c=t.context;
+  if(c?.actorId&&c.actorId!==actorId||c?.uses===0||t.profession?.uses===0)continue;
+  const text=c?.description??'';
+  if(!targets.has(id)&&!text)continue;
+  const words=[...subjectTerms([text])],direct=overlap(words,query),near=overlap(words,recent);
+  const localWork=!query.size&&!places.length&&(c?.publicNotice||c?.sharedSurvey);
+  if(!targets.has(id)&&!direct&&!localWork&&(query.size||near<3))continue;
+  if((c?.publicNotice||c?.sharedSurvey)&&c.successFacts.length&&c.successFacts.every(k=>known.has(k)))continue;
+  const score=direct*10+(targets.has(id)?12:0)+Math.min(5,near);
+  const needs=[...(c?.requiresKnowledge??[]),...(t.profession?.requiresKnowledge??[]),t.opportunity?.knowledge].filter(Boolean);
+  leads.push({key:id,score,text,missing:[...new Set(needs.filter(k=>!known.has(k)))]});
+ }
+ const events=[];
+ for(const [key,event] of Object.entries(s.worldEvents??{})){
+  const law=s.worldEventLaws?.[key];
+  if(law?.location===location&&event.status==='open'&&event.closesAt>s.time)
+   events.push({id:key,name:law.name,secondsLeft:event.closesAt-s.time,source:law.fact,sourceKnown:known.has(law.fact)});
+ }
+ const settlements=Object.values(s.civilianSettlements??{}).filter(v=>v.location===location)
+  .map(({name,displaced,shortageDays,stability})=>({name,displaced,shortageDays,stability}));
+ return {location,setting:entities[location]?.summary,...(s.calendars?{date:localCalendarDate(s,location)}:{}),
+  ...(events.length?{events}:{}),...(settlements.length?{settlements}:{}),
+  ...(latest?{lastObservation:{fact:latest.id,secondsAgo:s.time-latest.sceneAt}}:{}),
+  grounding,places,people,
+  sources:notes.sort(rank).slice(0,4).map(({key,f})=>({fact:key,entityId:f.entityId,text:f.text,
+   knownBy:[actorId,...cast.keys()].filter(id=>s.actors[id].knowledge.includes(key))})),
+  leads:leads.sort(rank).slice(0,5).map(({key,text,missing})=>({targetId:key,...(text?{description:text}:{}),missing})),
+  limits:'Private GM leads. A link, goal or old agreement establishes neither presence nor consent. Confirm dates and changes. Check the live action and its conditions. Decide missing local details, register durable additions once, and keep discoveries and decisions open.'};
+}
+
 export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
+ if(own(selection,'play')){
+  if(!only(selection,['play'])||!only(selection.play,['exchange','topics','actorIds']))throw Error('invalid play selection');
+  return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,
+   play:playContext(s,actorId,selection.play)});
+ }
  if(only(selection,['peoples'])&&own(selection,'peoples')){
   const x=selection.peoples;
   if(!only(x,['history','population','legacies','nations','homelands','actorIds','tradition','rehearsal','lesson','arrival','seed'])||!list(x.actorIds??[],k=>id(k)&&own(s.actors,k))||
@@ -481,7 +583,7 @@ export function gmContext(s,principal,actorId,selection={}){
  const civic=Object.fromEntries(Object.entries(s.civilianSettlements??{}).filter(([,c])=>c.location===location));
  const relatedPolitics={treaties:Object.fromEntries(Object.entries(s.politics?.treaties??{}).filter(([,t])=>own(organisations,t.from)||own(organisations,t.to))),rivalries:(s.politics?.rivalries??[]).filter(t=>own(organisations,t.from)||own(organisations,t.to))};
  const architecture=architectureView(s,actorId);
- return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,...(architecture.length?{architecture}:{}),location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,...(jurisdiction?{jurisdiction}:{}),...(community?{community}:{}),politics:relatedPolitics,routes,recentDialogue:dialogue,...(culture?{culture}:{}),...(combatGuide?{combatGuide}:{}),...(tasks?{contextualTasks:tasks}:{}),...(s.calendars?{date:localCalendarDate(s,location)}:{})});
+ return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,...(!Object.keys(selection).length?{play:playContext(s,actorId,{})}:{}),...(architecture.length?{architecture}:{}),location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,...(jurisdiction?{jurisdiction}:{}),...(community?{community}:{}),politics:relatedPolitics,routes,recentDialogue:dialogue,...(culture?{culture}:{}),...(combatGuide?{combatGuide}:{}),...(tasks?{contextualTasks:tasks}:{}),...(s.calendars?{date:localCalendarDate(s,location)}:{})});
 }
 // Context-specific attempts use the original hybrid d20 owner, not a generic power law.
 // Finite contextual work uses the ordinary opportunity capacity rather than
