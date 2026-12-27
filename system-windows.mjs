@@ -423,7 +423,7 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
  // invitation and eligible actions, without the owner's catalogue.
  if(visits.length)add('archive-access','Archive access',visits.map(x=>x.rows[0]),[],visits);
  const guard=v.combatGuard,pos=v.combatCoordinates;
- if(pos||guard||v.combatPosition||v.combatTeam)add('combat-position','Tactical position',[row('Position',point(pos)),row('Stance',label(guard?.mode)),row('Defence remaining',guard?Math.max(0,guard.until-v.time):undefined,'s'),row('Interception channel',label(guard?.counter?.against)),row('Interception scope',label(guard?.scope)),row('Interception capacity',guard?.counter?.capacity),row('Positioning',label(v.combatPosition?.mode)),row('Coordination',label(v.combatTeam?.mode))]);
+ if(pos||guard||v.combatPosition||v.combatTeam)add('combat-position','Tactical position',[row('Position',point(pos)),row('Stance',label(guard?.mode)),row('Defence remaining',guard?Math.max(0,guard.until-v.time):undefined,'s'),row('Interception channel',label(guard?.counter?.against)),row('Interception scope',label(guard?.scope)),row('Interception capacity',guard?.reserve??guard?.counter?.capacity),row('Interceptions left',guard?.interceptions),row('Positioning',label(v.combatPosition?.mode)),row('Coordination',label(v.combatTeam?.mode))]);
  const ready=(v.combatOptions??[]).filter(x=>x.ready&&!x.system&&x.kind!=='recover');
  add('combat-actions','Available combat actions',ready.map(x=>row(x.description,label(x.tempo)??'Ready')),ready.map(x=>({targetId:x.targetId,intent:'attempt',...(x.inputs?{inputs:x.inputs}:{})})));
  const native=all.find(x=>x.kind==='native-combat');

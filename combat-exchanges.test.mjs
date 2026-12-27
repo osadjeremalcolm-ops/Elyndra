@@ -185,8 +185,13 @@ for(const row of matches){
    assert.equal(r.elapsed,p.seconds);
    assert.equal(r.combat.opponent,id);
    if(s.actors[id].combatGuard?.until>=t.time){
-    assert.equal(r.combat.guard,s.actors[id].combatGuard.mode);
-    assert.equal(t.actors[id].combatGuard,undefined);
+    const g=s.actors[id].combatGuard;
+    assert.equal(r.combat.guard,g.mode);
+    if(g.interceptions===2&&!r.combat.staggered){
+     assert.equal(g.mode,'brace');
+     assert.ok(s.targets[g.targetId].beastUtility);
+     assert.deepEqual(t.actors[id].combatGuard,{...g,interceptions:1});
+    }else assert.equal(t.actors[id].combatGuard,undefined);
    }
    if(p.inputs.composition.martialStrike)assert.ok(t.martial.a.vital<s.martial.a.vital);
    if(round===1&&key==='runic')assert.ok(t.runicArtifacts.plate.charge<s.runicArtifacts.plate.charge);

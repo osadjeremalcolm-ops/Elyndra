@@ -4,6 +4,7 @@ import {targetEntries} from './validation-targets.mjs';
 import {nativeEvasion} from './native-combat-delivery.mjs';
 import {embodiedCapability} from './native-durability.mjs';
 import {withinContact,bodilyImpact} from './native-imbuement.mjs';
+import {isArenaTarget} from './academy-arena.mjs';
 import {completedCombat} from './combat-routine.mjs';
 import {canWitnessParty,ordinaryPartyPerson,expeditionDecision,expeditionWithdrawalWilling,partyAgreements,partyEntry,partyCanSupport} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),only=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.includes(k));
@@ -30,13 +31,20 @@ export function expeditionWitnesses(s,leader){
  }
  return out;
 }
+// Match only visible, uncontrolled, single-target exchanges. A signal
+// cannot be reserved for a duel with caps, an area or a lethal mandate.
+export function publicPartyStrike(t){
+ const c=t?.combat;
+ return c?.kind==='strike'&&!c.fatal&&!t.secret&&!t.opportunity&&c.forceCap===undefined&&c.outputCap===undefined&&kinds.includes(c.damageKind);
+}
+const reply=m=>m.outcome==='party-reply-stopped'||m.outcome==='party-reply-miss';
 const witnessed=m=>m.outcome==='party-witness-hit'||m.outcome==='party-witness-miss';
 export function recentTeamContact(s,a){
  const rows=s.actors[a].agency?.memory;
  if(!rows)return false;
  for(let i=rows.length-1;i>=0&&s.time-rows[i].time<=90;i--){
   if(rows[i].actorId===a)return false;
-  if(witnessed(rows[i]))return true;
+  if(witnessed(rows[i])||reply(rows[i]))return true;
  }
  return false;
 }
@@ -50,10 +58,32 @@ function partyPressure(s,a,leader,revision){
   if(!witnessed(m)||m.actorId===a||!local(s,a,m.actorId)||t?.location!==actor.location||
      t.secret||t.context?.actorId!==m.actorId||c?.kind!=='strike'||c.opponent!==leader||
      c.forceCap!==undefined||c.outputCap!==undefined||!kinds.includes(c.damageKind))continue;
-  contacts.push({opponent:m.actorId,channel:c.damageKind,hit:m.outcome==='party-witness-hit'});
+  contacts.push({opponent:m.actorId,channel:c.damageKind,hit:m.outcome==='party-witness-hit',revision:m.revision});
  }
  return contacts;
 }
+// Look only at what this companion saw after the same opponent engaged
+// the ally. One solid stop or two misses suggest an angle to exploit.
+// A successful reply, a move or the helper's last intervention ends the cue.
+function frustratedReplies(s,a,leader,pressure){
+ const rows=s.actors[a].agency.memory,seen=new Map();
+ for(let i=rows.length-1;i>=0&&s.time-rows[i].time<=90;i--){
+  const m=rows[i],t=s.targets[m.targetId];
+  if(m.actorId===a&&(m.intent==='move'||t?.combat?.kind==='team'))break;
+  if(m.actorId!==leader||!reply(m)&&m.outcome!=='party-reply-through')continue;
+  if(!publicPartyStrike(t)||t.context.actorId!==leader||t.location!==s.actors[a].location)continue;
+  const {opponent,damageKind:against}=t.combat;
+  if(opponent===a||!pressure.some(x=>x.opponent===opponent&&x.revision<m.revision))continue;
+  const last=seen.get(opponent);
+  if(!last)seen.set(opponent,{opponent,against,stopped:m.outcome==='party-reply-stopped',miss:m.outcome==='party-reply-miss'});
+  else if(last.miss&&last.repeated===undefined)last.repeated=against===last.against&&m.outcome==='party-reply-miss';
+ }
+ return [...seen.values()].filter(x=>x.stopped||x.repeated);
+}
+const signalling=(s,a,ally,opponent)=>!(s.actors[opponent].combatSurrender?.until>s.time)&&s.embodiedAscension&&canWitnessParty(s,a)&&canWitnessParty(s,ally)&&withinContact(s,a,ally)&&
+ !s.actors[a].living.health.injuries.some(i=>i.blocks?.includes('movement'))&&s.actors[a].agency?.combatTactics!==false;
+const activeHelpFor=(s,a,leader)=>Object.keys(s.actors).filter(id=>id!==a&&s.actors[id].combatTeam)
+ .map(id=>active(s,id,'team')).filter(x=>x?.ally===leader);
 // A companion can choose to use a disclosed, single-use support action.
 // The named ally still has to choose and pay for their own strike or exit.
 export function companionResponses(s,a){
@@ -74,8 +104,7 @@ export function companionResponses(s,a){
  for(const {agreement,leader,revision} of parties){
   const pressure=partyPressure(s,a,leader,revision);
   if(!pressure.length)continue;
-  const activeHelp=Object.keys(s.actors).filter(id=>id!==a&&s.actors[id].combatTeam)
-    .map(id=>active(s,id,'team')).filter(x=>x?.ally===leader);
+  const activeHelp=activeHelpFor(s,a,leader);
   const channels=[...new Set(pressure.map(x=>x.channel))];
   const close=!s.embodiedAscension||withinContact(s,a,leader);
   if(close&&person.compassion>=40)for(const against of channels){
@@ -86,6 +115,13 @@ export function companionResponses(s,a){
    out.push({target,priority});
   }
   if(!s.embodiedAscension||person.compassion<40||!close)continue;
+  for(const {opponent,against} of frustratedReplies(s,a,leader,pressure)){
+   if(!signalling(s,a,leader,opponent)||activeHelp.some(x=>x.mode==='opening'&&x.opponent===opponent))continue;
+   const priority=Math.min(100,50+Math.floor((person.diligence+person.ambition)/3));
+   const target={location:actor.location,progress:0,context:{actorId:a,description:'Draw the foe’s attention as a companion changes their angle.',dc:1,cost:1,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},
+    combat:{kind:'team',mode:'opening',ally:leader,opponent,against,agreement,requires:['movement'],repeatable:true}};
+   out.push({target,priority});
+  }
   for(const [targetId,t] of targetEntries(s)){
    const c=t.combat,x=t.context;
    if(c?.kind!=='team'||!['opening','withdrawal'].includes(c.mode)||x?.actorId!==a||t.location!==actor.location||
@@ -94,7 +130,7 @@ export function companionResponses(s,a){
    const d=groupDefinition(s,t),mission=s.targets[c.mission];
    if(d?.ally!==leader||mission.secret||mission.opportunity)continue;
    if(d.mode==='opening'){
-    if(!pressure.some(v=>v.opponent===d.opponent)||mission.context.uses!==1||
+    if(activeHelp.some(v=>v.mode==='opening'&&v.opponent===d.opponent)||!pressure.some(v=>v.opponent===d.opponent)||mission.context.uses!==1||
        mission.combat.fatal||mission.combat.forceCap!==undefined||mission.combat.outputCap!==undefined||
        mission.context.seconds>WINDOW||mission.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))continue;
     out.push({targetId,priority:Math.min(100,45+Math.floor((person.diligence+person.ambition)/3))});
@@ -108,7 +144,7 @@ export function companionResponses(s,a){
 export function groupDefinition(s,t){
  const c=t.combat,a=t.context.actorId;
  if(c.kind==='team'){
-  if(c.mode==='opening'){
+  if(c.mode==='opening'&&!own(c,'agreement')){
    const m=s.targets[c.mission],b=m?.context?.actorId,foe=m?.combat?.opponent;
    if(!only(c,['kind','mode','mission','requires'])||!own(s.targets,c.mission)||m.combat?.kind!=='strike'||!other(s,a,b)||!other(s,a,foe)||b===foe||m.location!==t.location)return null;
    return {kind:'team',mode:c.mode,ally:b,opponent:foe,mission:c.mission};
@@ -117,12 +153,13 @@ export function groupDefinition(s,t){
    const route=s.targets[c.mission];
    if(route.travel&&!route.secret&&route.location===t.location)return {kind:'team',mode:c.mode,ally:c.ally,mission:c.mission};
   }
-  if(c.mode==='cover'&&only(c,['kind','mode','ally','against','requires','agreement','repeatable'])&&other(s,a,c.ally)&&kinds.includes(c.against)){
+  const signal=c.mode==='opening'&&own(c,'agreement')&&other(s,a,c.opponent)&&c.opponent!==c.ally;
+  if((signal||c.mode==='cover')&&only(c,['kind','mode','ally','against','requires','agreement','repeatable',...(signal?['opponent']:[])])&&other(s,a,c.ally)&&kinds.includes(c.against)){
    if(own(c,'agreement')||own(c,'repeatable')){
     const p=typeof c.agreement==='string'&&c.agreement.startsWith('party:')?partyEntry(s,c.agreement.slice(6)):s.targets[c.agreement]?.social;
     if(!p||unpersonified(s.actors[a])&&p.kind!=='accepted'||!(p.kind==='expedition-agreement'&&p.npc===a||p.kind==='accepted'&&p.companion===a)||p.leader!==c.ally||c.repeatable!==true||t.context.cost!==1||t.context.seconds!==3||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement']))return null;
    }
-   return {kind:'team',mode:c.mode,ally:c.ally,against:c.against,...(c.agreement?{agreement:c.agreement}:{})};
+   return {kind:'team',mode:c.mode,ally:c.ally,against:c.against,...(signal?{opponent:c.opponent}:{}),...(c.agreement?{agreement:c.agreement}:{})};
   }
  }else if(c.kind==='position'){
   if(c.mode==='intercept'&&only(c,['kind','mode','opponent','mission','requires'])&&other(s,a,c.opponent)&&own(s.targets,c.mission)){
@@ -139,8 +176,9 @@ function active(s,a,k,seconds=0){
  const x=s.actors[a]?.[field(k)],t=s.targets[x?.targetId];
  if(!x||!t||!live(s,a)||x.until<=s.time||x.until-s.time<seconds||t.location!==s.actors[a].location)return null;
  const d=groupDefinition(s,t);
- if(!d||d.kind!==k||d.ally&&!local(s,a,d.ally)||d.opponent&&!local(s,a,d.opponent)||d.mode==='opening'&&s.targets[d.mission].context.uses!==1)return null;
+ if(!d||d.kind!==k||d.ally&&!local(s,a,d.ally)||d.opponent&&!local(s,a,d.opponent)||d.mode==='opening'&&d.mission&&s.targets[d.mission].context.uses!==1)return null;
  if(d.agreement&&!expeditionCoverActive(s,a,d.ally,d.agreement))return null;
+ if(d.mode==='opening'&&d.agreement&&!signalling(s,a,d.ally,d.opponent))return null;
  const paid=k==='team'&&s.history[x.receipt]?.result?.combat;
  if(paid?.supportAgreement&&!expeditionCoverActive(s,a,d.ally,paid.supportAgreement))return null;
  if(d.mode==='cover'&&s.embodiedAscension&&(!withinContact(s,a,d.ally)||
@@ -164,13 +202,17 @@ export function validateGroupState(s,a){
 }
 export function prepareGroup(s,q,t,seconds){
  const d=groupDefinition(s,t),a=q.actorId,bad={reason:'combat-group-capability'};
- if(!d||s.time>Number.MAX_SAFE_INTEGER-seconds-WINDOW||seconds>WINDOW||d.ally&&!local(s,a,d.ally)||d.opponent&&!local(s,a,d.opponent)||d.mode==='opening'&&s.targets[d.mission].context.uses!==1)return bad;
+ if(!d||s.time>Number.MAX_SAFE_INTEGER-seconds-WINDOW||seconds>WINDOW||d.ally&&!local(s,a,d.ally)||d.opponent&&!local(s,a,d.opponent)||d.mode==='opening'&&d.mission&&s.targets[d.mission].context.uses!==1)return bad;
  if(d.agreement){
   if(!expeditionCoverActive(s,a,d.ally,d.agreement)||s.actors[a].agency.personality.compassion<40)return bad;
   const party=d.agreement.startsWith('party:');
   const start=party?partyCanSupport(s,d.agreement.slice(6)):expeditionDecision(s,d.agreement);
-  if(!start||!party&&expeditionWithdrawalWilling(s,d.agreement)||!canWitnessParty(s,a)||
-     !partyPressure(s,a,d.ally,start.revision).some(v=>v.channel===d.against))return bad;
+  if(!start||!party&&expeditionWithdrawalWilling(s,d.agreement)||!canWitnessParty(s,a))return bad;
+  const pressure=partyPressure(s,a,d.ally,start.revision);
+  if(d.mode==='opening'){
+   if(!signalling(s,a,d.ally,d.opponent)||activeHelpFor(s,a,d.ally).some(v=>v.mode==='opening'&&v.opponent===d.opponent)||
+      !frustratedReplies(s,a,d.ally,pressure).some(x=>x.opponent===d.opponent&&x.against===d.against))return bad;
+  }else if(!pressure.some(v=>v.channel===d.against))return bad;
  }
  if(d.mode==='soul-veiled'){
   const m=s.souls?.[a],p=m?.manifestations?.projection;
@@ -242,7 +284,8 @@ export function positionResponses(s,id,seen,opponents){
 export function prepareGroupStrike(s,q,t,seconds){
  const a=q.actorId,b=t.combat.opponent,k=t.combat.damageKind,positions=[active(s,a,'position',seconds),active(s,b,'position',seconds)];
  const candidates=Object.keys(s.actors).filter(id=>id!==a&&id!==b&&local(s,a,id)).map(id=>active(s,id,'team',seconds)).filter(Boolean).sort((x,y)=>x.revision-y.revision||(x.provider<y.provider?-1:x.provider>y.provider?1:0));
- const opening=candidates.find(x=>x.mode==='opening'&&x.mission===q.targetId&&x.ally===a&&x.opponent===b);
+ const opening=candidates.find(x=>x.mode==='opening'&&x.ally===a&&x.opponent===b&&
+  (x.mission?x.mission===q.targetId:x.agreement&&x.against===k&&publicPartyStrike(t)&&t.context.actorId===a&&!isArenaTarget(s,q.targetId)));
  const cover=candidates.find(x=>x.mode==='cover'&&x.ally===b&&x.against===k);
  const [attacker,defender]=positions.map(p=>p?.mode==='soul-veiled'?null:p);
  let adjustment=opening?-3:0;

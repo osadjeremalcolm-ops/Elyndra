@@ -17,7 +17,7 @@ import {arenaForceLimit} from './academy-arena.mjs';
 // Actor-targeted combat uses the engine's contextual action, roll and health owners.
 import {validatePhysical,preparePhysical} from './physical-health.mjs';
 import {offensiveSystem,nativeOffense,nativeBodilyForce,comprehensionContribution} from './combat-offense.mjs';
-import {counterDefinition,prepareCounter,validCounter,counterAbsorption,martialWardForce,runicCounterReservoir,activeAnyGuard,activeCombatGuard,spendCombatGuard,interceptRegionalGuard} from './combat-defense.mjs';
+import {counterStreams,counterDefinition,prepareCounter,validCounter,counterAbsorption,martialWardForce,runicCounterReservoir,activeAnyGuard,activeCombatGuard,spendCombatGuard,interceptRegionalGuard} from './combat-defense.mjs';
 export {activeCombatGuard,spendCombatGuard} from './combat-defense.mjs';
 import {tempoProfile,activeRecovery,validateRecovery,prepareTempo,exposedDefence,recoveryView} from './combat-timing.mjs';
 import {groupDefinition,validateGroupState,prepareGroup,prepareGroupStrike,consumeGroup,coverAbsorption,groupView,clearGroupMovement} from './combat-team.mjs';
@@ -626,6 +626,10 @@ export function applyControl(s,q,p,success){
  const slots=s.goods.equipment[b];delete slots.weapon;if(!Object.keys(slots).length)delete s.goods.equipment[b];
  return {...base,disarmed:p.weaponItem};
 }
+function naturalBrace(s,t){
+ return !!(s.embodiedAscension&&t.beastUtility&&t.combat.mode==='brace'&&t.context.seconds>=4&&t.context.cost>=5&&
+  Number.isSafeInteger(s.actors[t.context.actorId]?.living?.health.stamina));
+}
 export function validateCombat(s){
  for(const [id,t] of targetEntries(s)){if(!own(t,'combat'))continue;const c=t.combat,a=t.context?.actorId;
   if(!rec(c)||!t.context||!s.actors[a]?.living||!only(t,[...basic,...native,...(c.kind==='battlefield'?['affiliation']:[])])||native.filter(k=>own(t,k)).length>1||!validCombatRoutine(s,t)||!validInvestment(s,t))throw Error('invalid combat target');
@@ -663,7 +667,9 @@ export function validateCombat(s){
    if(!modes.includes(c.mode)||t.context.seconds>WINDOW)throw Error('invalid combat guard');
    if(c.mode==='counter'){
     if(!only(c,['kind','mode','requires','against','scaling','repeatable','investment','embodiedWard','redirect','replace'])||own(c,'replace')&&(c.replace!==true||c.scaling!=='native')||own(c,'redirect')&&(c.redirect!==true||c.against!=='kinetic'||c.scaling!=='native'||own(c,'investment')||own(c,'embodiedWard')||t.martialUse?.application!=='projection'||s.martialTechniques?.[t.martialUse.technique]?.personalBlade!==a||!bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],'redirection'))||own(c,'embodiedWard')&&(c.embodiedWard!==true||c.scaling!=='native'||!['martial','runic','mysticism','godhood'].includes(counterDefinition(t)?.system)||own(c,'investment'))||!counterDefinition(t)||!int(t.context.cost)||c.scaling==='patronage'&&native.some(k=>own(t,k)))throw Error('invalid combat counter');
-   }else if(!only(c,['kind','mode','requires','repeatable','style'])||native.some(k=>own(t,k))||!int(t.context.cost,1))throw Error('invalid combat guard');
+   }else if(!only(c,['kind','mode','requires','repeatable','style','hold'])||
+     own(c,'hold')&&(c.hold!==true||c.mode!=='brace'||!c.repeatable||c.style||t.beastUtility||!c.requires?.includes('movement')||
+      t.context.cost!==10||t.context.seconds!==4||!s.embodiedAscension)||native.some(k=>own(t,k))||!int(t.context.cost,1))throw Error('invalid combat guard');
    validatePhysical({physical:{requires:c.requires}});continue;
   }
   if(c.kind==='battlefield'){
@@ -683,16 +689,29 @@ export function validateCombat(s){
  for(const [a,actor] of Object.entries(s.actors)){
   if(own(actor,'combatCoordinates')){const p=actor.combatCoordinates;if(!actor.living||!only(p,['location','x','y'])||p.location!==actor.location||!coordinate({x:p.x,y:p.y}))throw Error('invalid combat coordinates');}
   validateReinforcement(s,a);validateControl(s,a);validateRecovery(s,a);validateGroupState(s,a);if(!own(actor,'combatGuard'))continue;const g=actor.combatGuard,t=s.targets[g?.targetId];
-  if(!only(g,['targetId','mode','until','revision',...(g?.mode==='counter'?['counter','receipt','reserve']:recurringCombat(t)||t?.context?.manifestation?.fusion?['receipt']:[])])||!actor.living||t?.combat?.kind!=='guard'||t.context.actorId!==a||!completedCombat(t,true)||g.mode!==t.combat.mode||!int(g.revision,1,s.revision)||!int(g.until,1)||g.until-s.time>guardWindow(s,t,own(g,'reserve')))throw Error('invalid combat guard state');
+  if(!only(g,['targetId','mode','until','revision','interceptions',...(g?.mode==='counter'?['counter','receipt','reserve']:recurringCombat(t)||t?.context?.manifestation?.fusion?['receipt']:[])])||!actor.living||t?.combat?.kind!=='guard'||t.context.actorId!==a||!completedCombat(t,true)||g.mode!==t.combat.mode||!int(g.revision,1,s.revision)||!int(g.until,1)||g.until-s.time>guardWindow(s,t,own(g,'reserve')&&!g.interceptions))throw Error('invalid combat guard state');
+  if(own(g,'interceptions')&&!int(g.interceptions,1,4))throw Error('invalid guard interceptions');
   const arrival=t.context.manifestation?.fusion;
   if(g.mode!=='counter'&&(recurringCombat(t)||arrival)){
    const r=s.history?.[g.receipt]?.result,x=arrival?r?.combat?.guard:r?.combat;
+   if(t.combat.hold||own(g,'interceptions')||own(x??{},'interceptions')){
+    const natural=naturalBrace(s,t)&&r?.evolvedAbility?.form===t.beastUtility.key&&r.evolvedAbility.actor===a;
+    if(!(t.combat.hold||natural)||x?.interceptions!==2||!int(g.interceptions,1,2)||!Number.isSafeInteger(r.staminaDelta)||
+       r.staminaDelta> -t.context.cost)throw Error('invalid held brace');
+   }
    if(arrival&&(r?.fusion?.parts?.[1]?.targetId!==g.targetId||r.combat?.arrivedAt+guardWindow(s,t)!==g.until))throw Error('invalid guard on arrival');
    if(typeof g.receipt!=='string'||r?.revision!==g.revision||r?.status!=='committed'||r?.success!==true||x?.kind!=='guard'||x.established!==true||x.actorId!==a||x.targetId!==g.targetId||x.mode!==g.mode||x.until!==g.until)throw Error('invalid recurring combat guard evidence');
   }
+  if(g.mode!=='counter'&&own(g,'interceptions')&&!recurringCombat(t))throw Error('invalid held brace');
   if(g.mode==='counter'){
    const r=typeof g.receipt==='string'&&s.history?.[g.receipt]?.result,x=r?.combat;
-   if(!validCounter(t,g.counter)||r?.revision!==g.revision||r?.success!==true||x?.kind!=='guard'||x.established!==true||x.actorId!==a||x.targetId!==g.targetId||x.mode!=='counter'||x.until!==g.until||!validCounter(t,x.counter)||x.counter.capacity!==g.counter.capacity||x.counter.reinforced!==g.counter.reinforced||own(g,'reserve')!==own(x,'reserve')||own(g,'reserve')&&(g.counter.system!=='runic'||x.reserve!==x.counter.capacity||!int(g.reserve,1,x.reserve)))throw Error('invalid combat counter evidence');
+   if(!validCounter(t,g.counter)||r?.revision!==g.revision||r?.success!==true||x?.kind!=='guard'||x.established!==true||x.actorId!==a||x.targetId!==g.targetId||x.mode!=='counter'||x.until!==g.until||!validCounter(t,x.counter)||x.counter.capacity!==g.counter.capacity||x.counter.reinforced!==g.counter.reinforced||own(g,'reserve')!==own(x,'reserve')||own(g,'reserve')&&(x.reserve!==x.counter.capacity||!int(g.reserve,1,x.reserve)))throw Error('invalid combat counter evidence');
+   if(own(g,'interceptions')||own(x,'interceptions')){
+    const streams=counterStreams(s,t,g.counter);
+    if(!streams||x.interceptions!==streams||!int(g.interceptions,1,streams)||!own(g,'reserve')||
+       (g.interceptions===streams)!==(g.reserve===x.reserve)||x.reserve-g.reserve<streams-g.interceptions)
+     throw Error('invalid combat counter streams');
+   }else if(own(g,'reserve')&&g.counter.system!=='runic')throw Error('invalid combat counter evidence');
   }
  }
 }
@@ -838,12 +857,14 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
    // Bracing commits the actual available body, not an unfunded native ward.
    // Evasion remains ordinary positional preparation rather than full force.
    const force=s.embodiedAscension===true&&c.mode==='brace'?embodiedCapability(s,a,null,seconds).force:1;
-   return {kind:'guard',mode:c.mode,...(force>1?{bodilyForce:force}:{})};
+   if(c.hold&&(!Number.isSafeInteger(s.actors[a].living.health.stamina)||activeControl(s,a)))return bad;
+   return {kind:'guard',mode:c.mode,...(c.hold||naturalBrace(s,t)?{interceptions:2}:{}),...(force>1?{bodilyForce:force}:{})};
   }
   const counter=prepareCounter(s,a,t,plans);if(counter.reason)return counter;
   const reservoir=counter.system==='runic'&&counter.reinforced&&runicCounterReservoir(s,a,t,plans);
   if(s.time>Number.MAX_SAFE_INTEGER-seconds-guardWindow(s,t,reservoir))return bad;
-  const bodilyForce=counter.system==='martial'&&c.embodiedWard?martialWardForce(s,a,t,plans):c.against==='kinetic'&&!t.martialUse?.scope?nativeBodilyForce(s,a,{...t,combat:{...c,kind:'strike',damageKind:'kinetic'}},counter.system):0;return {kind:'guard',mode:c.mode,counter,...(reservoir?{reserve:counter.capacity}:{}),...(bodilyForce>1?{bodilyForce}:{})};
+  const streams=reservoir?0:counterStreams(s,t,counter);
+  const bodilyForce=counter.system==='martial'&&c.embodiedWard?martialWardForce(s,a,t,plans):c.against==='kinetic'&&!t.martialUse?.scope?nativeBodilyForce(s,a,{...t,combat:{...c,kind:'strike',damageKind:'kinetic'}},counter.system):0;return {kind:'guard',mode:c.mode,counter,...(reservoir||streams?{reserve:counter.capacity}:{}),...(streams?{interceptions:streams}:{}),...(bodilyForce>1?{bodilyForce}:{})};
  }
  const tempo=prepareTempo(s,q,t,plans.preparationSeconds??seconds);if(tempo?.reason)return tempo;
  const gift=giftThroughContact(s,a,seconds);
@@ -1050,7 +1071,12 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
 export function applyCombatGuard(s,q,p,success){
  if(!success)return {kind:'guard',established:false};
  const a=s.actors[q.actorId],t=s.targets[q.targetId],tracked=recurringCombat(t)||t.context.manifestation?.fusion;
- a.combatGuard={targetId:q.targetId,mode:p.mode,until:s.time+guardWindow(s,s.targets[q.targetId],!!p.reserve),revision:s.revision,...(p.counter?{counter:{...p.counter},receipt:q.requestId}:tracked?{receipt:q.requestId}:{}),...(p.reserve?{reserve:p.reserve}:{})};return {kind:'guard',established:true,mode:p.mode,until:a.combatGuard.until,...(p.counter?{actorId:q.actorId,targetId:q.targetId,counter:{...p.counter}}:tracked?{actorId:q.actorId,targetId:q.targetId}:{}),...(p.reserve?{reserve:p.reserve}:{})};}
+ const until=s.time+guardWindow(s,t,!!p.reserve&&!p.interceptions);
+ const defence={mode:p.mode,until,...(p.reserve?{reserve:p.reserve}:{}),...(p.interceptions?{interceptions:p.interceptions}:{})};
+ const evidenced=!!p.counter||tracked;
+ a.combatGuard={...defence,targetId:q.targetId,revision:s.revision,...(p.counter?{counter:{...p.counter}}:{}),...(evidenced?{receipt:q.requestId}:{})};
+ return {kind:'guard',established:true,...defence,...(p.counter?{counter:{...p.counter}}:{}),...(evidenced?{actorId:q.actorId,targetId:q.targetId}:{})};
+}
 export function incomingCombat(s,p,success){const b=s.actors[p.opponent];consumeGroup(s,p.group);if(!success){if(p.guard)spendCombatGuard(s,p.opponent);return null;}
  const raw=p.physical.onSuccess;
  if(p.imbuement&&p.imbuement.channel!=='kinetic')return incomingImbuement(s,p,b);
@@ -1079,4 +1105,4 @@ function incomingImbuement(s,p,b){
   ...(cover?{groupAbsorbed:cover}:{}),...(armor?{armor:{item:armor.item,absorbed:armor.absorbed,
    ...(armor.wear?{integrity:spendEquipmentWear(s,armor)}:{})}}:{})};
 }
-export function combatView(s,a){const manifested=['kinetic','magical','spiritual'].map(channel=>manifestationResistance(s,a,channel)).filter(Boolean);const g=activeAnyGuard(s,a);const hold=activeControl(s,a),surrender=activeSurrender(s,a),offers=surrenderOffers(s,a),reinforcement=activeReinforcement(s,a);return {...(manifested.length?{manifestedResistance:manifested}:{}),...(offers.length?{combatSurrenderOffers:offers}:{}),...(reinforcement?{combatReinforcement:reinforcement}:{}),...(surrender?{combatSurrender:{recipient:surrender.recipient,until:surrender.until}}:{}),...(hold?{combatHold:{role:hold.role,opponent:hold.role==='held'?hold.holder:hold.victim,until:hold.until,...(hold.phase?{phase:hold.phase}:{}),...(hold.acceptedSurrender?{acceptedSurrender:true}:{})}}:{}),...recoveryView(s,a),...groupView(s,a),...(position(s,a)?{combatCoordinates:{...position(s,a)}}:{}),...(g?{combatGuard:{mode:g.mode,until:g.until,...(s.targets[g.targetId].martialUse?.scope?{scope:s.targets[g.targetId].martialUse.scope}:{}),...(g.counter?{counter:{...g.counter}}:{}),...(own(g,'reserve')?{reserve:g.reserve}:{})}}:{})};}
+export function combatView(s,a){const manifested=['kinetic','magical','spiritual'].map(channel=>manifestationResistance(s,a,channel)).filter(Boolean);const g=activeAnyGuard(s,a);const hold=activeControl(s,a),surrender=activeSurrender(s,a),offers=surrenderOffers(s,a),reinforcement=activeReinforcement(s,a);return {...(manifested.length?{manifestedResistance:manifested}:{}),...(offers.length?{combatSurrenderOffers:offers}:{}),...(reinforcement?{combatReinforcement:reinforcement}:{}),...(surrender?{combatSurrender:{recipient:surrender.recipient,until:surrender.until}}:{}),...(hold?{combatHold:{role:hold.role,opponent:hold.role==='held'?hold.holder:hold.victim,until:hold.until,...(hold.phase?{phase:hold.phase}:{}),...(hold.acceptedSurrender?{acceptedSurrender:true}:{})}}:{}),...recoveryView(s,a),...groupView(s,a),...(position(s,a)?{combatCoordinates:{...position(s,a)}}:{}),...(g?{combatGuard:{mode:g.mode,until:g.until,...(s.targets[g.targetId].martialUse?.scope?{scope:s.targets[g.targetId].martialUse.scope}:{}),...(g.counter?{counter:{...g.counter}}:{}),...(own(g,'reserve')?{reserve:g.reserve}:{}),...(g.interceptions?{interceptions:g.interceptions}:{})}}:{})};}

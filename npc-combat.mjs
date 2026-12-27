@@ -109,6 +109,24 @@ function underPressure(s,id,awareness,opponent){
  const margin=Math.max(0,p.caution-p.ambition);
  return loss*100>=h.hp*(8+margin/4)||leaks>=2&&hits*25+p.diligence>=100+margin;
 }
+// Rank the *actual* counter or release. Familiarity can break a tie, but
+// an inappropriate channel or repeatedly ineffective contact cannot earn
+// a preference just because the technique has a personal name.
+export function practisedPreference(s,a,awareness,p){
+ const c=p.t.combat,n=s.actors[a].agency.personality;
+ if(c.kind==='strike'){
+  if(!preparedCombatAlternative(awareness,p.t,p))return 0;
+  const previous=awareness.history.find(e=>e.opponent===c.opponent);
+  if(previous?.method===strikeMethod(p.t)&&previous.outcome==='combat-miss')return 0;
+  return 4+Math.floor(n.diligence/12)+(previous?.outcome==='combat-countered'?Math.floor(n.ambition/5):0);
+ }
+ const kind=c.kind==='reinforce'?'kinetic':c.against;
+ const threat=urgentThreat(s,a,awareness);
+ if(!threat||kind!==threat.kind)return 0;
+ const recent=awareness.defences?.find(e=>e.opponent===threat.actorId&&e.kind===kind);
+ if(recent?.damage&&recent.mode==='counter'&&p.combat.counter?.capacity<recent.damage)return 0;
+ return 4+Math.floor(n.diligence/12)+(underPressure(s,a,awareness,threat.actorId)?Math.floor(n.caution/5):0);
+}
 export function responseOpponents(s,id,awareness){
  const n=s.actors[id]?.agency;
  if(!n||!awareness?.threats?.size||n.combatTactics===false)return [];
@@ -153,6 +171,21 @@ function urgentThreat(s,id,awareness){
  return best;
 }
 
+// Count only current, damaging contacts of the same kind. A stop, a
+// change of channel or a practice exchange ends that opponent's sequence.
+export function repeatedPressure(s,awareness,channel){
+ let hits=0,sources=0,peak=0;
+ for(const [id,rows] of awareness.incoming??[]){
+  if(!awareness.threats.has(id))continue;
+  let found=false;
+  for(const r of rows){
+   if(!r.channel||channel&&r.channel!==channel||r.controlled||!r.loss||s.time-r.time>30)break;
+   hits++;found=true;peak=Math.max(peak,r.loss);
+  }
+  if(found)sources++;
+ }
+ return {hits,sources,peak};
+}
 export function combatAwareness(s,a){
  const settled=new Set(),incoming=new Map();let released=false,moved=false;
  const n=s.actors[a].agency,threats=new Map(),history=[],defences=[],experience=n.combatStyle?new Map():null;
@@ -192,7 +225,7 @@ export function combatAwareness(s,a){
    // mobilise an otherwise civilian practitioner for an unrestricted reply.
    if(!n.combatTactics&&(c.forceCap!==undefined||c.outputCap!==undefined))continue;
    const rows=incoming.get(e.actorId)??[];
-   if(rows.length<3)rows.push({time:e.time,revision:e.revision,loss:e.harmTaken??e.defence?.damage??0,
+   if(rows.length<3)rows.push({time:e.time,revision:e.revision,channel:c.damageKind,loss:e.harmTaken??e.defence?.damage??0,
     ...(e.defence?{guarded:true}:{}),...(c.forceCap!==undefined||c.outputCap!==undefined?{controlled:true}:{})});
    incoming.set(e.actorId,rows);
    if(!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'||c.kind==='guard'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit',...(t.martialUse||t.martialIntentUse?{martial:true}:{}),...(e.projectionContact?{projectionContact:e.projectionContact}:{}),...(recognizedArcaneLayer(s,a,t)?{arcaneLayerContact:recognizedArcaneLayer(s,a,t)}:{})});
@@ -721,6 +754,20 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   if(threat){score+=20+stress;const latest=urgentThreat(s,a,awareness);
    if(c.mode==='counter')score+=c.against===latest.kind?45:-35;
    if(c.mode==='brace'&&latest.kind==='kinetic')score+=10;
+   if(open&&p.combat?.interceptions&&!s.targets[g.targetId].beastUtility){
+    const {hits,sources,peak}=repeatedPressure(s,awareness,c.against);
+    if(c.hold){
+     // A longer plant is worth considering if pressure comes from
+     // different attackers and there is effort left to escape.
+     score+=sources>=2&&!exhausted&&h.stamina>=2*(p.exertion?.cost??10)?Math.floor(caution/4)+6:-30;
+    }else if(c.against===latest.kind&&hits>=2){
+     // No reward for unused streams when the first blow is likely
+     // to consume the whole ward, or for more streams than needed.
+     const spare=Math.max(0,p.combat.reserve-peak);
+     const further=Math.min(hits,p.combat.interceptions)-1;
+     score+=Math.floor((caution+traits.diligence)*Math.min(further,spare/peak)/8);
+    }
+   }
    if(c.mode==='evade'&&hurt>40)score+=15;
    // Recent experienced penetration of this defence reduces confidence in
    // repeating it. Read only the actor's own observed wounds, not incoming

@@ -2551,3 +2551,36 @@ test('current Martial Origin sight improves paid native delivery control without
  assert.equal(precision(),base+6);assert.equal(scaleNativeBonus(10000n,profile()),power);
  s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),base);
 });
+
+test('a held brace costs two preparations and lets the defender act between the two contacts',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ const s=currentSetup(),id='b';
+ Object.assign(s.actors[id].living.health,{stamina:20,maxStamina:100});
+ s.actors[id].mana=0;
+ strike(s,'incoming',{repeatable:true});
+ const inspect=(state,stance='hold')=>inspectComposition({text:JSON.stringify(state)},s.campaignId,'defender',id,{stance});
+ const single=inspect(s,'brace'),hold=inspect(s);
+ assert.ok(hold.ready,hold.reason);assert.equal(hold.seconds,2*single.seconds);
+ assert.equal(hold.interceptions,2);
+ assert.deepEqual(hold.expenditure,[{resource:'stamina',amount:10,owner:'actor'}]);
+ const q={...req(s,hold.targetId,id),inputs:hold.inputs};
+ const out=resolve(s,q,'defender'),armed=commit(out);
+ assert.deepEqual(resolve(armed,q,'defender'),out);
+ assert.equal(armed.actors[id].living.health.stamina,10);
+ assert.equal(inspect(armed).ready,false);
+ const first=act(armed,'incoming'),after=commit(first);
+ assert.equal(first.result.combat.damage,20);assert.equal(after.actors.b.combatGuard.interceptions,1);
+ const fresh=decode(JSON.stringify(after),s.campaignId);
+ assert.equal(view(fresh,id,'defender').combatGuard.interceptions,1);
+ const invalid=structuredClone(fresh);invalid.actors.b.combatGuard.interceptions=3;
+ assert.throws(()=>validate(invalid),/held brace/);
+ const second=act(fresh,'incoming'),spent=commit(second);
+ assert.equal(second.result.combat.damage,20);assert.equal(spent.actors.b.combatGuard,undefined);
+ assert.equal(spent.actors.b.living.health.stamina,10);
+ assert.equal(act(spent,'incoming').result.combat.damage,30);
+ const low=structuredClone(s);low.actors.b.living.health.stamina=9;
+ assert.equal(inspect(low).reason,'stamina');assert.ok(inspect(low,'brace').ready);
+ const hurt=structuredClone(fresh);
+ hurt.actors.b.living.health.injuries.push({id:'knee',site:'leg',description:'A broken knee',blocks:['movement']});
+ assert.equal(act(hurt,'incoming').result.combat.damage,30);
+});

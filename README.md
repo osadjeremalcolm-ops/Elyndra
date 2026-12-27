@@ -1630,7 +1630,7 @@ A trained person can answer an attack between ordinary shifts. In an embodied ca
 
 When several threats remain, visible preparation and injuries the defender actually suffered can outweigh the most recent light blow. A successful contact clears the incentive to escalate a previously blocked application. For a depleted technique, the planner checks what a recovery would make affordable, including the time left on the relevant spell, charge or permission. Considering an action spends nothing. Only its resolution charges the actor.
 
-A beast weighs the power, effort, recovery and reach of usable attacks alongside defence, movement and care. An injured wing or depleted reserve can change the choice. For a new autonomous manifestation the beast needs a matching attack it can afford and deliver before the opening closes. Reconsider the attack on the next turn. In contact, tracking can overcome passive movement. Paid active evasion retains its own effect, and a defensive manifestation supplies no extra aim to its owner.
+A beast weighs the power, effort, recovery and reach of usable attacks alongside defence, movement and care. An injured wing or depleted reserve can change the choice. For an offensive manifestation the beast needs a matching attack it can afford and deliver before the opening closes. Reconsider that attack on the next turn. After repeated wounds in the same channel, the beast may instead spend its last reserve on lasting protection if this improves its actual resistance. That choice schedules no attack. In contact, tracking can overcome passive movement. Paid active evasion retains its own effect, and a defensive manifestation supplies no extra aim to its owner.
 
 Use the GM's `inspectNpcCombatPreparation` view for the current preference, alternatives and any observed cues in `tactics.evidence`. A preview commits no action. Recheck after a change of position, injury, expenditure or surrender. Keep the fighter's inference private unless the scene gives someone else a way to notice it.
 
@@ -1653,10 +1653,20 @@ At the highest Martial realms the cost of circulating Vital Force still comes ou
 A willing party or expedition companion can respond to an attack they personally witnessed against their leader. Check their knowledge, position, movement, agreement and inclinations again when they act. An instinctive beast needs a bond. An awakened beast can join as a willing traveller. A companion who can speak for themselves keeps the same right to leave as any other party member.
 
 - **Cover.** Look for an exposed attack channel before duplicating a guard. The helper pays the bodily effort of a brace. For up to 30 seconds, one matching contact can lose a quarter of its damage, capped at the helper's committed physical impact. Use the lesser of the force paid for and the force still available. Ordinary cover retains its limit of 12.
-- **Opening.** A helper can set up a known, single-use strike against the observed assailant. The ally decides whether to use it and pays separately.
+- **Opening.** A helper can set up a known, single-use strike against the observed assailant. If the helper also sees the leader's reply stopped or two replies miss, they can create an opening against that opponent in the same channel without naming the leader's next technique. The next matching public strike consumes the opening even on a miss. The leader decides whether to strike and pays separately.
 - **Withdrawal.** Repeated hits can prompt a companion to protect a known route. The leader chooses whether to take it. Losing the agreement ends the benefit.
 
 Use the GM combat preview again after each intervention. The exchange clock tracks costs and recovery. Leave the duration of the larger fight, pauses and changes of objective to the scene.
+
+#### Sustaining a defence
+
+A fast brace takes two seconds and commits to one attack. Use `{stance:'hold'}` through `inspectCombatComposition` to set a longer brace. The defender spends four seconds and twice the base effort to brace for up to two incoming attacks in the same 30-second window. An evaded attack still costs one attempt. The original one-third limit and bodily ceiling apply on each hit. A beast's paid natural brace of at least four seconds and five effort can also withstand two attempts. Check the guarding part again before contact. Stagger or displacement can break the guard early.
+
+For a local, refined counter, the two to four streams the practitioner actually funds give the maximum number of interceptions. Every interception draws from **one** capacity. If the first hit breaks the ward, nothing remains. A miss or a different channel leaves the ward intact. Its original deadline still applies. Dedicated Runic reservoirs keep their separate glyph and stability rules. Regional defence, Godhood and borrowed blessings retain their existing limits. A Covenant proposal covers one particular guard, and the spirit must still agree to that exact investment.
+
+Check `interceptions` on the preview and `combatGuard` on the fighter's own view. For a counter, read `reserve` for the amount still available. A plain counter with neither field handles one contact. Old receipts keep their original behaviour.
+
+An independent practitioner may choose a learned personal response when it is mastered or previously demonstrated. A legal native action must match its discipline, conditions, opponent, reach and duration. A suitable response appears as `personalExpression` on the GM preview and the committed result. The named response and its technique share one action and one payment. Review actual harm and changes of channel before committing more energy.
 
 ### Personal reserves and peaceful routines
 

@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {ordinaryHuman} from './living-actor.mjs';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {continentalBeasts} from './starting-world-lives.mjs';
@@ -232,23 +233,47 @@ function budget(s,key,plate){
  if(key==='arcane')return s.actors.a.mana;
  return local(s,key)[reserveFields[key]];
 }
+function recruit(s){
+ const location=s.actors.a.location;
+ const warden={location,controller:'world',attribute:60,proficiency:5,knowledge:['fact-warden'],living:ordinaryHuman('Mirren'),mana:100,
+  combatCoordinates:{location,x:0,y:1},agency:{personality:{ambition:45,diligence:85,caution:90,compassion:95,sociability:60},
+   relationships:{a:{trust:90,respect:70,affection:50,fear:0,resentment:0,loyalty:60,dependence:0,compatibility:70}},
+   goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:3600,nextAt:3600}}};
+ Object.assign(warden.living.health,{stamina:100,maxStamina:100});
+ const inputs={actors:{warden},entities:{warden:{kind:'person',name:'Mirren',summary:'The surviving guard of the salt court.',links:[{kind:'actor',id:'warden'}]}},
+  facts:{'fact-warden':{entityId:'warden',kind:'fact',discovery:'narrative',text:'Mirren trained beneath the sea for four centuries.'}},
+  martialEnroll:{warden:{law:'foundation-martial',talent:{group:'body',disciplines:['martial'],profile:'B'}}},
+  historicalAttainment:{warden:{fact:'fact-warden',native:{martial:{realm:24,adaptedRealm:'glassreach-realm'}}}},
+  lifecycles:{warden:{ageSeconds:520*31536000}},targets:{greetWarden:{location,progress:0,social:{npc:'warden',kind:'greet',seconds:2}}}};
+ s=accepted(s,{intent:'gm-register',inputs},'gm').state;
+ const joined=accepted(s,{actorId:'a',intent:'interact',targetId:'greetWarden',inputs:{purpose:'invite-party',utterance:'Will you cross the bay with me?'}},'player');
+ assert.equal(joined.result.social.party?.kind,'accepted');
+ return joined.state;
+}
+
 const comparisons=[
  ...Object.keys(builds).map(key=>({key})),
  {key:'covenant',evade:true},{key:'dimensional',evade:true},
- {key:'arcane',surge:3},{key:'soul',surge:4},{key:'dimensional',surge:4}
+ {key:'soul',hold:true},{key:'soul',hold:true,partner:true},
+ {key:'arcane',surge:3},{key:'soul',surge:4},{key:'soul',surge:4,hold:true},{key:'dimensional',surge:4}
 ];
-for(const {key,evade=false,surge=0} of comparisons){
- const variation=evade?' with a paid evasion':surge?' through stagger and recovery':'';
+for(const {key,evade=false,hold=false,partner=false,surge=0} of comparisons){
+ // A fast Soul release meets the second contact of the leviathan's brace.
+ // Holding our own guard buys a close exchange that draws it out first.
+ const opposedSurge=key==='soul'&&surge>0;
+ const variation=opposedSurge?(hold?' after drawing out its brace':' through its held brace'):partner?' with a Martial companion and a held brace':hold?' with a held brace':evade?' with a paid evasion':surge?' through stagger and recovery':'';
  test(key+' vs an Empyrean leviathan'+variation,ctx=>{
  let s=ready(key);
+ if(partner)s=recruit(s);
+ let covered=0,braced=0;
  const [name]=Object.keys(forms[key]);
  const methods=new Set(),releases=[],start=s.time;
  let recovered=false;
  // Open with ordinary then amplified applications. Risk a slower release
  // when badly wounded or after testing the creature at close quarters.
  for(let i=0;i<6&&s.actors.a.living.health.hp>0;i++){
-  if(evade&&i===1){
-   const prep=inspectCombatComposition(s,'a','player',{stance:'evade'});
+  if((evade||hold)&&i===1){
+   const prep=inspectCombatComposition(s,'a','player',{stance:hold?'hold':'evade'});
    assert.ok(prep.ready,prep.reason);
    const defend=accepted(s,{actorId:'a',intent:prep.intent,targetId:prep.targetId,inputs:prep.inputs},'player');
    assert.ok(defend.result.staminaDelta<0);
@@ -291,6 +316,14 @@ for(const {key,evade=false,surge=0} of comparisons){
    assert.ok(paid>0);
    releases.push({paid,hit:hit.result.combat.hit,damage:hit.result.combat.damage});
   }
+  if(finish&&opposedSurge){
+   const {guard,hit:landed,impact,staggered}=hit.result.combat;
+   assert.ok(landed);
+   assert.equal(guard,hold?null:'brace');
+   assert.equal(impact.guardAndCover,hold?0:Math.floor(impact.output/3));
+   assert.equal(!!staggered,hold);
+   assert.equal(hit.state.actors[foe].combatGuard,undefined);
+  }
   if(finish&&key==='martial'){
    // A single local release cannot count the circulating force twice.
    const {damage,hit:landed}=hit.result.combat;
@@ -326,10 +359,31 @@ for(const {key,evade=false,surge=0} of comparisons){
    assert.ok(!(s.actors[foe].combatRecovery?.until>s.time));
    recovered=true;
   }
+  if(partner){
+   const help=inspectNpcCombatPreparation(s,'warden','gm').tactics?.preferred;
+   if(help?.mode==='cover'){
+    const assist=accepted(s,{actorId:'warden',intent:'npc-turn',targetId:'warden'},'world');
+    assert.equal(assist.result.combat.against,help.against);
+    assert.equal(assist.result.combat.ally,'a');
+    assert.equal(assist.result.elapsed,help.seconds);
+    assert.equal(assist.result.staminaDelta,-help.expenditure.find(x=>x.resource==='stamina').amount);
+    s=assist.state;
+   }
+  }
   const response=accepted(s,{actorId:foe,intent:'npc-turn',targetId:foe},'world');
   const r=response.result;
   if(s.evolvedAbilities?.[foe]?.readyAt>s.time)assert.equal(r.evolvedAbility,undefined);
-  if(r.combat?.kind==='strike')assert.equal(r.combat.opponent,'a');
+  if(r.combat?.kind==='strike'){
+   assert.equal(r.combat.opponent,'a');
+   if(r.combat.guard==='brace')braced++;
+   if(r.combat.coordination?.cover){
+    assert.equal(r.combat.coordination.cover,'warden');
+    const {absorbed,coverCapacity}=r.combat.coordination;
+    assert.ok(absorbed>0&&absorbed<=coverCapacity);
+    covered+=absorbed;
+    assert.equal(response.state.actors.warden.combatTeam,undefined);
+   }
+  }
   if(r.combat?.kind==='recover')assert.ok(r.staminaDelta>0);
   else assert.ok(r.staminaDelta<0||r.manaDelta<0);
   methods.add(r.npcAction.targetId);
@@ -339,12 +393,14 @@ for(const {key,evade=false,surge=0} of comparisons){
  assert.equal(beastBand(s,foe),8);
  assert.ok(methods.size>1);
  assert.equal(releases.length,3);
- if(surge){assert.ok(recovered);assert.ok(releases[2].paid>releases[1].paid);}
+ if(hold)assert.equal(braced,2);
+ if(partner)assert.ok(covered>0);
+ if(surge){assert.equal(recovered,!opposedSurge||hold);assert.ok(releases[2].paid>releases[1].paid);}
  if(key==='runic')assert.ok(releases[0].hit&&releases[0].damage>0);
  if(key==='covenant')assert.ok(releases[2].hit&&releases[2].damage>0);
  assert.ok(releases[1].paid>releases[0].paid);
  assert.ok(releases.some(x=>x.hit&&x.damage>0));
- ctx.diagnostic(JSON.stringify({key,evade,surge,elapsed:s.time-start,releases,beastHp:s.actors[foe].living.health.hp,practitionerHp:s.actors.a.living.health.hp}));
+ ctx.diagnostic(JSON.stringify({key,evade,surge,hold,partner,covered,elapsed:s.time-start,releases,beastHp:s.actors[foe].living.health.hp,practitionerHp:s.actors.a.living.health.hp}));
  validate(s);
 });
 }
@@ -405,4 +461,158 @@ test('a stopped Covenant discharge requires another independent proposal for a s
  assert.ok(second.state.covenant.a.cru<grant.covenant.a.cru);
  assert.equal(second.state.covenantPacts[pact].state.permission,undefined);
  validate(second.state);
+});
+
+const practisedCounters={
+ martial:{martialCounter:{technique:'mc-external',investment:1,against:'kinetic'}},
+ arcane:{arcaneCast:{spell:'academy-circuit-20',application:'heat',investment:1}},
+ soul:{soulCast:{form:'primordial',investment:1}},
+ runic:{runicCast:{site:'plate',application:'warm',against:'magical',investment:1}},
+ dimensional:{spatialCast:{anchor:'coast',application:'weave',against:'kinetic',investment:1}},
+ transmutation:{genesisCombat:{investment:1}},
+ mysticism:{sacredCast:{site,mode:'incarnation',against:'magical',investment:1}},
+ covenant:{covenantCombat:{pact,mode:'cooperative',investment:1}}
+};
+function defensivePractitioner(key){
+ const s=ready(key),a=s.actors.a;
+ // One defensive temperament across all eight independent histories.
+ if(s.personas)delete s.personas.a;
+ a.controller='world';
+ a.agency={personality:{ambition:5,diligence:100,caution:100,compassion:40,sociability:50},relationships:{},
+  combatStyle:{name:'Whitewater',methods:{},actions:{guard:40}},goals:[],memory:[],consents:[],shareable:[],
+  carePolicy:'open',combatTactics:true,routine:{interval:1,nextAt:0}};
+ return s;
+}
+for(const [key,composition] of Object.entries(practisedCounters))test(key+' can answer a witnessed assault with a practised personal expression',()=>{
+ let s=defensivePractitioner(key);
+ const a=s.actors.a,channel=Object.values(composition)[0].against??({soul:'spiritual',arcane:'magical',covenant:'spiritual'})[key]??'kinetic';
+ delete a.combatCoordinates;
+ s.targets.spray={location:a.location,progress:0,context:{actorId:foe,description:'Salt spray',dc:1,cost:2,seconds:5,
+  uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damageKind:channel,damage:10,reach:8}};
+ validate(s);
+ const entityId='figure';
+ s=accepted(s,{intent:'gm-register',inputs:{entities:{[entityId]:{kind:'person',name:'Ash',summary:'A survivor',links:[{kind:'actor',id:'a'}]}}}},'gm').state;
+ const x=inspectCombatComposition(s,'a','gm',composition);
+ assert.ok(x.ready,x.reason);
+ if(key==='covenant'){
+  s=accepted(s,{actorId:'a',targetId:x.targetId,intent:x.intent,inputs:x.inputs},'gm').state;
+  assert.equal(s.covenantPacts[pact].state.permission,undefined);
+  s=accepted(s,{actorId:spirit,targetId:x.authorizationId,intent:'cultivate-covenant'},'gm').state;
+ }
+ const response=key==='covenant'?{invoke:x.applicationId}:{composition};
+ const art={discipline:key,maturity:'developing',mastered:['arm'],design:{name:'Ashore',principle:'The tide lays down its burden.',
+  responses:[{id:'arm',name:'Seafoam',...response}]}};
+ s=accepted(s,{intent:'gm-register',inputs:{facts:{'fact-earlier':{entityId,text:'Ash trained against the surf.',kind:'fact',discovery:'narrative'}},
+  priorPractice:{a:{fact:'fact-earlier',personalArts:[art]}}}},'gm').state;
+ s.actors.a.combatCoordinates={location:a.location,x:0,y:0};
+
+ s=accepted(s,{actorId:foe,targetId:'spray',intent:'attempt'},'gm').state;
+ const preferred=inspectNpcCombatPreparation(s,'a','gm').tactics.preferred;
+ assert.equal(preferred.personalExpression?.application,'Seafoam');
+ assert.ok(preferred.expenditure.some(x=>x.amount>0));
+ const {state,result}=accepted(s,{actorId:'a',intent:'npc-turn',targetId:'a'},'world');
+ assert.deepEqual(result.personalExpression,preferred.personalExpression);
+ assert.equal(result.personalExpression.discipline,key);
+ assert.equal(result.combat.mode,'counter');
+ assert.ok(budget(s,key,'plate')>budget(state,key,'plate'));
+ assert.equal(result.elapsed,preferred.seconds);
+ if(key==='covenant')assert.equal(state.covenantPacts[pact].state.permission,undefined);
+ validate(state);
+});
+
+// The same guard must pay its native costs just once and cannot refresh
+// its initial capacity between hits. These are real incoming actions.
+function counterChoice(key,investment){
+ if(key==='martial')return {martialCounter:{technique:'mc-primordial',against:'kinetic',investment}};
+ const choice=structuredClone(forms[key]),fields=Object.values(choice)[0];
+ fields.investment=investment;
+ if(['runic','dimensional','mysticism'].includes(key))fields.against='magical';
+ delete fields.damageKind;
+ return choice;
+}
+function shoreVolley(s,channel,load=channel==='kinetic'?1:2000){
+ // Deliberately use a precise assailant for the interception exercise.
+ // A light kinetic wave already uses the leviathan's full bodily force.
+ s.actors[foe].attribute=100;
+ s.actors[foe].proficiency=10;
+ const location=s.actors[foe].location;
+ const attack=(damageKind,damage)=>({location,progress:0,context:{actorId:foe,description:'A wave breaks on the shore',
+  dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'strike',opponent:'a',damageKind,damage,repeatable:true}});
+ const targets={wash:attack(channel,load),surge:attack(channel,4000000),crosswind:attack(channel==='magical'?'spiritual':'magical',20)};
+ return accepted(s,{intent:'gm-register',inputs:{targets}},'gm').state;
+}
+function incomingWave(s,targetId='wash'){
+ return accepted(s,{actorId:foe,intent:'attempt',targetId},'gm');
+}
+for(const key of Object.keys(builds))test(key+' sustains a funded counter across two matching contacts',()=>{
+ let s=shoreVolley(ready(key),['martial','transmutation'].includes(key)?'kinetic':['soul','covenant'].includes(key)?'spiritual':'magical');
+ const p=inspectCombatComposition(s,'a','player',counterChoice(key,2));
+ assert.ok(p.ready,p.reason);
+ let q={actorId:'a',targetId:p.targetId,intent:p.intent,inputs:p.inputs};
+ if(key==='covenant'){
+  assert.ok(p.requiresIndependentPermission);
+  s=accepted(s,q,'player').state;
+  s=accepted(s,{actorId:spirit,targetId:p.authorizationId,intent:'cultivate-covenant'},'gm').state;
+  q={actorId:'a',targetId:p.applicationId,intent:'attempt'};
+ }else assert.equal(p.interceptions,2);
+ const armed=accepted(s,q,'player'),guard=armed.result.combat;
+ assert.equal(guard.counter.system,key);
+ assert.equal(guard.interceptions,2);
+ assert.equal(guard.reserve,guard.counter.capacity);
+ const left=budget(armed.state,key,'plate');
+ assert.ok(left<budget(s,key,'plate'));
+ if(key==='covenant')assert.equal(armed.state.covenantPacts[pact].state.permission,undefined);
+ if(key==='arcane'){
+  // A large first hit can break the whole guard. Its second stream
+  // cannot conjure the original capacity again.
+  const breach=incomingWave(armed.state,'surge');
+  assert.equal(breach.result.combat.counter.absorbed,guard.reserve);
+  assert.equal(breach.state.actors.a.combatGuard,undefined);
+  const timeout=accepted(armed.state,{actorId:'a',intent:'wait',targetId:'wait-30'},'player');
+  assert.equal(view(timeout.state,'a','player').combatGuard,undefined);
+  assert.equal(incomingWave(timeout.state).result.combat.counter,undefined);
+ }
+ const other=incomingWave(armed.state,'crosswind');
+ assert.equal(other.result.combat.counter,undefined);
+ assert.deepEqual(other.state.actors.a.combatGuard,armed.state.actors.a.combatGuard);
+ let hits=0;s=other.state;
+ for(let i=0;i<10&&hits<2;i++){
+  const impact=incomingWave(s),c=impact.result.combat;
+  if(!c.hit){
+   assert.deepEqual(impact.state.actors.a.combatGuard,s.actors.a.combatGuard);
+   s=impact.state;continue;
+  }
+  assert.ok(c.counter.absorbed>0&&c.counter.absorbed<guard.reserve);
+  hits++;s=impact.state;
+  if(hits===1){
+   s=JSON.parse(JSON.stringify(s));validate(s);
+   const g=view(s,'a','player').combatGuard;
+   assert.equal(g.reserve,guard.reserve-c.counter.absorbed);assert.equal(g.interceptions,1);assert.equal(g.until,guard.until);
+   const forged=structuredClone(s);forged.actors.a.combatGuard.interceptions=2;
+   assert.throws(()=>validate(forged),/counter streams/);
+  }
+ }
+ assert.equal(hits,2);
+ assert.equal(s.actors.a.combatGuard,undefined);assert.equal(guard.reserve,guard.counter.capacity);
+ assert.equal(budget(s,key,'plate'),left);
+ assert.equal(incomingWave(s).result.combat.counter,undefined);
+});
+
+for(const key of ['arcane','runic'])test(key+' commits a second stream after two damaging waves',()=>{
+ let s=shoreVolley(defensivePractitioner(key),'magical',500000);
+ const decision=x=>inspectNpcCombatPreparation(x,'a','gm').tactics.preferred;
+ const first=incomingWave(s);assert.ok(first.result.combat.damage>0);
+ const ordinary=decision(first.state);
+ assert.equal(ordinary.mode,'counter');assert.equal(ordinary.investment,1);
+ const second=incomingWave(first.state);assert.ok(second.result.combat.damage>0);
+ s=second.state;
+ const stronger=decision(s);
+ assert.equal(stronger.against,'magical');assert.equal(stronger.interceptions,2);
+ const action=accepted(s,{actorId:'a',targetId:'a',intent:'npc-turn'},'world');
+ assert.equal(action.result.combat.counter.system,key);
+ assert.equal(action.result.combat.interceptions,2);
+ assert.equal(action.result.elapsed,stronger.seconds);
+ assert.ok(budget(action.state,key,'plate')<budget(s,key,'plate'));
+ assert.ok(incomingWave(action.state).result.combat.counter.absorbed>0);
 });

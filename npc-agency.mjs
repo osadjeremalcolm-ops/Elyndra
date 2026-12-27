@@ -3,7 +3,7 @@ import {speakingBeast,willingBeast} from './beast-speech.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {regionAt,untrackedPopulation} from './world-scope.mjs';
-import {expeditionWitnesses} from './combat-team.mjs';
+import {expeditionWitnesses,publicPartyStrike} from './combat-team.mjs';
 import {wildlifeWitnesses} from './wildlife-instincts.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
 import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals,prepareDirectChildSupport} from './families.mjs';
@@ -498,6 +498,13 @@ export function observeCombat(s,defender,attacker,targetId,hit,health,guard,proj
  if(s.actors[defender]?.combatSurrender?.recipient===attacker)delete s.actors[defender].combatSurrender;
  const witnesses=new Set([...partyWitnesses(s,defender),...expeditionWitnesses(s,defender)]);
  for(const a of witnesses)if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');
+ // A companion may see a reply glance off or miss. Never copy the
+ // striker's private readings, costs or opponent's remaining health.
+ if(s.embodiedAscension&&publicPartyStrike(s.targets[targetId])){
+  const allies=new Set([...partyWitnesses(s,attacker),...expeditionWitnesses(s,attacker)]);
+  for(const a of allies)if(a!==defender)remember(s,s.actors[a].agency,attacker,targetId,'attempt',
+   !hit?'party-reply-miss':health?.hpDelta<0?'party-reply-through':'party-reply-stopped');
+ }
  const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});
  const trained=personalDefender(s,defender),guarded=trained||s.embodiedAscension===true&&s.actors[defender].wildlife;
  remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss',guarded&&['brace','evade','counter'].includes(guard)?{mode:guard,damage:Math.max(0,-(health?.hpDelta??0))}:undefined,trained?projectionContact:undefined);

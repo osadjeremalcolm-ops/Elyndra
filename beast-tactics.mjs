@@ -4,7 +4,7 @@
 import {combatAwareness,threatPriority,setbacks} from './npc-combat.mjs';
 import {activeBeastManifestation,utilitySpec,retreatValue} from './beast-utility.mjs';
 import {beastMethod} from './beast-techniques.mjs';
-import {innateBeastAbility,biologicalForm,naturalDelivery} from './biological-evolution.mjs';
+import {innateBeastAbility,biologicalForm,naturalDelivery,evolvedProtection} from './biological-evolution.mjs';
 import {inheritedSpec} from './beast-heritage.mjs';
 import {beastBranch} from './native-durability.mjs';
 
@@ -69,8 +69,10 @@ function pressure(s,alert,h,opponent){
 // A second useful release is an opportunity, never a reservation. Only
 // consider prices and reach that the planner could establish now. Sharing
 // a natural clock delays another technique, not territorial breath.
-function followThrough(actor,shots,peak,remaining){
- const useful=shots.filter(x=>!x.blocked&&x.output>=peak/2&&x.o.target.combat.repeatable);
+// A second hunter at the flank can be the next threat. Each prospective
+// reply needs its own real target, range, expense and observation window.
+function followThrough(actor,shots,peak,candidates){
+ const useful=candidates.filter(x=>!x.blocked&&x.output>=peak/2&&x.o.target.combat.repeatable);
  if(!useful.length)return;
  for(const x of shots){
   x.funded=useful.some(y=>{
@@ -78,11 +80,39 @@ function followThrough(actor,shots,peak,remaining){
    if(same&&x.o.authored&&!x.o.repeat)return false;
    const shared=x.o.target.combat.naturalForm&&y.o.target.combat.naturalForm;
    const delay=Math.max(x.exertion,same||shared?x.wait:0,same?x.o.cooldown??0:0);
-   return x.seconds+delay+y.seconds<=remaining&&x.cost+y.cost<=actor.mana&&
+   return x.seconds+delay+y.seconds<=y.remaining&&x.cost+y.cost<=actor.mana&&
     x.effort+y.effort<=(actor.living.health.stamina??0);
   });
  }
  return shots.some(x=>x.funded);
+}
+
+// A lasting defence can be valuable on its own. Use the same protection
+// planner as an incoming hit to compare percentages against this body's
+// existing hide, lineage, shelter and vulnerabilities. Only count wounds
+// witnessed since the last release, from opponents still in the encounter.
+function defensivePressure(s,id,alert,u){
+ if(!u.resistance)return 0;
+ const a=s.actors[id],h=a.living.health;
+ const prior=s.evolvedAbilities?.[id]?.manifestationReceipt;
+ const since=prior?s.history[prior]?.result?.revision:0;
+ let hits=0,loss=0;
+ for(const opponent of alert.threats.keys()){
+  for(const row of alert.incoming.get(opponent)??[]){
+   if(row.controlled||!row.loss||row.revision<=since||s.time+u.seconds>row.time+horizon)continue;
+   const seen=a.agency.memory.findLast(m=>m.revision===row.revision&&m.actorId===opponent);
+   if(s.targets[seen?.targetId]?.combat?.damageKind!==u.channel)continue;
+   hits++;
+   loss+=row.loss*(1-(s.time-row.time)/horizon);
+  }
+ }
+ if(hits<2)return 0;
+ const base=evolvedProtection(s,id,{onSuccess:{damage:100,damageKind:u.channel}},true).plan.onSuccess.damage;
+ // A vulnerability takes precedence over a percentage ward. Otherwise
+ // compare only the extra protection, never stacking with stronger scales.
+ const benefit=base-(100-u.resistance);
+ if(base>100||benefit<=0)return 0;
+ return Math.min(1,loss*benefit/base*20/h.hp);
 }
 
 // A guard has its own price and precludes several natural abilities during
@@ -130,13 +160,14 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
   if(plan.reason)continue;
   const {seconds,cost}=plan.action,effort=plan.exertion?.cost??0;
   const strain=Math.max(cost/Math.max(1,actor.mana),effort/Math.max(1,h.stamina));
-  const quote={o,seconds,cost,effort,strain,u};
+  const quote={o,seconds,cost,effort,strain,u,interceptions:plan.combat?.interceptions??1};
   if(u)utilities.push(quote);
   else if(t.combat?.kind==='strike'){
    const output=plan.combat?.physical?.onSuccess?.damage;
    if(output>0){
     const wait=recovery(s,id,o.targetId,t.combat.naturalForm);
-    shots.push({...quote,output,wait,exertion:plan.combat.tempo?.recovery??0,...obstruction(s,alert.history,o,output)});
+    const remaining=(alert.threats.get(t.combat.opponent)?.time??-Infinity)+horizon-s.time;
+    shots.push({...quote,output,wait,remaining,exertion:plan.combat.tempo?.recovery??0,...obstruction(s,alert.history,o,output)});
    }
   }
  }
@@ -153,8 +184,7 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
   const misses=setbacks(alert,opponent).slice(0,2);
   const elusive=health>=0.5&&misses.length===2&&misses.every(x=>x.outcome==='combat-miss'&&x.kind===misses[0].kind)
    ?misses[0].kind:null;
-  const remaining=(alert.threats.get(opponent)?.time??-Infinity)+horizon-s.time;
-  const continuation=remaining>0&&followThrough(actor,choices,best,remaining);
+  const continuation=alert.threats.has(opponent)&&followThrough(actor,choices,best,shots);
   for(const {o,seconds,strain,output,wait,penalty,blocked,funded} of choices){
    const c=o.target.combat;
    if(blocked)stopped.add(o.targetId);
@@ -175,20 +205,28 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
   }
  }
  const openings=new Set();
- for(const {o,u,seconds,cost,effort,strain} of utilities){
+ for(const {o,u,seconds,cost,effort,strain,interceptions} of utilities){
   let bid=0;
   if(u.kind==='manifest'&&!o.authored){
-   // Only invest if a matching, currently legal attack remains funded
-   // through impact. At the next decision replan against the real scene.
+   // Offensive preparation requires a matching, funded attack. A
+   // barrage may independently justify spending the reserve on defence.
+   // Only the former creates a follow-through decision.
    const duration=u.duration-u.recovery;
    const follows=shots.filter(x=>naturalDelivery(s,id,x.o.target)&&x.o.target.combat.damageKind===u.channel&&
     x.seconds<=duration&&x.cost+cost<=actor.mana&&x.effort+effort<=(h.stamina??0)&&
-    alert.threats.get(x.o.target.combat.opponent)?.time+horizon>=s.time+seconds+u.recovery);
+    x.remaining>=seconds+u.recovery+x.seconds);
    const aligned=hits.some(x=>x.kind===u.channel)&&u.resistance>0;
    const resisted=follows.some(x=>stopped.has(x.o.targetId));
-   if(!follows.length||health<0.4||!aligned&&!resisted)continue;
-   bid=18+(aligned?14:0)+(resisted?8:0)+diligence/10-30*strain;
-   o.followThrough=u.recovery;
+   if(health<0.4)continue;
+   const danger=defensivePressure(s,id,alert,u);
+   const defend=danger*(30+caution/5)-strain*(12-10*danger);
+   const counter=follows.length&&(aligned||resisted);
+   if(!counter&&defend<5)continue;
+   bid=defend;
+   if(counter){
+    bid=Math.max(bid,18+(aligned?14:0)+(resisted?8:0)+diligence/10-30*strain);
+    o.followThrough=u.recovery;
+   }
    openings.add(o.targetId);
   }else if(u.kind==='rest'){
    bid=health<0.35?16+caution/6-seconds/3:health<0.5?8:-12;
@@ -196,9 +234,12 @@ export function beastPreferences(s,id,opponents,seen,awareness,prepare){
    bid=retreatValue(s,id,o.target.combat,alert)+(branch==='pursuit'?6:0)-6;
   }else if(u.kind==='guard'){
    bid=(hits.length?5:-10)+(health<0.5?15:0)+(u.mode==='brace'&&branch==='shelter'?7:0)+caution/10-10*strain;
-   // One brace can answer a single blow. Clearing both lines of
-   // attack becomes more valuable when this animal is surrounded.
-   bid-=6*Math.min(3,Math.max(0,alert.threats.size-1));
+   // Discount a guard when more attackers threaten than it can answer.
+   // A held brace can cover two lines. An evasion covers only one.
+   // A critically wounded animal already looking for a way out
+   // cannot count on surviving the first partially absorbed impact.
+   const answers=health<=1/3?1:interceptions;
+   bid-=6*Math.min(3,Math.max(0,alert.threats.size-answers));
    if(guard)bid-=guard.penalty+(guard.mode===u.mode?6:0);
   }
   preferences.set(o.targetId,limit(bid));
