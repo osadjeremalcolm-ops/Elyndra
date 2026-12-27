@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**27 December 2026 — [One manifestation per discipline](README.md#designing-a-personal-manifestation-in-play).** Actor panels, GM briefs, training and combat preparation group earned expressions under one power across all eight disciplines and nine beast stages. Native actions retain their own costs, permissions and proof. Existing campaigns use the same grouping on load.
+
 **27 December 2026 — [A life beyond the power](NARRATIVE_STANDARD.md#a-life-beyond-the-power).** The contextual GM draws on private character motives, independent interests and plain descriptions of powers in new and returning casts across all eight disciplines and nine beast stages. Existing knowledge and native rules still govern disclosure and action.
 
 **27 December 2026 — [Standing GM guidance](NARRATIVE_STANDARD.md#gm-judgement-during-play).** After [#123](https://github.com/osadjeremalcolm-ops/Elyndra/pull/123), the default is play. The GM handles new situations through judgement and existing mechanics. Earlier lists record past work and optional possibilities. Resume development for a demonstrated defect, a consequence the engine cannot resolve or preserve, or an explicitly requested expansion. Combat proposals remain open for the user's decision.

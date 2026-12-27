@@ -76,18 +76,32 @@ function strike(s,id,p,territory){
 // Check the whole opening against the same budget and remaining lifetime.
 // A funded pairing still needs a real opponent, position and permission.
 // The original territory action may have its own victim and recovery.
-function opening(s,id,p,active,moves){
- const a=s.actors[id],mana=active?0:p.cost,from=active?s.time:s.time+p.seconds,
+function opening(s,id,p,current,moves,live){
+ const active=p.active,a=s.actors[id],mana=active?0:p.cost,from=active?s.time:s.time+p.seconds,
   until=active?p.until:from+p.duration;
- const cause=!active&&!p.targetId?'away-from-site':blocked(a,p.part)?'injury':
+ const cause=!active&&current?'beast-manifestation-active':!active&&!p.targetId?'away-from-site':blocked(a,p.part)?'injury':
   p.band&&isPersonified(a)&&!beastified(s,id,active?0:p.seconds)?'biological-capability':
   a.mana<mana?'mana':!active&&Math.max(p.readyAt,a.combatRecovery?.until??0)>s.time?'recovery':undefined;
  const next=active?s.time:from+p.recovery;
  const match=!cause&&moves.find(m=>!m.blocked&&m.channel===p.channel&&
   mana+(m.mana??0)<=a.mana&&Math.max(next,m.readyAt??0)+m.seconds<=until);
- return {name:p.name,part:p.part,channel:p.channel,...(active?{active:true,until}:{mana,seconds:p.seconds,duration:p.duration,
+ return {key:p.key,name:p.name,part:p.part,channel:p.channel,
+  ...(p.targetId?{targetId:p.targetId,intent:p.intent}:{}),
+  ...(live?{available:!active&&!cause&&live.some(x=>x.targetId===p.targetId&&x.intent===p.intent)}:{}),
+  ...(active?{active:true,until}:{mana,seconds:p.seconds,duration:p.duration,
    requires:'witnessed local attack'}),...(cause?{blocked:cause}:{}),
   ...(match?{followThrough:{...match,earliestContact:Math.max(next,match.readyAt??0)+match.seconds}}:{})};
+}
+
+// An opening is a conditional budget. Only the current action planner can
+// say whether this particular release is available in this encounter.
+function manifestationBrief(s,id,p,moves,live){
+ const group=p.manifestationGroup;
+ if(!group)return;
+ const forms=group.forms.map(x=>opening(s,id,x,p.manifestation,moves,live));
+ const selected=forms.find(x=>x.active)??forms.find(x=>x.available&&x.followThrough)??forms.find(x=>x.available)??
+  forms.find(x=>x.followThrough)??forms.find(x=>!x.blocked)??forms[0];
+ return {...selected,name:group.name,formName:selected.name,forms};
 }
 
 function teamOptions(s,id){
@@ -120,18 +134,16 @@ export function beastRole(s,id,prepared){
  const alternative=alternatives.sort((x,y)=>Number(x.part===signature?.part)-Number(y.part===signature?.part)||
   Number(x.channel===signature?.channel)-Number(y.channel===signature?.channel)||
   (ward?(y.reach??0)-(x.reach??0):x.seconds-y.seconds)||x.recovery-y.recovery)[0];
- const calls=p.manifestation?[opening(s,id,p.manifestation,true,moves)]:
-  p.utilities.filter(x=>x.kind==='manifest').map(x=>opening(s,id,x,false,moves));
- const manifestation=calls.find(x=>x.followThrough)??calls.find(x=>!x.blocked)??calls[0];
+ const live=prepared?.revision===s.revision&&prepared.time===s.time?prepared.beastOptions??[]:undefined;
+ const manifestation=manifestationBrief(s,id,p,moves,live);
  const protection=p.utilities.filter(x=>x.kind!=='manifest'&&x.targetId&&!blocked(a,x.part)).map(x=>x.name);
  const team=teamOptions(s,id);
  const growth=dev.options.find(x=>['prove','attune','rise'].includes(x.kind));
  const exercise=beastExercise(s,id);
- const live=prepared?.revision===s.revision&&prepared.time===s.time?prepared.beastOptions??[]:[];
  return {role,approach:a.agency.companyPractice?.approach??approach,stage:dev.stage,form:p.stage,...(p.branch?{branch:p.branch}:{}),...(story?{motive:story.id}:{}),
   reserve,...(signature?{signature}:{}),...(alternative?{alternative}:{}),
   ...(manifestation?{manifestation}:{}),...(protection.length?{utilities:protection}:{}),
   ...(team.length?{team}:{}),...(growth?{development:{targetId:growth.targetId,intent:growth.intent,
    toward:dev.next,action:growth.description}}:{}),...(exercise?{exercise}:{}),
-  ...(live.length?{available:live.slice(0,5).map(x=>({intent:x.intent,targetId:x.targetId,name:x.name,...(x.opponent?{opponent:x.opponent}:{})}))}:{})};
+  ...(live?.length?{available:live.slice(0,5).map(x=>({intent:x.intent,targetId:x.targetId,name:x.name,...(x.opponent?{opponent:x.opponent}:{})}))}:{})};
 }

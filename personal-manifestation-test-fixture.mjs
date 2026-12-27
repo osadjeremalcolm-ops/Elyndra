@@ -1,3 +1,4 @@
+import {manifestationForms} from './personal-manifestations.mjs';
 import assert from 'node:assert/strict';
 import {inspectLocalActions,inspectNativeManifestation,inspectOriginalManuscript,nativeProgressionReport,resolve,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -29,7 +30,9 @@ export function tryRain(s,discipline,response,native,principal='player'){
  assert.match(JSON.stringify(actionWindows(out.result)),/The Rain That Waits/);
  const again=resolve(out.state,request,principal);
  assert.strictEqual(again.state,out.state);assert.deepEqual(again.result,out.result);
- const learned=nativeProgressionReport(out.state,'a',principal).manifestations.find(x=>x.foundation.id===personalExpression.id);
+ const groups=nativeProgressionReport(out.state,'a',principal).manifestations;
+ assert.equal(groups.filter(x=>x.discipline===discipline).length,1);
+ const learned=manifestationForms(groups).find(x=>x.foundation.id===personalExpression.id);
  assert.equal(learned.discipline,discipline);assert.deepEqual(learned.demonstrations,{fall:1});
  assert.deepEqual(learned.responses,design.responses);
  tryTransfer(out.state,learned,principal);
@@ -61,7 +64,7 @@ function tryGrowth(s,art,principal){
    }
   }},s.world.gm);
  assert.equal(registration.result.status,'committed',JSON.stringify(registration.result).slice(0,250));s=registration.state;
- const record=()=>nativeProgressionReport(s,'a',principal).manifestations.find(x=>x.foundation.id===foundation);
+ const record=()=>manifestationForms(nativeProgressionReport(s,'a',principal).manifestations).find(x=>x.foundation.id===foundation);
  const blocked=k=>{
   const out=resolve(s,request(k),principal);
   assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,s);
@@ -99,7 +102,7 @@ function tryGrowth(s,art,principal){
   assert.equal(out.result.stop,'interruption',JSON.stringify(out.result).slice(0,250));
   assert.equal(out.state.revision,s.revision+1);assert.equal(out.state.targets.findSky.context.uses,1);
   assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);
-  const guide=compactScene(out.state,'a',{scene:'combat'}).manifestationGuide.repertoire.find(x=>x.from.id===foundation);
+  const guide=manifestationForms(compactScene(out.state,'a',{scene:'combat'}).manifestationGuide.repertoire).find(x=>x.from.id===foundation);
   assert.equal(guide.maturity,'mature');assert.equal(guide.techniques.find(x=>x.response==='fall').mastered,true);
  }
  discover('rainMature','mature');blocked('rainTrue');
@@ -141,7 +144,7 @@ function tryForms(s,art,task,principal){
   countClouds:task('Watch the clouds drift past',{proven:['sky']},{seconds:30})
  }}},s.world.gm);
  assert.equal(setup.result.status,'committed',JSON.stringify(setup.result).slice(0,250));s=setup.state;
- const active=()=>nativeProgressionReport(s,'a',principal).manifestations.find(x=>x.foundation.id===art.foundation.id).activeForms??[];
+ const active=()=>manifestationForms(nativeProgressionReport(s,'a',principal).manifestations).find(x=>x.foundation.id===art.foundation.id).activeForms??[];
  const glimpse=()=>inspectNativeManifestation(s,'a',principal,art.discipline,{from:art.foundation,
   develop:{id:'glimpse',name:'Find the horizon',when:{active:[rain]},invoke:'seeHorizon'}});
  const request=(targetId,inputs)=>({...common(),actorId:'a',intent:'attempt',targetId,...(inputs?{inputs}:{})});
@@ -160,7 +163,7 @@ function tryForms(s,art,task,principal){
   ]};
   const turn=runGmBatch(s,batch);
   assert.equal(turn.result.stop,'interruption');assert.equal(turn.state.targets.castPair.context.uses,1);
-  const guide=compactScene(turn.state,'a',{scene:'combat'}).manifestationGuide.repertoire.find(x=>x.from.id===art.foundation.id);
+  const guide=manifestationForms(compactScene(turn.state,'a',{scene:'combat'}).manifestationGuide.repertoire).find(x=>x.from.id===art.foundation.id);
   assert.equal(guide.activeForms[0].name,'Hanging rain');assert.equal(guide.activeForms[0].remaining,3);
   assert.deepEqual(reconcileGmBatch(turn.state,batch,'gm').steps,turn.result.steps);
  }
@@ -241,7 +244,7 @@ function tryFusion(s,art,task,principal){
    assert.equal(turns.result.stop,'interruption',JSON.stringify(turns.result).slice(0,320));
    assert.equal(turns.state.revision,s.revision+1);assert.equal(turns.state.targets.oldRain.context.uses,1);
    assert.deepEqual(reconcileGmBatch(turns.state,batch,'gm').steps,turns.result.steps);
-   const {repertoire}=compactScene(turns.state,'a',{scene:'combat'}).manifestationGuide;
+   const repertoire=manifestationForms(compactScene(turns.state,'a',{scene:'combat'}).manifestationGuide.repertoire);
    assert.deepEqual(repertoire.find(x=>x.from.id===result.personalExpression.id).origins,origins);
    assert.equal(repertoire.some(x=>x.from.id===foundation),!surrender);
   }
@@ -250,7 +253,7 @@ function tryFusion(s,art,task,principal){
   for(const k of combine){assert.equal(n.targets[k].context.uses,0);assert.equal(n.targets[k].progress,1);}
   for(const k of ['fact-tone','fact-window'])assert.ok(n.actors.a.knowledge.includes(k)&&!s.actors.a.knowledge.includes(k));
   const saved=JSON.parse(JSON.stringify(n));validate(saved);
-  const arts=nativeProgressionReport(saved,'a',principal).manifestations;
+  const arts=manifestationForms(nativeProgressionReport(saved,'a',principal).manifestations);
   const child=arts.find(x=>x.foundation.id===result.personalExpression.id);
   assert.deepEqual(child.origins,origins);assert.deepEqual(child.demonstrations,{storm:1});
   assert.equal(arts.find(x=>x.foundation.id===foundation).retiredBy,surrender?child.foundation.id:undefined);
@@ -270,7 +273,7 @@ function tryFusion(s,art,task,principal){
   const done=resolve(after,{...request(repeat.targetId,repeat.inputs),requestId:'repeat-bell',expectedRevision:after.revision},principal);
   assert.ok(done.result.success);assert.equal(done.result.personalExpression.origins,undefined);
   validate(JSON.parse(JSON.stringify(done.state)));
-  const updated=nativeProgressionReport(done.state,'a',principal).manifestations;
+  const updated=manifestationForms(nativeProgressionReport(done.state,'a',principal).manifestations);
   assert.equal(updated.find(x=>x.foundation.id===foundation).retiredBy,child.foundation.id);
   assert.deepEqual(updated.find(x=>x.foundation.id===child.foundation.id).demonstrations,{storm:2});
  }
@@ -305,7 +308,7 @@ function trySupport(s,art,principal,link){
   const out=resolve(s,action(k,actor),who);
   assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,s);
  };
- const record=()=>nativeProgressionReport(s,'a',principal).manifestations.find(x=>x.foundation.id===foundation);
+ const record=()=>manifestationForms(nativeProgressionReport(s,'a',principal).manifestations).find(x=>x.foundation.id===foundation);
  const slots=()=>record().activeForms.map(x=>x.slot).sort();
  const available=()=>inspectLocalActions(s,'a',principal).options.some(x=>x.targetId==='harmonise');
  use('inviteSinger');blocked('learnSong');blocked('holdDuet');assert.ok(!available());
@@ -319,7 +322,7 @@ function trySupport(s,art,principal,link){
  for(const [{q,result},who] of [[withdrawal,gm],[together,principal]]){
   const replay=resolve(s,q,who);assert.strictEqual(replay.state,s);assert.deepEqual(replay.result,result);
  }
- assert.ok(nativeProgressionReport(s,'heir',gm).manifestations.find(x=>x.name===art.name).independent);
+ assert.ok(manifestationForms(nativeProgressionReport(s,'heir',gm).manifestations).find(x=>x.name===art.name).independent);
  assert.equal(s.actors.a.mana,mana-cost);assert.deepEqual(record().mastered,['fall']);
  assert.deepEqual(slots(),['solo']);assert.ok(!available());blocked('harmonise');blocked('spendDuet');
  assert.equal(use('spendSolo').result.manifestationForm.drawn[0].remaining,1);validate(s);
@@ -363,7 +366,7 @@ function tryArchive(s,art,principal,link){
  }},gm);
  assert.equal(setup.result.status,'committed',JSON.stringify(setup.result).slice(0,250));s=structuredClone(setup.state);
  s.goods.stocks.a??={};s.goods.stocks.heir={...s.goods.stocks.heir,rainBook:1,rainPaper:1};validate(s);
- const shelves=()=>nativeProgressionReport(s,'a',principal).manifestations.find(x=>x.foundation.id===foundation).archive??[];
+ const shelves=()=>manifestationForms(nativeProgressionReport(s,'a',principal).manifestations).find(x=>x.foundation.id===foundation).archive??[];
  const knows=id=>s.actors[id].knowledge.includes(secret);
  const request=(targetId,actorId,intent='attempt')=>({...common(),intent,actorId,targetId});
  const use=(target,actor='heir',intent)=>{
@@ -519,7 +522,7 @@ function tryCollectedFindings(open,principal,foundation,link,{chart,crossing,sec
  act({intent:'gm-register',inputs:{facts:{[clue]:{entityId:'rain',kind:'fact',discovery:'resolved',
   text:'The safest crossing is upstream of the ferry.'}},targets}},gm);
  const known=key=>s.actors.a.knowledge.includes(key);
- const active=()=>nativeProgressionReport(s,'a',principal).manifestations.find(x=>x.foundation.id===foundation).activeForms?.map(x=>x.name)??[];
+ const active=()=>manifestationForms(nativeProgressionReport(s,'a',principal).manifestations).find(x=>x.foundation.id===foundation).activeForms?.map(x=>x.name)??[];
  blocked('together');blocked('readFirst');blocked('compareNotes');
  attempt('fileNotes',scribe);
  assert.equal(s.goods.stocks[scribe][notes],undefined);
@@ -649,7 +652,7 @@ function tryTransfer(s,art,principal){
  tryArchive(opening,art,principal,task);
  tryGrowth(opening,art,principal);
  step(principal,'attempt',{actorId:'a',targetId:'callRain'});
- const projected=()=>nativeProgressionReport(s,'drop',gm).manifestations.find(x=>x.name===art.name);
+ const projected=()=>manifestationForms(nativeProgressionReport(s,'drop',gm).manifestations).find(x=>x.name===art.name);
  assert.equal(projected().discipline,art.discipline);assert.equal(projected().summoned,true);
  step(principal,'attempt',{actorId:'a',targetId:'hideRain'});
  assert.equal(projected().dismissed,true);assert.notEqual(s.actors.drop.location,location);
@@ -658,7 +661,7 @@ function tryTransfer(s,art,principal){
  s=opening;
  step(principal,'attempt',{actorId:'a',targetId:'formRain'});
  step(gm,'attempt',{actorId:'heir',targetId:'takeForm'});
- const linked=s,voice=()=>nativeProgressionReport(s,'heir',gm).manifestations.find(x=>x.name===art.name);
+ const linked=s,voice=()=>manifestationForms(nativeProgressionReport(s,'heir',gm).manifestations).find(x=>x.name===art.name);
  assert.ok(voice().bound);
  const routine=()=>resolve(s,{requestId:'find-rain-'+s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,
   expectedRevision:s.revision,actorId:'heir',targetId:'heir',intent:'npc-turn'},'world');
@@ -679,7 +682,7 @@ function tryTransfer(s,art,principal){
  s=opening;
  step(principal,'attempt',{actorId:'a',targetId:'offerRain'});
  step(gm,'attempt',{actorId:'heir',targetId:'acceptRain'});validate(s);
- const inherited=nativeProgressionReport(s,'heir',gm).manifestations.find(x=>x.name===art.name);
+ const inherited=manifestationForms(nativeProgressionReport(s,'heir',gm).manifestations).find(x=>x.name===art.name);
  assert.equal(inherited?.discipline,art.discipline);assert.equal(inherited.appearance,art.appearance);
  assert.deepEqual(inherited.legacy,[{id:'fall',name:'A single drop falls'}]);
  assert.deepEqual(inherited.responses,[]);assert.deepEqual(inherited.demonstrations,{});

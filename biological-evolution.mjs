@@ -318,6 +318,38 @@ export function evolvedProtection(s,a,plan,success,wardApplied=false){
  const absorbed=Math.min(x.damage-1,Number(BigInt(x.damage)*BigInt(rate)/100n));
  return absorbed?{plan:{...plan,[key]:{...x,damage:x.damage-absorbed}},report:{...(seed===rate?{seed:true}:{}),...(shelter===rate?{shelter:true}:{}),...(s.biologicalForms?.[a]?{form:s.biologicalForms[a].form}:{}),...(heritage>=rate&&heritage?{heritage:w.heritage}:{}),...(innate>=rate&&innate?{nature:nature.existence,channel:x.damageKind}:{}),...(release>=rate&&release?{manifestation:manifest.name}:{}),...(spiritResistance(s,a,x.damageKind)>=rate&&spiritResistance(s,a,x.damageKind)?{spiritForm:s.covenant[a]?.spiritForm?.form??'inherited'}:{}),absorbed}}:{plan};
 }
+// The first earned release names the beast's power. Keep later expressions
+// together even when the oldest one is unaffordable or another one is active.
+// Only the native utility catalogue and the actual release receipt confer access.
+function beastManifestationGroup(s,a,utilities,active){
+ const forms=utilities.filter(p=>p.kind==='manifest');
+ if(active&&!forms.some(p=>p.key===active.key))forms.push({...active,readyAt:s.evolvedAbilities[a].readyAt});
+ if(!forms.length)return;
+ if(forms.length>1){
+  const line=[];
+  for(let f=s.biologicalForms?.[a];f;f=f.prior)line.unshift(f);
+  // A generated species can prove a release before or after its ascent.
+  // Historical parents can share a revision, so break ties in lineage order.
+  const ranks=new Map();
+  if(forms.some(p=>p.proof)&&forms.some(p=>p.band)){
+   for(const {result:r} of Object.values(s.history)){
+    const rise=r.beastRise,band=r.world?.beastHistory?.[a]?.band??
+     (r.success&&rise?.actorId===a&&rise.kind==='rise'?rise.band:0);
+    if(band)for(const p of forms)if(band>=p.band)ranks.set(p.key,Math.min(r.revision,ranks.get(p.key)??Infinity));
+   }
+  }
+  const earned=p=>{
+   if(p.band)return ranks.get(p.key)??Infinity;
+   const proof=p.proof&&s.actors[a].living.evidence?.find(e=>e.kind==='demonstrate'&&e.discipline==='biology-'+p.species&&e.capability===p.proof);
+   return Math.max(line.find(f=>f.form===p.form)?.revision??0,proof?.revision??0);
+  };
+  const depth=p=>line.findIndex(f=>f.form===p.form);
+  forms.sort((x,y)=>earned(x)-earned(y)||depth(x)-depth(y)||Number(!!x.heritage)-Number(!!y.heritage)||x.key.localeCompare(y.key));
+ }
+ return {name:forms[0].name,forms:forms.map(p=>p.key===active?.key?
+  {...p,active:true,until:active.until,receipt:active.receipt}:p)};
+}
+
 export function evolutionView(s,a){
  const w=s.actors[a]?.wildlife,x=s.biologicalForms?.[a],p=w?.potential;
  const aptitude=p?{biologicalPotential:{profile:p,possibleForms:[...potentialSpec(p,s).forms]}}:{};
@@ -343,9 +375,11 @@ export function evolutionView(s,a){
   return {key,...p,damage,readyAt,expenditure,attainment:beastStages[minimum],...(evidence?{practice:evidence}:{})};
  });
  const territory=s.creatureTerritories?.[a],breath=territory?.breath&&s.targets[territory.breath];
+ const utilities=utilityView(s,a),manifestationGroup=beastManifestationGroup(s,a,utilities,manifestation);
  const beastPower={species:w.species,...(biologicalBeast(s,a)?{attainment:beastStages[beastBand(s,a)],physiology:beastPhysiology(s,a)}:{}),
   ...(s.beastAscents?.[a]?.branch?{branch:s.beastAscents[a].branch}:{}),stage:f?.name??s.world?.entities[w.species]?.name??w.species,
-  utilities:utilityView(s,a),...(techniques.length?{techniques}:{}),...(manifestation?{manifestation}:{}),...(nature?{nature}:{}),
+  utilities,...(techniques.length?{techniques}:{}),...(manifestationGroup?{manifestationGroup}:{}),
+  ...(manifestation?{manifestation}:{}),...(nature?{nature}:{}),
   ...(heritage?{heritage:{...heritage,ability:ability(heritage.ability)}}:{}),
   ...(threat?{threat,powerRank:threat.powerRank}:{}),...(spec?{ability:ability(spec.ability)}:{})};
  // The original territorial breath uses its own cost and recovery owner.

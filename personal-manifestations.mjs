@@ -74,19 +74,57 @@ export function personalManifestations(s,a){
   if(p?.guardian&&b?.initiator===a&&s.actors[a].knowledge.includes(b.fact))
    add('covenant','guardian',id,p.guardian.name,{pact:p.pact,mode:p.mode,...p.guardian});
  }
- return records;
+ return groupManifestations(s,a,records);
+}
+
+// Identity belongs to one bearer and discipline. Keep the exact form/id
+// address for every action, including earlier designs with the same name.
+export function manifestationForms(groups){
+ return groups.flatMap(({expressions,...root})=>[root,...(expressions??[])]);
+}
+export function mapManifestations(groups,describe){
+ return groups.map(({expressions,...root})=>({...describe(root),
+  ...(expressions?.length?{expressions:expressions.map(describe)}:{})}));
+}
+export function groupManifestations(s,a,records){
+ const paths=new Map();
+ for(const x of records){
+  if(!disciplines.includes(x.discipline)||x.owner!==undefined&&x.owner!==a)continue;
+  if(!paths.has(x.discipline))paths.set(x.discipline,[]);
+  paths.get(x.discipline).push(x);
+ }
+ return [...paths].map(([path,forms])=>{
+  if(forms.length===1)return forms[0];
+  // A pursuit can explicitly name the design that produced a native
+  // technique. Honour that evidence even if the inventories reorder.
+  let source;
+  if(path==='martial'&&forms.some(x=>['body','blade','concept'].includes(x.foundation.form))){
+   for(const h of Object.values(s.history)){
+    const link=h.result?.world?.personalPursuits?.[a]?.expression;
+    if(!link||!forms.some(x=>x.foundation.form!=='personal'&&x.foundation.id===link.id))continue;
+    source=forms.find(x=>x.foundation.form==='personal'&&x.foundation.id===link.source&&liveArt(x));
+    if(source)break;
+   }
+  }
+  const primary=source??forms.find(x=>liveArt(x)&&x.foundation.form==='personal'&&!x.bound)??
+   forms.find(liveArt)??forms[0];
+  return {...primary,expressions:forms.filter(x=>x!==primary)};
+ });
 }
 
 // Private combat brief. Historical uses count demonstrations, never live
 // charges. Only show a known design when its own native owner reports it
 // deployed. A deployment does not promise a funded or permitted next use.
-export function npcDeployments(s,a,records=personalManifestations(s,a)){
+export function npcDeployments(s,a,groups=personalManifestations(s,a)){
+ const records=manifestationForms(groups);
  const actor=s.actors[a],result=[];
  if(!records.length||!actor?.living?.health.hp||s.lifecycles?.[a]?.death||absentBody(actor))return result;
  const add=(discipline,form,id,v,details={})=>{
   const design=records.find(x=>x.discipline===discipline&&x.foundation.form===form&&x.foundation.id===id);
   if(!design||v.until<=s.time)return;
-  result.push({discipline,foundation:{form,id},name:design.name,...fields(v,['until','remaining']),...structuredClone(details)});
+  const parent=groups.find(x=>x.discipline===discipline);
+  result.push({discipline,foundation:{form,id},name:design.name,
+   ...(parent?.expressions?.length?{manifestation:fields(parent,['name','foundation'])}:{}),...fields(v,['until','remaining']),...structuredClone(details)});
  };
  for(const art of records)for(const slot of art.activeForms??[]){
   if(art.owner===a&&liveArt(art))add(art.discipline,'personal',art.foundation.id,slot,{slot:slot.slot,expression:slot.name});
@@ -149,7 +187,8 @@ export function deriveManifestation(s,a,key,x){
  const {from,kind,expression:e,subject,anchor}=x;
  if(!from||Object.keys(from).length!==2||typeof from.id!=='string'||typeof from.form!=='string'||
     !e||typeof e!=='object'||Array.isArray(e)||!Object.keys(x).every(k=>['from','kind','expression','subject','anchor'].includes(k)))return null;
- const v=personalManifestations(s,a).find(r=>r.discipline===key&&r.foundation.id===from.id&&r.foundation.form===from.form);
+ const group=personalManifestations(s,a).find(r=>r.discipline===key);
+ const v=group&&manifestationForms([group]).find(r=>r.foundation.id===from.id&&r.foundation.form===from.form);
  if(!v)return null;
  const {form,id}=from,only=(...keys)=>Object.keys(e).every(k=>keys.includes(k));
  const design=(expression,root=id)=>({kind,subject:root,expression});
@@ -1495,7 +1534,10 @@ export function* practisedResponses(s,a){
 export function choosePersonalResponse(s,a,key,d,hash,distance,known){
  if(!disciplines.includes(key)||!onlyKeys(d,[...declaration,'from','response','develop','opponent','targetId','parts'])||
     ['opponent','targetId','response'].some(k=>has(d,k)&&!id(d[k]))||JSON.stringify(d).length>16384)return null;
- const records=(known?[known]:authoredArts(s,a)).filter(x=>x.owner===a&&x.discipline===key);
+ // Start in the bearer's own discipline. A native form can be a shape
+ // for a response, but its ID cannot impersonate a personal design.
+ const group=known??personalManifestations(s,a).find(x=>x.discipline===key);
+ const records=group?manifestationForms([group]).filter(x=>x.owner===a&&x.discipline===key&&x.foundation.form==='personal'):[];
  let v,identity,develop;
  if(has(d,'from')){
   if(!onlyKeys(d.from,['form','id'])||d.from.form!=='personal'||declaration.some(k=>has(d,k)))return null;

@@ -4,6 +4,8 @@ Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered pa
 
 ## Contextual GM judgement — 27 December 2026
 
+Follow [Personal manifestations in play](NARRATIVE_STANDARD.md#personal-manifestations-in-play) in creation, training, combat and returning profiles. One bearer has at most one manifestation per personal discipline. Use the grouped record and preserve each form’s exact action, costs, mastery, access and history. Apply the same distinction to earned beast releases at all nine stages.
+
 Apply [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play) across all campaigns, including returning characters. Make routine creative and tactical decisions independently. Use the engine once for each consequential action and preserve the result. Keep the player's choices open. The private `gmGuide` is a reminder for the GM. Never print it in a player panel.
 
 Treat the engine as ready for play. A new encounter, a different tactic or an optional roadmap idea creates no development assignment. Use existing capabilities first. Identify the exact consequence that fails before recommending a mechanical fix. Respect explicit requests for new features. This direction supersedes older instructions to start another package automatically.

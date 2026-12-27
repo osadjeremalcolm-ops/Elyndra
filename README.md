@@ -1572,6 +1572,10 @@ The `fact-culture-` prefix indexes ordinary records. Assign actual knowledge and
 
 ## Designing a personal manifestation in play
 
+One bearer can develop one manifestation in each of the eight personal disciplines. Read `manifestationGroups` in the actor view or `manifestations` in training and private combat reports. Each entry carries the primary design and any additional `expressions`. The selected actor, discipline and exact `foundation.form` and `foundation.id` address a working even when names coincide. Use `manifestationForms(groups)` to enumerate these addresses for a planner. The original `personalArts` inventory remains available for existing clients. Never add its count to the grouped list.
+
+From Instinct through Empyrean, `beastPower.manifestationGroup` lists earned releases. Only `beastPower.manifestation` describes a live release. The company brief identifies the selected form and its alternatives. Each retains the original target, conditions and expenditure. Both projections read existing evidence whenever a character is loaded, with no extra action, migration or new grant.
+
 Use `gameplay-native-design` with the acting character, their `discipline` and a `design`. Inspection leaves the world unchanged. For a ready design, pass its exact `intent`, `targetId` and `inputs` to the normal gameplay turn or authorised GM step. The engine rechecks the character, location, native requirements and available resources at execution. The expenditure is a quote for one attempt. Success and interruption are resolved during the turn.
 
 Start with what actually changes on release and why someone in the scene would care. A storm might follow a runner, lift an entire ship clear of the reef or gather in one hand. Any discipline can express the idea. Each proposed consequence needs an earned way to deliver it. A display can be subtle or entirely invisible. See [Personal manifestations in play](NARRATIVE_STANDARD.md#personal-manifestations-in-play) for the GM direction on reveals, varied techniques, mastery, true forms and evolution.

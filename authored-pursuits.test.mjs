@@ -5,7 +5,7 @@ import {gmContext,emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {martialProductionFoundation} from './world-martial-law.mjs';
 import {specialistStudy} from './historical-eras.mjs';
-import {personalManifestations} from './personal-manifestations.mjs';
+import {personalManifestations,manifestationForms,groupManifestations,deriveManifestation} from './personal-manifestations.mjs';
 
 const request=(s,inputs)=>({campaignId:s.campaignId,rulesVersion:s.rulesVersion,requestId:'private-'+s.revision,
  expectedRevision:s.revision,intent:'gm-register',inputs});
@@ -76,7 +76,23 @@ test('a native form requires the same owner and sufficient historical practice, 
   assert.equal(write(s,{potter:{...idea,expression:{...expression,...change}}}).result.status,'rejected');
  const {state:n,result:r}=write(s,{potter:{...idea,expression}});
  assert.equal(r.status,'committed',r.detail);assert.equal(n.martial.potter.vital,s.martial.potter.vital);
- const arts=personalManifestations(n,'potter');assert.deepEqual(arts[0],old);assert.equal(arts[1].name,expression.design.name);
+ const arts=personalManifestations(n,'potter');
+ assert.equal(arts.length,1);assert.deepEqual(manifestationForms(arts)[0],old);
+ const [blade]=arts[0].expressions;
+ assert.equal(blade.name,expression.design.name);assert.equal(blade.foundation.form,'blade');
+ assert.deepEqual(personalManifestations(JSON.parse(JSON.stringify(n)),'potter'),arts);
+ const person=gmContext(n,'gm','a',{actorIds:['potter'],combat:true}).people.find(x=>x.id==='potter'),brief=person.combat;
+ assert.deepEqual(brief.manifestations,arts);
+ const [parent]=person.company.paths.find(x=>x.path==='martial').forms;
+ assert.deepEqual(parent.foundation,old.foundation);
+ assert.deepEqual(parent.expressions[0].foundation,blade.foundation);
+ const request={kind:'develop-blade-application',expression:{application:'strike'},from:blade.foundation};
+ assert.equal(deriveManifestation(n,'potter','martial',request).subject,blade.foundation.id);
+ assert.equal(deriveManifestation(n,'potter','martial',{...request,from:old.foundation}),null);
+ assert.equal(deriveManifestation(n,'weaver','martial',request),null);
+ assert.equal(deriveManifestation(n,'potter','arcane',request),null);
+ const decoy={...old,foundation:{form:'personal',id:'unrelated'}};
+ assert.deepEqual(groupManifestations(n,'potter',[decoy,blade,old])[0].foundation,old.foundation);
  assert.equal(n.martial.potter.personalBlades,undefined);validate(n);
 });
 
@@ -95,4 +111,27 @@ test('a missing discipline repertoire uses the new narrative as its private evid
  assert.equal(personalManifestations(n,'potter')[0].name,'Kiln Hook');
  assert.equal(n.martial.potter.vital,s.martial.potter.vital);
  assert.equal(write(setup(true),{potter:story}).result.status,'rejected');
+});
+
+test('each discipline groups its own earned forms without pooling uses, reviving retired powers or taking another bearer’s art',()=>{
+ const forms={martial:'body',arcane:'projection',runic:'inscription',soul:'chorus',dimensional:'mark',
+  transmutation:'anatomy',covenant:'guardian',mysticism:'sacred'};
+ const rows=Object.entries(forms).flatMap(([discipline,form])=>{
+  const art={discipline,owner:'potter',name:'Clear Sky',foundation:{form:'personal',id:'same'},demonstrations:{rain:2}};
+  return [{...art,owner:'weaver'},{...art,foundation:{form:'personal',id:'earlier'},retiredBy:'same'},
+   {discipline,name:art.name,foundation:{form,id:'same'},uses:7},art];
+ });
+ const before=structuredClone(rows);
+ const groups=groupManifestations({history:{}},'potter',[...rows,{...rows.at(-1),discipline:'godhood'}]);
+ assert.deepEqual(groups.map(x=>x.discipline),Object.keys(forms));
+ for(const g of groups){
+  assert.equal(g.foundation.form,'personal');assert.equal(g.foundation.id,'same');
+  assert.equal(g.uses,undefined);assert.deepEqual(g.demonstrations,{rain:2});
+  const [previous,native]=g.expressions;
+  assert.equal(previous.retiredBy,g.foundation.id);
+  assert.equal(native.foundation.form,forms[g.discipline]);assert.equal(native.uses,7);
+  assert.equal(native.demonstrations,undefined);
+ }
+ assert.equal(manifestationForms(groups).length,24);
+ assert.deepEqual(rows,before);
 });

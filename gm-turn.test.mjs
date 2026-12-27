@@ -6,6 +6,8 @@ import {emptyWorld,gmContext} from './world-registry.mjs';
 import {inspectGmContext} from './bridge.mjs';
 import {lockedGameplayOperation,inspectScene} from './gameplay.mjs';
 import {runGmBatch,compactScene,executeGmBatch,reconcileGmBatch} from './gm-turn.mjs';
+import {contextualWindows,statusWindows} from './system-windows.mjs';
+import {renderGameplay} from './gameplay-renderer.mjs';
 const world=()=>{const s=fixture('alpha');s.actors.a.living=ordinaryHuman('Traveller');return s;};
 const step=(id,targetId)=>({principal:'player',action:{requestId:id,campaignId:'alpha',actorId:'a',rulesVersion:'b02b',intent:'wait',targetId},options:{worldTurns:0}});
 const batch=(steps)=>({campaignId:'alpha',actorId:'a',expectedRevision:0,steps});
@@ -726,4 +728,75 @@ test('the GM can read a life beyond a power without changing anyone’s knowledg
  assert.equal(ctx().people[0].portrayal.expression,f.text);
  f.kind='rumour';assert.equal(ctx().people[0].portrayal.expression,undefined);
  f.kind='fact';f.discovery='resolved';assert.equal(ctx().people[0].portrayal.expression,undefined);
+});
+
+test('personal windows join live forms to one identity on each path without disclosing action targets',()=>{
+ const paths=[
+  ['martial','body','Iron Stride','Embodied focus','stride'],
+  ['arcane','projection','Glass Moth','Position','4, 8'],
+  ['runic','inscription','Copper Gate','Contacts left',2],
+  ['soul','vessel','Quiet Shell','Restorations remaining',1],
+  ['dimensional','mark','Three Footfalls','Remaining exchanges',3],
+  ['transmutation','anatomy','Petal Armour','Intact plates','bone'],
+  ['covenant','guardian','Summer Watch','Prepaid capacity',9],
+  ['mysticism','sacred','Hearth Light','Remaining uses',4]
+ ];
+ // Identical local keys on different native paths must resolve independently.
+ const art=(discipline,id,name)=>({discipline,name,foundation:{form:'personal',id},maturity:'developing',
+  demonstrations:{turn:2},responses:[{name:'Turn the key',id:'turn',invoke:'private-command'}]});
+ const manifestationGroups=paths.map(([discipline,form,name])=>({
+  ...art(discipline,'first','Key of '+discipline),
+  expressions:[{discipline,name,foundation:{form,id:'second'},...(form==='inscription'?{pattern:'coil'}:{})}]
+ }));
+ const evolved={...art('martial','third','<Silver Step>'),evolves:'first',mastered:['turn'],
+  activeForms:[{name:'Silver heel',slot:'private-slot',remaining:1,until:140}]};
+ manifestationGroups[0].expressions.push(evolved);
+ const v={revision:12,time:100,living:{name:'Reader'},manifestationGroups,
+  martial:{awake:true,anatomy:{meridians:3,totalMeridians:6},manifestationControl:{active:1,capacity:2},
+   personalManifestations:[{id:'second',name:'Iron Stride',stage:'Mature',practice:8,benchmark:8,
+    active:true,remaining:1,bodyForm:{focus:'guard'},activeFocus:'stride'}]},
+  arcane:{circle:{number:3},intermediate:{projections:[{spell:'second',name:'Glass Moth',active:true,point:{x:4,y:8}}]}},
+  runic:{order:{number:3},patterns:{coil:{practice:2}},personalManifestations:[{id:'coil',name:'Copper Gate',
+   stage:'Developed',threshold:{mode:'return',active:true,remaining:2}}]},
+  soul:{transformation:{number:3},personalVessels:[{method:'second',name:'Quiet Shell',presence:{active:true,remaining:1}}]},
+  dimensional:{attainment:{number:3},personalMarks:[{id:'second',name:'Three Footfalls',manifested:{active:true,remaining:3}}]},
+  transmutation:{stage:{number:3},personalForms:[{id:'second',name:'Petal Armour',response:'ablative',active:true,organs:['bone'],spares:['bone'],witnessed:[]}]},
+  covenant:{grade:{number:3},personalGuardians:[{target:'second',name:'Summer Watch',active:true,capacity:9}]},
+  mysticism:{consecration:{number:3},manifestation:{mission:'second',personal:{name:'Hearth Light',capability:'radiance'},active:true,remaining:4}}
+ };
+ const before=structuredClone(v),records=['personal'],status=contextualWindows(v,{records});
+ for(const projection of [status,statusWindows(v)])for(const [path,,name,label,value] of paths){
+  const p=projection.windows.find(x=>x.kind===path);
+  const root=p.sections.filter(x=>x.title==='Key of '+path);
+  assert.equal(root.length,1,path);
+  assert.ok(!p.sections.some(x=>x.title===name));
+  assert.equal(root[0].rows.filter(x=>x.expression&&x.value===name).length,1);
+  assert.ok(root[0].rows.some(x=>x.label===label&&x.value===value),name);
+ }
+ const html=renderGameplay({revision:12,status});
+ assert.match(html,/Evolved from<\/dt><dd>Key of martial/);
+ assert.match(html,/Mastered · 2 successful uses/);
+ assert.match(html,/class="expression">Expression<\/dt><dd>&lt;Silver Step&gt;/);
+ assert.match(html,/Time remaining<\/dt><dd>40/);
+ assert.doesNotMatch(html,/private-command|private-slot|Independent manifestations|<Silver Step>/);
+ assert.doesNotMatch(JSON.stringify(contextualWindows(v,{records,hidden:['martial']})),/Iron Stride|Silver Step|Key of martial/);
+ assert.doesNotMatch(JSON.stringify(contextualWindows(v,{records,noble:true})),/Key of|Copper Gate|Iron Stride/);
+ assert.match(JSON.stringify(contextualWindows(v,{records:['runic-patterns']})),/Copper Gate/);
+ assert.deepEqual(v,before);
+});
+
+test('beast forms appear only in the selected earned repertoire, with no active bonuses after expiry',()=>{
+ const form={kind:'manifest',name:'Sun Wing',part:'scales',duration:90,cost:8,channel:'magical',
+  attackBonus:16,resistance:20,targetId:'private-command',receipt:'private-receipt'};
+ const v={revision:1,time:100,beastPower:{stage:'Wing',utilities:[form,{kind:'rest',name:'Nest',hp:4}]}};
+ const read=()=>contextualWindows(v,{records:['personal']});
+ assert.doesNotMatch(JSON.stringify(read()),/Sun Wing/);
+ v.beastPower.manifestationGroup={name:'Sun Wing',forms:[form,{...form,name:'Dawn Wing',cost:11}]};
+ const p=read().windows.find(x=>x.kind==='beast-manifestation');
+ assert.deepEqual(p.sections.map(x=>x.title),['Form · Sun Wing','Form · Dawn Wing']);
+ assert.equal(p.sections[1].rows.find(x=>x.label==='Mana cost').value,11);
+ assert.deepEqual(p.rows,[{label:'Manifestation',value:'Sun Wing'},{label:'Status',value:'Inactive'}]);
+ assert.doesNotMatch(JSON.stringify(read()),/private-command|private-receipt/);
+ assert.doesNotMatch(JSON.stringify(contextualWindows(v,{records:['personal'],hidden:['beast-manifestation']})),/Sun Wing|Dawn Wing/);
+ assert.deepEqual(read().windows.find(x=>x.kind==='beast-utilities').rows,[{label:'Nest',value:'4 HP'}]);
 });
