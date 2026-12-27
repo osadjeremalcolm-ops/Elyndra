@@ -45,7 +45,7 @@ import {validateDevelopment} from './settlement-development.mjs';
 import {validateProjects} from './settlement-projects.mjs';
 import {validateGeography} from './political-geography.mjs';
 import {validateBorderPolicy} from './border-policy.mjs';
-import {settleMobility} from './economic-mobility.mjs';
+import {settleMobility,initializePurseHistory} from './economic-mobility.mjs';
 import {careerLabel} from './career-mobility.mjs';
 import {disclosedName} from './character-presentation.mjs';
 import {updateTestamentContacts} from './testament-options.mjs';
@@ -5947,6 +5947,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   if(p.coins!==undefined){
    if(!uint(p.coins)||!Object.hasOwn(s.economy?.balances??{},id)||!newPlayer&&(!world.accounts.includes(id)||s.economy.balances[id]!==0))throw Error('invalid historical personal wealth');
    s.economy.balances[id]=p.coins;
+   initializePurseHistory(s,id);
   }
   // Only a newly authored historical person may establish a retrospective
   // professional record. The ordinary career owner validates each credential

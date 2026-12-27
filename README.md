@@ -1296,7 +1296,7 @@ The optional economy record shows local terms and the viewer's own opportunities
 
 ## Economic mobility
 
-After [enterprise networks](#regional-production-and-liquidation-auctions), an authenticated `gm-register` may add `economicMobility` once. Existing purses, skills, jobs, property, family decisions and time remain intact. Opening balances provide a baseline. The new counters cover subsequent play. Each eligible actor with a purse participates, including new arrivals. Individual opportunities still depend on local conditions, capability and personal knowledge.
+After [enterprise networks](#regional-production-and-liquidation-auctions), an authenticated `gm-register` may add `economicMobility` once. Existing purses, skills, jobs, property, family decisions and time remain intact. Opening balances include personal coins declared through historical attainment for a newly registered person. Opening cash sets the initial peak and determines whether the purse starts below its household reserve. Earnings, transfers, recoveries and changes in wealth count subsequent play only. Each eligible actor with a purse participates, including new arrivals. Individual opportunities still depend on local conditions, capability and personal knowledge.
 
 ```json
 {
