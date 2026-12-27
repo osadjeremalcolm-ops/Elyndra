@@ -3,7 +3,7 @@ import {captain,release} from './tidevault-company.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ready,recruit,accepted,foe,spirit,pact} from './tidevault-fixture.mjs';
-import {inspectCombatComposition,validate,inspectNpcCombatPreparation} from './engine.mjs';
+import {inspectCombatComposition,validate,inspectNpcCombatPreparation,resolveCurrent} from './engine.mjs';
 import {scopeLeaves} from './world-scope.mjs';
 import {historicalCovenant} from './covenant.mjs';
 import {covenantSovereignConduction} from './covenant-apex.mjs';
@@ -227,4 +227,41 @@ test('the Ferrymen call both banks to the Tidevault',ctx=>{
  assert.ok(ward>0&&cover>0&&follow>0);
  assert.ok(!active()||turns.length===9);
  validate(s);
+});
+
+test('an independent spirit and a local NPC can negotiate, end or honour an exact ward without involving the player',()=>{
+ const s=crossing(),location=s.actors[spirit].location,fact='fact-'+network;
+ const targets={greetHart:{location,progress:0,social:{kind:'greet',npc:spirit,seconds:4}},
+  bank:spiritWardTarget(s,mist,'form-heron',spirit,location,fact)};
+ const v=accepted(s,{intent:'gm-register',inputs:{targets}},'gm').state;
+ const act=(state,actorId,targetId,inputs,who='gm')=>resolveCurrent(state,{
+   campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision,requestId:'ward-'+state.revision,
+   actorId,targetId,intent:inputs?'interact':'attempt',...(inputs?{inputs}:{})},who);
+ const use=state=>act(state,mist,'bank');
+ const terms={target:'bank',days:1,fact,utterance:'Will a feather cover the first crossing?'};
+ const ask={...terms,purpose:'request-service',npcDecision:true};
+ const offer={...terms,purpose:'promise-service',npcDecision:true};
+ assert.equal(use(v).result.reason,'spirit-ward-consent');
+ for(const who of ['player','world'])assert.equal(act(v,spirit,'greetMist',ask,who).result.status,'rejected');
+ assert.equal(act(v,spirit,'greetMist',{...ask,target:'feathers'}).result.status,'rejected');
+ assert.equal(act(v,spirit,'greetMist',{...ask,fact:'fact-first-hart'}).result.status,'rejected');
+ const no=act(v,spirit,'greetMist',{...ask,npcDecision:false});
+ assert.equal(no.result.social.outcome,'declined');assert.equal(use(no.state).result.reason,'spirit-ward-consent');
+ for(const talk of [act(v,spirit,'greetMist',ask),act(v,mist,'greetHart',offer)]){
+  assert.equal(talk.result.social.outcome,'accepted');
+  const {state:agreed}=talk,promise=talk.result.social.commitment.id;
+  assert.equal(agreed.covenant[mist].cru,v.covenant[mist].cru);
+  assert.equal(agreed.covenant[mist].spiritWard,undefined);
+  for(const [speaker,greet,purpose] of [[mist,'greetHart','withdraw-promise'],[spirit,'greetMist','release-promise']]){
+   const end=act(agreed,speaker,greet,{purpose,promise,utterance:'Call it off.'});
+   assert.equal(end.result.status,'committed',end.result.reason);
+   assert.equal(use(end.state).result.reason,'spirit-ward-consent');
+  }
+  const paid=use(agreed);assert.equal(paid.result.status,'committed',paid.result.reason);
+  assert.equal(paid.state.covenant[mist].spiritWard.recipient,spirit);
+  assert.equal(agreed.covenant[mist].cru-paid.state.covenant[mist].cru,56);
+  assert.equal(paid.result.commitment.kind,'fulfilled');assert.equal(use(paid.state).result.status,'rejected');
+  assert.deepEqual(v.actors.a.knowledge,paid.state.actors.a.knowledge);
+  validate(paid.state);
+ }
 });

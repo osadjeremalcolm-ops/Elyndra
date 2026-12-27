@@ -137,7 +137,7 @@ import {commitTempo,activeRecovery} from './combat-timing.mjs';
 import {applyGroup,groupView,positionResponses,clearGroupMovement,withdrawalSupport,interceptionSupport,companionResponses,recentTeamContact,alliedContact,publicPartyStrike} from './combat-team.mjs';
 import {observeDeparture,observePursuitArrival,applyTracking} from './combat-pursuit.mjs';
 import {observeCombat,observePartyDeparture,observePartyAftermath,aftermathCare,rememberQuarter} from './npc-agency.mjs';
-import {prepareMountedTravel,prepareBondedRelocation,partyAgreements,canWitnessParty,partyAttack} from './adventurer-contracts.mjs';
+import {prepareMountedTravel,prepareBondedRelocation,partyAgreements,ordinaryPartyPerson,canWitnessParty,partyAttack} from './adventurer-contracts.mjs';
 import {firmamentTrainingOptions,godhoodIntent,validateGodhood,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
 import {retainCovenantSpirit,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {mysticismIntent,validateMysticism,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
@@ -4862,6 +4862,32 @@ function registeredNpcLivelihood(s,a,intent,t){
  if(intent==='attempt')return !!(t.context?.reward&&t.opportunity?.intent==='attempt'&&!t.combat&&!t.warfare&&(!Object.hasOwn(t.context,'actorId')||t.context.actorId===a));
  return ['buy','sell'].includes(intent)&&t.goods?.kind===intent&&!t.goods.institution&&!t.goods.theft;
 }
+// Scope GM dialogue between independent actors to local agreements.
+// Existing social owners still check willingness, terms and fulfilment.
+function npcAgreement(s,q,t){
+ const p=q.inputs,other=t?.social?.npc,a=q.actorId;
+ if(q.intent!=='interact'||t?.social?.kind!=='greet'||t.secret||t.opportunity||
+    s.actors[other]?.controller!=='world'||!s.actors[other].agency||
+    t.location!==s.actors[a].location||!p)return false;
+ // Either traveller can end this exact agreement. The companion's
+ // own greeting is the original handle, as in autonomous withdrawal.
+ if(p.purpose==='leave-party')return partyAgreements(s,a).some(x=>
+  x.id===p.agreement&&x.targetId===q.targetId&&x.companion===other&&
+  s.actors[x.leader]?.controller==='world'&&!x.beastBond);
+ if(other===a)return false;
+ if(p.purpose==='invite-party')return ordinaryPartyPerson(s,a)&&ordinaryPartyPerson(s,other);
+ // A spirit can offer a specific service or respond to a request.
+ // A promise and the paid application remain different turns.
+ const asking=['request-service','release-promise'].includes(p.purpose);
+ if(!asking&&!['promise-service','withdraw-promise'].includes(p.purpose))return false;
+ const promisor=asking?other:q.actorId,beneficiary=asking?q.actorId:other;
+ const prior=p.promise?s.history[p.promise]?.result?.social?.commitment:null;
+ if(p.promise&&(prior?.kind!=='promised'||prior.id!==p.promise||
+    prior.promisor!==promisor||prior.beneficiary!==beneficiary))return false;
+ const task=s.targets[prior?.target??p.target],use=task?.covenantUse;
+ return !!task&&!task.secret&&task.context?.actorId===promisor&&
+  ['spirit-ward','spirit-restoration'].includes(use?.mode)&&use.recipient===beneficiary;
+}
 function contextualInstitution(s,q,principal,portable){
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
  if(!gmAuthorized(s,principal)||a?.controller!=='world'||!a.agency)return null;
@@ -4874,6 +4900,7 @@ function contextualInstitution(s,q,principal,portable){
  if(portable&&q.targetId.startsWith('otherworld-'))return 'research';
  if(portable&&(q.targetId.startsWith('ancestry-')||q.targetId.startsWith('beast-rise-')))return 'native-development';
  if(portable)return portable.context?.check?'research':q.intent==='attempt'?'combat':q.intent==='read'?'research':'native-development';
+ if(npcAgreement(s,q,t))return 'social-obligation';
  if(q.intent==='interact'&&q.inputs?.npcDecision===true&&['leave-household','withdraw-family-plan'].includes(q.inputs.purpose)&&t?.social?.kind==='greet'&&t.social.npc===q.actorId)return 'social-obligation';
  if(q.intent==='attempt'&&t?.location===a.location&&!t.secret&&t.context?.sharedJustice===true&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase)&&['adjudicate','pardon','grant-relief','deny-relief'].includes(s.justiceActions?.[q.targetId]?.kind))return 'justice';
  if(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&gmMartialDesign(s,q.actorId,principal,q.inputs.techniqueDesign))return 'native-development';
@@ -4886,7 +4913,9 @@ function contextualInstitution(s,q,principal,portable){
  if(q.intent==='craft'&&t?.location===a.location&&!Object.hasOwn(t,'secret')&&t.goods?.kind==='craft'&&s.goods?.recipes?.[t.goods.recipe]?.creation&&!q.targetId.startsWith('original-')&&!q.targetId.startsWith('reproduce-')&&Object.keys(t).every(k=>['location','progress','goods','physical'].includes(k))&&Object.keys(t.goods).every(k=>['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))&&(q.inputs==null||record(q.inputs)&&Object.keys(q.inputs).length===1&&validDesignMaterials(q.inputs.materials)))return 'native-development';
  if(q.inputs!=null)return null;
  if(t?.location===a.location&&!t.secret){
-  if(q.intent==='attempt'&&t.context?.publicNotice&&t.context.successFacts.every(id=>id.startsWith('fact-culture-')))return 'research';
+  // Public notices have a closed, validated schema. The local reader
+  // learns only the posted narrative facts and pays the ordinary time.
+  if(q.intent==='attempt'&&t.context?.publicNotice===true)return 'research';
   if(shrineApproach(s,q,t))return 'research';
   if(q.intent==='attempt'&&q.targetId===a.agency.companyPractice?.field&&t.context?.actorId===q.actorId&&
      t.context.uses>0&&t.context.check&&t.context.requiresKnowledge.includes(a.agency.companyPractice.source)&&Object.keys(t).every(k=>['location','context','progress'].includes(k)))return 'research';
