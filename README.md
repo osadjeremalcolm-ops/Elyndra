@@ -1670,6 +1670,10 @@ For example, a leviathan strikes the expedition leader. The leader's reply cuts 
 
 #### Individual company brief
 
+For independent travellers, let each reader spend the posted time on a local public notice with `attempt`. A witness to a departure still needs their own route knowledge. On a local greeting, `invite-party` lets two independent people agree or decline. Either can use `leave-party` with the active agreement and original greeting. Invitations do not move anyone, transfer control or teach the route.
+
+Use `request-service` or `promise-service` for a registered spirit ward or restoration naming that exact pair. By default the actor answering decides whether to agree. The authenticated GM can supply a contextual `npcDecision`. Either side can end the promise through `withdraw-promise` or `release-promise` as appropriate. The spirit must still earn the ability and commit the application separately. A travel agreement gives no permission to use a spirit service.
+
 This is part of normal contextual GM work for new and returning NPCs. Select the people in the scene with `actorIds`. Each independent living actor’s private `people[].company` joins their history, preferred approach, practical skills, trained paths, personal manifestations and outstanding work. Generated specialists carry their pursuit into the briefing. An ordinary ruler can have a decisive civic role without taking a cultivation stage. A role can influence how an NPC responds to a witnessed threat. It cannot create an attack, override willingness or alter damage.
 
 Ask for `combat: true` through the bridge for current quotes. `inspectNpcCombatPreparation` also returns the brief. A step with `ready: true` has passed the normal planner at this revision. Read its time and expenditure, then submit the chosen action once. Recheck after any intervening turn. A step marked `initiative: 'npc-turn'` may remain an independent goal. An unconfirmed invitation or an action in another place can remain in the plan without being available now.

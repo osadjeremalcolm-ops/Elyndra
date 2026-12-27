@@ -32,7 +32,7 @@ test('licensed adventurer earns a finite nonlethal botanical survey wage using t
 });
 
 
-import {expeditionDecision,expeditionGoals,localExpeditionOptions,prepareSurveyReport} from './adventurer-contracts.mjs';
+import {expeditionDecision,expeditionGoals,localExpeditionOptions,prepareSurveyReport,partyAgreements} from './adventurer-contracts.mjs';
 import {applyContext} from './world-registry.mjs';
 test('accepted expedition creates independent fieldwork candidate and persistent contribution and settlement receipts',()=>{
  const s={time:10,revision:1,history:{},world:{gm:'gm',entities:{ruin:{kind:'site',name:'Survey ruin',summary:'A field survey site.',links:[],revision:1}},facts:{'fact-site':{entityId:'ruin',kind:'fact',discovery:'resolved',text:'Surveyed site.',revision:1},'fact-map':{entityId:'ruin',kind:'fact',discovery:'narrative',text:'Known survey map.',revision:1}}},actors:{a:{location:'port',knowledge:['fact-site'],living:{name:'Leader',health:{hp:100,maxHp:100}}},b:{location:'port',knowledge:['fact-map'],living:{name:'Companion',health:{hp:100,maxHp:100}},career:{adventuring:{skills:['fieldcraft']}},agency:{personality:{ambition:70,diligence:80},relationships:{a:{trust:40,resentment:0}},memory:[]}}},economy:{balances:{a:10,b:5}},goods:{stocks:{a:{sample:1}}},targets:{agreement:{location:'port',social:{kind:'expedition-agreement',leader:'a',npc:'b',report:'report'}},survey:{location:'ruin',context:{sharedSurvey:true,uses:1,requiresKnowledge:['fact-map'],successFacts:['fact-site']}},report:{location:'port',profession:{uses:1,surveyReport:{survey:'survey',sample:'sample',companion:'b',agreement:'agreement',wageShare:4,feeShare:1}}}}};
@@ -144,4 +144,54 @@ test('consumed defensive cover or an effective opening can prove cooperative con
  const opening=structuredClone(s);delete opening.history.protect;opening.history.finish.result.combat.coordination={opening:'a',absorbed:0};
  recordHuntContribution(opening,{actorId:'b',targetId:'finish'},opening.targets.finish,opening.history.finish.result);
  assert.equal(cooperativeHunt(opening,'a','beast').contribution,'finish');
+});
+
+test('a local NPC can learn a posted encounter warning before travelling, without teaching the player',()=>{
+ const s=createStartingWorld({campaignId:'local-reader',playerName:'Mira',region:'lythria'});
+ const actorId='lythria-heir',targetId='notice-tidevault',warning='fact-tidevault-warning';
+ const req=(state,action)=>({campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,requestId:'visit-'+state.revision,expectedRevision:state.revision,...action});
+ const notice=req(s,{intent:'attempt',targetId}),road={intent:'move',targetId:'road-tidevault'};
+ const reject=(state,q,who='gm')=>{
+  const x=resolve(state,q,who);assert.equal(x.result.status,'rejected');assert.equal(x.state,state);
+ };
+ assert.equal(s.actors[actorId].location,s.targets[targetId].location);
+ assert.ok(!s.actors[actorId].knowledge.includes(warning));
+ reject(s,req(s,road));reject(s,notice,'player');reject(s,notice,'world');
+ reject(s,{...notice,actorId:'valedorn-heir'});
+ const r=resolve(s,notice,'gm'),v=r.state;
+ assert.equal(r.result.status,'committed',r.result.reason);
+ assert.equal(v.time-s.time,s.targets[targetId].context.seconds);
+ assert.equal(v.rng,s.rng);assert.ok(v.actors[actorId].knowledge.includes(warning));
+ assert.deepEqual(v.actors.a.knowledge,s.actors.a.knowledge);
+ assert.equal(resolve(v,notice,'gm').state,v);reject(v,req(v,{intent:'attempt',targetId}));
+ const after=resolve(v,req(v,road),'gm');
+ assert.equal(after.result.status,'committed');assert.equal(after.state.actors[actorId].location,'tidevault-shore');
+ assert.equal(resolve(v,req(v,{actorId:'a',intent:'attempt',targetId}),'player').result.status,'committed');
+ validate(after.state);
+});
+
+test('world travellers can refuse an invitation or end their own party without changing controllers',()=>{
+ const s=createStartingWorld({campaignId:'local-travellers',playerName:'Mira',region:'lythria'});
+ const leader='lythria-heir',companion='power-chartkeepers-worker',third='lythria-ruler';
+ const talk=(v,actorId,inputs,principal='gm',other=companion)=>resolve(v,{
+  actorId,inputs,campaignId:v.campaignId,rulesVersion:v.rulesVersion,expectedRevision:v.revision,
+  requestId:'travel-'+v.revision,intent:'interact',targetId:'greet-'+other},principal);
+ const invite={purpose:'invite-party',utterance:'Will you walk to the shore with me?',npcDecision:true};
+ for(const who of ['player','world'])assert.equal(talk(s,leader,invite,who).result.status,'rejected');
+ assert.equal(talk(s,leader,{...invite,rewardShare:101}).result.status,'rejected');
+ const no=talk(s,leader,{...invite,npcDecision:false});
+ assert.equal(no.result.social.outcome,'declined');assert.equal(partyAgreements(no.state,leader).length,0);
+ const {state:v,result:r}=talk(s,leader,invite);
+ assert.equal(r.status,'committed',r.reason);assert.equal(r.social.outcome,'accepted');
+ const agreement=r.social.party.id,leave={purpose:'leave-party',agreement,utterance:'I will go alone.'};
+ assert.equal(talk(v,third,leave).result.status,'rejected');
+ assert.equal(talk(v,leader,leave,'gm',third).result.status,'rejected');
+ assert.equal(talk(v,third,invite).result.social.outcome,'declined');
+ for(const id of [leader,companion]){
+  assert.equal(v.actors[id].controller,'world');assert.equal(v.actors[id].location,s.actors[id].location);
+  assert.equal(partyAgreements(v,id)[0].id,agreement);
+  const end=talk(v,id,leave);assert.equal(end.result.social.outcome,'withdrawn');
+  assert.equal(partyAgreements(end.state,leader).length,0);
+  assert.equal(talk(end.state,id,leave).result.status,'rejected');validate(end.state);
+ }
 });
