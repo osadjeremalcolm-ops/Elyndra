@@ -284,21 +284,27 @@ test('guild leader creates a subordinate office and delegates a funded operating
 });
 
 
-test('headquarters and branches require actual institution-owned local premises and provide site-scoped administration',()=>{
+function manageAtOffice(s,intent,targetId,inputs){
+ const q={...req(s,intent,targetId,'b'),...(inputs?{inputs}:{})},out=resolve(s,q,'manager');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(resolve(out.state,q,'manager'),out);
+ validate(out.state);return out;
+}
+const guildRecord=s=>inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'manager','b').management.find(x=>x.id==='guild');
+function officeFixture(){
  let s=commissionFixture();s.actors.b.attribute=100;s.actors.b.controller='manager';delete s.actors.b.agency;
  const building={profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['metal']},facility:{access:'private',durability:{property:'hardness',divisor:1,wear:1}}};
  const build=location=>({location,progress:0,goods:{kind:'craft',recipe:'hall',cost:0,seconds:5,dc:1,uses:1,institution:{id:'guild',wage:0}},affiliation:{id:'guild',roles:['leader'],standing:0}});
  const designate=location=>({location,progress:0,organisation:{id:'guild',kind:'establish-office',variable:true,seconds:3,cost:0,uses:3}});
  const reg=author(s,{items:{hall:{name:'Guild hall',kind:'building'}},recipes:{hall:{inputs:{metal:1},tools:{hammer:1},outputs:{hall:1},failure:{scrap:1},creation:building}},targets:{buildHQ:build('yard'),buildBranch:build('annex'),designateHQ:designate('yard'),designateBranch:designate('annex'),toAnnex:{location:'yard',progress:0,travel:{to:'annex',cost:0,seconds:10}},toYard:{location:'annex',progress:0,travel:{to:'yard',cost:0,seconds:10}}}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
- const managed=(intent,targetId,inputs)=>{const q={...req(s,intent,targetId,'b'),...(inputs?{inputs}:{})},out=resolve(s,q,'manager');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(resolve(out.state,q,'manager'),out);s=out.state;validate(s);return out.result;};
+ const managed=(...args)=>{const out=manageAtOffice(s,...args);s=out.state;return out.result;};
  const rejectOffice=(targetId,inputs,reason)=>assert.equal(resolve(s,{...req(s,'establish-office',targetId,'b'),inputs},'manager').result.reason,reason);
  rejectOffice('designateHQ',{facility:'hall',name:'Main hall',office:'headquarters'},'office-unavailable');
  const hq=managed('craft','buildHQ').inventory.creation.item;
  rejectOffice('designateHQ',{facility:hq,name:'Main hall',office:'branch'},'office-unavailable');
  const headquarters=managed('establish-office','designateHQ',{facility:hq,name:'Main hall',office:'headquarters'});
  assert.equal(headquarters.institution.facility,hq);assert.equal(s.organisations.guild.offices[hq].office,'headquarters');assert.equal(s.goods.stocks.guild[hq],undefined);
- const record=()=>inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'manager','b').management.find(x=>x.id==='guild');
+ const record=()=>guildRecord(s);
  assert.equal(record().offices.length,1);assert.ok(record().controls.some(x=>x.intent==='withdraw'));
  rejectOffice('designateHQ',{facility:hq,name:'Duplicate',office:'headquarters'},'office-unavailable');
  managed('move','toAnnex');
@@ -312,6 +318,12 @@ test('headquarters and branches require actual institution-owned local premises 
  const foreign=inspectInstitutions({text:JSON.stringify(s)},s.campaignId,'player','a');assert.ok(!foreign.management.some(x=>x.id==='guild'));
  managed('move','toYard');assert.equal(resolve(s,{...req(s,'withdraw',withdraw,'b'),inputs:{amount:1}},'manager').result.reason,'access');
  assert.equal(s.goods.items[hq].creationRecord.institution,'guild');assert.equal(s.goods.items[branch].creationRecord.institution,'guild');
+ return {s,hq,branch};
+}
+test('headquarters and branches require actual institution-owned local premises and provide site-scoped administration',()=>{
+ let {s,hq,branch}=officeFixture();
+ const managed=(...args)=>{const out=manageAtOffice(s,...args);s=out.state;return out.result;};
+ const record=()=>guildRecord(s);
  const dispatch=record().controls.find(x=>x.intent==='dispatch-freight').targetId;
  const cargo=managed('dispatch-freight',dispatch,{from:hq,to:branch,item:'metal',quantity:2}).institution;
  assert.equal(s.goods.stocks.guild.metal,undefined);assert.deepEqual(s.goods.stocks[cargo.shipment],{metal:2});
@@ -382,6 +394,94 @@ test('headquarters and branches require actual institution-owned local premises 
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
 
+
+for(const measured of [false,true])test('guild replenishes its branch and treats with a single delivered '+(measured?'brewed lot':'fixed dose'),()=>{
+ let {s,hq,branch}=officeFixture();
+ const item=measured?'dose':'moonleaf-draught',input=measured?'herb':item;
+ const specification=measured?{design:'restorative',minimumPotency:20}:{};
+ const patient={...npc(),location:'annex',living:ordinaryHuman('Injured traveller')};
+ const courier={...npc(),living:ordinaryHuman('Reluctant courier')};
+ Object.assign(courier.agency.personality,{caution:100,ambition:0,diligence:0});
+ patient.agency.routine.nextAt=s.time+86400;
+ const work=goods=>({location:'yard',progress:0,affiliation:{id:'guild',roles:['leader']},
+  goods:{cost:0,seconds:10,dc:0,uses:3,institution:{id:'guild',wage:0},...goods}});
+ const d={entities:{pharmacy:{kind:'shop',name:'Apothecary',summary:'A finite local supply.',links:[]}},actors:{patient,courier},
+  accounts:['pharmacy','patient','courier'],stocks:{pharmacy:{[input]:3},patient:{},courier:{}},items:{[item]:{name:'Restorative draught',kind:'medicine'}},
+  professions:{alchemy:{skills:['preparation'],qualifications:['field-alchemy'],levels:[{cp:0,title:'Alchemist'}]}},
+  targets:{purchase:work({kind:'buy',item:input,vendor:'pharmacy',price:2,quantity:1}),
+   ward:{location:'annex',progress:0,affiliation:{id:'guild',roles:['member']},
+    healthCare:{kind:'treat',patient:'patient',clinic:{healer:'a'},hp:20,cost:1,seconds:60,uses:2,consentWindow:600,consentSeconds:3,
+     credential:{profession:'alchemy',qualification:'field-alchemy'},medicine:{item,amount:1,institution:'guild',...specification}}}}};
+ if(measured){
+  d.items.herb={name:'Medicinal herb',kind:'material',material:{grade:4,rarity:'uncommon',purity:100,condition:100,origin:'Guild garden',form:'herb',properties:{medicine:100},traits:[]}};
+  d.recipes={restorative:{inputs:{herb:1},tools:{hammer:1},outputs:{dose:1},failure:{scrap:1},creation:{profession:'alchemy',skills:['preparation'],
+   properties:{medicine:['herb']},challenge:50,medicine:{property:'medicine',divisor:2,maximum:40,seconds:30}}}};
+  d.targets.brew=work({kind:'craft',recipe:'restorative',dc:8,cost:1});
+ }
+ const added=author(s,d);assert.equal(added.result.status,'committed',JSON.stringify(added.result));s=added.state;
+ // Enough money and vendor stock for a redundant purchase if the first one is overlooked.
+ s.economy.balances.guild=8;s.actors.patient.living.health.hp=45;
+ s.actors.a.career={alchemy:{cp:0,skills:['preparation'],qualifications:['field-alchemy'],reputation:0}};
+ if(measured)s.actors.b.career.alchemy={cp:0,skills:['preparation'],qualifications:[],reputation:0,mastery:{preparation:70}};
+ s=step(s,'join','join');s=step(s,'move','toAnnex');
+ const configure=guildRecord(s).controls.find(x=>x.intent==='configure-supply').targetId;
+ const policy={from:hq,to:branch,item,desired:1,reserve:0,batch:1,courier:null,wage:0,...specification};
+ s=manageAtOffice(s,'configure-supply',configure,policy).state;
+ s.actors.b.controller='world';s.actors.b.agency=npc().agency;s.actors.b.agency.routine.nextAt=s.time;validate(s);
+ const needs=n=>view(n,'b',n.actors.b.controller).medicalSupply??[];
+ const buying=n=>needs(n).some(x=>x.option?.targetId==='purchase');
+ const underfunded=structuredClone(s);underfunded.economy.balances.guild=1;
+ assert.equal(buying(underfunded),false);assert.equal(nextNpcTurn(underfunded,'world'),null);
+ const route=needs(s).find(x=>x.source==='route'&&x.item===item);
+ assert.equal(route?.institution,'guild',JSON.stringify(needs(s)));assert.equal(route.missing,1);
+ assert.equal(route.option.targetId,'purchase');assert.equal(route.option.item,input);
+ const turn=()=>{
+  s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);
+  const q=nextNpcTurn(s,'world');assert.equal(q?.actorId,'b');
+  const out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+  assert.deepEqual(resolve(out.state,q,'world'),out);s=decode(JSON.stringify(out.state),s.campaignId);return out.result;
+ };
+ const funds=s.economy.balances.guild;
+ assert.equal(turn().npcAction.targetId,'purchase');assert.equal(s.economy.balances.guild,funds-2);
+ assert.equal(s.goods.stocks.guild[input],1);assert.equal(buying(s),false);
+ const lot=measured?turn().inventory.creation.item:item;
+ if(measured)assert.notEqual(lot,item);
+ assert.equal(s.goods.stocks.guild[lot],1);assert.equal(buying(s),false);
+ s=step(s,'request-care','ward');reject(s,'treat','ward','medicine-stock');
+ const demand=n=>(view(n,'a','player').medicalSupply??[]).find(x=>x.source==='ward'&&x.item===item);
+ assert.equal(demand(s).missing,1);
+ // A proposed job covers demand provisionally, but only an actual delivery can enable care.
+ {
+  const branchCase=structuredClone(s);branchCase.actors.b.controller='manager';delete branchCase.actors.b.agency;
+  const target=guildRecord(branchCase).controls.find(x=>x.intent==='offer-freight').targetId;
+  const pending=manageAtOffice(branchCase,'offer-freight',target,{from:hq,to:branch,item:lot,quantity:1,courier:'courier',wage:1}).state;
+  assert.equal(demand(pending).pending,1);assert.equal(demand(pending).missing,0);assert.equal(buying(pending),false);
+  reject(pending,'treat','ward','medicine-stock');
+  const next=nextNpcTurn(pending,'world');assert.equal(next?.actorId,'courier');
+  const refusal=resolve(pending,next,'world');assert.equal(refusal.result.institution.kind,'decline-freight');
+  const refused=decode(JSON.stringify(refusal.state),s.campaignId);
+  assert.equal(demand(refused).pending,0);assert.equal(demand(refused).missing,1);
+  assert.equal(refused.goods.stocks.guild[lot],1);assert.equal(refused.economy.balances.guild,funds-2);
+ }
+ const dispatch=turn().institution;assert.equal(dispatch.kind,'dispatch-freight');
+ const shipment=dispatch.shipment;
+ assert.deepEqual(s.goods.stocks[shipment],{[lot]:1});assert.equal(s.goods.stocks.guild[lot],undefined);
+ assert.equal(buying(s),false);assert.equal(demand(s).transit,1);assert.equal(demand(s).missing,0);
+ turn();assert.equal(s.actors.b.location,'annex');reject(s,'treat','ward','medicine-stock');
+ assert.equal(turn().institution.kind,'deliver-freight');
+ const depot=s.organisations.guild.logistics.depots[branch];
+ assert.deepEqual(s.goods.stocks[shipment],{});assert.deepEqual(s.goods.stocks[depot],{[lot]:1});assert.equal(demand(s),undefined);
+ const q=req(s,'treat','ward'),treated=resolve(s,q,'player');
+ assert.equal(treated.result.status,'committed',JSON.stringify(treated.result));
+ const used=treated.result.health.medicineConsumed;
+ assert.equal(used.owner,depot);assert.equal(used.item,lot);assert.equal(used.amount,1);
+ if(measured)assert.ok(used.potency>=specification.minimumPotency);
+ assert.deepEqual(resolve(treated.state,q,'player'),treated);
+ s=decode(JSON.stringify(treated.state),s.campaignId);
+ assert.deepEqual(s.goods.stocks[depot],{});assert.equal(s.goods.stocks.pharmacy[input],2);
+ assert.equal(s.economy.balances.guild,funds-2);assert.equal(s.actors.patient.living.health.hp,65);
+ assert.equal(s.actors.patient.agency.consents.length,0);
+});
 
 test('earned local noble recognition establishes a legal dynasty without fabricating hereditary power, property or consent',()=>{
  let s=setup();

@@ -275,7 +275,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','field-aid','battlefield-evacuation','clinic','native-recovery','ordinary-recovery'],combat:['resources','injuries','field-aid','battlefield-evacuation','combat-position','combat-openings','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['fighting-styles','martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','defence','war','annals','allegiance','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','field-aid','battlefield-evacuation','clinic','medical-supply','native-recovery','ordinary-recovery'],combat:['resources','injuries','field-aid','battlefield-evacuation','combat-position','combat-openings','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['fighting-styles','martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','defence','war','annals','allegiance','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market','medical-supply']};
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
@@ -434,6 +434,13 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
  add('clinic','Hospital care',clinical.map(x=>row(x.name,x.seconds,'s')),clinical.map(action),
   clinical.map(x=>({title:x.name,rows:[row('Action',label(x.intent)),row('Consent remaining',x.expiresAt-v.time,'s'),
    ...(x.supplySeconds?[row('Time to obtain dose',x.supplySeconds,'s')]:[])]})));
+ const supplies=v.medicalSupply??[],steps=(localOptions??[]).filter(x=>x.kind==='medical-supply');
+ const title=x=>label(x.item)+(x.minimumPotency?' · potency '+x.minimumPotency+'+':'')+(x.source==='ward'?' · Ward':' · Dispatch');
+ add('medical-supply','Dispensary',supplies.map(x=>row(title(x),x.missing?x.missing+' short':x.pending?'Awaiting courier':'In transit')),
+  steps.map(action),supplies.map(x=>({title:title(x),rows:[row('Institution',label(x.institution)),row('Required',x.required),
+   row('On hand',x.onHand),row('Awaiting courier',x.pending),row('In transit',x.transit),
+   ...(x.option?[row(label(x.option.intent)+' '+label(x.option.item),x.option.seconds,'s'),
+    ...(x.option.coin<0?[row('Treasury cost',-x.option.coin,'copper')]:[])]:x.missing?[row('Your next action','None available')]:[])]})));
  const aid=(localOptions??[]).filter(x=>x.kind==='field-aid');
  add('field-aid','Emergency treatment',aid.map(x=>row(x.name,x.seconds,'s')),aid.map(action),
   aid.map(x=>({title:x.name,rows:[row('Medicine',label(x.medicine)),row('Doses',1),row('Effort','Moderate')]})));

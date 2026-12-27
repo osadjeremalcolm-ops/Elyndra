@@ -55,7 +55,7 @@ import {fundedPersonalPreparation} from './npc-fold.mjs';
 import {styleChoices,stylePreference,collectStyleHistory,validateStyleHistory,styleReference,validStyleTarget,fightingStyleView} from './fighting-styles.mjs';
 import {contested} from './skill-practice.mjs';
 import {historyView,hasSkillReceipt,collectRelationships,actionDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
-import {validationView,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
+import {localClinics,validationView,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,drawIndex,interpretationOnly,needsSkill,ordinarySkillView,physicalTask,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
@@ -88,7 +88,7 @@ import {historicalSoul,soulMethodProven,developHistoricalSoul,developHistoricalS
 import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed,nextContractBoundary} from './institutional-contracts.mjs';
-import {freightGoals} from './institutional-freight.mjs';
+import {freightGoals,medicalFreightNeeds,medicineInboundLots,matchesSupply} from './institutional-freight.mjs';
 import {expressionUses,historicalArt,deriveManifestation,personalManifestations,npcDeployments,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,installForging,settleAnchors,settleHeldItems,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,practisedResponses,demonstrated} from './personal-manifestations.mjs';
 import {cooperativeLoad,sameGuardianPolicy,guardianRenewals,covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
@@ -204,7 +204,7 @@ import {populationInputs,validatePopulation,populationAdult} from './population.
 import {validateEvents,prepareEvent,advanceEvents,eventView,localEventBoundary,nextWorldEventBoundary} from './world-events.mjs';
 import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,activeJudicialCustody,nextJudicialDeadline,recordCustodyDeparture,custodyRouteAllowed,judicialApprehension,judicialPursuitGoals} from './justice.mjs';
 import {deliverArchive} from './manifestation-archive.mjs';
-import {clinicalSupplyOptions,validateGoods,prepareGoods,applyGoods,applyReading,goodsView} from './goods.mjs';
+import {institutionalMedicineOptions,clinicalSupplyOptions,validateGoods,prepareGoods,applyGoods,applyReading,goodsView} from './goods.mjs';
 import {validStorageInputs,contextualStorage,storageOptions,carriedTravel,evacuationLoad} from './storage-items.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
 import {weaponDelivery,reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
@@ -217,7 +217,7 @@ import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {repeatedPressure,responseOpponents,practisedPreference,setbacks,closingPoints,surrenderResponses,holdResponses,reactiveNativeGoal,combatAwareness,personalDefender,threatPriority,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm,witnessedCombatObstruction,preparedCombatAlternative} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading,inspectWrittenWork} from './field-items.mjs';
-import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery,ordinaryTask,prepareTaskEffort,prepareShiftEffort,spendExertion,restoreStamina} from './physical-health.mjs';
+import {clinicalStockOwner,validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery,ordinaryTask,prepareTaskEffort,prepareShiftEffort,spendExertion,restoreStamina} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
 import {studyQuote,singleStudy,finishStudy,validatePracticeLoad,nextPracticeRecovery} from './practice-recovery.mjs';
 import {recordPursuit,validatePursuits} from './pursuit-learning.mjs';
@@ -4799,7 +4799,7 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
  for(const [key,clock] of [['natural',s.evolvedAbilities?.[actorId]],['breath',s.creatureBreaths?.[actorId]]])
   if(clock?.readyAt>s.time)recovery[key]={until:clock.readyAt,remaining:clock.readyAt-s.time};
  const practice=practiceQuotes(s,actorId,principal);
- const prepared={revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...nonemptyView('evacuationOptions',evacuationOptions(s,actorId,principal)),...nonemptyView('fieldAidOptions',fieldAidOptions(s,actorId,principal)),...nonemptyView('clinicOptions',clinicSteps(s,actorId,principal)),...(Object.keys(recovery).length?{recovery}:{}),...(beastOptions.length?{beastOptions}:{}),...(practice.length?{fightingPractice:practice}:{}),...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
+ const prepared={revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions,...nonemptyView('evacuationOptions',evacuationOptions(s,actorId,principal)),...nonemptyView('fieldAidOptions',fieldAidOptions(s,actorId,principal)),...nonemptyView('clinicOptions',clinicSteps(s,actorId,principal)),...nonemptyView('medicalSupply',medicalSupply(s,actorId,principal)),...(Object.keys(recovery).length?{recovery}:{}),...(beastOptions.length?{beastOptions}:{}),...(practice.length?{fightingPractice:practice}:{}),...contact,...openingView(s,actorId),...(tactics?{tactics}:{}),...npcManifestationContext(s,actorId,principal)};
  const company=companyProfile(s,actorId,prepared.manifestations,prepared);
  if(company){
   prepared.company=company;
@@ -4914,6 +4914,8 @@ function contextualInstitution(s,q,principal,portable){
  if(npcAgreement(s,q,t))return 'social-obligation';
  if(evacuationInput(q)&&knownLocalRoute(s,q.actorId,q.targetId))return 'combat';
  if(q.inputs==null&&t?.healthCare?.clinic?.healer===q.actorId&&['request-care','treat'].includes(q.intent))return 'rehabilitation';
+ if(q.inputs==null&&['buy','craft','gather'].includes(q.intent)&&t?.goods?.institution&&t.goods.kind===q.intent&&
+    medicalSupply(s,q.actorId,principal).some(x=>x.option?.targetId===q.targetId&&x.option.intent===q.intent))return 'rehabilitation';
  if(q.inputs==null&&['craft','gather'].includes(q.intent)&&t?.goods?.kind===q.intent&&
     clinicSteps(s,q.actorId,principal).some(x=>x.targetId===q.targetId&&x.intent===q.intent))return 'rehabilitation';
  if(fieldAidInput(q)&&t?.portableItem&&t.healthCare?.kind==='treat')return 'rehabilitation';
@@ -8531,6 +8533,98 @@ function rescueChoices(s,id,cue){
 // next purchase, production attempt or treatment is one ordinary action.
 // Do not reserve stock, money, a future success or a second world clock.
 const clinicalTask=Symbol('receiving clinic');
+// A ward reports unmet doses, never its patient list. Rebuild against this
+// decision's grants and holdings, so expiry, a sale, or a delivery changes
+// the next choice without a separate order ledger or a second clock.
+function localWardNeeds(s,org,location,wards){
+ const cases=[],patients=new Set();
+ let owner;
+ for(const [ward,t] of wards){
+  const c=t.healthCare,m=c.medicine,healer=c.clinic.healer,a=s.actors[healer],patient=s.actors[c.patient];
+  if(m.institution!==org||!c.uses||patients.has(c.patient)||a.location!==location||patient.location!==location||
+     a.mana<c.cost||prepareShiftEffort(s,healer,{effort:'moderate'},c).reason)continue;
+  owner??=clinicalStockOwner(s,t);
+  if(!owner)continue;
+  const handover=clinicConsent(s,healer,ward),expiresAt=handover?.expiresAt??
+   patient.agency?.consents.find(x=>x.targetId===ward&&x.actorId===healer)?.expiresAt;
+  if(!expiresAt||expiresAt-s.time<c.seconds)continue;
+  const plan=planAction(s,{actorId:healer,targetId:ward,intent:'treat'},a.controller);
+  if(plan.reason&&plan.reason!=='medicine-stock')continue;
+  patients.add(c.patient);
+  cases.push({m,healer,arrival:!!handover,careCost:c.cost,emergency:!patient.living.health.hp,window:expiresAt-s.time-c.seconds});
+ }
+ if(!cases.length)return [];
+ // Allocate each physical or promised dose just once. Match scarce, high
+ // potency requirements first, taking the weakest adequate lot.
+ const strength=x=>craftedMedicine(s,x.item)?.hp??0;
+ const lots=Object.entries(s.goods.stocks[owner]??{}).filter(([item])=>s.goods.items[item]?.kind==='medicine')
+  .map(([item,quantity])=>({item,quantity,kind:'onHand'}))
+  .concat(medicineInboundLots(s,org,location));
+ const order={onHand:0,transit:1,pending:2};
+ lots.sort((a,b)=>order[a.kind]-order[b.kind]||strength(a)-strength(b));
+ const groups=new Map();
+ cases.sort((a,b)=>(b.m.minimumPotency??0)-(a.m.minimumPotency??0)||b.emergency-a.emergency||a.window-b.window);
+ for(const x of cases){
+  const {item,design,minimumPotency}=x.m,key=JSON.stringify([item,design,minimumPotency]);
+  if(!groups.has(key))groups.set(key,{source:'ward',institution:org,item,...(design?{design,minimumPotency}:{}),
+   required:0,onHand:0,pending:0,transit:0,missing:0,waiting:[]});
+  const group=groups.get(key),lot=lots.find(y=>y.quantity>0&&matchesSupply(s,x.m,y.item));
+  group.required++;
+  if(lot){lot.quantity--;group[lot.kind]++;}
+  else {group.missing++;group.waiting.push(x);}
+ }
+ return [...groups.values()].filter(x=>x.required>x.onHand);
+}
+function routeMedicineNeeds(s,org,location){
+ const needs=[];
+ for(const x of medicalFreightNeeds(s,org,location)){
+  if(!x.shortage)continue;
+  const required=Math.min(x.batch,x.desired-x.destination-x.inbound)+x.reserve+x.reserved;
+  const row={source:'route',route:x.route,institution:org,item:x.item,...(x.design?{design:x.design,minimumPotency:x.minimumPotency}:{}),
+   required,onHand:x.source,pending:0,transit:0,missing:x.shortage,...(x.wage?{courierWage:x.wage}:{})};
+  for(const lot of medicineInboundLots(s,org,location))if(matchesSupply(s,x,lot.item))row[lot.kind]+=lot.quantity;
+  needs.push(row);
+ }
+ return needs;
+}
+function supplyStep(s,id,principal,need){
+ if(!need.missing)return;
+ for(const x of need.waiting??[{}]){
+  const {item,design,minimumPotency,courierWage}=need;
+  const request={item,design,minimumPotency,courierWage,amount:need.missing,healer:x.healer,careCost:x.careCost};
+  for(const step of institutionalMedicineOptions(s,id,need.institution,request)){
+   if(x.window!==undefined&&step.supplySeconds>x.window)continue;
+   const p=planAction(s,{actorId:id,targetId:step.targetId,intent:step.intent},principal);
+   if(!p.reason)return {...step,seconds:p.action.seconds,mana:p.action.cost,...(x.emergency?{emergency:true}:{}),
+    ...(p.goods?.coin?{coin:p.goods.coin}:{}),expenditure:combatExpenditure(p)};
+  }
+ }
+}
+function medicalSupply(s,id,principal,urgentOnly=false){
+ const a=s.actors[id],out=[];
+ if(!a.living?.health.hp||a.possession||!s.organisations||!s.goods)return out;
+ const wards=localClinics(s,a.location);
+ for(const [org,o] of Object.entries(s.organisations)){
+  const member=o.members[id];
+  if(!member||!wards.length&&(urgentOnly||!o.logistics?.supply))continue;
+  const manager=o.roles[member.role].permissions.includes('treasury');
+  const needs=localWardNeeds(s,org,a.location,wards);
+  if(!urgentOnly&&o.logistics?.supply)needs.push(...routeMedicineNeeds(s,org,a.location));
+  for(const need of needs){
+   if(urgentOnly){
+    need.waiting=need.waiting.filter(x=>x.emergency||x.healer===id&&x.arrival);
+    if(!need.waiting.length)continue;
+   }
+   const option=supplyStep(s,id,principal,need),{waiting,...row}=need;
+   // A brewer may see their authorised work. Named healers may see
+   // their own ward's unmet needs, including an incoming shipment.
+   if(manager||option||row.source==='ward'&&wards.some(([,t])=>t.healthCare.clinic.healer===id&&
+     t.healthCare.medicine.institution===org&&t.healthCare.medicine.item===row.item&&!prepareAffiliation(s,t,id)?.reason))
+    out.push({...row,...(option?{option}:{})});
+  }
+ }
+ return out;
+}
 function clinicSteps(s,id,principal){
  const a=s.actors[id],n=a.agency;
  const arrivals=n?.memory.filter(e=>e.outcome==='clinic-arrival'||e.actorId===id&&e.intent==='request-care'&&e.outcome==='accepted');
@@ -8562,26 +8656,34 @@ function clinicSteps(s,id,principal){
    }
   }
  }
- return options;
+ return options.sort((a,b)=>Number(!s.actors[b.patient].living.health.hp)-Number(!s.actors[a.patient].living.health.hp)||a.expiresAt-b.expiresAt);
 }
-function clinicChoices(s,id,principal){
+function clinicChoices(s,id,principal,urgentOnly=false){
  const actor=s.actors[id],n=actor.agency;
  if(n.militaryStrategy||n.personality.compassion+n.personality.diligence<100)return [];
- return clinicSteps(s,id,principal).flatMap(x=>{
+ const choices=clinicSteps(s,id,principal).flatMap(x=>{
   const r=n.relationships[x.patient];
   if((r?.fear??0)>40||(r?.trust??0)-(r?.resentment??0)<-20)return [];
   const emergency=!s.actors[x.patient].living.health.hp;
   return [{id:x.targetId,source:'rehabilitation',motive:'aid',targetId:x.targetId,intent:x.intent,
    priority:emergency?100:75,repeat:false,done:false,[clinicalTask]:x.clinic}];
  });
+ const supply=medicalSupply(s,id,principal,urgentOnly);
+ if(supply.length&&!activeRecovery(s,id)&&freeToTend(s,id))for(const {source,option:x} of supply){
+  if(!x)continue;
+  choices.push({id:x.targetId,source:'rehabilitation',motive:source==='ward'?'aid':'duty',targetId:x.targetId,intent:x.intent,
+   priority:x.emergency?100:source==='ward'?74:65,repeat:false,done:false,[clinicalTask]:x.targetId});
+ }
+ return choices;
 }
 function urgentResponse(s,id){
  const ordinary=urgentCombatResponse(s,id),n=s.actors[id]?.agency;
  // A patient at the door can interrupt a routine. A failed batch requires
  // a fresh decision at the next ordinary opportunity, never a retry loop.
- if(!n?.memory.some(e=>e.outcome==='clinic-arrival')||
-    n.memory.at(-1)?.actorId===id&&n.memory.at(-1).outcome==='failure')return ordinary;
- const work=clinicChoices(s,id,'world');
+ if(!n||n.memory.at(-1)?.actorId===id&&n.memory.at(-1).outcome==='failure')return ordinary;
+ const arrived=n.memory.some(e=>e.outcome==='clinic-arrival');
+ if(!arrived&&(!s.organisations||!localClinics(s,s.actors[id].location).length))return ordinary;
+ const work=clinicChoices(s,id,'world',true).filter(x=>arrived||x.priority===100);
  if(!work.length)return ordinary;
  return x=>!!x&&(!!ordinary?.(x)||work.some(g=>x.goal[clinicalTask]===g[clinicalTask]&&x.goal.targetId===g.targetId));
 }
@@ -10453,6 +10555,11 @@ function inspectLocalActionsPrepared(s,actorId,principal,preview){
   const name=(x.intent==='treat'?'Administer ':x.intent==='craft'?'Prepare ':x.intent==='buy'?'Buy ':'Gather ')+item+' for '+disclosedName(s,actorId,x.patient);
   options.push({...x,name,kind:'clinic'});
  }
+ for(const {institution,option:x} of preview?(preview.medicalSupply??[]):medicalSupply(s,actorId,principal)){
+  if(!x||options.some(y=>y.targetId===x.targetId&&y.intent===x.intent))continue;
+  const name=({buy:'Buy ',gather:'Gather ',craft:'Prepare '})[x.intent]+s.goods.items[x.item].name+' for the dispensary';
+  options.push({...x,name,institution,kind:'medical-supply'});
+ }
  for(const x of preview?(preview.fieldAidOptions??[]):fieldAidOptions(s,actorId,principal)){
   const name='Use '+s.goods.items[x.medicine].name+' for '+disclosedName(s,actorId,x.patient);
   options.push({...x,name,kind:'field-aid',mana:0,stamina:x.expenditure.find(v=>v.resource==='stamina')?.amount??0});
@@ -10815,7 +10922,7 @@ function viewPrepared(s,actorId,principal){
  // Unidentified presences stay in the GM's scene context until the
  // observer investigates. Do not expose names or affiliations by proximity.
  const encounters=otherworldEncounters(s,actorId).filter(x=>x.fact||s.otherworld?.[actorId]?.accords?.[x.other]);
- return {revision:s.revision,time:s.time,...(encounters.length?{encounters}:{}),...giftStatus(s,actorId),...knownWorkGrades(s,actorId,knownGrades),...(control?{bodyControl:{name:s.targets[control.offer].patronage?.kind==='offer-seed'?'Divine seed':s.targets[control.offer].context.description,remaining:control.until-s.time}}:{}),...(personalArts.length?{personalArts}:{}),...(body.system?{embodiedCapability:body}:{}),...(genesisRestoration.length?{genesisRestoration}:{}),...(inheritanceTraining.length?{inheritanceTraining}:{}),...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living,s),location:a.location,...careerView(s,actorId),...ordinarySkillView(s,actorId),...fightingStyleView(s,actorId),...skillRecognitionView(s,actorId),...audienceReputationView(s,actorId),...publishedRegisters(s,actorId),...assessmentView(s,actorId),...arenaView(s,actorId,targetId=>!planAction(s,{actorId,targetId,intent:'attempt'},principal).reason),...sponsorshipView(s,actorId),...circleView(s,actorId),...circleContestView(s,actorId),...goodsView(s,actorId,knownGrades),...fieldItemView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...justiceView(s,actorId),justiceOptions:justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason),...eventView(s,actorId),...settlementView(s,actorId),...evolutionView(s,actorId),...instinctView(s,actorId),...fieldGuideView(s,actorId),...creatureTerritoryView(s,actorId),...dialogueView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...nonemptyView('personalSoulExpressions',personalMethodView(s,actorId,'soul')),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...nonemptyView('personalSpatialExpressions',personalMethodView(s,actorId,'dimensional')),...gateView(s,actorId),...transmutationView(s,actorId),...nonemptyView('personalGenesisExpressions',personalMethodView(s,actorId,'transmutation')),knownRealms:realmAtlasView(s,actorId),...nonemptyView('knownRifts',riftAtlasView(s,actorId)),...nonemptyView('researchOptions',currentResearchOptions(s,actorId,principal)),...nonemptyView('localSurveys',localSurveys),...nonemptyView('localPassages',passages),...nonemptyView('evacuationOptions',evacuationOptions(s,actorId,principal)),...nonemptyView('fieldAidOptions',fieldAidOptions(s,actorId,principal)),...nonemptyView('clinicOptions',clinicSteps(s,actorId,principal)),...nonemptyView('journeyOptions',journeyOptions(s,actorId,targetId=>explorationReason(targetId,'move'))),...nonemptyView('localNaturalRoutes',localNaturalRoutes(s,actorId,q=>!planAction(s,q,principal).reason)),...nonemptyView('frontierOptions',frontier),...nonemptyView('frontierEncounters',frontierEncounters(s,actorId)),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...encounter,...nonemptyView('architectureWounds',architectureWoundView(s,actorId))}:{})};
+ return {revision:s.revision,time:s.time,...(encounters.length?{encounters}:{}),...giftStatus(s,actorId),...knownWorkGrades(s,actorId,knownGrades),...(control?{bodyControl:{name:s.targets[control.offer].patronage?.kind==='offer-seed'?'Divine seed':s.targets[control.offer].context.description,remaining:control.until-s.time}}:{}),...(personalArts.length?{personalArts}:{}),...(body.system?{embodiedCapability:body}:{}),...(genesisRestoration.length?{genesisRestoration}:{}),...(inheritanceTraining.length?{inheritanceTraining}:{}),...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living,s),location:a.location,...careerView(s,actorId),...ordinarySkillView(s,actorId),...fightingStyleView(s,actorId),...skillRecognitionView(s,actorId),...audienceReputationView(s,actorId),...publishedRegisters(s,actorId),...assessmentView(s,actorId),...arenaView(s,actorId,targetId=>!planAction(s,{actorId,targetId,intent:'attempt'},principal).reason),...sponsorshipView(s,actorId),...circleView(s,actorId),...circleContestView(s,actorId),...goodsView(s,actorId,knownGrades),...fieldItemView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...justiceView(s,actorId),justiceOptions:justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason),...eventView(s,actorId),...settlementView(s,actorId),...evolutionView(s,actorId),...instinctView(s,actorId),...fieldGuideView(s,actorId),...creatureTerritoryView(s,actorId),...dialogueView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...nonemptyView('personalSoulExpressions',personalMethodView(s,actorId,'soul')),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...nonemptyView('personalSpatialExpressions',personalMethodView(s,actorId,'dimensional')),...gateView(s,actorId),...transmutationView(s,actorId),...nonemptyView('personalGenesisExpressions',personalMethodView(s,actorId,'transmutation')),knownRealms:realmAtlasView(s,actorId),...nonemptyView('knownRifts',riftAtlasView(s,actorId)),...nonemptyView('researchOptions',currentResearchOptions(s,actorId,principal)),...nonemptyView('localSurveys',localSurveys),...nonemptyView('localPassages',passages),...nonemptyView('evacuationOptions',evacuationOptions(s,actorId,principal)),...nonemptyView('fieldAidOptions',fieldAidOptions(s,actorId,principal)),...nonemptyView('clinicOptions',clinicSteps(s,actorId,principal)),...nonemptyView('medicalSupply',medicalSupply(s,actorId,principal)),...nonemptyView('journeyOptions',journeyOptions(s,actorId,targetId=>explorationReason(targetId,'move'))),...nonemptyView('localNaturalRoutes',localNaturalRoutes(s,actorId,q=>!planAction(s,q,principal).reason)),...nonemptyView('frontierOptions',frontier),...nonemptyView('frontierEncounters',frontierEncounters(s,actorId)),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...encounter,...nonemptyView('architectureWounds',architectureWoundView(s,actorId))}:{})};
 }
 
  // One validated read for the gameplay host. The component inspectors keep

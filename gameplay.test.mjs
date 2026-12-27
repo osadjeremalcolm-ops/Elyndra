@@ -1,8 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture as fixture,validate,resolve,nextNpcTurn,resolveScheduledNpcTurn,resolveWithinTime} from './engine.mjs';
+import {currentFixture as fixture,validate,view,resolve,nextNpcTurn,resolveScheduledNpcTurn,resolveWithinTime} from './engine.mjs';
 import {inspectSceneState,lockedGameplayOperation,executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition,inspectLocalGameplay} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {careMedicine,clinicalStockOwner} from './physical-health.mjs';
 import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {adventurerProfession} from './adventurer-contracts.mjs';
@@ -537,6 +538,48 @@ test('G03 artisan healer earns competence, purchases finite ingredients, sells a
   validate(worker);const sold=resolve(worker,request,'world');assert.equal(sold.result.status,'committed',JSON.stringify(sold.result));assert.equal(sold.result.npcAction.targetId,'sale');assert.equal(sold.state.goods.stocks.a[second],undefined);assert.equal(sold.state.goods.stocks[shop][second],1);assert.equal(sold.state.economy.balances.a,worker.economy.balances.a+5);assert.equal(sold.state.economy.balances[shop],worker.economy.balances[shop]-5);assert.deepEqual(resolve(sold.state,request,'world'),sold);validate(sold.state);
  }
  assert.equal((await perform('treat','care')).out.reason,'patient-consent-required');
+ // The same earned qualification permits a guild ward to use the
+ // purchased batch. The healer's own batch must stay untouched.
+ {
+  const ward=structuredClone(beforeCare),t=ward.targets.care;
+  ward.organisations={[shop]:{roles:{member:{title:'Member',rank:0,permissions:[]},leader:{title:'Healer',rank:1,permissions:['appoint','treasury']}},
+   members:{a:{role:'leader',standing:1,joinedAt:0}},entryRole:'member',open:true,objectives:{}}};
+  t.affiliation={id:shop,roles:['leader']};
+  t.healthCare.clinic={healer:'a'};t.healthCare.medicine.institution=shop;
+  const request=(n,intent)=>({...q,requestId:'ward-'+n.revision,expectedRevision:n.revision,intent,targetId:'care'});
+  const treat=(n,item)=>{
+   validate(n);
+   assert.equal(resolve(n,request(n,'treat'),'player').result.reason,'patient-consent-required');
+   const consent=resolve(n,request(n,'request-care'),'player');
+   assert.equal(consent.result.social.outcome,'accepted');
+   const action=request(consent.state,'treat'),out=resolve(consent.state,action,'player');
+   assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+   const dose=out.result.health.medicineConsumed;
+   assert.equal(dose.owner,shop);assert.equal(dose.item,item);assert.equal(dose.amount,1);
+   assert.equal(out.state.time,consent.state.time+t.healthCare.seconds);
+   assert.equal(out.state.goods.stocks[shop][item],undefined);assert.equal(out.state.goods.stocks.a[second],1);
+   assert.equal(out.state.actors.b.agency.consents.length,0);
+   assert.deepEqual(resolve(out.state,action,'player').state,out.state);
+   validate(out.state);return dose;
+  };
+  assert.ok(treat(ward,first).potency>0);
+  const fixed=structuredClone(ward),item='moonleaf-draught';
+  fixed.goods.items[item]={name:'Moonleaf draught',kind:'medicine'};fixed.goods.stocks[shop][item]=1;
+  Object.assign(fixed.targets.care.healthCare,{hp:20,medicine:{item,amount:1,institution:shop}});
+  assert.equal(treat(fixed,item).potency,undefined);
+  fixed.targets.care.healthCare.hp=21;assert.throws(()=>validate(fixed),/invalid clinical dose/);
+
+  // Resolve the receiving location before freight creates a branch ledger.
+  ward.organisations[shop].offices={central:{office:'headquarters',location:'remote'},local:{office:'branch',location:'yard'}};
+  const stock=clinicalStockOwner(ward,t);assert.match(stock,/^branch-depot-/);
+  assert.equal(careMedicine(ward,'a',t),null);assert.equal(ward.goods.stocks[stock],undefined);
+  ward.goods.stocks[stock]={[first]:1};delete ward.goods.stocks[shop][first];
+  assert.equal(careMedicine(ward,'a',t),null); // An unrelated account occupies the proposed depot key.
+  ward.organisations[shop].logistics={depots:{local:stock}};
+  assert.equal(careMedicine(ward,'a',t).owner,stock);assert.equal(careMedicine(ward,'b',t),null);
+  t.location='elsewhere';assert.equal(clinicalStockOwner(ward,t),undefined);
+  t.location='remote';assert.equal(clinicalStockOwner(ward,t),shop);
+ }
  const greeting=await act('interact','greet',{purpose:'converse',utterance:'I have prepared a restorative. How are you feeling?'});
  assert.equal(greeting.out.social.outcome,'welcomed');
  const consent=await act('request-care','care');assert.equal(consent.out.social.outcome,'accepted');
@@ -949,4 +992,72 @@ test('location labels require a disclosed place or a linked fact naming it, and 
   assert.equal(labelled.status.windows.find(w=>w.kind==='character').rows.find(r=>r.label==='Location').value,name);
   assert.match(renderGameplay(labelled),/Aster &amp; Vale/);assert.equal(JSON.stringify(s),snapshot);
  }
+});
+
+test('local ward pools live grants, quotes only the deficit and leaves personal supplies untouched',()=>{
+ const item='moonleaf-draught';
+ let s=fixture('alpha');
+ s.world=emptyWorld('gm');
+ for(const id of ['guild','market'])s.world.entities[id]={kind:'shop',name:id,summary:'Local dispensary.',links:[],revision:0};
+ const staff=name=>({controller:'world',location:'yard',mana:80,attribute:18,proficiency:2,knowledge:[],living:ordinaryHuman(name),
+  agency:{personality:{ambition:50,diligence:85,caution:40,compassion:75,sociability:55},relationships:{},memory:[],goals:[],consents:[],shareable:[],carePolicy:'open'}});
+ Object.assign(s.actors,{buyer:staff('Steward'),first:staff('First traveller'),second:staff('Second traveller')});
+ s.actors.buyer.agency.routine={interval:300,nextAt:0};
+ s.actors.a.living=ordinaryHuman('Ward healer');
+ s.actors.a.career={alchemy:{cp:0,skills:['preparation'],qualifications:['field-alchemy'],reputation:0}};
+ s.organisations={guild:{roles:{member:{title:'Healer',rank:0,permissions:[]},manager:{title:'Steward',rank:1,permissions:['appoint','treasury']}},
+  members:{a:{role:'member',standing:1,joinedAt:0},buyer:{role:'manager',standing:1,joinedAt:0}},entryRole:'member',open:true,objectives:{}}};
+ s.economy={balances:{guild:7,market:0,a:4,buyer:3,first:0,second:0},professions:{
+  alchemy:{skills:['preparation'],qualifications:['field-alchemy'],levels:[{cp:0,title:'Alchemist'}]}}};
+ s.goods={items:{[item]:{name:'Moonleaf draught',kind:'medicine'}},recipes:{},stocks:{guild:{[item]:1},market:{[item]:3},a:{[item]:1},buyer:{},first:{},second:{}}};
+ const site=role=>({location:'yard',progress:0,affiliation:{id:'guild',roles:[role]}});
+ s.targets.resupply={...site('manager'),goods:{kind:'buy',item,price:2,quantity:1,vendor:'market',institution:{id:'guild',wage:0},cost:0,dc:0,uses:3,seconds:30}};
+ for(const patient of ['first','second']){
+  s.actors[patient].living.health.hp=45;
+  s.targets['ward-'+patient]={...site('member'),healthCare:{kind:'treat',patient,clinic:{healer:'a'},hp:20,cost:1,seconds:60,uses:2,
+   consentWindow:600,consentSeconds:3,credential:{profession:'alchemy',qualification:'field-alchemy'},medicine:{item,amount:1,institution:'guild'}}};
+ }
+ const act=(intent,id)=>{
+  const request={...q,requestId:'ward-'+s.revision,expectedRevision:s.revision,intent,targetId:'ward-'+id};
+  const out=resolve(s,request,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+  return out.result;
+ };
+ const needs=n=>view(n,'buyer','world').medicalSupply??[];
+ assert.deepEqual(needs(s),[]);
+ assert.equal(act('request-care','first').social.outcome,'accepted');
+ assert.deepEqual(needs(s),[]);
+ assert.equal(act('request-care','second').social.outcome,'accepted');
+ const before=structuredClone(s),[need]=needs(s);
+ assert.deepEqual([need.source,need.required,need.onHand,need.missing,need.option?.targetId],['ward',2,1,1,'resupply']);
+ assert.equal(JSON.stringify(need).includes('"first"'),false);assert.equal(JSON.stringify(need).includes('"second"'),false);
+ assert.equal(view(s,'first','world').medicalSupply,undefined);
+ assert.equal(view(s,'a','player').medicalSupply[0].option,undefined);
+ assert.deepEqual(s,before);
+ const pc=structuredClone(s);delete pc.actors.buyer.agency;pc.actors.buyer.controller='steward';
+ const scene=inspectSceneState(pc,'steward','buyer',{scene:'aftermath'});
+ const panel=scene.status.windows.find(x=>x.kind==='medical-supply');
+ assert.ok(panel);assert.equal(panel.rows[0].value,'1 short');
+ assert.equal(scene.options.filter(x=>x.targetId==='resupply').length,1);
+ assert.equal(scene.options.find(x=>x.targetId==='resupply').kind,'medical-supply');
+ assert.deepEqual(pc.goods,s.goods);
+ const late=structuredClone(s);
+ late.time=late.actors.second.agency.consents[0].expiresAt-89;
+ assert.equal(needs(late)[0].option,undefined);
+ late.time+=30;assert.deepEqual(needs(late),[]);
+ const poor=structuredClone(s);poor.economy.balances.guild=1;
+ assert.equal(needs(poor)[0].option,undefined);assert.equal(nextNpcTurn(poor,'world'),null);
+ const declined=structuredClone(s);declined.actors.second.agency.consents=[];
+ assert.deepEqual(needs(declined),[]);
+ const move=nextNpcTurn(s,'world');assert.equal(move.actorId,'buyer');
+ const paid=resolve(s,move,'world');
+ assert.equal(paid.result.npcAction.targetId,'resupply');assert.deepEqual(resolve(paid.state,move,'world'),paid);
+ s=paid.state;assert.deepEqual(needs(s),[]);
+ assert.equal(s.goods.stocks.guild[item],2);assert.equal(s.economy.balances.guild,5);assert.equal(s.economy.balances.buyer,3);
+ assert.equal(s.economy.balances.market,2);assert.equal(s.goods.stocks.market[item],2);
+ for(const id of ['first','second']){
+  assert.equal(act('treat',id).health.medicineConsumed.owner,'guild');
+  assert.equal(s.actors[id].living.health.hp,65);assert.deepEqual(needs(s),[]);
+ }
+ assert.equal(s.goods.stocks.guild[item],undefined);assert.equal(s.goods.stocks.a[item],1);validate(s);
 });

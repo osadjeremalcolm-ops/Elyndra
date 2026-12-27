@@ -1,3 +1,4 @@
+import {craftedMedicine,validMedicineSupply} from './field-items.mjs';
 import {receiptAtRevision} from './validation-targets.mjs';
 import {createHash} from 'node:crypto';
 import {equipmentCondition} from './crafted-equipment.mjs';
@@ -46,20 +47,66 @@ function createStorage(s,key,kind,name,org){
  s.world.entities[key]={kind,name,summary:'Institutional logistics custody for '+s.world.entities[org].name+'.',links:[{kind:'entity',id:org}],revision:s.revision};
  s.goods.stocks[key]={};
 }
-function ensureStorage(s,org,o,office){
+function depotKey(s,org,o,office){
+ if(!own(s.goods?.stocks,org))return;
+ if(o.offices[office].office==='headquarters')return org;
  const key=storage(s,org,o,office);
+ if(own(o.logistics?.depots,office))return own(s.goods.stocks,key)?key:undefined;
+ if(available(s,key))return key;
+}
+function officeStock(s,org,o,office){
+ if(usable(s,o,office))return depotKey(s,org,o,office);
+}
+function ensureStorage(s,org,o,office){
+ const key=officeStock(s,org,o,office);
+ if(!key)throw Error('institutional storage unavailable');
  if(!own(s.goods.stocks,key)){
   createStorage(s,key,'branch-depot',o.offices[office].name+' stock',org);
   (o.logistics??={depots:{},shipments:{}}).depots[office]=key;
  }
  return key;
 }
+// Quotes must not open a depot or treat a colliding ID as medicine.
+// Only the authorised first transaction may initialise a real branch.
+export function provisionableInstitutionalStorage(s,org,location){
+ const o=s.organisations?.[org];if(!o||!own(s.goods?.stocks,org))return;
+ if(!o.offices)return org;
+ const office=Object.keys(o.offices).find(k=>o.offices[k].location===location);
+ if(office)return officeStock(s,org,o,office);
+}
+export function ensureInstitutionalStorage(s,org,location){
+ const key=provisionableInstitutionalStorage(s,org,location);
+ if(!key)throw Error('institutional storage unavailable');
+ if(own(s.goods.stocks,key))return key;
+ const o=s.organisations[org],office=Object.keys(o.offices).find(k=>o.offices[k].location===location);
+ return ensureStorage(s,org,o,office);
+}
+export function freightLiabilities(o){
+ const offered=Object.values(o.logistics?.offers??{}).filter(x=>x.status==='offered');
+ const moving=Object.values(o.logistics?.shipments??{}).filter(x=>x.status==='in-transit');
+ return [...offered,...moving].reduce((n,x)=>n+(x.wage??0),0);
+}
 const supplyKey=x=>'supply-'+hash([x.from,x.to,x.item]);
-function validSupplyInput(x){
- return only(x,['from','to','item','desired','reserve','batch','courier','wage'])&&id(x.from)&&id(x.to)&&x.from!==x.to&&id(x.item)&&uint(x.desired)&&uint(x.reserve)&&positive(x.batch)&&uint(x.wage)&&(x.courier===null?x.wage===0:id(x.courier)&&x.wage>0);
+function validSupplyInput(x,planned=false){
+ const measured=own(x,'design')||own(x,'minimumPotency');
+ const courier=!planned||own(x,'courier')||own(x,'wage');
+ const fields=['item','desired','reserve','batch',...(planned?[]:['from','to']),...(courier?['courier','wage']:[]),...(measured?['design','minimumPotency']:[])];
+ return only(x,fields)&&id(x.item)&&uint(x.desired)&&uint(x.reserve)&&positive(x.batch)&&
+  (!measured||id(x.design)&&positive(x.minimumPotency))&&
+  (planned?x.desired>0:id(x.from)&&id(x.to)&&x.from!==x.to)&&
+  (!courier||!planned&&x.courier===null&&x.wage===0||id(x.courier)&&positive(x.wage));
+}
+function validSupplyItem(s,x){
+ return validItem(s,x.item)&&(!x.design||s.goods.items[x.item].kind==='medicine'&&validMedicineSupply(s,x.item,x.design,x.minimumPotency));
+}
+// A planned branch has no facility IDs yet. Its supply terms must still
+// describe a real item and the same measured dose as a live policy.
+export function validPlannedSupply(s,x){
+ return validSupplyInput(x,true)&&validSupplyItem(s,x)&&(!own(x,'courier')||own(s.actors,x.courier));
 }
 function validSupply(s,o,x){
- return validSupplyInput(x)&&own(o.offices,x.from)&&own(o.offices,x.to)&&validItem(s,x.item)&&(x.courier===null||own(s.actors,x.courier)&&own(s.economy.balances,x.courier));
+ return validSupplyInput(x)&&own(o.offices,x.from)&&own(o.offices,x.to)&&validSupplyItem(s,x)&&
+  (x.courier===null||own(s.actors,x.courier)&&own(s.economy.balances,x.courier));
 }
 export function validFreightInputs(intent,x){
  if(intent==='configure-supply')return validSupplyInput(x);
@@ -112,22 +159,23 @@ export function prepareFreight(s,q,p,o,location){
   const x=o.logistics?.offers?.[p.offer];
   if(!x||x.status!=='offered'||x.courier!==a||!alive(s,a)||o.offices[x.from].location!==location)return {reason:'freight-unavailable'};
   if(p.kind==='decline-freight')return {p,action,freight:{kind:p.kind,key:p.offer}};
-  const manager=o.roles[o.members[x.manager]?.role],source=storage(s,org,o,x.from),key='freight-'+hash([org,a,s.revision+1]),b=s.economy.balances;
-  if(!alive(s,x.manager)||!manager?.permissions.includes('appoint')||!manager.permissions.includes('treasury')||!usable(s,o,x.from)||!usable(s,o,x.to)||!available(s,key)||!available(s,key+'-deliver')||balance(s,source,x.item)<x.quantity)return {reason:'freight-unavailable'};
+  const manager=o.roles[o.members[x.manager]?.role],source=officeStock(s,org,o,x.from),key='freight-'+hash([org,a,s.revision+1]),b=s.economy.balances;
+  if(!alive(s,x.manager)||!manager?.permissions.includes('appoint')||!manager.permissions.includes('treasury')||!source||!officeStock(s,org,o,x.to)||!available(s,key)||!available(s,key+'-deliver')||balance(s,source,x.item)<x.quantity)return {reason:'freight-unavailable'};
   if(!own(b,a)||b[org]<x.wage||!Number.isSafeInteger(b[a]+x.wage))return {reason:'funds'};
   return {p,action,freight:{kind:p.kind,key,source}};
  }
  if(p.kind==='deliver-freight'){
   const x=o.logistics?.shipments[p.shipment];
-  if(!x||x.status!=='in-transit'||x.carrier!==a||!alive(s,a)||!usable(s,o,x.to)||o.offices[x.to].location!==location)return {reason:'freight-unavailable'};
+  if(!x||x.status!=='in-transit'||x.carrier!==a||!alive(s,a)||!officeStock(s,org,o,x.to)||o.offices[x.to].location!==location)return {reason:'freight-unavailable'};
   const to=storage(s,org,o,x.to),b=s.economy.balances;
   if(x.wage&&(!own(b,a)||b[org]<x.wage||!Number.isSafeInteger(b[a]+x.wage)))return {reason:'funds'};
-  if(!own(s.goods.stocks,to)&&!available(s,to)||!Number.isSafeInteger(balance(s,to,x.item)+x.quantity))return {reason:'stock'};
+  if(!Number.isSafeInteger(balance(s,to,x.item)+x.quantity))return {reason:'stock'};
   return {p,action,freight:{kind:p.kind,key:p.shipment}};
  }
  if(!role?.permissions.includes('treasury')||!role.permissions.includes('appoint'))return {reason:'organisation-authority'};
  if(p.kind==='configure-supply'){
-  const {from,to,item,desired,reserve,batch,courier,wage}=p,terms={from,to,item,desired,reserve,batch,courier,wage},key=supplyKey(terms);
+  const {from,to,item,desired,reserve,batch,courier,wage,design,minimumPotency}=p;
+  const terms={from,to,item,desired,reserve,batch,courier,wage,...(own(p,'design')?{design,minimumPotency}:{})},key=supplyKey(terms);
   if(!validSupply(s,o,terms)||!usable(s,o,from)||o.offices[from].location!==location||courier===a||(!desired&&!own(o.logistics?.supply,key))||desired&&!own(o.logistics?.supply,key)&&Object.keys(o.logistics?.supply??{}).length>=32)return {reason:'supply-policy'};
   return {p,action,freight:{kind:p.kind,key,terms}};
  }
@@ -135,30 +183,32 @@ export function prepareFreight(s,q,p,o,location){
   const offer=o.logistics?.offers?.[p.shipment],x=o.logistics?.shipments[p.shipment];
   if(offer?.status==='offered'&&o.offices[offer.from].location===location)return {p,action,freight:{kind:p.kind,key:p.shipment,withdraw:true}};
   if(!x||x.status!=='in-transit'||!(x.carrier===a||!alive(s,x.carrier))||s.actors[x.carrier].location!==location)return {reason:'freight-unavailable'};
-  const office=Object.keys(o.offices).find(k=>o.offices[k].location===location&&usable(s,o,k));
+  const office=Object.keys(o.offices).find(k=>o.offices[k].location===location&&officeStock(s,org,o,k));
   if(!office)return {reason:'freight-unavailable'};
   const depot=storage(s,org,o,office);
-  if(!own(s.goods.stocks,depot)&&!available(s,depot)||!Number.isSafeInteger(balance(s,depot,x.item)+x.quantity))return {reason:'stock'};
+  if(!Number.isSafeInteger(balance(s,depot,x.item)+x.quantity))return {reason:'stock'};
   return {p,action,freight:{kind:p.kind,key:p.shipment,office}};
  }
  if(!validItem(s,p.item))return {reason:'stock'};
  if(p.kind==='offer-freight'){
-  if(!usable(s,o,p.from)||!usable(s,o,p.to)||o.offices[p.from].location!==location||p.courier===a||!alive(s,p.courier)||s.actors[p.courier].location!==location||!own(s.economy.balances,p.courier))return {reason:'freight-unavailable'};
-  const key='freight-offer-'+hash([org,a,s.revision+1]),source=storage(s,org,o,p.from);
+  const source=officeStock(s,org,o,p.from);
+  if(!source||!officeStock(s,org,o,p.to)||o.offices[p.from].location!==location||p.courier===a||!alive(s,p.courier)||s.actors[p.courier].location!==location||!own(s.economy.balances,p.courier))return {reason:'freight-unavailable'};
+  const key='freight-offer-'+hash([org,a,s.revision+1]);
   if(own(o.logistics?.offers,key)||['accept-freight','decline-freight'].some(kind=>!available(s,key+'-'+kind))||balance(s,source,p.item)<p.quantity)return {reason:'stock'};
   if(s.economy.balances[org]<p.wage)return {reason:'funds'};
   return {p,action,freight:{kind:p.kind,key}};
  }
  if(p.kind==='dispatch-freight'){
-  if(!usable(s,o,p.from)||!usable(s,o,p.to)||o.offices[p.from].location!==location)return {reason:'freight-unavailable'};
-  const source=storage(s,org,o,p.from),key='freight-'+hash([org,a,s.revision+1]);
+  const source=officeStock(s,org,o,p.from);
+  if(!source||!officeStock(s,org,o,p.to)||o.offices[p.from].location!==location)return {reason:'freight-unavailable'};
+  const key='freight-'+hash([org,a,s.revision+1]);
   if(!available(s,key)||!available(s,key+'-deliver')||own(o.logistics?.shipments,key))return {reason:'freight-unavailable'};
   if(balance(s,source,p.item)<p.quantity)return {reason:'stock'};
   return {p,action,freight:{kind:p.kind,key,source}};
  }
- if(!usable(s,o,p.depot)||o.offices[p.depot].location!==location||!own(s.goods.stocks,a))return {reason:'freight-unavailable'};
+ if(!officeStock(s,org,o,p.depot)||o.offices[p.depot].location!==location||!own(s.goods.stocks,a))return {reason:'freight-unavailable'};
  const depot=storage(s,org,o,p.depot),from=p.kind==='issue-stock'?depot:a,to=p.kind==='issue-stock'?a:depot;
- if(!own(s.goods.stocks,depot)&&!available(s,depot)||balance(s,from,p.item)<p.quantity||!Number.isSafeInteger(balance(s,to,p.item)+p.quantity))return {reason:'stock'};
+ if(balance(s,from,p.item)<p.quantity||!Number.isSafeInteger(balance(s,to,p.item)+p.quantity))return {reason:'stock'};
  return {p,action,freight:{kind:p.kind,from,to}};
 }
 export function applyFreight(s,q,p,o,f){
@@ -211,17 +261,58 @@ export function applyFreight(s,q,p,o,f){
 // Shared institutional stock/dispatch records are used only by authorised
 // managers, and only on explicitly configured routes. No general remote
 // inventory or hidden vendor inspection is introduced.
+export function matchesSupply(s,x,item){
+ if(!x.design)return item===x.item;
+ return s.goods.items[item]?.creationRecord?.design===x.design&&(craftedMedicine(s,item)?.hp??0)>=x.minimumPotency;
+}
+function incomingLots(o,office){
+ const lots=[];
+ for(const x of Object.values(o.logistics?.offers??{}))if(x.status==='offered'&&x.to===office)lots.push({item:x.item,quantity:x.quantity,kind:'pending'});
+ for(const x of Object.values(o.logistics?.shipments??{}))if(x.status==='in-transit'&&x.to===office)lots.push({item:x.item,quantity:x.quantity,kind:'transit'});
+ return lots;
+}
+export function medicineInboundLots(s,org,location){
+ const o=s.organisations?.[org],office=Object.keys(o?.offices??{}).find(k=>o.offices[k].location===location);
+ return office?incomingLots(o,office).filter(y=>s.goods?.items[y.item]?.kind==='medicine'):[];
+}
+function inboundUnits(s,o,office,x){
+ return incomingLots(o,office).reduce((n,y)=>n+(matchesSupply(s,x,y.item)?y.quantity:0),0);
+}
 function routeDemand(s,org,o,x){
- const pending=Object.values(o.logistics?.offers??{}).filter(y=>y.status==='offered'),transit=Object.values(o.logistics?.shipments??{}).filter(y=>y.status==='in-transit');
- const inbound=[...pending,...transit].filter(y=>y.to===x.to&&y.item===x.item).reduce((sum,y)=>sum+y.quantity,0);
- const reserved=pending.filter(y=>y.from===x.from&&y.item===x.item).reduce((sum,y)=>sum+y.quantity,0);
- const source=balance(s,storage(s,org,o,x.from),x.item),destination=balance(s,storage(s,org,o,x.to),x.item);
- const quantity=Math.max(0,Math.min(x.batch,source-x.reserve-reserved,x.desired-destination-inbound));
- return {source,destination,inbound,reserved,quantity};
+ const inbound=inboundUnits(s,o,x.to,x);
+ const held=new Map();
+ let reserved=0;
+ for(const y of Object.values(o.logistics?.offers??{}))if(y.status==='offered'&&y.from===x.from&&matchesSupply(s,x,y.item)){
+  held.set(y.item,(held.get(y.item)??0)+y.quantity);
+  reserved+=y.quantity;
+ }
+ const from=depotKey(s,org,o,x.from),to=depotKey(s,org,o,x.to);
+ if(!from||!to)return {source:0,destination:0,inbound,reserved,quantity:0};
+ const lots=key=>Object.keys(s.goods.stocks[key]??{}).filter(item=>matchesSupply(s,x,item)).sort();
+ const total=(key,items)=>items.reduce((n,item)=>n+balance(s,key,item),0);
+ const items=x.design?lots(from):[x.item],source=total(from,items),destination=total(to,x.design?lots(to):[x.item]);
+ // Reserves apply to all qualifying units, but each shipment carries
+ // exactly one physical lot. An offer retains its own lot until answered.
+ const free=item=>balance(s,from,item)-(held.get(item)??0);
+ const lot=items.find(item=>free(item)>0);
+ const quantity=lot?Math.max(0,Math.min(x.batch,free(lot),source-x.reserve-reserved,x.desired-destination-inbound)):0;
+ return {source,destination,inbound,reserved,quantity,...(x.design&&quantity?{lot}:{})};
+}
+export function medicalFreightNeeds(s,org,location){
+ const o=s.organisations?.[org],needs=[];
+ for(const [route,x] of Object.entries(o?.logistics?.supply??{})){
+  if(s.goods.items[x.item]?.kind!=='medicine'||o.offices[x.from].location!==location||
+     !officeStock(s,org,o,x.from)||!officeStock(s,org,o,x.to))continue;
+  const d=routeDemand(s,org,o,x),replenish=inboundUnits(s,o,x.from,x);
+  const batch=Math.min(x.batch,x.desired-d.destination-d.inbound);
+  const shortage=batch>0?Math.max(0,batch+x.reserve+d.reserved-d.source-replenish):0;
+  needs.push({route,...x,...d,shortage});
+ }
+ return needs;
 }
 export function freightView(s,org,o,a,manager){
  const local=s.actors[a].location;
- return {supply:manager?Object.entries(o.logistics?.supply??{}).map(([route,x])=>({route,...structuredClone(x),...routeDemand(s,org,o,x)})):[],offers:Object.entries(o.logistics?.offers??{}).filter(([,x])=>manager||x.courier===a).map(([offer,x])=>({offer,...structuredClone(x)})),depots:manager?Object.entries(o.offices??{}).filter(([,x])=>x.location===local).map(([office,x])=>({office,name:x.name,stock:structuredClone(s.goods?.stocks[storage(s,org,o,office)]??{})})):[],shipments:Object.entries(o.logistics?.shipments??{}).filter(([,x])=>manager||x.carrier===a).map(([shipment,x])=>({shipment,...structuredClone(x),deliveryTarget:shipment+'-deliver'}))};
+ return {supply:manager?Object.entries(o.logistics?.supply??{}).map(([route,x])=>({route,...structuredClone(x),...routeDemand(s,org,o,x)})):[],offers:Object.entries(o.logistics?.offers??{}).filter(([,x])=>manager||x.courier===a).map(([offer,x])=>({offer,...structuredClone(x)})),depots:manager?Object.entries(o.offices??{}).filter(([k,x])=>x.location===local&&depotKey(s,org,o,k)).map(([office,x])=>({office,name:x.name,stock:structuredClone(s.goods?.stocks[storage(s,org,o,office)]??{})})):[],shipments:Object.entries(o.logistics?.shipments??{}).filter(([,x])=>manager||x.carrier===a).map(([shipment,x])=>({shipment,...structuredClone(x),deliveryTarget:shipment+'-deliver'}))};
 }
 export function freightGoals(s,a){
  const actor=s.actors[a];if(!actor?.agency||!alive(s,a))return [];
@@ -234,7 +325,7 @@ export function freightGoals(s,a){
    const intent=willing&&feasible?'accept-freight':'decline-freight';
    out.push({id:key+'-'+intent,targetId:key+'-'+intent,intent,source:'freight',motive:'duty',priority:60,repeat:false,done:false});
   }
-  for(const [key,x] of Object.entries(o.logistics?.shipments??{}))if(x.status==='in-transit'&&x.carrier===a&&usable(s,o,x.to))out.push({id:key,targetId:key+'-deliver',intent:'deliver-freight',source:'freight',motive:'duty',priority:70,repeat:false,done:false});
+  for(const [key,x] of Object.entries(o.logistics?.shipments??{}))if(x.status==='in-transit'&&x.carrier===a&&officeStock(s,org,o,x.to))out.push({id:key,targetId:key+'-deliver',intent:'deliver-freight',source:'freight',motive:'duty',priority:70,repeat:false,done:false});
   const role=o.roles[o.members[a]?.role];
   if(!role?.permissions.includes('appoint')||!role.permissions.includes('treasury'))continue;
   // A declared expansion plan may establish an ordinary supply policy
@@ -251,17 +342,17 @@ export function freightGoals(s,a){
   if(Object.values(o.logistics?.shipments??{}).some(x=>x.status==='in-transit'&&x.carrier===a))continue;
   for(const [key,x] of Object.entries(o.logistics?.supply??{})){
    if(!usable(s,o,x.from)||!usable(s,o,x.to)||o.offices[x.from].location!==actor.location)continue;
-   const {quantity}=routeDemand(s,org,o,x);if(!quantity)continue;
+   const {quantity,lot}=routeDemand(s,org,o,x);if(!quantity)continue;
    const intent=x.courier===null?'dispatch-freight':'offer-freight';
    if(x.courier!==null){
     if(x.courier===a||!alive(s,x.courier)||s.actors[x.courier].location!==actor.location)continue;
     // A refused offer is not repeated until a manager revises the policy.
-    if(Object.values(o.logistics?.offers??{}).some(y=>y.from===x.from&&y.to===x.to&&y.item===x.item&&y.courier===x.courier&&(y.status==='offered'||y.status==='declined'&&y.revision>=x.revision)))continue;
+    if(Object.values(o.logistics?.offers??{}).some(y=>y.from===x.from&&y.to===x.to&&matchesSupply(s,x,y.item)&&y.courier===x.courier&&(y.status==='offered'||y.status==='declined'&&y.revision>=x.revision)))continue;
     if(Object.values(o.logistics?.shipments??{}).some(y=>y.status==='in-transit'&&y.carrier===x.courier))continue;
-    const liabilities=[...Object.values(o.logistics?.offers??{}).filter(y=>y.status==='offered'),...Object.values(o.logistics?.shipments??{}).filter(y=>y.status==='in-transit')].reduce((sum,y)=>sum+(y.wage??0),0);
+    const liabilities=freightLiabilities(o);
     if(s.economy.balances[org]-liabilities-x.wage<(o.livelihood?.coinReserve??0))continue;
    }
-   const inputs={from:x.from,to:x.to,item:x.item,quantity,...(x.courier===null?{}:{courier:x.courier,wage:x.wage})};
+   const inputs={from:x.from,to:x.to,item:lot??x.item,quantity,...(x.courier===null?{}:{courier:x.courier,wage:x.wage})};
    const control=Object.entries(s.targets).find(([,t])=>t.location===actor.location&&!t.secret&&t.organisation?.id===org&&t.organisation.kind===intent&&t.organisation.variable&&t.organisation.uses&&(!t.organisation.office||usable(s,o,t.organisation.office)));
    if(!control||prepareFreight(s,{actorId:a},{...control[1].organisation,...inputs},o,actor.location).reason)continue;
    out.push({id:key,targetId:control[0],intent,inputs,source:'freight',motive:'duty',priority:45,repeat:true,done:false});

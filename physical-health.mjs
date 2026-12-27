@@ -1,3 +1,4 @@
+import {provisionableInstitutionalStorage} from './institutional-freight.mjs';
 import {practiceLoad} from './practice-recovery.mjs';
 import {beastScale,earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance,steepEmbodiedLaw} from './native-durability.mjs';
 import {mcRealm} from './martial-mc01.mjs';
@@ -112,7 +113,7 @@ export function validateCare(t,s){
  if(c.knowledge!==undefined&&!label(c.knowledge))throw Error('invalid care knowledge');
  if(c.medicine!==undefined){const m=c.medicine;if(!record(m)||Object.keys(m).some(k=>!['item','amount','design','minimumPotency','institution'].includes(k))||!label(m.item)||!uint(m.amount)||!m.amount||c.kind!=='treat'||s&&(!Object.hasOwn(s.goods?.items??{},m.item)||s.goods.items[m.item].kind!=='medicine'))throw Error('invalid medicinal treatment');
   if(m.design!==undefined){if(m.amount!==1||t.portableItem||c.injuryId||c.remedy||!c.credential||!c.hp||s&&(!validMedicineSupply(s,m.item,m.design,m.minimumPotency)||c.seconds<s.goods.recipes[m.design].creation.medicine.seconds))throw Error('invalid crafted medicinal treatment');}
-  else if(m.minimumPotency!==undefined||m.institution!==undefined)throw Error('invalid medicinal treatment');
+  else if(m.minimumPotency!==undefined||m.institution!==undefined&&!c.clinic)throw Error('invalid medicinal treatment');
   if(m.institution!==undefined&&(!label(m.institution)||t.affiliation?.id!==m.institution||s&&(!Object.hasOwn(s.organisations??{},m.institution)||!Object.hasOwn(s.goods?.stocks??{},m.institution))))throw Error('invalid clinical stock owner');
  }
  // A receiving ward is an ordinary local, credentialed treatment.
@@ -178,10 +179,17 @@ export function applyPhysical(a,plan,success){
  if(e.injury)h.injuries.push({id:plan.id,site:e.injury.site,description:e.injury.description,...(e.injury.blocks?{blocks:[...e.injury.blocks]}:{})});
  return {hpDelta:h.hp-before,hp:h.hp,...(e.injury?{injuryId:plan.id}:{}),incapacitated:h.hp===0,...(e.fatal&&h.hp===0?{fatal:true}:{})};
 }
+// A legacy institution without offices has one stock account. Once
+// offices exist, a ward can draw only from its own usable local depot.
+// A branch's first delivery creates the account, never this lookup.
+export function clinicalStockOwner(s,t){
+ const id=t?.healthCare?.medicine?.institution;
+ if(id&&t.affiliation?.id===id)return provisionableInstitutionalStorage(s,id,t.location);
+}
 export function careMedicine(s,actorId,t){
  const c=t.healthCare,m=c?.medicine;if(!m)return null;
- const owner=m.institution??actorId;
- if(m.institution&&!t.affiliation?.roles.includes(s.organisations?.[owner]?.members[actorId]?.role))return null;
+ const owner=m.institution?clinicalStockOwner(s,t):actorId;
+ if(!owner||m.institution&&!t.affiliation?.roles.includes(s.organisations[m.institution].members[actorId]?.role))return null;
  const item=m.design?selectMedicineDose(s,owner,m.design,m.minimumPotency):m.item;
  if(!item||s.goods?.items[item]?.kind!=='medicine'||(s.goods?.stocks?.[owner]?.[item]??0)<m.amount)return null;
  return {item,amount:m.amount,...(owner!==actorId?{owner}:{}),...(m.design?{potency:craftedMedicine(s,item).hp}:{})};

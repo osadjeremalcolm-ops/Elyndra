@@ -73,7 +73,7 @@ function careRequest(s,actorId,patient,agreement,targetId=medicine){
  return {campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'aid-'+s.revision,
   actorId,intent:'treat',targetId,inputs:{fieldAid:{patient,agreement}}};
 }
-const clinic='receiving-ward',healer='linden',dose='moonleaf-draught';
+const clinic='receiving-ward',healer='linden',dose='moonleaf-draught',dispensary='linden-dispensary';
 function openWard(s,patient,route){
  const location=s.targets[route].travel.to;
  s.actors[healer]={location,controller:'world',attribute:25,proficiency:4,mana:100,knowledge:[],living:ordinaryHuman('Linden'),
@@ -90,6 +90,23 @@ function openWard(s,patient,route){
 function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false){
  const stocked=structuredClone(start),principal=actorId==='a'?'player':'gm';
  openWard(stocked,patient,route);
+ // Across every native path and beast stage, the staffed ward has a
+ // treasury and an empty shelf. The reverse rescues use personal stock.
+ const institutional=actorId==='a';
+ if(institutional){
+  for(const key of [dispensary,'apothecary']){
+   stocked.world.entities[key]={kind:'shop',name:key,summary:'A local dispensary.',revision:0,links:[]};
+   stocked.economy.balances[key]=2;
+  }
+  stocked.organisations[dispensary]={roles:{member:{title:'Apprentice',rank:0,permissions:[]},
+   leader:{title:'Dispensary steward',rank:1,permissions:['appoint','treasury']}},
+   members:{[healer]:{role:'leader',joinedAt:0,standing:1}},entryRole:'member',open:true,objectives:{}};
+  const ward=stocked.targets[clinic];
+  ward.affiliation={id:dispensary,roles:['leader']};ward.healthCare.medicine.institution=dispensary;
+  stocked.goods.stocks[dispensary]={};stocked.goods.stocks.apothecary={[dose]:2};
+  stocked.targets.restock={location:ward.location,progress:0,affiliation:{id:dispensary,roles:['leader']},
+   goods:{kind:'buy',item:dose,quantity:1,price:2,vendor:'apothecary',uses:2,dc:0,cost:0,seconds:30,institution:{id:dispensary,wage:0}}};
+ }
  // The separate unassisted branch retains the ordinary road. Here each
  // offered extraction must also fund a provisioned leg through to the ward.
  const leg=stocked.targets[route].travel,knowledge=stocked.targets['highmere-survey-out'].travel.knowledge;
@@ -155,12 +172,22 @@ function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false)
  assert.deepEqual(arrived.goods.stocks[patient],n.goods.stocks[patient]);
  assert.equal(handover.handover,'received');assert.equal(handover.clinic,clinic);
  assert.ok(arrived.time<arrived.actors[healer].agency.routine.nextAt);
- const {state:out,result:receipt}=accepted(arrived,{actorId:healer,intent:'npc-turn',targetId:healer},'world');
+ let ready=arrived;
+ if(institutional){
+  const paid=accepted(arrived,{actorId:healer,intent:'npc-turn',targetId:healer},'world');
+  assert.deepEqual(paid.result.npcAction,{intent:'buy',targetId:'restock'});
+  ready=paid.state;
+  assert.equal(ready.economy.balances[dispensary],0);assert.equal(ready.goods.stocks.apothecary[dose],1);
+  assert.equal(ready.goods.stocks[dispensary][dose],1);assert.equal(ready.time,arrived.time+30);
+  assert.deepEqual(ready.actors[patient].living.health,arrived.actors[patient].living.health);
+ }
+ const {state:out,result:receipt}=accepted(ready,{actorId:healer,intent:'npc-turn',targetId:healer},'world');
  assert.deepEqual(receipt.npcAction,{intent:'treat',targetId:clinic});
  assert.deepEqual(receipt.health.clinic,{healer,arrival:arrived.time,agreement,stabilised:false});
  assert.equal(receipt.health.patientId,patient);assert.equal(receipt.elapsed,60);assert.equal(receipt.health.hpDelta,20);
- assert.deepEqual(receipt.health.medicineConsumed,{item:dose,amount:1});
- assert.equal(out.goods.stocks[healer][dose],undefined);assert.equal(out.goods.stocks[actorId][dose],1);
+ assert.deepEqual(receipt.health.medicineConsumed,{item:dose,amount:1,...(institutional?{owner:dispensary}:{})});
+ if(institutional)assert.equal(out.goods.stocks[dispensary][dose],undefined);
+ assert.equal(out.goods.stocks[healer][dose],institutional?1:undefined);assert.equal(out.goods.stocks[actorId][dose],1);
  assert.deepEqual(out.actors[patient].living.health,{...arrived.actors[patient].living.health,hp:c.hp+20});
  assert.deepEqual(personalReservoirs(out,patient),personalReservoirs(arrived,patient));
  return out;

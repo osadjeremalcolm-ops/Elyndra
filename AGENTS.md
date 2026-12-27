@@ -32,6 +32,8 @@ For [field aid](README.md#emergency-treatment-and-coordinated-extraction), check
 
 For [hospital handover and rehabilitation](README.md#hospital-handover-and-rehabilitation), name the patient, receiving healer and procedure before departure. Verify actual reception and time left for treatment. Recheck the healer's `clinicOptions` after every purchase, gathering action or brew. Let the patient choose further care on their own schedule. Preserve untreated injuries and native reserve costs.
 
+When [supplying a dispensary](README.md#supplying-a-dispensary), read the acting member's `medicalSupply` and keep patient identities private. Check local stock, potency, outstanding freight and the time left for treatment. Resolve one authorised `medical-supply` action and inspect again. A courier offer or shipment can reduce the shortage. The receiving ward can use that cargo only after delivery.
+
 When [sustaining a defence](README.md#sustaining-a-defence), check remaining capacity, contacts, anatomy and time. Record the chosen personal expression with its single underlying payment. A companion's opening can expose one opponent in one channel without deciding which technique the leader uses.
 
 For [longer fights and coordinated offensives](README.md#longer-fights-and-coordinated-offensives), judge exposure from the blows the actor has experienced. A companion needs to witness both the attack against their leader and the damaging reply to follow through. Recheck willingness and resolve each action separately. Use the linked contacts to narrate the exchange without spending the same reserve twice or assuming continued pursuit.

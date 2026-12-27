@@ -1785,9 +1785,17 @@ const ward = {
 
 Register this target with `inputs: { targets: { ward } }`. Add `clinic: 'ward'` to the original `request-evacuation` inputs while the patient can answer. The optional field dose and the hospital procedure require separate permission. The carrier still has 120 seconds to start. Check `movement.evacuation.handover` on arrival. A missing or incapacitated healer leaves the pair at the destination without a handover. A received handover starts the clinic window, one hour in this example. The named healer must finish the procedure within that window. For a conscious NPC already on site, the healer can instead use `request-care` on the ward and await the patient's decision.
 
-Check the healer's `clinicOptions` for the next feasible action. Submit each quoted intent and target once, then read again. If personal stock is short, the healer can buy a dose, gather or buy ingredients, obtain tools and craft locally. The planner checks available supplies, preparation time, credentials and reserves. A failed batch costs real materials. Institutional stores require authorised access and separate replenishment. Only a successful `treat` spends the dose and applies recovery.
+Check the healer's `clinicOptions` for the next feasible action. Submit each quoted intent and target once, then read again. If personal stock is short, the healer can buy a dose, gather or buy ingredients, obtain tools and craft locally. The planner checks available supplies, preparation time, credentials and reserves. A failed batch costs real materials. Only a successful `treat` spends the dose and applies recovery.
 
 After evacuation or treatment a conscious NPC can choose further rest or known care at later routine intervals. A finite bed spends a use. Public rest uses the patient's attained physiology. Duties and danger can interrupt recovery. Check walking restrictions, structural injuries and native reserves separately before returning anyone to action.
+
+#### Supplying a dispensary
+
+For a hospital ward, set `ward.healthCare.medicine.institution` to the organisation ID and give the ward a matching `affiliation` that admits the healer's role. Register local goods targets with their own permitted roles and `goods.institution` containing that ID and a `wage`. Use zero for purchases and gathering. A treasury member can obtain ingredients and tools for a different qualified brewer on site. The planner checks the full bill for one dose, including the brewer's wage, protected stock, treasury reserves, outstanding courier wages and time left for care.
+
+Read the **Dispensary** panel or `medicalSupply` in the actor view or GM preview. Members see shortages they manage, supply or treat. The report gives counts for the ward or dispatch route and keeps patient identities private. Two patients needing a dose each and one dose in transit leave one dose to source. Neither can use cargo until delivery. Resolve the returned `option` or the corresponding `medical-supply` local action once, then inspect again. A shortage can have no feasible local action.
+
+An institution without offices uses its shared store. Otherwise the ward draws from its own usable office. The first successful branch purchase or gathering action for medicine or a local preparation can open an empty depot. For a measured dose, use the recipe's output item with `design` and `minimumPotency` on the medicine requirement and on any matching `configure-supply` route. A shop can specify the pair under `goods.medicineSupply`. Only qualifying lots count. A route can prompt work at the sending office. Dispatch, courier acceptance when hired, travel and delivery remain separate actions.
 
 #### Longer fights and coordinated offensives
 
@@ -4252,7 +4260,7 @@ An authorised manager may dispatch actual portable goods from one established of
 
 ### Organisation and Dynasty X — site-local production
 
-At established branch locations, institutional goods actions now use that branch's existing goods stock account for input selection, recipe execution, output storage, repairs and purchases/sales. The organisation remains the legal owner of creations and fixed works, and its existing central treasury pays wages and market prices; fixed facility access uses actual institutional ownership. Autonomous livelihood planning selects the same local stock, not remote reserves. Headquarters and unassigned legacy worksites retain their existing inventory behavior. A branch's depot is created through its first freight delivery or local store action before ordinary goods transactions can use it. No existing campaign migration. This package does not yet localise legacy unassigned sites, add freight hiring/recovery or automatically distribute all branch supplies.
+At established branches, institutional goods actions use local stock for inputs, tools, outputs, repairs and trade. The organisation owns creations and fixed works. Its central treasury pays wages and market prices. Autonomous livelihood planning uses the same local stock. A first freight delivery, local store action or qualifying [dispensary purchase or gathering action](#supplying-a-dispensary) can open the depot.
 
 ### Organisation and Dynasty XI — independent freight contracts
 

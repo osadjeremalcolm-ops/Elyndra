@@ -9,7 +9,8 @@ import {retailMarket,retailTotal,standingQuote} from './market-circulation.mjs';
 import {finishedGradeView,knownAppraisals} from './creation-grades.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {localCalendarDate} from './immersion.mjs';
-import {protectedFreightStock,institutionalStockAt,localInstitutionalStorage} from './institutional-freight.mjs';
+import {protectedFreightStock,institutionalStockAt,localInstitutionalStorage,provisionableInstitutionalStorage,ensureInstitutionalStorage,freightLiabilities,matchesSupply} from './institutional-freight.mjs';
+import {prepareAffiliation} from './organisations.mjs';
 import {validateFacilityTitle} from './facility-title.mjs';
 import {possibleMedicine,validateMaterial,validRecipeInputs,validateCreation,validateCreatedItem,prepareCreation,finishCreation,resolveCreationMaterials,chooseNpcCreationMaterials,facilityView,retainedToolCapability,mechanismView} from './material-creation.mjs';
 import {validateCommissions,prepareCommission,prepareCommissionSale,applyCommissionAction,settleCommission,commissionView} from './workshop-commissions.mjs';
@@ -123,7 +124,7 @@ function appraisalDefinition(s,p){
  return rec(a)&&Object.keys(a).every(k=>['profession','skill','minimumMastery','challenge','fact','tool','support'].includes(k))&&!!d&&d.skills.includes(a.skill)&&uint(a.minimumMastery)&&a.minimumMastery>=10&&a.minimumMastery<=100&&uint(a.challenge)&&a.challenge>=10&&a.challenge<=100&&!!item?.material&&Object.values(item.appraisal??{}).includes(a.fact)&&(a.tool===undefined||s.goods.items[a.tool]?.kind==='tool')&&(a.support===undefined||rec(a.support)&&Object.keys(a.support).length===2&&id(a.support.property)&&positive(a.support.minimum));
 }
 import {installHuntEquipmentTargets} from './hunt-crafting.mjs';
-import {craftedMedicine,installCraftedMedicine,validMedicineSupply,selectMedicineDose,readableManuscript,understandsManuscript,craftedManuscript,workSummary,validateOrdinaryManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
+import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,readableManuscript,understandsManuscript,craftedManuscript,workSummary,validateOrdinaryManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
 import {validateHuntContract,prepareHuntContract,cooperativeHunt} from './adventurer-contracts.mjs';
 const transcriptId=k=>/^transcript-[0-9]+$/.test(k);
 function validateTranscripts(s,keys){
@@ -257,25 +258,54 @@ export function applyRecipeBatch(s,a,plan,success,stockOwner=a){const delta=succ
 // No inventory, market, character or procedure is changed by this read.
 export function clinicalSupplyOptions(s,a,treatmentId){
  const actor=s.actors[a],t=s.targets[treatmentId],care=t?.healthCare,m=care?.medicine;
- const stock=s.goods?.stocks[a],policy=actor?.agency?.livelihood;
+ const stock=s.goods?.stocks[a];
  if(!actor?.living?.health.hp||!stock||!m||m.institution||care.kind!=='treat'||!care.uses||
     t.location!==actor.location||t.secret||t.opportunity||s.actors[care.patient]?.location!==actor.location||
     care.knowledge&&!actor.knowledge.includes(care.knowledge)||care.credential&&!hasCredential(actor,care.credential))return [];
  const needed=m.design?(selectMedicineDose(s,a,m.design,m.minimumPotency)?0:1):m.amount-count(stock,m.item);
- if(needed<=0)return [];
- const budget=(s.economy?.balances?.[a]??0)-(policy?.coinReserve??0);
+ return medicineSupplySteps(s,a,m,needed,care.cost);
+}
+// The clinic has already deducted local doses and committed deliveries.
+// Plan one unit of relief, then reconsider the remaining need after a real
+// transfer or attempt. A buyer and the qualified practitioner may differ.
+export function institutionalMedicineOptions(s,a,org,need){
+ const actor=s.actors[a],o=s.organisations?.[org];
+ if(!actor?.living?.health.hp||s.lifecycles?.[a]?.death||actor.possession||!own(o?.members,a)||!positive(need?.amount)||s.goods?.items[need.item]?.kind!=='medicine'||
+    need.design&&!validMedicineSupply(s,need.item,need.design,need.minimumPotency))return [];
+ return medicineSupplySteps(s,a,need,1,need.healer===a?(need.careCost??0):0,org);
+}
+function medicineSupplySteps(s,a,m,needed,careCost,org){
+ const actor=s.actors[a],o=org&&s.organisations[org],policy=o?o.livelihood:actor.agency?.livelihood;
+ const owner=org??a,stockOwner=o?provisionableInstitutionalStorage(s,org,actor.location):a;
+ if(!stockOwner||needed<=0)return [];
+ const stock=s.goods.stocks[stockOwner]??{};
+ const funds=(s.economy?.balances?.[owner]??0)-(policy?.coinReserve??0);
+ // An unopened hired route must still be affordable after buying the
+ // shipment. Existing offers and wages already in transit are separate.
+ const budget=o?funds-freightLiabilities(o)-(m.courierWage??0):funds;
+ // Offered cargo is still on the shelves until the carrier accepts.
+ // An in-transit lot has already been transferred out of that inventory.
+ const reserve={...policy?.stock};
+ for(const x of Object.values(o?.logistics?.offers??{}))
+  if(x.status==='offered'&&o.offices?.[x.from]?.location===actor.location)reserve[x.item]=count(reserve,x.item)+x.quantity;
+ const workers=o?Object.keys(o.members).filter(k=>s.actors[k].location===actor.location&&s.actors[k].living?.health.hp&&
+   !s.lifecycles?.[k]?.death&&!s.actors[k].possession):[a];
  const offers=new Map(),workshops=[],choices=new Map();
  for(const [targetId,source] of targetEntries(s)){
   const p=source.goods;
-  if(!p?.uses||source.location!==actor.location||source.secret||source.opportunity||source.affiliation||
-     p.institution||p.theft||p.huntContract||p.carcass||p.harvest||p.requiresKnowledge?.some(f=>!actor.knowledge.includes(f)))continue;
+  if(!p?.uses||source.location!==actor.location||source.secret||source.opportunity||p.theft||p.huntContract||p.carcass||p.harvest||
+     (o?p.institution?.id!==org:source.affiliation||p.institution))continue;
+  const fact=o?.livelihood?.opportunities[targetId];
+  const accessible=k=>!prepareAffiliation(s,source,k)?.reason&&(!fact||s.actors[k].knowledge.includes(fact))&&
+   !p.requiresKnowledge?.some(f=>!s.actors[k].knowledge.includes(f));
   if(p.kind==='craft'){
    const recipe=s.goods.recipes[p.recipe];
    if(m.design?p.recipe===m.design:!recipe.creation&&own(recipe.outputs,m.item))
-    workshops.push({targetId,source,recipe});
-  }else if(p.kind==='buy'||p.kind==='gather'){
-   if(!offers.has(p.item))offers.set(p.item,[]);
-   offers.get(p.item).push([targetId,source]);
+    for(const worker of workers)if(accessible(worker))workshops.push({targetId,source,recipe,worker});
+  }else if((p.kind==='buy'||p.kind==='gather')&&accessible(a)){
+   const item=m.design&&s.goods.items[p.item]?.creationRecord?.design===m.design?m.item:p.item;
+   if(!offers.has(item))offers.set(item,[]);
+   offers.get(item).push([targetId,source]);
   }
  }
  const sourcesFor=(item,quantity,finished=false)=>{
@@ -284,12 +314,10 @@ export function clinicalSupplyOptions(s,a,treatmentId){
    const p=source.goods,plan=prepareGoods(s,actor,source,{actorId:a,targetId,intent:p.kind});
    if(plan.reason)continue;
    const lot=Object.keys(plan.success)[0],lots=Math.ceil(quantity/p.quantity);
-   if(finished&&m.design){
-    if(s.goods.items[lot]?.creationRecord?.design!==m.design||!(craftedMedicine(s,lot)?.hp>=m.minimumPotency))continue;
-   }else if(lot!==item)continue;
+   if(finished?!matchesSupply(s,m,lot):lot!==item)continue;
    if(lots>p.uses||lots*p.quantity>count(s.goods.stocks[p.vendor],lot))continue;
    const cost=-(plan.coin??0)+(lots-1)*marketPrice(s,p,'upper'),mana=lots*p.cost;
-   if(cost>budget||mana+care.cost>actor.mana)continue;
+   if(cost>budget||mana+careCost>actor.mana)continue;
    candidates.push({step:{targetId,intent:p.kind,item},cost,mana,seconds:lots*p.seconds});
   }
   return candidates.sort((a,b)=>a.cost-b.cost||a.seconds-b.seconds);
@@ -300,12 +328,13 @@ export function clinicalSupplyOptions(s,a,treatmentId){
  };
  // A cheaper vendor can be too slow for the patient's remaining window.
  for(const direct of sourcesFor(m.item,needed,true))offer(direct.step,direct.seconds);
- for(const {targetId,source,recipe} of workshops){
-  const p=source.goods,batches=Math.ceil(needed/recipe.outputs[m.item]);
-  if(batches>p.uses||recipe.manual&&!actor.knowledge.includes(recipe.manual)||
-     recipe.credential&&!hasCredential(actor,recipe.credential))continue;
-  const reserve=policy?.stock??{},projected={...stock},steps=[];
-  let cost=0,mana=p.cost*batches+care.cost,seconds=p.seconds*batches;
+ for(const {targetId,source,recipe,worker} of workshops){
+  const maker=s.actors[worker],p=source.goods,batches=Math.ceil(needed/recipe.outputs[m.item]);
+  const workerCare=o&&m.healer===worker?(m.careCost??0):0;
+  if(batches>p.uses||p.cost*batches+workerCare>maker.mana||recipe.manual&&!maker.knowledge.includes(recipe.manual)||
+     recipe.credential&&!hasCredential(maker,recipe.credential))continue;
+  const projected={...stock},steps=[];
+  let cost=(p.institution?.wage??0)*batches,mana=(worker===a?p.cost*batches:0)+careCost,seconds=p.seconds*batches;
   for(const k of new Set([...Object.keys(recipe.inputs),...Object.keys(recipe.tools)])){
    const required=count(recipe.inputs,k)*batches+Math.max(count(recipe.tools,k),count(reserve,k));
    const shortage=required-count(stock,k);
@@ -314,20 +343,41 @@ export function clinicalSupplyOptions(s,a,treatmentId){
    if(!supply){cost=Infinity;break;}
    projected[k]=required;cost+=supply.cost;mana+=supply.mana;seconds+=supply.seconds;steps.push(supply.step);
   }
-  if(cost>budget||mana>actor.mana)continue;
+  if(cost>budget||mana>actor.mana||!steps.length&&worker!==a)continue;
   // The real workshop owner checks quality, tools, credentials and skills.
   // This private projection covers only local lots checked above.
-  const preview=steps.length?{...s,goods:{...s.goods,stocks:{...s.goods.stocks,[a]:projected}}}:s;
-  const brew=prepareGoods(preview,actor,source,{actorId:a,targetId,intent:'craft'});
-  if(brew.reason||brew.commissionSale||m.design&&(!brew.creation||!possibleMedicine(preview,a,brew.creation,m.minimumPotency)))continue;
+  const preview=steps.length?{...s,goods:{...s.goods,stocks:{...s.goods.stocks,[stockOwner]:projected}}}:s;
+  const brew=prepareGoods(preview,maker,source,{actorId:worker,targetId,intent:'craft'});
+  if(brew.reason||brew.commissionSale||m.design&&(!brew.creation||!possibleMedicine(preview,worker,brew.creation,m.minimumPotency)))continue;
   const step=steps[0]??{targetId,intent:'craft',item:m.item};
   offer(step,seconds);
  }
  return [...choices.values()].sort((x,y)=>x.supplySeconds-y.supplySeconds);
 }
+// Only a medicine lot or a component used at an actual local dispensary
+// can open its stock account this way. Other inventory rules stay intact.
+function dispensarySupply(s,t){
+ const {item,institution}=t.goods;
+ if(s.goods.items[item]?.kind==='medicine')return true;
+ for(const target of targetValues(s)){
+  const p=target.goods;
+  if(target.location!==t.location||p?.kind!=='craft'||!p.uses||p.institution?.id!==institution.id)continue;
+  const r=s.goods.recipes[p.recipe];
+  if((own(r.inputs,item)||own(r.tools,item))&&Object.keys(r.outputs).some(k=>s.goods.items[k].kind==='medicine'))return true;
+ }
+ return false;
+}
 export function prepareGoods(s,a,t,q){
- const p=t.goods,g=s.goods;if(!p||p.kind!==q.intent)return {reason:'unsupported'};
+ const p=t.goods;if(!p||p.kind!==q.intent)return {reason:'unsupported'};
  const institution=p.institution,owner=institution?.id??q.actorId,stockOwner=institution?institutionalStockAt(s,owner,t.location):owner;
+ // A first purchase may open a branch store. Keep the projection private
+ // until the action succeeds, including for lookahead and rejected orders.
+ const localPurchase=institution&&stockOwner!==owner&&(p.kind==='buy'||p.kind==='gather');
+ if(localPurchase&&provisionableInstitutionalStorage(s,owner,t.location)!==stockOwner)
+  return {reason:localInstitutionalStorage(s,owner,t.location)?'inventory-unavailable':'office-unavailable'};
+ const openDepot=localPurchase&&!own(s.goods.stocks,stockOwner)&&dispensarySupply(s,t);
+ if(openDepot)s={...s,goods:{...s.goods,stocks:{...s.goods.stocks,[stockOwner]:{}}}};
+ const g=s.goods;
  if(!a.living||!own(g.stocks,stockOwner))return {reason:'inventory-unavailable'};
  if(institution&&!localInstitutionalStorage(s,owner,t.location))return {reason:'office-unavailable'};
  if(institution){const o=s.organisations[owner],role=o.roles[o.members[q.actorId]?.role];if(!role||!t.affiliation.roles.includes(o.members[q.actorId].role)||p.kind!=='craft'&&!role.permissions.includes('treasury'))return {reason:'organisation-authority'};}
@@ -402,7 +452,7 @@ export function prepareGoods(s,a,t,q){
  if(p.harvest){const region=regionAt(s,t.location),h=p.harvest,b=s.biospheres[region],delta={[p.item]:p.quantity};if(b.abstract?!untrackedPopulation(s,region,h.species):untrackedPopulation(s,region,h.species)<h.individuals)return {reason:'wild-population'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,harvest:{region,species:h.species,individuals:h.individuals}};}
  const hunt=prepareHuntContract(s,q,t);if(hunt?.reason)return hunt;
  const trade=prepareTrade(s,owner,p,stockOwner);
- return trade.reason?trade:{action,...trade,...toolReport,...(hunt?{hunt}:{}),...(institution?{owner,stockOwner}:{})};
+ return trade.reason?trade:{action,...trade,...toolReport,...(hunt?{hunt}:{}),...(institution?{owner,stockOwner}:{}),...(openDepot?{openDepot}:{})};
 }
 // Shared stock and coin planning; callers own location, authority and usage checks.
 export function prepareTrade(s,owner,p,stockOwner=owner){
@@ -472,6 +522,7 @@ export function applyReading(s,actor,item,success,sharedFacts){
 export function applyGoods(s,q,plan,success,resolution={}){
  const p=s.targets[q.targetId].goods;resolution={...resolution,seconds:p.seconds};
  if(plan.storage)return {kind:p.kind,items:{},coinDelta:0,...(success?{storage:applyStorage(s,q.actorId,plan.storage)}:{})};
+ if(success&&plan.openDepot&&ensureInstitutionalStorage(s,plan.owner,s.targets[q.targetId].location)!==plan.stockOwner)throw Error('institutional storage changed');
  const owner=plan.owner??q.actorId,stockOwner=plan.stockOwner??owner,m=s.goods.stocks[stockOwner],delta=success?plan.success:plan.failure;
  if(success&&plan.vendor)applyTrade(s,owner,plan,stockOwner);else change(m,delta);
  // Carried fitting is repeatable like reading: the object and equipped
