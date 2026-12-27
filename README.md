@@ -1736,6 +1736,29 @@ Stabilisation is the transition from zero to positive HP on a living patient. Wi
 
 When a single eligible casualty is in reach, the carrier can use the existing withdrawal call to ask another companion to clear the exit. The witness can choose to pay for a screen even when the attack hit only the casualty. That rescue screen protects the original pair on the requested road. It cannot be used for a solo escape or a substitute passenger. The helper stays behind. A normal withdrawal under direct attack retains its own rules.
 
+#### Hospital handover and rehabilitation
+
+Use a patient-specific treatment target at the end of an ordinary evacuation road. For example, register a ward through `gm-register` with an existing healer, patient, credential and medicine. The healer must be distinct from the two travellers.
+
+```js
+const ward = {
+  location: state.targets[route].travel.to, progress: 0,
+  healthCare: {
+    kind: 'treat', patient, clinic: { healer },
+    credential: { profession: 'alchemy', qualification: 'field-alchemy' },
+    medicine: { item: 'wintermoss-salve', amount: 1 },
+    hp: 14, seconds: 30, cost: 0, uses: 1,
+    consentSeconds: 2, consentWindow: 3600
+  }
+}
+```
+
+Register this target with `inputs: { targets: { ward } }`. Add `clinic: 'ward'` to the original `request-evacuation` inputs while the patient can answer. The optional field dose and the hospital procedure require separate permission. The carrier still has 120 seconds to start. Check `movement.evacuation.handover` on arrival. A missing or incapacitated healer leaves the pair at the destination without a handover. A received handover starts the clinic window, one hour in this example. The named healer must finish the procedure within that window. For a conscious NPC already on site, the healer can instead use `request-care` on the ward and await the patient's decision.
+
+Check the healer's `clinicOptions` for the next feasible action. Submit each quoted intent and target once, then read again. If personal stock is short, the healer can buy a dose, gather or buy ingredients, obtain tools and craft locally. The planner checks available supplies, preparation time, credentials and reserves. A failed batch costs real materials. Institutional stores require authorised access and separate replenishment. Only a successful `treat` spends the dose and applies recovery.
+
+After evacuation or treatment a conscious NPC can choose further rest or known care at later routine intervals. A finite bed spends a use. Public rest uses the patient's attained physiology. Duties and danger can interrupt recovery. Check walking restrictions, structural injuries and native reserves separately before returning anyone to action.
+
 #### Longer fights and coordinated offensives
 
 An NPC can judge whether there is time to catch their breath from the spacing of three recent damaging hits by the same attacker in the same channel. A feint is less attractive if the fighter cannot afford to exploit it or keeps failing to do so. A tired beast can spend ten seconds breathing under pressure. That restores stamina while the fight continues. It grants no mana and leaves each technique's own recovery in force. After repeated failed strikes a beast can turn on another attacker it has actually seen.

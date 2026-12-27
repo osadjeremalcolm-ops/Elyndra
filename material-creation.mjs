@@ -7,7 +7,7 @@ import {validConvergence,nativeCreationReady,contributorMatches,creationContribu
 import {validDistinction} from './artisan-distinction.mjs';
 import {validEquipmentDesign,equipmentCondition} from './crafted-equipment.mjs';
 import {writingCapability} from './contextual-checks.mjs';
-import {effectiveItemFunction,itemFunctionValue,isAidProperty} from './item-functions.mjs';
+import {effectiveItemFunction,itemFunctionValue,isAidProperty,ratedOutput} from './item-functions.mjs';
 // Sparse material properties and component-driven personal creations.
 // The goods ledger remains the sole owner of physical items.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -472,11 +472,22 @@ export function creationLearningApplication(s,recipe){
  const structure=canonical({inputs:r.inputs,tools:r.tools,output:{kind:item.kind,quantity:r.outputs[output],material:item.material??null},method});
  return 'craft:'+createHash('sha256').update(JSON.stringify(structure)).digest('hex');
 }
+function creationQuality(plan,d,margin){
+ return Math.min(100,Math.max(1,50+Math.floor(plan.competency/2)+Math.min(20,margin)-Math.floor(d.challenge/4)+(plan.workmanship??0)));
+}
+// Avoid spending the last ingredients on a formulation whose best
+// possible result cannot meet a clinician's minimum. Never resolve a
+// roll or reveal sealed material properties through the planner.
+export function possibleMedicine(s,a,plan,minimum){
+ const r=resolveCreationMaterials(s,s.goods.recipes[plan.recipe],plan.selection)?.recipe,d=r?.creation;
+ if(!d?.medicine||Object.keys(r.inputs).some(k=>Object.values(s.goods.items[k].appraisal??{}).some(f=>!s.actors[a].knowledge.includes(f))))return false;
+ return ratedOutput(derivedProperties(s,r,creationQuality(plan,d,20)),d.medicine)>=minimum;
+}
 export function finishCreation(s,a,plan,total,dc,modifier,nativeWork,seconds){
  const selected=resolveCreationMaterials(s,s.goods.recipes[plan.recipe],plan.selection??{});if(!selected)throw Error('invalid resolved material selection');
  const r=selected.recipe,d=r.creation,template=s.goods.items[Object.keys(r.outputs)[0]];
  const margin=Math.max(0,(total??(modifier+1))-dc);
- const quality=Math.min(100,Math.max(1,50+Math.floor(plan.competency/2)+Math.min(20,margin)-Math.floor(d.challenge/4)+(plan.workmanship??0)));
+ const quality=creationQuality(plan,d,margin);
  const processed=d.process?processedProfile(s,r,quality):null;
  if(processed&&!processed.quantity)return {quantity:0,quality,growth:{}};
  const derived=processed?processed.material.properties:derivedProperties(s,r,quality);

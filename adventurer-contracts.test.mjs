@@ -258,7 +258,7 @@ test('a travelling pair can part locally beyond the invitation town and a distre
 import {currentFixture,resolveCurrent} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {evacuationPartners,evacuationAgreement,fieldAidPartners,fieldAidAgreement} from './adventurer-contracts.mjs';
+import {evacuationPartners,evacuationAgreement,fieldAidPartners,fieldAidAgreement,preparePartyDialogue,evacuationClinic,clinicConsent} from './adventurer-contracts.mjs';
 function rescuePair(){
  const s=currentFixture('reach');s.world=emptyWorld('gm');
  s.actors.a.living=ordinaryHuman('Ash');
@@ -419,4 +419,79 @@ test('a carry promise cannot extend, substitute or resurrect field treatment per
  assert.deepEqual(fieldAidPartners(left,'a'),[]);
  const returned=act(act(agreed,undefined,'stairs').state,undefined,'back').state;
  assert.deepEqual(fieldAidPartners(returned,'a'),[]);
+});
+
+import {validDialogue} from './dialogue.mjs';
+// Focus on the two permissions in isolation. The battlefield cases run
+// the full journey and actual physician actions through the resolver.
+function clinicPair(patient='b'){
+ const {base:s,agreement,ask}=rescuePair(),carrier=patient==='a'?'b':'a';
+ s.actors.healer={...structuredClone(s.actors.b),location:'shelter'};
+ s.actors.b.agency.relationships.healer=structuredClone(s.actors.b.agency.relationships.a);
+ s.targets.ward={location:'shelter',progress:0,healthCare:{kind:'treat',clinic:{healer:'healer'},patient,
+  medicine:{item:'wintermoss-salve',amount:1},hp:14,credential:{profession:'alchemy',qualification:'field-alchemy'},
+  consentSeconds:2,consentWindow:3600,seconds:30,cost:0,uses:2}};
+ const inputs={...ask(patient),clinic:'ward'};
+ const offer=(requested=inputs)=>preparePartyDialogue(s,{actorId:'a',targetId:'ask',inputs:requested},'b',60,2);
+ const accept=(requested=inputs)=>{
+  const social=offer(requested);assert.equal(social.outcome,'accepted');
+  s.time+=2;s.history.promise={result:{success:true,revision:++s.revision,social}};
+  s.actors[patient].living.health.hp=0;
+ };
+ const deliver=()=>{
+  const elapsed=7203;s.time+=elapsed;
+  s.actors[carrier].location=s.actors[patient].location='shelter';
+  s.history.delivery={result:{success:true,revision:++s.revision,elapsed,
+   departure:{actorId:carrier,targetId:'pass',time:s.time},movement:{from:'yard',to:'shelter',evacuation:{patient,agreement,clinic:'ward'}}}};
+ };
+ return {s,carrier,patient,agreement,inputs,offer,accept,deliver};
+}
+
+test('a clinic handover requires the named healer and the actual destination on the agreed road',()=>{
+ for(const patient of ['a','b']){
+  const {s,carrier,agreement,inputs,offer,accept,deliver}=clinicPair(patient);
+  assert.equal(validDialogue(inputs),true);
+  assert.equal(validDialogue({...inputs,clinic:{healer:'healer'}}),false);
+  for(const bad of ['pass','missing'])assert.equal(offer({...inputs,clinic:bad}).reason,'evacuation-clinic');
+  assert.equal(offer({...inputs,patient:carrier}).reason,'evacuation-clinic');
+  s.targets.ward.location='yard';assert.equal(offer().reason,'evacuation-clinic');s.targets.ward.location='shelter';
+  s.targets.ward.healthCare.clinic.healer=carrier;assert.equal(offer().reason,'evacuation-clinic');
+  s.targets.ward.healthCare.clinic.healer='healer';
+  accept();
+  assert.equal(evacuationClinic(s,carrier,patient,agreement,'pass'),'ward');
+  assert.equal(evacuationClinic(s,carrier,patient,agreement,'stairs'),undefined);
+  assert.equal(clinicConsent(s,'healer','ward'),undefined);
+  deliver();
+  const expected={patient,carrier,agreement,clinic:'ward',healer:'healer',arrival:s.time,expiresAt:s.time+3600};
+  assert.deepEqual(clinicConsent(s,'healer','ward'),expected);
+  assert.equal(clinicConsent(s,carrier,'ward'),undefined);
+  s.time+=3570;assert.deepEqual(clinicConsent(s,'healer','ward'),expected);
+  s.time++;assert.equal(clinicConsent(s,'healer','ward'),undefined);
+ }
+});
+test('an emergency carry cannot manufacture, transfer or renew treatment permission',()=>{
+ const alone=clinicPair(),{clinic,...travel}=alone.inputs;
+ alone.accept(travel);alone.deliver();
+ assert.equal(clinicConsent(alone.s,'healer','ward'),undefined);
+ const {s,offer,accept,deliver}=clinicPair();
+ const clinician=s.actors.b.agency.relationships.healer;
+ clinician.trust=0;assert.equal(offer().outcome,'declined');clinician.trust=80;
+ accept();deliver();
+ assert.ok(clinicConsent(s,'healer','ward'));
+ for(const change of [
+  (v,r)=>r.departure.targetId='stairs',
+  (v,r)=>r.departure.actorId='healer',
+  (v,r)=>r.movement.evacuation.agreement='unknown',
+  (v,r)=>delete r.movement.evacuation.clinic,
+  (v,r)=>r.elapsed-=120,
+  v=>v.lifecycles={b:{death:{revision:v.revision}}},
+  v=>v.actors.b.agency.carePolicy='never',
+  v=>v.actors.healer.location='yard',
+  v=>v.history.out={result:{success:true,revision:++v.revision,departure:{actorId:'b'},movement:{to:'yard'}}},
+  v=>v.history.refused={encounterAction:{intent:'request-care',actorId:'healer',targetId:'ward'},result:{revision:++v.revision,social:{outcome:'declined'}}},
+  v=>v.history.used={encounterAction:{intent:'treat',actorId:'healer',targetId:'ward'},result:{success:true,revision:++v.revision,health:{patientId:'b'}}}
+ ]){
+  const v=structuredClone(s);change(v,v.history.delivery.result);
+  assert.equal(clinicConsent(v,'healer','ward'),undefined,String(change));
+ }
 });

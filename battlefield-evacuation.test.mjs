@@ -73,11 +73,26 @@ function careRequest(s,actorId,patient,agreement,targetId=medicine){
  return {campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'aid-'+s.revision,
   actorId,intent:'treat',targetId,inputs:{fieldAid:{patient,agreement}}};
 }
+const clinic='receiving-ward',healer='linden',dose='moonleaf-draught';
+function openWard(s,patient,route){
+ const location=s.targets[route].travel.to;
+ s.actors[healer]={location,controller:'world',attribute:25,proficiency:4,mana:100,knowledge:[],living:ordinaryHuman('Linden'),
+  career:{alchemy:{cp:4,skills:['preparation'],qualifications:['field-alchemy'],reputation:1}},
+  agency:{personality:{ambition:40,diligence:90,caution:50,compassion:90,sociability:40},relationships:{},goals:[],memory:[],
+   consents:[],shareable:[],carePolicy:'open',routine:{interval:86400,nextAt:s.time+86400}}};
+ const n=s.actors[patient].agency;
+ if(n)n.relationships[healer]=structuredClone(n.relationships.a);
+ s.economy.balances[healer]=0;
+ s.goods.stocks[healer]={[dose]:1};
+ s.targets[clinic]={location,progress:0,healthCare:{kind:'treat',patient,clinic:{healer},hp:20,cost:1,seconds:60,uses:1,
+  consentWindow:3600,consentSeconds:3,medicine:{item:dose,amount:1},credential:{profession:'alchemy',qualification:'field-alchemy'}}};
+}
 function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false){
  const stocked=structuredClone(start),principal=actorId==='a'?'player':'gm';
- Object.assign(stocked.goods.stocks[actorId],{[salve]:2,'moonleaf-draught':1});
+ openWard(stocked,patient,route);
+ Object.assign(stocked.goods.stocks[actorId],{[salve]:2,[dose]:1});
  const grant=accepted(stocked,{actorId:'a',intent:'interact',targetId,inputs:{purpose:'request-evacuation',
-  patient,agreement,route,medicine,utterance:patient==='a'?'Use the wintermoss on me first, then carry me out.':'May I use wintermoss before carrying you out?'}},'player');
+  patient,agreement,route,medicine,clinic,utterance:patient==='a'?'Use wintermoss, then take me to Linden for moonleaf.':'May I use wintermoss and take you to Linden for moonleaf?'}},'player');
  assert.equal(grant.result.social.outcome,'accepted');
  const s=fall(grant.state,patient,patient==='a'?'rockslide':'blast');
  const q=careRequest(s,actorId,patient,agreement);
@@ -126,10 +141,22 @@ function fieldRescue(start,actorId,patient,agreement,route,targetId,probe=false)
   refused(n,request(n,actorId,patient,agreement,route),'evacuation-load');
   return n;
  }
- return evacuate(n,actorId,patient,agreement,route);
+ const arrived=evacuate(n,actorId,patient,agreement,route);
+ const handover=arrived.history['carry-'+n.revision].result.movement.evacuation;
+ assert.equal(handover.handover,'received');assert.equal(handover.clinic,clinic);
+ assert.ok(arrived.time<arrived.actors[healer].agency.routine.nextAt);
+ const {state:out,result:receipt}=accepted(arrived,{actorId:healer,intent:'npc-turn',targetId:healer},'world');
+ assert.deepEqual(receipt.npcAction,{intent:'treat',targetId:clinic});
+ assert.deepEqual(receipt.health.clinic,{healer,arrival:arrived.time,agreement,stabilised:false});
+ assert.equal(receipt.health.patientId,patient);assert.equal(receipt.elapsed,60);assert.equal(receipt.health.hpDelta,20);
+ assert.deepEqual(receipt.health.medicineConsumed,{item:dose,amount:1});
+ assert.equal(out.goods.stocks[healer][dose],undefined);assert.equal(out.goods.stocks[actorId][dose],1);
+ assert.deepEqual(out.actors[patient].living.health,{...arrived.actors[patient].living.health,hp:c.hp+20});
+ assert.deepEqual(personalReservoirs(out,patient),personalReservoirs(arrived,patient));
+ return out;
 }
 
-test('all eight native paths can carry a fallen volunteer or treat then evacuate them at Tidevault',()=>{
+test('all eight native paths can carry a fallen volunteer or treat and evacuate them to a staffed ward at Tidevault',()=>{
  const paths=Object.keys(builds);
  assert.equal(paths.length,8);
  for(const key of paths){
@@ -186,7 +213,7 @@ function pair(base,band){
  assert.equal(result.social.party.kind,'accepted');
  return {s:state,agreement:result.social.party.id};
 }
-test('Instinct through Empyrean respect medicine, consent, territory and burden in both roles',()=>{
+test('Instinct through Empyrean respect medicine, ward handover, consent, territory and burden in both roles',()=>{
  const base=roost();
  assert.equal(beastStages.length,9);
  for(const band of beastStages.keys()){
@@ -426,4 +453,92 @@ test('stabilisation, a third companion’s screen and extraction each settle onc
  assert.equal(n.goods.stocks.a[salve],undefined);
  assert.deepEqual(resolveEncounter(n,q,'player').result,r);
  validate(n);
+});
+
+test('hospital handover after a long road pays for real supplies, brewing and a single treatment',()=>{
+ const s=recruit(ready('martial')),agreement=partyAgreements(s,'a').find(x=>x.companion==='warden').id;
+ const healer='guild-alchemists-leader',staff=s.actors[healer],patient='warden',location='elaris-capital';
+ staff.career??={};
+ staff.career.alchemy={cp:10,skills:['preparation'],qualifications:['field-alchemy'],mastery:{preparation:70},reputation:0};
+ staff.attribute=50;
+ Object.assign(staff.agency.personality,{compassion:85,diligence:90});
+ s.targets.eastRoad={location:s.actors.a.location,progress:0,travel:{to:location,cost:1,seconds:7200,requires:['walk']}};
+ s.targets.ward={location,progress:0,healthCare:{kind:'treat',clinic:{healer},patient,hp:20,cost:1,seconds:60,uses:2,
+  consentWindow:3600,consentSeconds:3,medicine:{item:'moonleaf-draught',amount:1},credential:{profession:'alchemy',qualification:'field-alchemy'}}};
+ raider(s,patient);
+ const call=accepted(s,{actorId:'a',intent:'interact',targetId:'greetWarden',inputs:{purpose:'request-evacuation',
+  patient,agreement,route:'eastRoad',clinic:'ward',utterance:'May I bring you to the guild healer for a moonleaf draught?'}},'player');
+ assert.equal(call.result.social.outcome,'accepted');
+ const fallen=fall(call.state,patient),carry=request(fallen,'a',patient,agreement,'eastRoad');
+ const {state:arrival,result:r}=resolveCurrent(fallen,carry,'player');
+ assert.equal(r.status,'committed',r.reason);
+ assert.equal(r.movement.evacuation.handover,'received');
+ assert.match(JSON.stringify(actionWindows(r)),/Received at clinic/);
+ assert.equal(arrival.actors[patient].living.health.hp,0);
+ assert.ok(r.elapsed>3600);
+ const inspect=n=>inspectNpcCombatPreparation(n,healer,'gm').clinicOptions??[];
+ const localOptions=inspectLocalActions(arrival,healer,'gm').options;
+ const section=contextualWindows(view(arrival,healer,'world'),{scene:'aftermath',actorId:healer,localOptions}).windows.find(w=>w.kind==='clinic');
+ assert.deepEqual(section.options,[{targetId:'buy-moonleaf',intent:'buy'}]);
+ assert.equal(inspectLocalActions(arrival,'a','player').options.some(x=>x.kind==='clinic'),false);
+ const absent=structuredClone(fallen);
+ absent.actors[healer].location=absent.actors.a.location;
+ const missed=resolveCurrent(absent,carry,'player');
+ assert.equal(missed.result.movement.evacuation.handover,'unavailable');
+ assert.equal(missed.state.actors[patient].location,location);
+ assert.equal(inspect(missed.state).length,0);
+ const brief=structuredClone(arrival);
+ brief.targets.ward.healthCare.consentWindow=839;
+ assert.deepEqual(inspect(brief),[]);
+ const poor=structuredClone(arrival);
+ poor.economy.balances[healer]=5;
+ assert.deepEqual(inspect(poor),[]);
+ const untrained=structuredClone(arrival);
+ untrained.actors[healer].career.alchemy.qualifications=[];
+ assert.deepEqual(inspect(untrained),[]);
+ const invalid=structuredClone(arrival);
+ invalid.targets.ward.healthCare.hp=2000;
+ assert.throws(()=>validate(invalid),/invalid clinical dose/);
+ let n=decodeCurrent(JSON.stringify(arrival),arrival.campaignId);
+ const before=n.economy.balances[healer],expected=['buy-moonleaf','buy-medicine-solvent','buy-hunt-alchemy-tools','brew-moonleaf','ward'];
+ for(const [index,targetId] of expected.entries()){
+  const [step]=inspect(n);
+  assert.equal(step?.targetId,targetId);
+  assert.equal(step.expiresAt,arrival.time+3600);
+  if(!index)assert.equal(step.supplySeconds,780);
+  const q={actorId:healer,intent:'npc-turn',targetId:healer,campaignId:n.campaignId,rulesVersion:n.rulesVersion,
+   expectedRevision:n.revision,requestId:'clinical-'+n.revision};
+  const out=resolveCurrent(n,q,'world');
+  assert.equal(out.result.status,'committed',out.result.reason);
+  assert.equal(out.result.npcAction.targetId,targetId);
+  assert.equal(out.result.success,true);
+  n=out.state;
+  assert.equal(n.actors[patient].living.health.hp,targetId==='ward'?20:0);
+  if(targetId==='ward'){
+   const replay=resolveCurrent(n,q,'world');
+   assert.equal(replay.state,n);assert.deepEqual(replay.result,out.result);
+   assert.match(JSON.stringify(actionWindows(out.result)),/Stabilised at clinic/);
+   assert.deepEqual(out.result.health.clinic,{healer,arrival:arrival.time,agreement,stabilised:true});
+  }
+ }
+ assert.equal(n.time-arrival.time,840);
+ assert.equal(before-n.economy.balances[healer],6);
+ assert.equal(n.goods.stocks[healer]['hunt-alchemy-tools'],1);
+ assert.ok(!n.goods.stocks[healer]['moonleaf-draught']);
+ assert.equal(n.targets.ward.healthCare.uses,1);
+ assert.deepEqual(n.actors[patient].living.health,{...arrival.actors[patient].living.health,hp:20});
+ assert.deepEqual(inspect(n),[]);
+ const extra=structuredClone(n);
+ extra.goods.stocks[healer]['moonleaf-draught']=1;
+ const second=resolveCurrent(extra,{campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,
+  requestId:'second-dose',actorId:healer,intent:'treat',targetId:'ward'},'gm');
+ assert.equal(second.result.reason,'patient-consent-required');
+ assert.equal(second.state,extra);
+ const renewed=accepted(extra,{actorId:healer,intent:'request-care',targetId:'ward'},'gm');
+ assert.equal(renewed.result.social.outcome,'accepted');
+ assert.equal(inspect(renewed.state)[0]?.intent,'treat');
+ const again=accepted(renewed.state,{actorId:healer,intent:'treat',targetId:'ward'},'gm');
+ assert.equal(again.result.health.hpDelta,20);
+ assert.equal(again.result.health.clinic.arrival,undefined);
+ assert.deepEqual(inspect(again.state),[]);
 });

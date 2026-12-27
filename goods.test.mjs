@@ -1,3 +1,4 @@
+import {clinicalSupplyOptions} from './goods.mjs';
 import {heritageFoundation} from './starting-world-heritage.mjs';
 import {spellPracticeRequired} from './arcane.mjs';
 import {patternPracticeRequired} from './runic-refinement.mjs';
@@ -2847,4 +2848,62 @@ test('a returned beast form must last through the lift and inspection as well as
  assert.ok(quote(3).capacityKg>quote(4).capacityKg);
  assert.equal(quote(4).capacityKg,quote(5).capacityKg);
  assert.equal(quote(Number.MAX_SAFE_INTEGER).reason,'overflow');
+});
+
+test('a local healer sources a complete medicine bill before spending and uses the actual resulting dose',()=>{
+ let s=setup(true);
+ const credential={profession:'alchemy',qualification:'field-alchemy'};
+ s.economy.professions.alchemy={skills:['preparation'],qualifications:['field-alchemy'],levels:[{cp:0,title:'Alchemist'}]};
+ s.actors.a.career={alchemy:{cp:0,skills:['preparation'],qualifications:['field-alchemy'],reputation:0}};
+ s.actors.a.living.health.hp=40;
+ Object.assign(s.goods.items,{
+  leaf:{name:'Hill leaf',kind:'material',material:{grade:2,rarity:'common',purity:90,condition:90,origin:'Hill garden',form:'herb',properties:{medicine:80},traits:[]}},
+  water:{name:'Spring water',kind:'material'},dose:{name:'Hill draught',kind:'medicine'}});
+ Object.assign(s.goods.stocks.shop,{leaf:1,water:1});
+ s.goods.recipes.brew={inputs:{leaf:1,water:1},tools:{hammer:1},outputs:{dose:1},failure:{scrap:1},credential};
+ Object.assign(s.targets,{
+  leaf:target('gather',{vendor:'shop',item:'leaf',price:0,quantity:1}),
+  water:target('buy',{vendor:'shop',item:'water',price:2,quantity:1}),
+  brew:target('craft',{recipe:'brew',dc:1,cost:2}),
+  course:{location:'yard',progress:0,healthCare:{kind:'treat',patient:'a',hp:30,cost:1,seconds:60,uses:2,credential,medicine:{item:'dose',amount:1}}}});
+ validate(s);
+ const next=n=>clinicalSupplyOptions(n,'a','course');
+ const urgent=structuredClone(s);
+ urgent.goods.stocks.shop.dose=1;
+ urgent.targets.slow=target('buy',{vendor:'shop',item:'dose',price:1,seconds:60,quantity:1});
+ urgent.targets.fast=target('buy',{vendor:'shop',item:'dose',price:3,seconds:8,quantity:1});
+ validate(urgent);
+ assert.equal(next(urgent)[0]?.targetId,'fast');
+ urgent.economy.balances.a=2;
+ assert.equal(next(urgent)[0]?.targetId,'slow');
+ for(const change of [
+  n=>delete n.goods.stocks.shop.hammer,n=>n.targets.water.secret=true,n=>n.targets.water.goods.uses=0,
+  n=>n.targets.water.goods.requiresKnowledge=['unread'],n=>n.targets.water.location='abroad',n=>n.economy.balances.a=4,
+  n=>n.actors.a.career.alchemy.qualifications=[],n=>n.actors.a.mana=2,n=>n.targets.brew.goods.uses=0
+ ]){
+  const variant=structuredClone(s);change(variant);assert.deepEqual(next(variant),[]);
+ }
+ const measured=structuredClone(s);
+ measured.goods.recipes.brew.creation={profession:'alchemy',skills:['preparation'],properties:{medicine:['leaf']},challenge:45,medicine:{property:'medicine',divisor:3,maximum:25,seconds:30}};
+ Object.assign(measured.targets.course.healthCare.medicine,{design:'brew',minimumPotency:25});
+ validate(measured);assert.deepEqual(next(measured),[]);
+ measured.targets.course.healthCare.medicine.minimumPotency=1;
+ for(const start of [s,measured]){
+  let current=start;
+  for(const [id,seconds] of [['leaf',20],['water',15],['hammer',10],['brew',5]]){
+   const before=JSON.stringify(current),[action]=next(current);
+   assert.equal(JSON.stringify(current)===before,true);
+   assert.equal(action?.targetId,id);assert.equal(action.supplySeconds,seconds);
+   current=step(current,action.intent,id);
+  }
+  assert.equal(current.economy.balances.a,5);assert.equal(current.goods.stocks.a.hammer,1);
+  assert.deepEqual(next(current),[]);
+  const done=act(current,'treat','course');
+  assert.equal(done.result.status,'committed',done.result.reason);
+  const dose=done.result.health.medicineConsumed.item;
+  assert.equal(done.state.goods.stocks.a[dose],undefined);
+  assert.ok(done.result.health.hpDelta>0);
+  assert.deepEqual(next(done.state),[]);
+  validate(done.state);
+ }
 });

@@ -309,6 +309,31 @@ function fieldDose(s,id){
  if(t?.portableItem===true&&c?.kind==='treat'&&c.hp>0&&!c.patient&&!c.credential&&!c.study&&
     m?.amount===1&&!m.design&&!m.institution&&s.goods?.items[m.item]?.kind==='medicine')return c;
 }
+function rescueDecision(s,p,carrier,patient){
+ let decision;
+ for(const [,entry] of partyHistory(s)){
+  const r=entry.result,v=r?.social?.party;
+  if(r?.success&&v?.kind==='evacuation'&&v.agreement===p.id&&v.carrier===carrier&&v.patient===patient&&
+     r.revision>p.revision&&r.revision>(decision?.revision??0))decision=r;
+ }
+ return decision;
+}
+// The destination owns the procedure. A traveller can discuss one
+// public clinic, without inspecting a healer's location, tools or stock.
+function receivingHealer(s,id,route,patient,carrier){
+ const t=s.targets[id],c=t?.healthCare,healer=c?.clinic?.healer;
+ if(!healer||healer===patient||healer===carrier||!presentPerson(s,healer)||
+    t.secret||t.opportunity||t.portableItem||c.kind!=='treat'||c.patient!==patient||
+    t.location!==s.targets[route]?.travel?.to)return;
+ return healer;
+}
+function acceptsHealer(s,patient,healer){
+ const n=s.actors[patient].agency;
+ if(!n)return true;
+ const r=n.relationships[healer],standing=(r?.trust??0)-(r?.resentment??0);
+ return n.carePolicy!=='never'&&(r?.fear??0)<=40&&
+  standing>=(n.carePolicy==='trusted'?20+Math.floor(n.personality.caution/4):-20);
+}
 // One timed decision belongs to one pair, direction and road. Its optional
 // medicine is single-use. Giving a dose does not spend the right to carry
 // the same patient if they still cannot walk.
@@ -318,12 +343,7 @@ function rescuePermission(s,p,carrier,patient,aid){
  const needsHelp=aid?h.hp<h.maxHp||h.injuries.length>0:
   !h.hp||h.injuries.some(i=>i.blocks?.some(k=>k==='movement'||k==='walk'));
  if(!needsHelp||!evacuationWilling(s,p,carrier,patient))return;
- let decision;
- for(const [,entry] of partyHistory(s)){
-  const r=entry.result,v=r?.social?.party;
-  if(r?.success&&v?.kind==='evacuation'&&v.agreement===p.id&&v.carrier===carrier&&v.patient===patient&&
-     r.revision>p.revision&&r.revision>(decision?.revision??0))decision=r;
- }
+ const decision=rescueDecision(s,p,carrier,patient);
  if(!decision){
   // Standing help is for transporting an unresponsive, willing world
   // member only. It never authorises medicine or moving a player.
@@ -372,6 +392,47 @@ export function fieldAidAgreement(s,carrier,patient,agreement,medicine,seconds){
  const grant=p&&rescuePermission(s,p,carrier,patient,{medicine,seconds});
  if(grant)return {patient,agreement,...grant};
 }
+// A handover is optional. Failure to qualify for treatment must never
+// prevent an otherwise authorised rescue from leaving the battlefield.
+export function evacuationClinic(s,carrier,patient,agreement,route){
+ const p=evacuationAgreement(s,carrier,patient,agreement,route);
+ const v=p&&rescueDecision(s,p,carrier,patient)?.social.party;
+ if(v?.clinic&&v.healer&&v.healer===receivingHealer(s,v.clinic,route,patient,carrier)&&
+    acceptsHealer(s,patient,v.healer))return v.clinic;
+}
+// The clinic clock starts at actual arrival. Permission is for a single
+// procedure, even after a long road or if several doses are available.
+export function clinicConsent(s,healer,targetId,seconds){
+ const t=s.targets[targetId],c=t?.healthCare,patient=c?.patient;
+ if(!healer||c?.clinic?.healer!==healer||!activePerson(s,healer)||!presentPerson(s,patient)||
+    s.actors[healer].location!==t.location||s.actors[patient].location!==t.location||
+    s.actors[patient].possession||!acceptsHealer(s,patient,healer))return;
+ let arrived,ended=0;
+ for(const {result:r,encounterAction:x} of rescueHistory(s)){
+  const m=r.movement;
+  if(r.success&&m?.evacuation?.patient===patient&&m.evacuation.clinic===targetId){
+   if(r.revision>(arrived?.revision??0))arrived=r;
+  }else if(m&&[r.departure?.actorId,m.mount?.beast,m.evacuation?.patient].some(id=>id===patient||id===healer)||
+    x?.targetId===targetId&&x.actorId===healer&&
+    (x.intent==='request-care'||x.intent==='treat'&&r.success&&r.health?.patientId===patient))
+   ended=Math.max(ended,r.revision);
+ }
+ if(!arrived||arrived.revision<=ended||arrived.movement.to!==t.location||!arrived.departure)return;
+ const {time:arrival,actorId:carrier,targetId:route}=arrived.departure;
+ const {agreement}=arrived.movement.evacuation;
+ const p=partyEntry(s,agreement);
+ if(!p||![p.leader,p.companion].includes(carrier)||carrier===patient||
+    ![p.leader,p.companion].includes(patient)||receivingHealer(s,targetId,route,patient,carrier)!==healer)return;
+ const decision=rescueDecision(s,p,carrier,patient),v=decision?.social.party;
+ const start=arrived.nativeExchange?.startedAt??arrival-arrived.elapsed;
+ if(!v||decision.revision>=arrived.revision||decision.social.outcome!=='accepted'||
+    v.clinic!==targetId||v.healer!==healer||v.route!==route||!Number.isSafeInteger(start)||
+    !(start>=v.expiresAt-120&&start<v.expiresAt)||arrival>s.time||start>=arrival)return;
+ const expiresAt=arrival+c.consentWindow;
+ seconds??=c.seconds;
+ if(!Number.isSafeInteger(expiresAt)||!Number.isSafeInteger(seconds)||seconds<1||seconds>expiresAt-s.time)return;
+ return {patient,agreement,carrier,clinic:targetId,healer,arrival,expiresAt};
+}
 function partyWithdrawalWilling(s,p){
  const a=s.actors[p.companion],r=a.agency.relationships[p.leader],h=a.living.health;
  return !willingBeast(s,p.companion,p.leader)||!p.beastBond&&h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20||handleableBeast(s,p.companion)&&((r?.trust??0)-(r?.resentment??0)<20||(r?.fear??0)>40);
@@ -406,10 +467,13 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
   if(!x||!together(s,x)||![a,npcId].includes(p.patient)||!knownLocalRoute(s,a,p.route))return {reason:'evacuation-agreement'};
   if(p.medicine!==undefined&&!fieldDose(s,p.medicine))return {reason:'field-aid-medicine'};
   const patient=p.patient,carrier=patient===a?npcId:a;
-  const accepted=knownLocalRoute(s,npcId,p.route)&&evacuationWilling(s,x,carrier,patient);
+  const healer=p.clinic&&receivingHealer(s,p.clinic,p.route,patient,carrier);
+  if(p.clinic!==undefined&&!healer)return {reason:'evacuation-clinic'};
+  const accepted=knownLocalRoute(s,npcId,p.route)&&evacuationWilling(s,x,carrier,patient)&&
+   (!healer||acceptsHealer(s,patient,healer));
   if(s.time>Number.MAX_SAFE_INTEGER-seconds-120)return {reason:'overflow'};
   const grant={kind:'evacuation',agreement:x.id,leader:a,companion:npcId,patient,carrier,route:p.route,
-   ...(accepted?{expiresAt:s.time+seconds+120,...(p.medicine?{medicine:p.medicine}:{})}:{})};
+   ...(accepted?{expiresAt:s.time+seconds+120,...(p.medicine?{medicine:p.medicine}:{}),...(healer?{clinic:p.clinic,healer}:{})}:{})};
   return reply(accepted?'accepted':'declined',undefined,grant);
  }
  if(p.purpose==='plan-beast-breeding'){

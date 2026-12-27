@@ -862,3 +862,97 @@ test('reputation reports respect disclosed names for the subject and a personal 
  const identified=reveal(introduced,'fact-introduction');
  assert.deepEqual(names(identified),[['Mara Vale','Yard'],['Player','Mara Vale']]);
 });
+
+function recoveringPatient(){
+ const s=setup(),b=s.actors.b;
+ b.agency.goals=[];
+ b.agency.routine={nextAt:0,interval:3600};
+ b.living.health.injuries.push({id:'ankle',site:'leg',description:'A twisted ankle.',blocks:['walk']});
+ Object.assign(s.targets.bed.healthCare,{hp:12,seconds:1800});
+ const asked=act(s,'request-care','clinic');
+ assert.equal(asked.result.social.outcome,'accepted');
+ const aid=act(asked.state,'treat','clinic');
+ assert.equal(aid.result.health.hp,70);
+ return aid.state;
+}
+
+test('a low-caution patient continues recovery at real routine intervals without curing a structural injury',()=>{
+ let s=recoveringPatient();
+ const start=s.time,injuries=structuredClone(s.actors.b.living.health.injuries);
+ for(const gain of [12,12,6]){
+  const before=s,request=q(s,'npc-turn','b','b');
+  const out=resolve(s,request,'world');
+  assert.equal(out.result.npcAction?.targetId,'bed',out.result.reason);
+  assert.equal(out.result.elapsed,1800);assert.equal(out.result.health.hpDelta,gain);
+  assert.equal(out.state.targets.bed.healthCare.uses,before.targets.bed.healthCare.uses-1);
+  assert.deepEqual(resolve(out.state,request,'world').result,out.result);
+  assert.deepEqual(out.state.actors.b.living.health.injuries,injuries);
+  reject(out.state,'npc-turn','b','routine-not-due','b','world');
+  const pause=act(out.state,'wait','wait-3600');
+  assert.equal(pause.result.status,'committed',pause.result.reason);
+  assert.equal(pause.state.actors.b.living.health.hp,out.result.health.hp);
+  s=decode(JSON.stringify(pause.state),s.campaignId);
+ }
+ assert.equal(s.time-start,3*(1800+3600));
+ assert.equal(s.actors.b.living.health.hp,100);
+ s.targets.bed.healthCare.uses=1;
+ reject(s,'npc-turn','b','no-feasible-goal','b','world');
+});
+
+test('follow-up care favours a known, supplied treatment, can yield to a duty and stops on renewed danger',()=>{
+ const s=recoveringPatient();
+ s.goods={items:{salve:{name:'Ashroot salve',kind:'medicine'}},recipes:{},stocks:{a:{salve:1},b:{salve:1}}};
+ s.targets.wrap={location:'yard',progress:0,healthCare:{kind:'treat',injuryId:'ankle',knowledge:'public-fact',hp:0,cost:1,seconds:40,uses:1,medicine:{item:'salve',amount:1}}};
+ const first=turn(s);
+ assert.equal(first.result.health.treatedInjury,'ankle');
+ assert.equal(first.result.elapsed,40);
+ assert.equal(first.state.goods.stocks.b.salve,undefined);assert.equal(first.state.goods.stocks.a.salve,1);
+ assert.equal(turn(act(first.state,'wait','wait-3600').state).result.npcAction?.targetId,'bed');
+ for(const change of [x=>delete x.goods.stocks.b.salve,x=>x.targets.wrap.healthCare.knowledge='unknown']){
+  const prior=structuredClone(s);change(prior);
+  assert.equal(turn(prior).result.npcAction?.targetId,'bed');
+ }
+ const duty=structuredClone(s);
+ duty.actors.b.agency.goals=[goal('call','practice','stone','duty',{priority:100})];
+ duty.actors.b.agency.personality.diligence=100;
+ assert.equal(turn(duty).result.npcAction?.intent,'practice');
+ const hostile=structuredClone(s);
+ hostile.actors.a.attribute=150;
+ hostile.world={gm:'gm',entities:{},facts:{}};
+ hostile.targets.lash={location:'yard',progress:0,context:{actorId:'a',description:'Strike the patient.',cost:1,seconds:1,uses:1,dc:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'strike',opponent:'b',damageKind:'kinetic',damage:10}};
+ const hit=act(hostile,'attempt','lash');
+ assert.equal(hit.result.combat?.hit,true,hit.result.reason);
+ reject(hit.state,'npc-turn','b','no-feasible-goal','b','world');
+ const collapsed=structuredClone(s);
+ collapsed.actors.b.living.health.hp=0;
+ assert.equal(turn(collapsed).state,collapsed);
+});
+
+test('an evacuated older practitioner can choose a public recovery interval without refilling native reserves',async()=>{
+ const {ready,recruit,accepted}=await import('./tidevault-fixture.mjs');
+ const {partyAgreements}=await import('./adventurer-contracts.mjs');
+ const {naturalRecovery}=await import('./physical-health.mjs');
+ const s=recruit(ready('martial')),ally=s.actors.warden,road='road-tidevault-return';
+ const agreement=partyAgreements(s,'a').find(p=>p.companion==='warden').id;
+ ally.agency.personality.caution=0;
+ ally.living.health.hp=Math.ceil(ally.living.health.maxHp*0.4);
+ ally.living.health.injuries.push({id:'break',site:'leg',description:'A broken leg.',blocks:['walk','movement']});
+ s.martial.warden.vital-=12;
+ const agreed=accepted(s,{actorId:'a',intent:'interact',targetId:'greetWarden',inputs:{purpose:'request-evacuation',patient:'warden',agreement,route:road,utterance:'May I carry you back to the capital?'}},'player');
+ const back=accepted(agreed.state,{actorId:'a',intent:'move',targetId:road,inputs:{evacuate:{patient:'warden',agreement}}},'player').state;
+ const before=back.actors.warden.living.health;
+ assert.deepEqual(before,ally.living.health);
+ const respond=n=>accepted(n,{actorId:'warden',intent:'npc-turn',targetId:'warden'},'world');
+ const left=respond(back);
+ assert.equal(left.result.social?.outcome,'withdrawn');
+ assert.equal(left.state.actors.warden.living.health.hp,before.hp);
+ const pause=accepted(left.state,{actorId:'a',intent:'wait',targetId:'wait-3600'},'player');
+ const rest=respond(pause.state);
+ assert.equal(rest.result.npcAction.targetId,'mana-rest-lythria-capital');
+ assert.equal(rest.result.elapsed,1800);
+ assert.equal(rest.result.health.hpDelta,naturalRecovery(back,'warden',1800));
+ assert.ok(rest.result.health.hpDelta>0);
+ assert.equal(rest.state.martial.warden.vital,s.martial.warden.vital);
+ assert.deepEqual(rest.state.actors.warden.living.health.injuries,before.injuries);
+});

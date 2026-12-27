@@ -275,7 +275,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','field-aid','battlefield-evacuation','native-recovery','ordinary-recovery'],combat:['resources','injuries','field-aid','battlefield-evacuation','combat-position','combat-openings','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['fighting-styles','martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','defence','war','annals','allegiance','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','field-aid','battlefield-evacuation','clinic','native-recovery','ordinary-recovery'],combat:['resources','injuries','field-aid','battlefield-evacuation','combat-position','combat-openings','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['fighting-styles','martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','diplomacy','defence','war','annals','allegiance','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market']};
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
@@ -430,6 +430,10 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
  if(native)native.sections=(v.combatOptions??[]).filter(x=>x.system&&x.ready).map(x=>({title:x.description,rows:[row('Before-defence output',x.delivery?.kind==='output'||x.delivery?.kind==='aggregate-output'?x.delivery.amount:undefined),row('Counter capacity',x.delivery?.kind==='counter-capacity'?x.delivery.amount:undefined),row('Current funding ceiling',x.funding?.uses),row('Renewal required',x.renewalRequired?.map(label).join(' · ')),...(x.expenditure??[]).map(e=>row(label(e.resource),e.amount))].filter(r=>r.value!==undefined&&r.value!=='')}));
  const routes=(localOptions??[]).filter(x=>x.intent==='move'||['observation','survey','contextual-task'].includes(x.kind)||x.intent==='gather');
  const action=x=>({targetId:x.targetId,intent:x.intent,...(x.inputs?{inputs:x.inputs}:{})});
+ const clinical=(localOptions??[]).filter(x=>x.kind==='clinic');
+ add('clinic','Hospital care',clinical.map(x=>row(x.name,x.seconds,'s')),clinical.map(action),
+  clinical.map(x=>({title:x.name,rows:[row('Action',label(x.intent)),row('Consent remaining',x.expiresAt-v.time,'s'),
+   ...(x.supplySeconds?[row('Time to obtain dose',x.supplySeconds,'s')]:[])]})));
  const aid=(localOptions??[]).filter(x=>x.kind==='field-aid');
  add('field-aid','Emergency treatment',aid.map(x=>row(x.name,x.seconds,'s')),aid.map(action),
   aid.map(x=>({title:x.name,rows:[row('Medicine',label(x.medicine)),row('Doses',1),row('Effort','Moderate')]})));
@@ -913,6 +917,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.evacuation?.interrupted)rows.push(row('Evacuation','Interrupted'),row('Cause',label(r.evacuation.interrupted)),row('Departure','Both remained at the scene'));
  if(r.movement?.evacuation){
   const x=r.movement.evacuation;
+  if(x.handover)rows.push(row('Clinical handover',x.handover==='received'?'Received at clinic':'Healer unavailable'));
   rows.push(row('Evacuation','Companion arrived with carrier'),row('Body load allowance',x.bodyKg,'kg'),
    row('Time to lift',x.liftSeconds,'s'),row('Additional travel time',x.extraSeconds,'s'),row('Carrying effort',x.stamina,'stamina'));
   if(x.unknownUnits!=='0')rows.push(row('Unweighed cargo',x.unknownUnits,'units'));
@@ -968,7 +973,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.social?.dialogue)out.push(panel('dialogue','Conversation',[],[],{dialogue:structuredClone(r.social.dialogue)}));
  else if(r.social?.topic)out.push(panel('knowledge','Information shared',[row('Fact',r.social.topic)]));
  if(r.health?.foodConsumed)out.push(panel('food-consumed','Food consumed',[row('Item',label(r.health.foodConsumed.item)),row('Portions',r.health.foodConsumed.amount),row('Stamina recovered',r.health.staminaDelta,'stamina')]));
- if(r.health?.medicineConsumed)out.push(panel('field-medicine',r.health.fieldAid?.stabilised?'Casualty stabilised':'Medicine used',[row('Patient',label(r.health.patientId)),row('Item',label(r.health.medicineConsumed.item)),row('HP recovered',r.health.hpDelta,'HP'),row('Injury treated',r.health.treatedInjury?label(r.health.treatedSite)??'Yes':undefined)]));
+ if(r.health?.medicineConsumed)out.push(panel('field-medicine',r.health.clinic?(r.health.clinic.stabilised?'Stabilised at clinic':'Hospital treatment'):r.health.fieldAid?.stabilised?'Casualty stabilised':'Medicine used',[row('Patient',label(r.health.patientId)),row('Item',label(r.health.medicineConsumed.item)),row('HP recovered',r.health.hpDelta,'HP'),row('Injury treated',r.health.treatedInjury?label(r.health.treatedSite)??'Yes':undefined)]));
  if(r.inventory?.storage){const x=r.inventory.storage;out.push(panel('stored-item',x.store?'Item stored':'Item retrieved',[row('Container',label(x.container)),row('Item',label(x.item)),row('Quantity',x.quantity),...(x.integrity?[row('Container integrity',x.integrity.remaining+'/'+x.integrity.maximum)]:[])]));}
  if(r.inventory?.huntContract)out.push(panel('hunt-contract','Verified hunt completed',[row('Creature',label(r.inventory.huntContract.creature)),row('Guild reward',r.inventory.coinDelta,'coins')]));
  if(r.occupation?.surveyReport)out.push(panel('survey-report','Field report accepted',[row('Survey',label(r.occupation.surveyReport.survey)),row('Sample',label(r.occupation.surveyReport.sample)),row('Wages',r.occupation.coinDelta,'coins'),row('Career progress',r.occupation.cpDelta,'CP'),row('Reputation',r.occupation.reputation)]));

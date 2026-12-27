@@ -15,7 +15,7 @@ export function collectRelationships(rows,id,h){
  const r=h.result,x=r.social;
  if(x)rows.social.push(h);
  if(x?.party)rows.parties.push([id,h]);
- if(r.movement||r.health?.fieldAid)rows.rescue.push(h);
+ if(r.movement||r.health?.fieldAid||h.encounterAction?.intent==='treat'||h.encounterAction?.intent==='request-care')rows.rescue.push(h);
  if(x?.mentorship||r.occupation?.mentorship||r.trainingMentorship?.id)rows.mentorships.push(h);
  if(r.commitment||x?.commitment||r.gameplayService?.length||x?.dialogue?.completedServices?.length)rows.commitments.push(h);
 }
