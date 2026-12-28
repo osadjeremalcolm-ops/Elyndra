@@ -1,3 +1,4 @@
+import {maximumProfessionalWage} from './economic-funding.mjs';
 // Tenders do not reserve stock or public cash. Only delivery against a live
 // countersignature transfers either, under the supplier's own action.
 import {authority,authorised,localActor,politicalEconomy} from './political-economy.mjs';
@@ -56,7 +57,7 @@ function canSponsor(s,org,k){
  let protectedCash=s.organisations[org].livelihood?.coinReserve??0;
  for(const t of Object.values(s.targets)){
   const p=t.profession;
-  if(p?.employer===org&&p.wage)protectedCash+=p.uses*p.wage;
+  if(p?.employer===org&&p.wage)protectedCash+=p.uses*maximumProfessionalWage(p);
  }
  return cash[org]>=protectedCash+grant&&int(cash[k]+grant);
 }

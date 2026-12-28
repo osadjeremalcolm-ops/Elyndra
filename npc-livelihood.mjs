@@ -18,7 +18,8 @@ import {nativeCreationReady} from './creation-convergence.mjs';
 import {marketPrice,creationSupplyItem,prepareGoods} from './goods.mjs';
 import {craftedMedicine,selectMedicineDose} from './field-items.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
-import {professionalStudyNeeded,professionalGoalDependency,prepareProfession,meetsProfessionalRequirements,professionalPrerequisites} from './professions.mjs';
+import {prepareCommissionSale} from './workshop-commissions.mjs';
+import {combinedRecognition,professionalStudyNeeded,professionalGoalDependency,prepareProfession,meetsProfessionalRequirements,professionalPrerequisites} from './professions.mjs';
 import {prepareOrganisation} from './organisations.mjs';
 // Opt-in personal livelihood policies create candidates, never transactions.
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -62,6 +63,10 @@ export function validateInstitutionalLivelihood(s,owner,policy){
 export function localCraftDesign(s,id,t){
  const actor=s.actors[id],p=t?.goods;
  if(p?.kind!=='craft'||!p.uses||t.location!==actor.location||t.secret||t.opportunity)return;
+ if(p.order){
+  const order=s.targets[p.order]?.goods?.commission;
+  if(s.goods.commissions?.[p.order]?.status!=='open'||order?.maker&&order.maker!==id||s.goods.commissions[p.order].customer===id)return;
+ }
  const r=s.goods.recipes[p.recipe],d=r.creation;
  if(!d||d.manuscript?.stationery||r.manual&&!actor.knowledge.includes(r.manual)||
     [p.requiresKnowledge,d.knowledge,d.manuscript?.requiresKnowledge,d.manuscript?.facts].some(keys=>keys?.some(k=>!actor.knowledge.includes(k)))||
@@ -176,7 +181,9 @@ function policyGoals(s,a,owner,p){
   return disclosed(x)&&['apprentice','qualify'].includes(x.kind)&&meetsProfessionalRequirements(s,a,x)&&professionalStudyNeeded(actor.career?.[x.profession],x,requirements);
  };
  const paidLesson=x=>!institutional&&method(x)&&goals.some(g=>g!==x&&professionalGoalDependency(actor.career?.[x.profession],x,g,s));
- const required={...p.stock},plans={};
+ // A known, open order creates demand for one delivery, even if this
+ // workshop has no reason to keep a finished example for itself.
+ const required={...p.stock},plans={},orders=new Set();
  // A disclosed local creation offer exposes its actual purchasable lot.
  // Remote offers can satisfy explicit output-type demand but do not reveal
  // hidden lot identities or intrinsic compatibility before arrival.
@@ -188,12 +195,18 @@ function policyGoals(s,a,owner,p){
   if(maintenance(t)){const r=x.repair;required[r.material]=Math.max(required[r.material]??0,Math.min(Number.MAX_SAFE_INTEGER,wanted(r.material)+r.quantity));if(r.tool)required[r.tool]=Math.max(required[r.tool]??0,1);continue;}
   if(x?.kind!=='craft'||!x.uses||p.premises?.[id]&&(Object.values(o.offices??{}).some(y=>y.location===t.location)||p.premises[id].office==='branch'&&!Object.values(o.offices??{}).some(y=>y.office==='headquarters')))continue;
   const design=s.goods.recipes[x.recipe];
-  if(!Object.keys(design.outputs).some(k=>deficit(k,t)>0))continue;
+  if(x.order){
+   if(t.location!==actor.location||institutional&&!t.affiliation?.roles.includes(o.members[a].role)||
+      prepareCommissionSale(s,{actorId:a},t).reason)continue;
+   orders.add(id);
+  }else if(!Object.keys(design.outputs).some(k=>deficit(k,t)>0))continue;
   // Training for an unmet personal order comes from known policy offers.
   // Let the workshop check supplies and access before pursuing a lesson.
   const d=!institutional&&localCraftDesign(s,a,t);
   if(d&&['professional-capability','professional-recognition'].includes(prepareGoods(s,actor,t,{actorId:a,targetId:id,intent:'craft'}).reason)){
    const need=creationProfessionalRequirements(s,d);
+   const order=s.targets[x.order]?.goods?.commission;
+   if(order?.recognition)need.recognition=combinedRecognition(s.economy.professions[d.profession],need.recognition,order.recognition);
    goals.push(need);requirements.push(professionalPrerequisites(s,need));
   }
   const choice=chooseNpcCreationMaterials(s,design,stockOwner,a,{reserve:p.stock,supplies}),r=choice===null?design:resolveCreationMaterials(s,design,choice)?.recipe??design;
@@ -306,10 +319,10 @@ function policyGoals(s,a,owner,p){
    }else if(k==='craft'){
     const r=plans[targetId]??s.goods.recipes[x.recipe];
     const missing=Object.keys(r.outputs).filter(k=>deficit(k,t)>0);
-    if(!missing.length||institutional&&coins-(x.institution.wage??0)<p.coinReserve)continue;
+    if((x.order?!orders.has(targetId):!missing.length)||institutional&&coins-(x.institution.wage??0)<p.coinReserve)continue;
     // Retain explicitly protected reserves, including reusable tools.
     if(Object.entries(r.inputs).some(([k,v])=>have(k)-v<wanted(k)))continue;
-    priority=35+Math.max(...missing.map(k=>urgency(deficit(k,t),Math.min(Number.MAX_SAFE_INTEGER,wanted(k)+(sales.get(k)??0)))));
+    priority=x.order?60:35+Math.max(...missing.map(k=>urgency(deficit(k,t),Math.min(Number.MAX_SAFE_INTEGER,wanted(k)+(sales.get(k)??0)))));
     if(institutional&&x.institution.wage>0&&n.livelihood&&s.economy.balances[a]<n.livelihood.coinReserve)priority+=20;
    }else{
     const missing=supplyDemand(t);if(!missing)continue;

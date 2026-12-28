@@ -1,3 +1,4 @@
+import {maximumProfessionalWage} from './economic-funding.mjs';
 // A court ruling authorises one existing administrative act. Resolve the
 // actual terms again on signature, including control, funds and cooldowns.
 import {isDeepStrictEqual} from 'node:util';
@@ -103,7 +104,7 @@ export function prepareOrder(s,id,province,location,subject){
    let funds=estateFunds(s,org);
    for(const t of targetValues(s)){
     const p=t.profession;
-    if(p?.employer===org&&p.wage)funds-=p.wage*p.uses;
+    if(p?.employer===org&&p.wage)funds-=maximumProfessionalWage(p)*p.uses;
    }
    const amount=Math.min(8,funds,Number.MAX_SAFE_INTEGER-balance);
    if(amount<1)return;

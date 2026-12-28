@@ -592,6 +592,7 @@ function recordDetails(all,v,actorId,noble,patternsOnly){
   {sections:gear.map(([k,x])=>section(label(k),equipmentRows(x)))}));
  attach('career',(v.career??[]).map(c=>section(c.title,[
   row('Primary skill',skillName(c,c.primarySkill)),...professionalSkills(c,false),row('Reputation',c.reputation),
+  ...(c.completedCommissions?[row('Commissions delivered',c.completedCommissions)]:[]),
   ...(c.recognitions??[]).filter(x=>x!==c.title).map(x=>row('Recognition',x)),...distinctionRows(c)
  ])));
  attach('affiliations',(v.memberships??[]).map(x=>section(x.name,[row('Position',x.title),row('Role',label(x.role)),row('Standing',x.standing)])));
@@ -1137,7 +1138,15 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.health?.treatedInjury&&!r.health.medicineConsumed)rows.push(row('Injury treated',label(r.health.treatedSite)??'Yes'));
  if(num(r.occupation?.coinDelta)&&r.occupation.coinDelta)rows.push(row('Coins',signed(r.occupation.coinDelta)));
  if(r.occupation?.produced)rows.push(row('Made for employer',r.occupation.produced.name+' × '+r.occupation.produced.quantity));
- const work=r.occupation??r.discovery?.practice;
+ if(r.occupation?.bonus)rows.push(row('Premium included',r.occupation.bonus,'coins'));
+ const delivery=r.inventory?.commission;
+ if(delivery)out.push(panel('commission',delivery.status==='complete'?'Commission delivered':delivery.status==='cancelled'?'Commission cancelled':
+  delivery.declinedItem?'Quality below agreement':r.inventory.kind==='craft'?'Order still open':'Commission placed',[
+  row('Order',label(delivery.id)),row('Agreed price',delivery.price,'coins'),row('Minimum quality',delivery.minimumQuality,'%'),
+  ...(delivery.declinedItem?[row('Finished quality',delivery.quality,'%')]:[]),
+  ...(delivery.reputationDelta?[row('Professional reputation',signed(delivery.reputationDelta))]:[])
+ ]));
+ const work=r.occupation??r.discovery?.practice??(delivery?.status==='complete'?delivery:undefined);
  if(work?.title)rows.push(row('Professional title',work.title));
  for(const method of work?.newSpecialisations??[])rows.push(row('Specialisation',label(method)));
  for(const name of work?.newRecognitions??[])if(name!==work.title)rows.push(row('Recognition',name));
@@ -1148,7 +1157,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.occupation?.skill&&r.occupation.skill!==technique?.skill)rows.push(row('Skill',label(r.occupation.skill)));
  if(r.occupation?.qualification)rows.push(row('Qualification',label(r.occupation.qualification)));
  const learning=work?.mastery??r.inventory?.mastery??r.health?.mastery;
- const practisedName=k=>practisedMethodName(work??r.inventory,k)??label(k);
+ const practisedName=k=>practisedMethodName(r.inventory??work,k)??label(k);
  if(learning)for(const [k,x] of Object.entries(learning)){
   if(x.after>x.before)rows.push({...row(practisedName(k)+' mastery',x.after),change:signed(x.after-x.before)});
   if(x.experience?.earned)rows.push(row(practisedName(k)+(r.success===false?' · learning from failure':' · experience'),signed(x.experience.earned),'SXP'));

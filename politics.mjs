@@ -10,7 +10,7 @@ import {familyEligible,familyVacancyOrder,personalBonds} from './families.mjs';
 import {populationAdult} from './population.mjs';
 import {estateLedger} from './estate-charters.mjs';
 // Political actions use existing institutional authority, actor decisions and chronology.
-import {hasCredential} from './professions.mjs';
+import {roleAdmissionFailure} from './organisations.mjs';
 import {diplomaticNativePressure} from './military-strategy.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -29,7 +29,7 @@ const pair=(a,b)=>JSON.stringify([a,b]);
 const parties=(r,a,b)=>r.from===a&&r.to===b||r.from===b&&r.to===a;
 const empty=()=>({treaties:{},rivalries:[],nominations:{}});
 const stamp=(s,r)=>uint(r)&&r>0&&r<=s.revision;
-const credential=(s,a,r)=>!r.credential||hasCredential(s.actors[a],r.credential);
+const credential=(s,a,r)=>!roleAdmissionFailure(s,a,r);
 const successionActions=['nominate-successor','accept-succession','reject-succession','cancel-succession'];
 // A private house has no recruitment board. Its seat and the house fact
 // supply the venue and disclosure, without opening membership to visitors.

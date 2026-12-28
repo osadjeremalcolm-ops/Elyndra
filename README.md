@@ -2876,6 +2876,55 @@ Godhood retains its separate divine rules. A title, recipe or traded component n
 
 An NPC can pursue missing skills, lessons or qualifications for a disclosed local design under an existing work goal or livelihood. The actor must be able to use the native process. The ordinary workshop planner checks availability and supplies again at the bench. No training or consent is granted by a plan.
 
+### Recognition, employment and commissions
+
+A smith may be skilled enough to make a hinge, trusted by a customer to make a matched set and still need a licence for a guild post. Decide which evidence matters for each opportunity. The same rules apply to surveyors, scholars, healers and other practitioners.
+
+**Define the evidence once.** For example, a local guild could recognise smiths who have delivered two commissions and reached a particular standard of workmanship. Register the following through the existing profession extension route in a world with a forging skill.
+
+```json
+{
+  "professionExtensions": {
+    "smithing": {
+      "recognitions": {
+        "proven-maker": {
+          "title": "Proven maker",
+          "recognition": {"mastery": {"forging": 35}, "commissions": 2}
+        }
+      }
+    }
+  }
+}
+```
+
+Each named entry states its own evidence directly. At the point of use, combine any number of names from that profession with additional conditions. Every condition applies. Two entries with the same displayed title can require different evidence. A demonstration must be successful, and a delivered commission must have a matching order, finished piece, maker and receipt. Personal practice pieces, unfilled orders and rejected goods earn no delivery credit. The actual maker keeps the record after leaving an employer.
+
+| Where the GM puts the condition | Example field | Effect |
+| --- | --- | --- |
+| Paid work or a creation design | `"recognition": {"recognitions": ["proven-maker"]}` | Check the practitioner when they attempt the work. |
+| Guild role | `"standard": {"profession": "smithing", "recognition": {"recognitions": ["proven-maker"]}}` | Check at admission or appointment. An explicit role credential still applies. |
+| Paid work | `"premium": {"recognition": {"recognitions": ["proven-maker"]}, "bonus": 3}` | Quote three extra coins to eligible workers. Pay once on success. |
+| Customer order | `"recognition": {"mastery": {"forging": 20}}` | Apply the customer's requirement alongside the actual recipe requirements. |
+
+**Employment.** A paid invitation must describe a viable post for a new member at their starting standing. Recheck entry, role, work requirements and available funds when they accept. A subsequent loss of reputation can change future terms without removing an existing office. A joining bonus and a wage are separate transfers. Only ordinary paid work with a positive net wage can specify a premium. Incidental support work and shared survey contracts keep their existing terms. A worker who first qualifies during a shift can claim the better rate on a later shift. The shop records the full wage on its payroll and allows for the highest offered rate when reserving funds.
+
+**A direct order.** Give a local `commission` goods target a `commission` field like the one below. Make the corresponding `craft` target point back with `order` set to the customer target ID. Use an existing individual creation recipe and a maker who can practise it. For guild work, omit `maker` and use the [institutional workshop](#creation-xiv--institutional-workshop-commissions) with its own stock and wage.
+
+```json
+{
+  "work": "make-hinges",
+  "maker": "local-smith",
+  "price": 8,
+  "minimumQuality": 65,
+  "recognition": {"mastery": {"forging": 20}},
+  "reputation": 1
+}
+```
+
+Placing the order authorises the price. The customer keeps their money and can cancel while the order is open. The named artisan decides whether to take up the work. At delivery both parties must still be present and able to transact. Commercial orders honour explicit recipe licences. A direct artisan supplies the inputs, retains any rejected piece and receives the agreed price only for a qualifying delivery. The guild pays the normal wage for a successfully made piece even if the customer rejects it. A failed attempt costs its ordinary materials and time. The customer pays nothing in either case and can still cancel. A qualifying delivery transfers the piece once and applies any agreed gain to the maker's existing professional reputation, capped at 100.
+
+**NPCs.** A chosen job or guild role can motivate a real lesson, examination, demonstration or delivery to a customer who has already approached the artisan. A known open order can also motivate work through an existing livelihood policy, with protected stock respected. A prospective teacher may remember work personally received in the same trade. Each delivered order contributes four points to that decision and each distinct successful lesson they supervised contributes two, up to ten in total. This private consideration leaves relationships unchanged. A negative disposition still blocks ordinary consent and an explicit NPC decision takes precedence.
+
 ### Beast forging in play
 
 A smith making an established personal hunt design can rely on the guild credential or demonstrate ability. The independent route requires forging at 20, rising to 30 plus enchantment at 20 for advanced designs. It also requires the beast-forging skill or familiarity with each beast material through relevant species knowledge, actual appraisal or one's own previous smithwork with it. The same attempt also practises a learned beast-forging skill. Independent access covers the original personal patterns only. Explicit restrictions on altered designs, institutional work and commissions still apply.
@@ -3880,6 +3929,9 @@ Creation designs optionally require native capability evidence: a proven Arcane 
 Creation XIII follow-through: Dimensional manufacturing gates use a named actually traversed Rift, earned native Attainment, retained fact knowledge and functioning lattice integrity. Arcane minimum Circle validation is scoped to the actual law's circle limit. Added a native trajectory capability test (native action fixture, not a full manufacturing transaction). Multi-layer inscription regression 1305/1306; the one failed merchant fixture is corrected in 2e56a1e. Expanded suite expected 1309. No migration.
 
 ## Creation XIV — institutional workshop commissions
+
+See also [direct orders and professional recognition](#recognition-employment-and-commissions).
+
 A registered local commission links to one existing institutional individual craft target, a fixed customer-authorised price and optional cancellation target. Placement records actual customer consent, but does not withdraw funds or hold escrow. An independent authorised worker must possess actual professional/native capability, use the organisation's real materials/tools, have a funded treasury for the wage, and find the customer present and still able to pay. On success the unique manufactured item enters the customer's existing stock, customer price enters the treasury, worker receives existing wage, and affiliation progress applies once through the shared engine. Failure consumes the workshop inputs and paid action resources, not customer funds or wage, leaving the order open. Customer can cancel before completion. Completion is idempotent, permanently records maker/item/revision and cannot be reused. Initial commissions are local, single finished items, fixed price, not escrow or remote contracts. Added two transaction tests including actual independent NPC work, funds/locality, failure, cancellation and replay. Fixed previous Runic proof test's missing worker account (prior 1307/1308; other tests passed). No migration.
 
 Creation XIV follow-through: commissions optionally promise a minimum finished quality. A successful but substandard creation remains in institutional stock; the worker receives the ordinary earned wage but the customer is not charged, the order stays open and can be retried or cancelled. Affiliation progress follows existing successful manufacturing semantics. Actual institutional manufacture now records the institution alongside the individual maker in item provenance. Commission completion validates this provenance and the contracted minimum quality. Added one transaction test for the quality guarantee. Previous expanded suite 1308/1309 (single missing-account fixture fixed); expected 1312. No migration.

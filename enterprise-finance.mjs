@@ -1,3 +1,4 @@
+import {maximumProfessionalWage} from './economic-funding.mjs';
 import {validPolicyInputs,policyChoices,preparePolicy,applyPolicy} from './economic-decisions.mjs';
 import {validSavingsInputs,prepareSavings,applySavings,savingsChoices} from './economic-mobility.mjs';
 import {privatePurseTarget,validSupportInputs,prepareSupport,applySupport,supportChoices} from './family-support.mjs';
@@ -47,7 +48,7 @@ function unpledged(s,k,includeHelpers=true){
  for(const t of targetValues(s)){
   const p=t.profession;
   if(p?.employer!==k||!p.wage||!p.uses||!includeHelpers&&p.supportFor)continue;
-  amount-=p.uses*p.wage;
+  amount-=p.uses*maximumProfessionalWage(p);
   if(amount<=0)return 0;
  }
  return amount;

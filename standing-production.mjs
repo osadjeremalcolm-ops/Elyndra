@@ -1,3 +1,4 @@
+import {maximumProfessionalWage} from './economic-funding.mjs';
 // A standing contract can replace a shift only from a sale of the output.
 // Ordinary finite jobs, including any that predate adoption, keep their terms.
 import {standingQuote} from './market-circulation.mjs';
@@ -62,7 +63,7 @@ export function replaceShift(s,targetId,receipts){
  for(const [id,x] of Object.entries(contracts)){
   if(x.counter!==targetId)continue;
   const p=s.targets[id].profession,k=p.employer,order=e(s).production[id];
-  if(p.uses>=x.limit||!businessCanBuy(s,k,p.wage,true))return;
+  if(p.uses>=x.limit||!businessCanBuy(s,k,maximumProfessionalWage(p),true))return;
   const [[item,batch]]=Object.entries(s.goods.recipes[order.recipe].outputs);
   const space=order.limit-(s.goods.stocks[k][item]??0);
   if(Math.floor(space/batch)>p.uses)p.uses++;

@@ -58,3 +58,7 @@ export function releaseExpiredProjects(s){
   const b=s.economy.balances;if(uint(b[c.issuer]+c.escrow)){b[c.issuer]+=c.escrow;c.escrow=0;}
  }
 }
+
+// A finite opening can be taken by any eligible worker. Keep enough
+// for its highest quoted wage when committing the same funds elsewhere.
+export function maximumProfessionalWage(p){return p.wage+(p.premium?.bonus??0);}

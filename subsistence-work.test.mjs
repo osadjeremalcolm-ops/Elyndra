@@ -32,7 +32,8 @@ test('public support work pays the worker once from real funds with no roll or t
  assert.equal(npc.result.npcAction.targetId,job);
  assert.deepEqual(npc.state.economy.balances,{a:0,b:1,stall:11});
  assert.equal(npc.state.actors.b.career,undefined);
- assert.equal(npc.result.pursuit,undefined);assert.equal(npc.result.occupation.cpDelta,0);
+ assert.equal(npc.result.pursuit,undefined);assert.equal(Object.hasOwn(npc.result.occupation,'cpDelta'),false);
+ assert.equal(npc.result.occupation.coinDelta,1);assert.equal(npc.result.occupation.mastery,undefined);
  assert.equal(npc.state.actors.b.living.health.stamina,70);
  assert.equal(npc.state.actors.a.living.health.stamina,100);
  assert.equal(npc.state.rng,s.rng);assert.equal(npc.state.time,3600);
@@ -41,7 +42,8 @@ test('public support work pays the worker once from real funds with no roll or t
  assert.deepEqual(own.state.economy.balances,{a:1,b:1,stall:10});
  assert.equal(own.state.actors.a.living.health.stamina,70);
  assert.equal(own.state.actors.a.career,undefined);
- assert.equal(own.result.pursuit,undefined);assert.equal(own.result.occupation.cpDelta,0);
+ assert.equal(own.result.pursuit,undefined);assert.equal(Object.hasOwn(own.result.occupation,'cpDelta'),false);
+ assert.equal(own.result.occupation.coinDelta,1);assert.equal(own.result.occupation.mastery,undefined);
  assert.equal(own.result.roll,null);assert.equal(own.state.time,7200);
 });
 test('sales can fund idle shifts without touching contracted pay, reinstalling or creating money',()=>{
