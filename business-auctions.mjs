@@ -1,3 +1,4 @@
+import {maximumProfessionalWage} from './economic-funding.mjs';
 // A descending auction settles on the first exact-price bid. Until then
 // there is no escrow, no remote delivery and no claim on a bidder's purse.
 import {marketPrice,prepareLiquidation,applyTrade} from './goods.mjs';
@@ -88,7 +89,7 @@ function recovery(s,k,c,price){
  for(const t of targetValues(s)){
   const p=t.profession;
   if(p?.employer!==k||p.supportFor||!p.uses||!p.wage)continue;
-  free-=BigInt(p.wage)*BigInt(p.uses);
+  free-=BigInt(maximumProfessionalWage(p))*BigInt(p.uses);
   if(free<=0n)return 0;
  }
  return Math.min(price,Number(free),c.loss-c.recovered,max-s.economy.balances[c.creditor]);

@@ -94,7 +94,7 @@ import {divineSeed,seedProfile,personalPaths} from './people-origins.mjs';
 import {unpersonified,raceOf,naturalCapabilities,peopleProfile,beastAncestry,raceView} from './species.mjs';
 import {registerFamilies,restrictedTitle} from './families.mjs';
 import {expandHistoricalHousehold} from './contextual-household.mjs';
-import {registerOrganisations} from './organisations.mjs';
+import {registerOrganisations,validateOrganisationFounders} from './organisations.mjs';
 import {registerCircleContests} from './academy-circle-contests.mjs';
 import {registerSponsorships} from './academy-sponsorship.mjs';
 import {registerArenaMatches} from './academy-arena.mjs';
@@ -295,6 +295,7 @@ export function applyRegistration(s,inputs){
  if(own(inputs,'lifecycles'))inputs={...inputs,lifecycles:{...inputs.lifecycles}};
  prepareLifecycleBirthdays(s,inputs);
  registerGoods(s,inputs);registerOrganisations(s,inputs);const wildlifeBirths=registerFamilies(s,inputs);registerInheritance(s,inputs);registerLifecycles(s,inputs);completeBirthdays(s,inputs);registerDivinities(s,inputs);registerBackgrounds(s,inputs);registerImmersion(s,inputs);registerMartial(s,inputs);registerTechniques(s,inputs);registerHigh(s,inputs);registerSoul(s,inputs);registerArcane(s,inputs);registerRunic(s,inputs);registerDimensional(s,inputs);registerTransmutation(s,inputs);registerCovenant(s,inputs);registerMysticism(s,inputs);registerGodhood(s,inputs);registerPatronage(s,inputs);registerWarfare(s,inputs);registerJustice(s,inputs);registerEvents(s,inputs);registerCreatureTerritories(s,inputs);
+ validateOrganisationFounders(s,inputs);
  registerArenaMatches(s,inputs);registerSponsorships(s,inputs);registerCircleContests(s,inputs);registerPresentations(s,inputs);
  const births=registerSupremeBirths(s,inputs);
  const training=inheritanceTrainingTargets(s,Object.keys(inputs.actors??{}));

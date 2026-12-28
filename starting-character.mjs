@@ -162,7 +162,7 @@ export function establishedOpeningOptions(s){
  const where=new Set(locations.map(x=>x.id)),jobs=new Map();
  for(const t of Object.values(s.targets)){
   const p=t.profession,org=p&&s.organisations?.[p.employer],role=org?.entryRole;
-  if(!where.has(t.location)||p?.kind!=='work'||!org||!role||org.roles[role]?.permissions.length!==0||org.roles[role].credential||t.affiliation&&!t.affiliation.roles.includes(role)||org.academy)continue;
+  if(!where.has(t.location)||p?.kind!=='work'||!org||!role||org.roles[role]?.permissions.length!==0||org.roles[role].credential||org.roles[role].standard||t.affiliation&&!t.affiliation.roles.includes(role)||org.academy)continue;
   const info=[org.entryFact,'fact-'+p.employer,...Object.keys(s.world.facts).filter(k=>s.world.facts[k].entityId===p.employer)].find(k=>narrative(s,k));
   if(!info)continue;
   // Ordinary work records name skills in requiresSkills/development; a

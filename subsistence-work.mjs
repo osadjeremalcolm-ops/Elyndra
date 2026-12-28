@@ -1,3 +1,4 @@
+import {maximumProfessionalWage} from './economic-funding.mjs';
 import {managedBusiness} from './business-resolution.mjs';
 import {inArrears} from './enterprise-finance.mjs';
 // Local, finite shifts use the same profession, wage and clock owners as skilled work.
@@ -45,7 +46,7 @@ function capacity(s,vendor){
  const balance=s.economy.balances[vendor];let pledged=0;
  for(const [,t] of targetEntries(s)){
   const p=t.profession;
-  if(p?.employer===vendor&&p.wage&&p.uses&&!support(p))pledged+=p.uses*p.wage;
+  if(p?.employer===vendor&&p.wage&&p.uses&&!support(p))pledged+=p.uses*maximumProfessionalWage(p);
  }
  return Math.max(0,Math.min(8,Math.floor(balance/2),balance-pledged));
 }

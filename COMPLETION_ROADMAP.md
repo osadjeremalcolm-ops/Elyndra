@@ -8,7 +8,9 @@ Package A covers work, study, hiring, personal manufacture, the guild examinatio
 
 **28 December 2026 — Package C · [Professional methods in Free Creation](README.md#professional-methods-in-free-creation).** Practised techniques can improve one existing property of a real material, component or paid treatment. Original design, reproduction, independent workshop study, private records and all eight personal disciplines use the same ordinary craft attempt. Each discipline retains its own permissions and costs. Legacy designs need no conversion.
 
-**Next · Package D.** Connect professional practice and recognition to employment, guilds, commissions and social standing. Use existing relationships, institutions, agreements and local economic conditions. Preserve independent work and separate a right to practise from practical ability.
+**28 December 2026 — Package D · [Recognition, employment and commissions](README.md#recognition-employment-and-commissions).** Employers, guilds and customers can apply the same earned recognition to jobs, appointments, pay and orders. Direct commissions use the maker's own stock. Guilds retain their own supply and wage terms. Accepted work follows the actual maker and can inform a customer's later decision to teach. NPCs can pursue a chosen post through real lessons, trials or deliveries. Existing campaigns require no conversion.
+
+**Next · Package E.** Connect longer-term NPC careers and changes in local work opportunities to the existing living world, supply, demand and passage of time.
 
 **27 December 2026 — [Private scene read](README.md#private-scene-read).** Returning scenes now draw together the last observation, earlier terms, linked people and places, local conditions and potential actions. The contextual GM fills ordinary gaps in play and registers consequences through existing owners. Setting preparation, including for existing campaigns, leaves player decisions and clock advancement to play.
 

@@ -1,6 +1,6 @@
 // Historical initialization of NEW actors is not a replay of their past actions.
 // The live competence, career and evidence owners remain authoritative.
-import {hasCredential} from './professions.mjs';
+import {roleAdmissionFailure} from './organisations.mjs';
 import {demonstrated} from './development-challenge.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -36,7 +36,8 @@ export function registerBackgrounds(s,inputs){
   // institution. Privileged roles still require appointment/succession.
   for(const [k,m] of Object.entries(b.memberships??{})){
    const o=own(s.organisations,k)?s.organisations[k]:null,r=o&&own(o.roles,m?.role)?o.roles[m.role]:null;
-   if(!only(m,['fact','role','standing'])||!known(m.fact)||!r||r.permissions.length||own(o.members,a)||r.credential&&!hasCredential(actor,r.credential)||!Number.isSafeInteger(m.standing)||Math.abs(m.standing)>100)throw Error('invalid historical membership');
+   if(!only(m,['fact','role','standing'])||!known(m.fact)||!r||r.permissions.length||own(o.members,a)||!Number.isSafeInteger(m.standing)||Math.abs(m.standing)>100)throw Error('invalid historical membership');
+   if(roleAdmissionFailure(s,a,o.roles[o.entryRole],r))throw Error('invalid historical membership');
    o.members[a]={role:m.role,joinedAt:s.revision,standing:m.standing};memberships[k]=m.fact;
   }
   bs[a]={events:structuredClone(b.events),careers,memberships,revision:s.revision};

@@ -23,7 +23,7 @@ import {ordinaryIntegrity,functionalProperties} from './item-functions.mjs';
 import {storageProfile,validateStorage,validStorageTarget,prepareStorage,applyStorage,storageView,carriedLoad} from './storage-items.mjs';
 import {spendOrdinaryUse} from './crafted-equipment.mjs';
 import {ecologyDepleted,regionAt,untrackedPopulation} from './world-scope.mjs';
-import {validateCredential,hasCredential,advanceMastery,professionalPrecision} from './professions.mjs';
+import {validateCredential,hasCredential,advanceMastery,professionalPrecision,practiceSnapshot,practiceChanges} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -591,17 +591,21 @@ export function applyGoods(s,q,plan,success,resolution={}){
   const x=s.goods.items[item]?.creationRecord,d=x?.facility&&s.goods.recipes[x.design].creation.facility.durability;
   if(d)facilityWear.push(spendEquipmentWear(s,{item,wear:d.wear}));
  }
+ const sale=plan.commissionSale;
+ const before=success&&sale&&a.career?.[sale.profession]?practiceSnapshot(s,q.actorId,sale.profession):null;
  const made=success&&plan.creation?finishCreation(s,q.actorId,plan.creation,resolution.total,resolution.dc,resolution.modifier,resolution.nativeWork,p.seconds,q.requestId):null;
  const architecture=plan.construction&&settleConstruction(s,q,plan.construction,success,made);
  const failedDesign=!success&&plan.creation?s.goods.recipes[plan.creation.recipe].creation:null;
  const failedLearning=failedDesign&&!failedDesign.manuscript?.stationery?failedGoodsLearning(s,q,failedDesign.profession,plan.creation.practiceSkills??failedDesign.skills,failedDesign.challenge,resolution):{};
  if(made?.key){installHuntEquipmentTargets(s,q,made,s.targets[q.targetId].location);installCraftedMedicine(s,made.key,s.targets[q.targetId].location);installCraftedManuscript(s,made.key,s.targets[q.targetId].location);}
  const wage=success?(plan.wage??0):0;if(wage){s.economy.balances[owner]-=wage;s.economy.balances[q.actorId]+=wage;}
- const commission=made?.key&&plan.commissionSale?settleCommission(s,q,plan.commissionSale,made,owner):null;
+ const commission=sale?settleCommission(s,q,sale,made,owner):null;
+ const proceeds=commission?.status==='complete'?commission.price:0;
+ if(before&&proceeds)Object.assign(commission,practiceChanges(s,q.actorId,sale.profession,before,made.growth));
  if(made?.key&&!made.record.facility&&commission?.status!=='complete')m[made.key]=made.quantity;
  if(made?.residue)m[made.residue.item]=made.residue.quantity;
  return {kind:p.kind,...worn,...(architecture?{architecture}:{}),...(plan.gatheringTools?{tools:plan.gatheringTools}:{}),...failedLearning,
-  ...(!made?.key&&plan.creation?.methods?{methods:structuredClone(plan.creation.methods)}:{}),...(tradeMastery&&Object.keys(tradeMastery).length?{mastery:tradeMastery}:{}),...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...craftedWork(s,made.key,true),...structuredClone(made.record),...finishedGradeView(s,made.record,knownAppraisals(s,q.actorId))},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:architecture&&made?{mastery:made.growth}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(success&&plan.importCharge?{tariff:plan.importCharge.amount}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0)-(architecture?.fee??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+(commission?.price??0)-(architecture?.fee??0):0}:{})};
+  ...(!made?.key&&plan.creation?.methods?{methods:structuredClone(plan.creation.methods)}:{}),...(tradeMastery&&Object.keys(tradeMastery).length?{mastery:tradeMastery}:{}),...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...craftedWork(s,made.key,true),...structuredClone(made.record),...finishedGradeView(s,made.record,knownAppraisals(s,q.actorId))},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:architecture&&made?{mastery:made.growth}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(success&&plan.importCharge?{tariff:plan.importCharge.amount}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0)+proceeds-(architecture?.fee??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+proceeds-(architecture?.fee??0):0}:{})};
 }
 function craftedWork(s,item,assessed=false){
  const work=workSummary(s,item,assessed);

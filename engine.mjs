@@ -214,7 +214,7 @@ import {weaponDelivery,reconcileEquipment,spendEquipmentWear,spendEquipmentActiv
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,manifestationBody,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
-import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,missingDemonstrations,professionalGoalDependency,professionalQualificationNeeded,professionalPrerequisites,professionalTerms} from './professions.mjs';
+import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,missingDemonstrations,professionalGoalDependency,professionalQualificationNeeded,professionalPrerequisites,professionalTerms,combinedRecognition,completedCommissions} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,speechOnly,validDialogue,dialogueView,socialObligations,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
@@ -1709,6 +1709,7 @@ function originalManuscriptPlan(s,a,x){
   return registerOriginalWorkshop(s,a,undefined,id,name,recipe,copy.seconds,parent,excerpts);
  }
  const source=s.targets[x.workshop],p=source?.goods,r=s.goods.recipes[p?.recipe],d=r?.creation,b=d?.manuscript;
+ if(p?.order)return null;
  if(!b||b.stationery||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||x.workshop.startsWith('reproduce-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))||d.native||d.contributors||d.distinction||d.insight)return null;
  if([...b.requiresKnowledge,...(d.knowledge??[]),...(p.requiresKnowledge??[]),...b.facts].some(k=>!known(k))||facts.some(k=>b.requiresKnowledge.includes(k)))return null;
  if(facts.length===b.facts.length&&facts.every(k=>b.facts.includes(k)))return null;
@@ -1762,6 +1763,7 @@ function physicalMethod(d,kind){
 function originalPhysicalPlan(s,a,x){
  if(!validPhysicalDesign(x)||!s.world)return null;
  const actor=s.actors[a],source=s.targets[x.workshop],p=source?.goods,base=s.goods?.recipes[p?.recipe];
+ if(p?.order)return null;
  let parent;
  if(x.parent){
   const entity=s.world.entities[x.parent],root=s.targets[entity?.links?.find(l=>l.kind==='target')?.id],target=s.targets[x.parent+'-write'];
@@ -1918,6 +1920,7 @@ function validReproduction(x){return record(x)&&Object.keys(x).length===2&&valid
 function reproductionPlan(s,a,x,preview=false){
  if(!validReproduction(x)||!/^original-(physical|manuscript)-[a-f0-9]{32}$/.test(x.design))return null;
  const actor=s.actors[a],manual='fact-'+x.design,entity=s.world?.entities[x.design],recipe=s.goods?.recipes[x.design],original=s.targets[x.design+'-write'],origin=s.targets[entity?.links?.find(l=>l.kind==='target')?.id],source=s.targets[x.workshop],p=source?.goods;
+ if(p?.order)return null;
  if(!actor?.living?.health.hp||!actor.knowledge.includes(manual)||entity?.kind!=='manual'||s.world.facts[manual]?.entityId!==x.design||!recipe?.creation?.knowledge?.includes(manual)||original?.goods?.recipe!==x.design||!origin?.goods||!p||p.kind!=='craft'||!p.uses||p.recipe!==origin.goods.recipe||source.secret||source.location!==actor.location||[...(p.requiresKnowledge??[]),...(original.goods.requiresKnowledge??[]),...(recipe.creation.knowledge??[])].some(k=>!actor.knowledge.includes(k))||x.workshop.startsWith('original-')||x.workshop.startsWith('reproduce-')||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
  if(!Object.values(s.goods.items).some(i=>i.creationRecord?.design===x.design))return null;
  // Do not replace a physical restriction with a less demanding workshop.
@@ -5665,7 +5668,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const changedEvents=advanceEvents(n,q,result).filter(x=>n.actors[q.actorId].knowledge.includes(n.worldEventLaws[x.id].fact));if(changedEvents.length)result.worldEvents=changedEvents;
  releaseExpiredProjects(n);
  if(!historical){
-  const batch=settleCirculation(s,n,q,t,success,inventory);
+  const batch=settleCirculation(s,n,q,t,success,inventory,occupation);
   if(batch&&result.occupation)result.occupation.produced=batch;
   updateTestamentContacts(s,n);
  }
@@ -7311,7 +7314,7 @@ function npcWorkshopInvention(s,a,principal){
  if(!stock||!actor.career||!s.world)return null;
  const known=k=>actor.knowledge.includes(k),recipes=s.goods.recipes,items=s.goods.items;
  const proofs=new Set(Object.values(items).filter(i=>i.creationRecord?.maker===a).map(i=>i.creationRecord.design));
- const local=Object.entries(s.targets).filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
+ const local=Object.entries(s.targets).filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.goods.order&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
  const materialSelection=r=>{
   const selection=chooseNpcCreationMaterials(s,r,a,a,{reserve}),selected=selection&&resolveCreationMaterials(s,r,selection);
   return selected&&Object.entries(selected.recipe.inputs).every(([k,n])=>(stock[k]??0)-n>=(reserve[k]??0))?selection:null;
@@ -7542,7 +7545,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  // and its own prerequisite lesson before the work is possible. Use
  // the ordinary planner for each individual decision. No queued chain,
  // invented admission, automatic wage or awarded mastery.
- if(s.economy?.professions&&n.goals.some(g=>!g.done&&(s.targets[g.targetId]?.profession||g.intent==='craft'))){
+ if(s.economy?.professions&&n.goals.some(g=>!g.done&&(s.targets[g.targetId]?.profession||g.intent==='craft'||g.intent==='join'))){
   const disclosed=t=>t?.location===a.location&&t.profession?.uses&&!t.secret&&!t.opportunity&&!t.profession.requiresKnowledge?.some(k=>!known.has(k));
   const availableGoal=g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||known.has(g.requiresKnowledge))&&!g.inputs;
   const ordinaryGoal=(g,t)=>disclosed(t)&&t.profession.kind===g.intent;
@@ -7550,16 +7553,28 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   for(const g of n.goals){
    if(!availableGoal(g))continue;
    const t=s.targets[g.targetId];
-   if(g.intent==='craft'){
+   if(g.intent==='join'){
+    // Only a chosen and disclosed entry route can motivate study. The
+    // planner still checks vacancy, local access and admission every turn.
+    const j=t?.organisation,o=s.organisations?.[j?.id],role=o?.roles[o.entryRole];
+    if(j?.kind!=='join'||t.location!==a.location||t.secret||t.opportunity||!j.uses||!o?.open||o.members[actorId]||o.entryFact&&!known.has(o.entryFact))continue;
+    const {standard,credential}=role,profession=credential&&!a.career?.[credential.profession]?.qualifications.includes(credential.qualification)?credential.profession:standard?.profession;
+    if(profession)work.set(g,{kind:'work',profession,requiresSkills:[],
+     requiresQualifications:credential?.profession===profession?[credential.qualification]:[],
+     ...(standard?.profession===profession?{recognition:standard.recognition}:{})});
+   }else if(g.intent==='craft'){
     const d=localCraftDesign(s,actorId,t);if(!d)continue;
     const need=creationProfessionalRequirements(s,d),goods=t.goods,credential=s.goods.recipes[goods.recipe].credential;
     // Ordinary independent hunting crafts retain their practical route.
     // A workshop licence for another trade never grants skills in this one.
-    if(credential?.profession===d.profession&&(goods.institution||!independentHuntCraft(s,actorId,goods.recipe)))
+    if(credential?.profession===d.profession&&(goods.institution||goods.order||!independentHuntCraft(s,actorId,goods.recipe)))
      need.requiresQualifications=[...new Set([...need.requiresQualifications,credential.qualification])];
+    const order=s.targets[goods.order]?.goods?.commission;
+    if(order?.recognition)need.recognition=combinedRecognition(s.economy.professions[d.profession],need.recognition,order.recognition);
     work.set(g,need);
    }else if(ordinaryGoal(g,t))work.set(g,t.profession);
   }
+  for(const [goal,p] of work)work.set(goal,professionalPrerequisites(s,p));
   const proofs=new Set([...work.values()].flatMap(p=>p.recognition?.demonstrations??[]));
   const lessons=localTargets.filter(([id,t])=>{
    if(!disclosed(t))return false;
@@ -7607,10 +7622,10 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
     if(result.reason==='resource'&&recover(result.needed,g))break;
    }
   }
-  if(lessons.length){
+  if(lessons.length||s.goods?.commissions){
    const capabilityBlocked=x=>['professional-capability','professional-recognition'].includes(x.reason);
-   for(const [goal,needs] of work){
-    const target=s.targets[goal.targetId],p=professionalPrerequisites(s,needs);
+   for(const [goal,p] of work){
+    const target=s.targets[goal.targetId];
     if(!capabilityBlocked(assess(goal.targetId,target,goal.intent)))continue;
     const career=a.career?.[p.profession];
     // Direct prerequisites take precedence. One required examination can
@@ -7623,6 +7638,21 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
     const candidates=lessons.filter(([id,t])=>id!==goal.targetId&&!authored.has(id)&&
      (missing.has(id)||requirements.some(required=>professionalGoalDependency(career,t.profession,required,s)))
     ).map(([id,t])=>({id,t,intent:t.profession.kind,result:assess(id,t,t.profession.kind)}));
+    // An actual local request addressed to this artisan can supply
+    // experience needed for a chosen job. Never invent a customer or
+    // spend stock outside an established livelihood policy.
+    const evidence=p.recognition;
+    const needsDelivery=evidence?.commissions&&completedCommissions(s,actorId,p.profession)<evidence.commissions;
+    if(s.goods?.commissions&&(needsDelivery||(career?.reputation??0)<evidence?.reputation)){
+     for(const [id,t] of localTargets){
+      const order=t.goods?.order,c=order&&s.targets[order]?.goods?.commission;
+      if(c?.maker!==actorId||t.goods.kind!=='craft'||authored.has(id)||
+         n.livelihood&&!known.has(n.livelihood.opportunities[id])||
+         localCraftDesign(s,actorId,t)?.profession!==p.profession)continue;
+      if(!c.reputation&&!needsDelivery)continue;
+      candidates.push({id,t,intent:'craft',result:assess(id,t,'craft')});
+     }
+    }
     const ready=candidates.find(x=>!x.result.reason);
     if(ready&&add(ready.id,ready.t,ready.intent,goal))break;
     if(candidates.some(x=>x.result.reason==='resource'&&recover(x.result.needed,goal)))break;
@@ -10833,6 +10863,12 @@ function inspectLocalActionsPrepared(s,actorId,principal,preview){
   else if(t.context?.publicNotice||observation||survey||contextualTask||cooperative||training){intent='attempt';name=t.context.description;}
   else if(t.travel){intent='move';name=s.world?.entities?.[t.travel.to]?.name??t.travel.to;}
   else if(t.profession){intent=t.profession.kind;name=careerLabel(s,targetId)??(t.profession.supportFor?'Market assistance · '+s.world.entities[t.profession.employer].name:t.profession.profession+' — '+intent);}
+  else if(!npc&&['commission','cancel-commission'].includes(t.goods?.kind)){
+   intent=t.goods.kind;
+   const c=t.goods.commission??s.targets[t.goods.order].goods.commission;
+   const recipe=s.goods.recipes[s.targets[c.work].goods.recipe];
+   name=(intent==='commission'?'Commission · ':'Cancel order · ')+Object.keys(recipe.outputs).map(k=>s.goods.items[k].name).join(' / ');
+  }
   else if(t.goods&&(['buy','sell','appraise'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=(t.goods.theft?'Unlawful taking · ':'')+(s.goods?.items?.[t.goods.item]?.name??'');}
   else if(t.organisation?.kind==='relinquish-title'){intent='relinquish-title';name='Relinquish title · '+s.world.entities[t.organisation.id].name;}
   else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}
@@ -10863,8 +10899,9 @@ function inspectLocalActionsPrepared(s,actorId,principal,preview){
    ...(observation||survey||contextualTask?{kind:observation?'observation':survey?'survey':'contextual-task',...(t.physical?.onFailure?{hazardous:true}:{}),...(t.opportunity?{closesAt:t.opportunity.closesAt}:{}),...(t.context.requirements?{requirements:structuredClone(t.context.requirements)}:{}),...(t.context.reward?{reward:structuredClone(t.context.reward)}:{}),...(t.affiliation?{institution:t.affiliation.id}:{})}:{}),
    ...(training?{kind:'training',technique:t.martialUse.technique,application:t.martialUse.application,intensity:t.martialTrial.intensity,...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
    ...(t.travel?{destination:t.travel.to,...(plan.travel?.crossing?{crossing:plan.travel.crossing}:{}),...(plan.travel?.roadSecondsSaved?{roadSecondsSaved:plan.travel.roadSecondsSaved}:{}),...(plan.travel?.inspectionSeconds?{inspectionSeconds:plan.travel.inspectionSeconds}:{}),...(plan.travel?.journey?{journey:structuredClone(plan.travel.journey)}:{})}:{}),
-   ...(t.goods?{quantity:t.goods.quantity,price:plan.goods?.quotedPrice??t.goods.price,...(lot?{lot}:{})}:{}),
-   ...(t.profession?{profession:t.profession.profession,wage:t.profession.wage,fee:t.profession.fee}:{}),
+   ...(plan.goods?.commissionAction?{price:(t.goods.commission??s.targets[t.goods.order].goods.commission).price,
+    minimumQuality:(t.goods.commission??s.targets[t.goods.order].goods.commission).minimumQuality??1}:t.goods?{quantity:t.goods.quantity,price:plan.goods?.quotedPrice??t.goods.price,...(lot?{lot}:{})}:{}),
+   ...(t.profession?{profession:t.profession.profession,...plan.profession.pay,fee:t.profession.fee}:{}),
   });
  }
  // The GM can choose a carried book for this independent reader. Use
@@ -10982,10 +11019,12 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
    options.push({targetId:id,intent:p.kind,name:g.items[p.item].name});
   }else{
    const r=g.recipes[p.recipe];if(!known(r.creation?.knowledge))continue;
+   const order=p.order&&s.targets[p.order].goods.commission;
+   if(order&&(order.maker!==actorId||g.commissions?.[p.order]?.status!=='open'))continue;
    const kind=g.items[Object.keys(r.outputs)[0]].kind;
    const method=r.creation?.manuscript?'manuscript':physicalMethod(r.creation,kind)?'physical':undefined;
    options.push({targetId:id,intent:p.kind,name:Object.keys(r.outputs).map(k=>g.items[k].name).join(' / '),
-    ...(method?{creation:{kind,method,demonstrated:made.has(p.recipe)}}:{})});
+    ...(order?{order:p.order,price:order.price,minimumQuality:order.minimumQuality??1}:method?{creation:{kind,method,demonstrated:made.has(p.recipe)}}:{})});
   }
  }
  for(const x of reproductions)options.push({targetId:x.targetId,intent:'craft',name:g.items[x.id].name,inputs:x.inputs});

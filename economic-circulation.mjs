@@ -1,3 +1,4 @@
+import {maximumProfessionalWage} from './economic-funding.mjs';
 import {economicPolicyView,validateDecisions} from './economic-decisions.mjs';
 import {dutyPercent} from './fiscal-policy.mjs';
 import {validateMobility,financialView} from './economic-mobility.mjs';
@@ -135,7 +136,7 @@ function restock(n,worker,vendor){
   let reserved=0;
   for(const o of Object.values(n.targets)){
    const job=o.profession;
-   if(job?.employer===vendor)reserved+=job.uses*job.wage;
+   if(job?.employer===vendor)reserved+=job.uses*maximumProfessionalWage(job);
   }
   if(n.economy.balances[vendor]+trade.coin<reserved||BigInt(marketPrice(n,p))*BigInt(batch)<BigInt(-trade.coin+1)*BigInt(p.quantity))continue;
   let plan;
@@ -157,7 +158,7 @@ function restock(n,worker,vendor){
 
 // Called exactly once after ordinary settlement. A repeat request reads its
 // original receipt; neither a preview nor historical authoring reaches here.
-export function settleCirculation(s,n,q,t,success,inventory){
+export function settleCirculation(s,n,q,t,success,inventory,occupation){
  if(!n.economy?.circulation)return;
  let produced;
  const p=t?.goods,job=t?.profession;
@@ -168,7 +169,7 @@ export function settleCirculation(s,n,q,t,success,inventory){
      n.goods.items[p.item]?.kind==='food')installRetail(n);
  }
  if(success&&job?.kind==='work'&&job.wage&&privateShop(n,job.employer)){
-  add(account(n,job.employer),'payroll',job.wage);
+  add(account(n,job.employer),'payroll',job.wage+(occupation?.bonus??0));
   if(job.supportFor)restock(n,q.actorId,job.employer);else produced=produceAtWork(s,n,q);
  }
  if(success&&t?.enterprise&&q.inputs?.kind==='found'&&n.economy.circulation.enterprises?.mobility?.ventures?.[t.enterprise.vendor])

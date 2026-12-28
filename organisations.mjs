@@ -14,7 +14,7 @@ import {deceased} from './lifecycle.mjs';
 import {validateInstitutionalLivelihood} from './npc-livelihood.mjs';
 import {familyEligible,houseDescentEligible,holdsTitle} from './families.mjs';
 // Organisations own membership and collective objectives; money stays in economy.
-import {hasCredential,validateCredential,prepareProfession,meetsProfessionalRequirements} from './professions.mjs';
+import {hasCredential,validateCredential,prepareProfession,meetsProfessionalRequirements,validProfessionalStandard,meetsProfessionalStandard,professionalPay} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -33,10 +33,23 @@ const member=(o,a)=>own(o.members,a)?o.members[a]:null;
 const role=(o,a)=>o.roles[member(o,a)?.role];
 const permits=(o,a,p)=>role(o,a)?.permissions.includes(p)??false;
 const managers=o=>Object.keys(o.members).filter(a=>permits(o,a,'appoint'));
+function roleDefinition(d){
+ return keys(d,['title','rank','permissions','credential','standard'])&&text(d.title)&&uint(d.rank)&&Array.isArray(d.permissions)&&d.permissions.every(p=>permissions.includes(p))&&new Set(d.permissions).size===d.permissions.length;
+}
 function validateRoles(s,roles,entryRole){
  if(!rec(roles)||!own(roles,entryRole))throw Error('invalid organisation roles');
- for(const [r,d] of Object.entries(roles))if(!id(r)||!keys(d,['title','rank','permissions','credential'])||!text(d.title)||!uint(d.rank)||!Array.isArray(d.permissions)||!d.permissions.every(p=>permissions.includes(p))||new Set(d.permissions).size!==d.permissions.length)throw Error('invalid organisation role');else if(d.credential!==undefined)validateCredential(s,d.credential);
+ for(const [r,d] of Object.entries(roles)){
+  if(!id(r)||!roleDefinition(d))throw Error('invalid organisation role');
+  if(d.credential!==undefined)validateCredential(s,d.credential);
+  if(own(d,'standard')&&!validProfessionalStandard(s,d.standard))throw Error('invalid professional standard');
+ }
  if(roles[entryRole].permissions.length)throw Error('privileged entry role');
+}
+// Check the applicant at admission or appointment. A later change in
+// reputation neither invalidates the saved office nor grants a new one.
+export function roleAdmissionFailure(s,a,...roles){
+ if(roles.some(r=>r.credential&&!hasCredential(s.actors[a],r.credential)))return 'professional-capability';
+ if(roles.some(r=>r.standard&&!meetsProfessionalStandard(s,a,r.standard)))return 'professional-recognition';
 }
 function validNobleRecognition(s,c){
  const x=c.recognition,source=s.organisations?.[x?.source];
@@ -54,7 +67,7 @@ export function validOrganisationInputs(intent,x){
  if(intent==='premises-sale')return keys(x,['facility','price'])&&id(x.facility)&&uint(x.price);
  if(intent==='acquire-premises')return keys(x,['facility','price'])&&id(x.facility)&&positive(x.price);
  if(intent==='establish-office')return keys(x,['facility','name','office'])&&id(x.facility)&&text(x.name)&&x.name.trim().length<=80&&['headquarters','branch'].includes(x.office);
- if(intent==='create-role')return keys(x,['role','definition'])&&id(x.role)&&keys(x.definition,['title','rank','permissions','credential'])&&text(x.definition.title)&&x.definition.title.length<=80&&uint(x.definition.rank)&&Array.isArray(x.definition.permissions)&&x.definition.permissions.every(p=>permissions.includes(p))&&new Set(x.definition.permissions).size===x.definition.permissions.length;
+ if(intent==='create-role')return keys(x,['role','definition'])&&id(x.role)&&roleDefinition(x.definition)&&x.definition.title.length<=80;
  if(intent==='set-recruitment')return keys(x,['open'])&&typeof x.open==='boolean';
  if(intent==='configure-policy')return keys(x,['policy'])&&keys(x.policy,['coinReserve','stock','opportunities','sales','premises','staffing'])&&uint(x.policy.coinReserve)&&rec(x.policy.stock)&&rec(x.policy.opportunities)&&Object.keys(x.policy.stock).length<=32&&Object.keys(x.policy.opportunities).length<=32;
  if(intent==='brief-member')return keys(x,['subject','work'])&&id(x.subject)&&id(x.work);
@@ -67,7 +80,7 @@ function foundingPlan(s,a,p,q){
  const c=p.founding,f=q.inputs?.founding;
  if(!validOrganisationInputs('found',q.inputs))return {reason:'organisation-charter-input'};
  if(!a.knowledge.includes(c.knowledge))return {reason:'organisation-knowledge'};
- if(c.roles[c.leaderRole].credential&&!hasCredential(a,c.roles[c.leaderRole].credential))return {reason:'professional-capability'};
+ const reason=roleAdmissionFailure(s,q.actorId,c.roles[c.leaderRole]);if(reason)return {reason};
  if(c.kind==='noble-house'){
   const x=c.recognition,k=s.kinship?.[q.actorId],source=s.organisations[x.source],achievement=source.objectives[x.objective],m=member(source,q.actorId);
   if(!k||!a.knowledge.includes(k.fact)||!x.legitimacy.includes(k.legitimacy)||a.living.origin!=='mortal'||f.open)return {reason:'noble-house-eligibility'};
@@ -103,10 +116,21 @@ function recruitmentCapability(s,org,o,from,subject,r,bonus,work,location){
  if(from===subject||!d||!manager?.permissions.includes('appoint')||manager.rank<=d.rank||member(o,subject))return 'organisation-authority';
  if(!alive(s,from)||!alive(s,subject)||s.actors[from].location!==location||candidate.location!==location)return 'recruitment-access';
  if(d.permissions.includes('appoint')&&!familyEligible(s,org,subject))return 'succession-unavailable';
- if(d.credential&&!hasCredential(candidate,d.credential)||o.roles[o.entryRole].credential&&!hasCredential(candidate,o.roles[o.entryRole].credential))return 'professional-capability';
- if(work!==undefined&&(!validEmployment(s,org,r,work)||annihilatedLocation(s,s.targets[work].location)))return 'employment-unavailable';
+ const reason=roleAdmissionFailure(s,subject,o.roles[o.entryRole],d);if(reason)return reason;
  const b=s.economy.balances;
  if(bonus&&(!manager.permissions.includes('treasury')||b[org]<bonus||!own(b,subject)||b[subject]>Number.MAX_SAFE_INTEGER-bonus))return 'funds';
+ // Only a specific paid posting promises a job. An ordinary invitation
+ // can admit a trainee before they have learnt an advanced trade.
+ if(work!==undefined){
+  const t=s.targets[work],p=t?.profession;
+  if(!validEmployment(s,org,r,work)||!p.uses||annihilatedLocation(s,t.location))return 'employment-unavailable';
+  // A new member starts at zero standing. Completed objectives do not
+  // provide vacancies, even if an old posting still has unused shifts.
+  const barrier=affiliationFailure(o,t.affiliation,{role:r,standing:0});if(barrier)return barrier;
+  if(!meetsProfessionalRequirements(s,subject,p))return 'professional-capability';
+  const {wage}=professionalPay(s,subject,p);
+  if(!own(b,subject)||b[org]-bonus<wage||b[subject]+bonus>Number.MAX_SAFE_INTEGER-wage)return 'funds';
+ }
  return null;
 }
 function prepareRecruitment(s,q,t,p,o){
@@ -178,12 +202,25 @@ export function registerOrganisations(s,inputs){
   orgs[k]=n;
  }
 }
+// New NPCs receive their historical careers after their organisation is
+// registered. Check the founding appointments once those records exist.
+export function validateOrganisationFounders(s,inputs){
+ for(const [id,o] of Object.entries(inputs.organisations??{})){
+  for(const [a,m] of Object.entries(o.members)){
+   const role=s.organisations[id].roles[m.role];
+   if(!role||roleAdmissionFailure(s,a,role))throw Error('invalid founding professional requirements');
+  }
+ }
+}
+function affiliationFailure(o,f,m){
+ if(!m||!f.roles.includes(m.role))return 'organisation-access';
+ if(m.standing<(f.minimumStanding??-100))return 'organisation-standing';
+ if(f.objective&&o.objectives[f.objective].progress===o.objectives[f.objective].required)return 'objective-complete';
+}
 export function prepareAffiliation(s,t,actorId){
- const f=t.affiliation;if(!f)return null;const o=s.organisations[f.id],m=member(o,actorId);
- if(!m||!f.roles.includes(m.role))return {reason:'organisation-access'};
- if(m.standing<(f.minimumStanding??-100))return {reason:'organisation-standing'};
- if(f.objective&&o.objectives[f.objective].progress===o.objectives[f.objective].required)return {reason:'objective-complete'};
- return f;
+ const f=t.affiliation;if(!f)return null;const o=s.organisations[f.id];
+ const reason=affiliationFailure(o,f,member(o,actorId));
+ return reason?{reason}:f;
 }
 export function applyAffiliation(s,actorId,f){
  const o=s.organisations[f.id],m=o.members[actorId];m.standing=Math.max(-100,Math.min(100,m.standing+(f.standing??0)));
@@ -227,7 +264,7 @@ export function prepareOrganisation(s,a,t,q){
   }
   if(m||!o.open&&!houseAdmission)return {reason:'membership-unavailable'};
   if(o.entryFact!==undefined&&!a.knowledge.includes(o.entryFact))return {reason:'organisation-knowledge'};
-  const r=o.roles[o.entryRole];if(r.credential&&!hasCredential(a,r.credential))return {reason:'professional-capability'};
+  const reason=roleAdmissionFailure(s,q.actorId,o.roles[o.entryRole]);if(reason)return {reason};
   admission=prepareAcademyAdmission(s,q.actorId,p.id);if(admission?.reason)return admission;
  }else{
   if(!m)return {reason:'organisation-access'};
@@ -237,7 +274,7 @@ export function prepareOrganisation(s,a,t,q){
    if(!r||deceased(s,p.subject)||!permits(o,q.actorId,'appoint')||p.subject===q.actorId||!other||other.role===p.role||role(o,q.actorId).rank<=Math.max(o.roles[other.role].rank,r.rank))return {reason:'organisation-authority'};
    if(r.permissions.includes('appoint')&&!familyEligible(s,p.id,p.subject))return {reason:'succession-unavailable'};
    if(o.academy&&other.role===o.entryRole&&p.role!==o.entryRole&&Object.values(s.organisations).some(v=>v.circle?.academy===p.id&&own(v.members,p.subject)))return {reason:'circle-membership-active'};
-   if(r.credential&&!hasCredential(s.actors[p.subject],r.credential))return {reason:'professional-capability'};
+   const reason=roleAdmissionFailure(s,p.subject,r);if(reason)return {reason};
    if(permits(o,p.subject,'appoint')&&!r.permissions.includes('appoint')&&managers(o).filter(a=>!deceased(s,a)).length===1)return {reason:'last-manager'};
   }
   if(['contribute','withdraw'].includes(p.kind)){
@@ -422,7 +459,7 @@ export function institutionalOptions(s,actorId,plan,onlyTarget){
    details={...(contractIntents.includes(intent)?{contract:p.contract,...(p.title?{title:p.title,reward:p.reward,opensAt:p.opensAt,closesAt:p.closesAt}:{})}:{}),...(recognitionIntents.includes(intent)?{...(p.category?{category:p.category}:{recognition:p.recognition}),...(p.title?{title:p.title,issuer:p.issuer,objective:p.objective,minimumStanding:p.minimumStanding}:{})}:{}),...(p.other?{counterparty:p.other}:{}),...(p.terms?{terms:p.terms}:{}),...(treaty?{terms:treaty.terms,treaty:treaty.status}:{}),...(p.incoming?{incoming:p.incoming}:{}),...(p.vacancy!==undefined?{predecessor:p.vacancy}:{}),...(nomination?.incoming===actorId&&knownDecision?{outgoing:nomination.outgoing}:{})};
   }else if(o){
    org=o.id;intent=o.kind;
-   if(responses.includes(intent)){const x=s.organisations[org].recruitment[o.offer];if(!x||x.status!=='offered'||(intent==='revoke-recruitment'?x.from!==actorId&&!permits(s.organisations[org],actorId,'appoint'):x.subject!==actorId))continue;details={offer:o.offer,subject:x.subject,offeredRole:x.role,bonus:x.bonus,...(x.work?{work:x.work,wage:s.targets[x.work].profession.wage}:{})};}
+   if(responses.includes(intent)){const x=s.organisations[org].recruitment[o.offer];if(!x||x.status!=='offered'||(intent==='revoke-recruitment'?x.from!==actorId&&!permits(s.organisations[org],actorId,'appoint'):x.subject!==actorId))continue;details={offer:o.offer,subject:x.subject,offeredRole:x.role,bonus:x.bonus,...(x.work?{work:x.work,wage:professionalPay(s,x.subject,s.targets[x.work].profession).wage}:{})};}
    else if(['accept-freight','decline-freight'].includes(o.kind)){const x=s.organisations[org].logistics?.offers?.[o.offer];if(x?.courier!==actorId||x.status!=='offered')continue;details={offer:o.offer,item:x.item,quantity:x.quantity,wage:x.wage};}
    else if(o.kind==='deliver-freight'){const x=s.organisations[org].logistics?.shipments[o.shipment];if(x?.carrier!==actorId||x.status!=='in-transit')continue;details={shipment:o.shipment,item:x.item,quantity:x.quantity};}
    else if(o.kind==='found'||o.variable||!belongs(org)&&!known.has(org)&&!disclosed)continue;
@@ -431,7 +468,7 @@ export function institutionalOptions(s,actorId,plan,onlyTarget){
    details={...details,...(o.amount?{amount:o.amount}:{}),...(o.subject?{subject:o.subject,role:o.role}:{})};
   }else if(f&&t.affiliation){
    org=t.affiliation.id;intent=f.kind;if(!belongs(org)&&!disclosed)continue;
-   details={profession:f.profession,wage:f.wage,fee:f.fee,...(f.skill?{skill:f.skill}:{}),...(f.qualification?{qualification:f.qualification}:{})};
+   details={profession:f.profession,wage:professionalPay(s,actorId,f).wage,fee:f.fee,...(f.skill?{skill:f.skill}:{}),...(f.qualification?{qualification:f.qualification}:{})};
   }else if(g&&access&&['buy','sell'].includes(g.kind)){
    org=access.org;intent=g.kind;
    if(!belongs(org)||!g.requiresKnowledge?.length||!g.requiresKnowledge.every(k=>knowledge.has(k)))continue;
@@ -448,7 +485,7 @@ export function organisationAdministration(s,a){
  const actor=s.actors[a],charters=[],management=[],recruitment=[],logistics=[];
  for(const [targetId,t] of Object.entries(s.targets)){const p=t.organisation;if(p?.kind!=='found'||!p.uses||t.secret||t.location!==actor.location||!actor.knowledge.includes(p.founding.knowledge))continue;const c=p.founding;charters.push({targetId,intent:'found',registrar:p.id,kind:c.kind,minimumCapital:c.minimumCapital,fee:c.fee,seconds:p.seconds,roles:structuredClone(c.roles),entryRole:c.entryRole,leaderRole:c.leaderRole,...(c.recognition?{recognition:structuredClone(c.recognition)}:{})});}
  for(const [id,o] of Object.entries(s.organisations??{})){const appoint=permits(o,a,'appoint'),treasury=permits(o,a,'treasury');
-  for(const [offer,x] of Object.entries(o.recruitment??{}))if(x.from===a||x.subject===a||appoint)recruitment.push({organisation:id,offer,...structuredClone(x),...(x.work?{wage:s.targets[x.work].profession.wage}:{})});
+  for(const [offer,x] of Object.entries(o.recruitment??{}))if(x.from===a||x.subject===a||appoint)recruitment.push({organisation:id,offer,...structuredClone(x),...(x.work?{wage:professionalPay(s,x.subject,s.targets[x.work].profession).wage}:{})});
   const employed=Object.values(o.recruitment??{}).some(x=>x.subject===a&&x.status==='accepted'&&x.work);
   const freight=freightView(s,id,o,a,appoint&&treasury);
   if(freight.depots.length||freight.shipments.length||freight.offers.length||freight.supply.length)logistics.push({organisation:id,...freight});
@@ -488,7 +525,9 @@ export function institutionalDutyGoals(s,a){
 // without enrolling the applicant or paying the proposed signing bonus.
 function livelihoodEmploymentReady(s,org,offer){
  const t=s.targets[offer.work],a=s.actors[offer.subject],p=t?.profession;
- if(!p||t.location!==a.location||!p.uses||p.wage<=p.fee||s.economy.balances[org]-offer.bonus<p.wage)return false;
+ if(!p||t.location!==a.location||!p.uses)return false;
+ const {wage}=professionalPay(s,offer.subject,p);
+ if(wage<=p.fee||s.economy.balances[org]-offer.bonus<wage)return false;
  const balances={...s.economy.balances,[org]:s.economy.balances[org]-offer.bonus,[offer.subject]:s.economy.balances[offer.subject]+offer.bonus};
  const projected={...s,economy:{...s.economy,balances}};
  return !prepareProfession(projected,a,t,{actorId:offer.subject,intent:'work',targetId:offer.work}).reason;
@@ -501,10 +540,8 @@ export function recruitmentGoals(s,a){
   for(const x of o.livelihood?.staffing??[]){
    const t=s.targets[x.control],candidate=s.actors[x.subject],p=x.work&&s.targets[x.work].profession;
    if(!actor.knowledge.includes(x.fact)||!t.organisation.uses||t.location!==actor.location||candidate.location!==actor.location||Object.values(o.recruitment??{}).some(y=>y.subject===x.subject)||s.economy.balances[org]-x.bonus<(o.livelihood.coinReserve??0)||recruitmentCapability(s,org,o,a,x.subject,x.role,x.bonus,x.work,t.location))continue;
-   // An authored recruitment plan may identify a candidate, but it may
-   // not substitute for the actual qualifications required by the job.
-   if(p&&(!meetsProfessionalRequirements(s,x.subject,p)||candidate.agency?.livelihood&&!livelihoodEmploymentReady(s,org,x)))continue;
-   if(p&&s.economy.balances[org]-x.bonus-p.wage<(o.livelihood.coinReserve??0))continue;
+   if(p&&candidate.agency?.livelihood&&!livelihoodEmploymentReady(s,org,x))continue;
+   if(p&&s.economy.balances[org]-x.bonus-professionalPay(s,x.subject,p).wage<(o.livelihood.coinReserve??0))continue;
    const inputs={subject:x.subject,role:x.role,bonus:x.bonus,...(x.work?{work:x.work}:{})};out.push({id:'hire-'+x.subject,targetId:x.control,intent:'invite-member',inputs,source:'recruitment',motive:'duty',priority:88,repeat:false,done:false});
   }
  }
