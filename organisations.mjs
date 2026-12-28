@@ -14,7 +14,7 @@ import {deceased} from './lifecycle.mjs';
 import {validateInstitutionalLivelihood} from './npc-livelihood.mjs';
 import {familyEligible,houseDescentEligible,holdsTitle} from './families.mjs';
 // Organisations own membership and collective objectives; money stays in economy.
-import {hasCredential,validateCredential,prepareProfession} from './professions.mjs';
+import {hasCredential,validateCredential,prepareProfession,meetsProfessionalRequirements} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -503,7 +503,7 @@ export function recruitmentGoals(s,a){
    if(!actor.knowledge.includes(x.fact)||!t.organisation.uses||t.location!==actor.location||candidate.location!==actor.location||Object.values(o.recruitment??{}).some(y=>y.subject===x.subject)||s.economy.balances[org]-x.bonus<(o.livelihood.coinReserve??0)||recruitmentCapability(s,org,o,a,x.subject,x.role,x.bonus,x.work,t.location))continue;
    // An authored recruitment plan may identify a candidate, but it may
    // not substitute for the actual qualifications required by the job.
-   const career=p&&candidate.career?.[p.profession];if(p&&((career?.cp??0)<p.minimumCP||p.requiresSkills.some(k=>!career?.skills.includes(k))||p.requiresQualifications.some(k=>!career?.qualifications.includes(k))||candidate.agency?.livelihood&&!livelihoodEmploymentReady(s,org,x)))continue;
+   if(p&&(!meetsProfessionalRequirements(s,x.subject,p)||candidate.agency?.livelihood&&!livelihoodEmploymentReady(s,org,x)))continue;
    if(p&&s.economy.balances[org]-x.bonus-p.wage<(o.livelihood.coinReserve??0))continue;
    const inputs={subject:x.subject,role:x.role,bonus:x.bonus,...(x.work?{work:x.work}:{})};out.push({id:'hire-'+x.subject,targetId:x.control,intent:'invite-member',inputs,source:'recruitment',motive:'duty',priority:88,repeat:false,done:false});
   }

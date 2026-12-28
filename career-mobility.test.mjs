@@ -36,7 +36,7 @@ function step(s,intent,targetId,id='a'){
 const start=funds=>step(yard(funds),'gm-register',config);
 const worked=s=>step(s,'work',helper);
 const available=(s,id)=>inspectLocalActions(s,'a','player').options.some(x=>x.targetId===id);
-const expert=()=>({commerce:{cp:4,skills:['accounting'],qualifications:[],reputation:0,mastery:{accounting:20}}});
+const expert=()=>({commerce:{cp:0,skills:['accounting'],qualifications:[],reputation:0,mastery:{accounting:20}}});
 
 test('successful casual jobs allow a voluntary paid trial, not free qualifications or automatic career credit',()=>{
  const s=start(),entry=post(s);
@@ -48,7 +48,7 @@ test('successful casual jobs allow a voluntary paid trial, not free qualificatio
  const paid=step(n,'work',entry);
  assert.equal(paid.targets[entry].profession.uses,0);assert.equal(paid.time,10800);
  assert.equal(paid.economy.balances.a,4);assert.equal(work(paid).experience.a,3);
- assert.equal(paid.actors.a.career.commerce.cp,1);
+ assert.equal(paid.actors.a.career.commerce.cp,0);
  assert.deepEqual(paid.actors.a.career.commerce.skills,['accounting']);
  assert.deepEqual(paid.actors.a.career.commerce.qualifications,[]);
  assert.equal(resolveCurrent(paid,request(paid,'work',entry,'a'),'player').state,paid);
@@ -60,11 +60,25 @@ test('an established skill can earn higher wages when actual sales fund new vaca
  assert.equal(available(n,lead),false);
  n.actors.a.career=expert();assert.equal(available(n,lead),true);
  n.actors.a.career.commerce.mastery.accounting=19;assert.equal(available(n,lead),false);
- n.actors.a.career=expert();n.actors.a.career.commerce.cp=3;assert.equal(available(n,lead),false);
+ n.actors.a.career.commerce.cp=999;assert.equal(available(n,lead),false);
  n.actors.a.career=expert();const paid=step(n,'work',lead);
  assert.equal(paid.economy.balances.a,n.economy.balances.a+4);
  assert.equal(paid.economy.circulation.books.stall.payroll,4);
  assert.equal(paid.targets[lead].profession.uses,0);
+});
+test('portable skill admits a junior worker, and mastery opens skilled vacancies after paid shifts',()=>{
+ const n=worked(worked(start())),junior=post(n),lead=post(n,true);
+ assert.equal(n.targets[junior].profession.uses,1);
+ assert.equal(n.targets[lead].profession.uses,0);
+ n.actors.b.career=expert();n.actors.b.career.commerce.mastery.accounting=10;
+ assert.deepEqual(mobilityCareerView(n,'b'),{shifts:0,qualified:1});
+ const unskilled=structuredClone(n);
+ unskilled.actors.b.career.commerce={cp:999,skills:[],qualifications:[],reputation:0};
+ assert.deepEqual(mobilityCareerView(unskilled,'b'),{shifts:0,qualified:0});
+ n.actors.a.career=expert();
+ const funded=worked(n);
+ assert.equal(funded.targets[lead].profession.uses,1);
+ assert.equal(funded.actors.a.career.commerce.cp,0);
 });
 test('an independent skilled worker can compete for a scarce post using the shared cash and profession owners',()=>{
  const s=start();s.economy.balances.a=6;s.actors.b.career=expert();

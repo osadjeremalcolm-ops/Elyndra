@@ -23,7 +23,7 @@ export function registerBackgrounds(s,inputs){
   const actor=s.actors[a],l=actor.living,event=f=>b.events.find(e=>e.fact===f),known=f=>!!event(f)&&actor.knowledge.includes(f),careers={},memberships={};
   for(const [k,c] of Object.entries(b.careers)){
    if(!only(c,['fact','record'])||!known(c.fact)||!own(s.economy?.professions,k)||!only(c.record,['cp','skills','qualifications','reputation','mastery']))throw Error('invalid historical career');
-   (actor.career??={})[k]=structuredClone(c.record);careers[k]=c.fact;
+   (actor.career??={})[k]={cp:0,...structuredClone(c.record)};careers[k]=c.fact;
   }
   let last=0;
   for(const e of b.proofs){
@@ -72,15 +72,16 @@ export function extendNpcBackground(s,a,fact,careerPlans,fillGaps=false){
  const changes={};
  for(const [k,v] of Object.entries(careerPlans??{})){
   const d=own(s.economy?.professions,k)?s.economy.professions[k]:null,existing=own(actor.career,k)?actor.career[k]:null,old=existing??{cp:0,skills:[],qualifications:[],reputation:0};
-  if(!d||!only(v,['begin','cp','skills','mastery','reputation'])||own(v,'begin')!==(existing===null)||!existing&&(v.begin!==true||v.reputation!==undefined&&v.reputation!==0)||!Object.keys(v).length||v.cp!==undefined&&(!uint(v.cp)||v.cp<old.cp)||v.skills!==undefined&&(!Array.isArray(v.skills)||new Set(v.skills).size!==v.skills.length||v.skills.some(x=>!d.skills.includes(x)))||v.mastery!==undefined&&(!rec(v.mastery)||Object.entries(v.mastery).some(([key,n])=>!uint(n)||n<Math.max(10,old.mastery?.[key]??0)||n>100||![...old.skills,...(v.skills??[])].includes(key)))||v.reputation!==undefined&&(!Number.isSafeInteger(v.reputation)||Math.abs(v.reputation)>100))throw Error('invalid retrospective career');
-  const before=old.cp;
-  if(v.cp!==undefined)old.cp=v.cp;
+  if(!d||!only(v,['begin','cp','skills','mastery','reputation'])||own(v,'begin')!==(existing===null)||!existing&&(v.begin!==true||v.reputation!==undefined&&v.reputation!==0)||!Object.keys(v).length||v.cp!==undefined&&!uint(v.cp)||v.skills!==undefined&&(!Array.isArray(v.skills)||new Set(v.skills).size!==v.skills.length||v.skills.some(x=>!d.skills.includes(x)))||v.mastery!==undefined&&(!rec(v.mastery)||Object.entries(v.mastery).some(([key,n])=>!uint(n)||n<Math.max(10,old.mastery?.[key]??0)||n>100||![...old.skills,...(v.skills??[])].includes(key)))||v.reputation!==undefined&&(!Number.isSafeInteger(v.reputation)||Math.abs(v.reputation)>100))throw Error('invalid retrospective career');
+  // Accept old plans without changing the saved legacy counter.
+  const learned=(v.skills??[]).filter(key=>!old.skills.includes(key));
   if(v.skills)old.skills=[...new Set([...old.skills,...v.skills])];
   if(v.mastery)old.mastery={...old.mastery,...v.mastery};
   if(v.reputation!==undefined)old.reputation=v.reputation;
   if(!existing)(actor.career??={})[k]=old;
   if(!fillGaps||!own(b.careers,k))b.careers[k]=fact;
-  changes[k]={before,after:old.cp,...(!existing?{began:true}:{})};
+  changes[k]={...(!existing?{began:true}:{}),...(learned.length?{skills:learned}:{}),
+   ...(v.mastery?{mastery:{...v.mastery}}:{}),...(v.reputation!==undefined?{reputation:v.reputation}:{})};
  }
  return changes;
 }

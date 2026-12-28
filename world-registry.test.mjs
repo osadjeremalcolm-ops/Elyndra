@@ -30,7 +30,7 @@ test('contextual attempt checks knowledge, feasibility and the shared resource o
 test('certain contextual success discovers established facts without rolling and replays via cloud bridge',()=>{let s=reveal(registered(),'a',['fact-hint']).state;s.actors.a.attribute=50;const request=q(s,'attempt','search'),snap={revision:'p1',text:JSON.stringify(s)},p=prepare(snap,request,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable'),r=reconcile({text:p.after},request,'player');assert.equal(r.resolution,'certain');assert.equal(r.roll,null);assert.deepEqual(r.discovery.learned,['fact-secret']);assert.equal(n.rng,s.rng);assert.deepEqual(inspectWorld({text:p.after},'disposable','player','a').facts.map(f=>f.id),['fact-hint','fact-secret']);assert.deepEqual(resolve(n,request,'player'),{state:n,result:r});});
 test('failed contextual action never discovers the concealed fact and does not permit rerolling',()=>{let s=reveal(registered(),'a',['fact-hint']).state;s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.search.context.dc=20;const o=act(s,'attempt','search');assert.equal(o.result.success,false);assert.deepEqual(o.result.discovery.learned,[]);assert.deepEqual(worldView(o.state,'player','a').facts.map(f=>f.id),['fact-hint']);assert.equal(o.state.targets.search.context.uses,0);assert.equal(o.state.actors.a.mana,98);});
 test('GM-introduced NPCs join the same scheduler, travel and knowledge boundaries immediately',()=>{const s=setup(),o=author(s,{entities:{archivist:entity('person','Archivist',[{kind:'actor',id:'b'}])},facts:{'fact-road':fact('archivist','A road leads to town.')},actors:{b:npc()},targets:{road:{location:'yard',progress:0,travel:{to:'town',cost:0,seconds:5,knowledge:'fact-road'}}}});assert.equal(o.result.status,'committed');assert.equal(nextNpcTurn(o.state,'player'),null);const req=nextNpcTurn(o.state,'world');assert.equal(req.actorId,'b');const r=resolve(o.state,req,'world');assert.equal(r.state.actors.b.location,'town');assert.deepEqual(r.state.actors.a,o.state.actors.a);assert.deepEqual(worldView(r.state,'player','a').facts,[]);assert.equal(worldView(r.state,'world','b').facts[0].id,'fact-road');});
-test('runtime profession definitions and zero-balance accounts connect to the existing profession owner',()=>{const s=setup(),o=author(s,{entities:{guild:entity('organisation','Guild')},professions:{scribe:{skills:['copy'],qualifications:['license'],levels:[{cp:0,title:'Novice'},{cp:2,title:'Scribe'}]}},accounts:['a','guild'],targets:{lesson:{location:'yard',progress:0,profession:{kind:'apprentice',profession:'scribe',minimumCP:0,cost:0,seconds:4,dc:1,cp:2,uses:1,requiresSkills:[],requiresQualifications:[],skill:'copy',wage:0,fee:0,employer:'guild',reputation:1}}}});assert.equal(o.result.status,'committed');assert.deepEqual(o.state.economy.balances,{a:0,guild:0});const r=act(o.state,'apprentice','lesson');assert.equal(r.result.status,'committed');assert.equal(view(r.state,'a','player').career[0].title,'Scribe');assert.equal(author(r.state,{accounts:['guild']}).result.reason,'world-definition');assert.equal(author(r.state,{professions:{scribe:{skills:[],qualifications:[],levels:[]}}}).result.reason,'world-definition');});
+test('runtime profession definitions and zero-balance accounts connect to the existing profession owner',()=>{const s=setup(),o=author(s,{entities:{guild:entity('organisation','Guild')},professions:{scribe:{skills:['copy'],qualifications:['license'],levels:[{cp:0,title:'Novice'},{cp:2,title:'Scribe'}]}},accounts:['a','guild'],targets:{lesson:{location:'yard',progress:0,profession:{kind:'apprentice',profession:'scribe',minimumCP:0,cost:0,seconds:4,dc:1,cp:2,uses:1,requiresSkills:[],requiresQualifications:[],skill:'copy',wage:0,fee:0,employer:'guild',reputation:1}}}});assert.equal(o.result.status,'committed');assert.deepEqual(o.state.economy.balances,{a:0,guild:0});const r=act(o.state,'apprentice','lesson');assert.equal(r.result.status,'committed');assert.equal(view(r.state,'a','player').career[0].title,'Beginner scribe');assert.equal(author(r.state,{accounts:['guild']}).result.reason,'world-definition');assert.equal(author(r.state,{professions:{scribe:{skills:[],qualifications:[],levels:[]}}}).result.reason,'world-definition');});
 test('GM registration persists through local transaction and replay without reapplying additions',()=>{const d=mkdtempSync(join(tmpdir(),'elyndra-world-'));try{const s=setup(),p=join(d,'save.json'),request=gm(s,'gm-register',foundation({check:{skill:'investigation'}}));writeFileSync(p,JSON.stringify(s));const r=transact(p,request,'gm'),n=decode(readFileSync(p,'utf8'),'disposable');assert.equal(r.status,'committed');assert.equal(n.revision,1);assert.deepEqual(transact(p,request,'gm'),r);assert.equal(JSON.parse(readFileSync(p)).revision,1);}finally{rmSync(d,{recursive:true,force:true});}});
 test('GM authoring uses cloud revision and reconciliation; an absent write is never replayed speculatively',()=>{const s=setup(),request=gm(s,'gm-register',foundation({check:{skill:'investigation'}})),snap={revision:'provider-1',text:JSON.stringify(s)},p=prepare(snap,request,'gm');assert.equal(p.kind,'write');assert.equal(p.revision,'provider-1');assert.throws(()=>reconcile(snap,request,'gm'),/unconfirmed/);const n=decode(p.after,'disposable');assert.equal(n.world.entities.archive.name,'Ashen Archive');assert.deepEqual(reconcile({text:p.after},request,'gm'),resolve(s,request,'gm').result);assert.equal(prepare({revision:'provider-2',text:p.after},request,'gm').kind,'result');assert.equal(inspectWorld({text:p.after},'disposable','gm').world.facts['fact-secret'].discovery,'resolved');});
 test('existing social engine can share registered knowledge without letting a GM revelation bypass discovery',()=>{const s=setup(),b=npc();b.knowledge=['fact-secret'];b.agency.goals=[];b.agency.shareable=['fact-secret'];b.agency.relationships.a={trust:90,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};const inputs=foundation();inputs.actors={b};inputs.targets.ask={location:'yard',progress:0,social:{npc:'b',kind:'request-knowledge',topic:'fact-secret',seconds:3}};const o=author(s,inputs);assert.equal(o.result.status,'committed');assert.equal(reveal(o.state,'a',['fact-secret']).result.reason,'world-definition');const r=act(o.state,'interact','ask');assert.equal(r.result.social.outcome,'shared');assert.equal(worldView(r.state,'player','a').facts[0].id,'fact-secret');assert.equal(r.state.time,3);});
@@ -219,4 +219,45 @@ test('private GM context carries actual conversational memory and shareable dist
  assert.ok(remembered.some(m=>m.actorId==='a'&&m.revision===talked.state.revision));
  assert.ok(after.recentDialogue.some(d=>d.utterance===speech.inputs.utterance&&d.revision===talked.state.revision));
  assert.deepEqual(worldView(talked.state,'player','a').facts,[]);assert.deepEqual(resolve(talked.state,speech,'player'),talked);validate(talked.state);
+});
+
+test('a trade expands in play without giving away its technique, employment or licence',()=>{
+ let s=setup();
+ const t=(kind,fields)=>({location:'yard',progress:0,profession:{kind,profession:'smithing',cost:1,seconds:60,dc:1,uses:10,requiresSkills:[],requiresQualifications:[],wage:0,fee:0,employer:'forge',reputation:0,...fields}});
+ const started=author(s,{entities:{school:entity('institution','Hall of Arts'),forge:entity('organisation','Forge')},accounts:['a','forge'],
+  professions:{smithing:{skills:['forging'],qualifications:[]}},
+  targets:{lesson:t('apprentice',{skill:'forging',development:{skills:['forging'],challenge:45}})}});assert.equal(started.result.status,"committed",JSON.stringify(started.result));s=started.state;
+ s=act(s,'apprentice','lesson').state;
+ const original=structuredClone(s.actors.a.career),before=digest(s);
+ const ext={skills:['inlay'],talent:{inlay:'metalwork'},roles:{inlay:'inlayer'},qualifications:['charter'],
+  specialisations:{filigree:{mastery:{inlay:10,forging:10},knowledge:['fact-method'],precision:1,workmanship:1}},
+  recognitions:{chartered:{title:'Chartered artisan',recognition:{qualifications:['charter']}},
+   qualified:{title:'Filigree specialist',recognition:{specialisations:['filigree'],mastery:{inlay:10}}}}};
+ const inputs={professionExtensions:{smithing:ext},facts:{'fact-method':fact('school','A fine wire can be set in an undercut groove.')},
+  targets:{inlay:t('apprentice',{skill:'inlay',requiresSkills:['forging'],requiresKnowledge:['fact-method'],development:{skills:['inlay'],challenge:40,method:'fact-method'}}),
+   commission:t('work',{requiresSkills:['inlay'],recognition:{specialisations:['filigree']},requiresQualifications:['charter']}),
+   practise:t('work',{specialisation:'filigree',development:{skills:['inlay'],challenge:30}}),
+   exam:t('qualify',{qualification:'charter',requiresSkills:['inlay'],specialisation:'filigree'})}};
+ const req=gm(s,'gm-register',inputs);
+ assert.equal(resolve(s,req,'player').result.status,'rejected');
+ for(const invalid of [{skills:['forging']},{talent:{forging:'x'}},{skills:['x'],recognitions:{bad:{title:'False',recognition:{specialisations:['absent']}}}},{roles:{inlay:'intruder'}},{levels:[]}]){
+  const attempt=author(s,{professionExtensions:{smithing:invalid}});
+  assert.equal(attempt.result.status,'rejected');assert.equal(digest(s),before);
+ }
+ const created=resolve(s,req,'gm');assert.equal(created.result.status,'committed',JSON.stringify(created.result));
+ s=created.state;assert.deepEqual(resolve(s,req,'gm'),created);assert.deepEqual(s.actors.a.career,original);
+ assert.equal(act(s,'apprentice','inlay').result.reason,'professional-knowledge');
+ s=reveal(s,'a',['fact-method']).state;
+ assert.equal(act(s,'work','practise').result.reason,'professional-capability');
+ const studied=act(s,'apprentice','inlay');assert.equal(studied.result.success,true,JSON.stringify(studied.result));s=studied.state;
+ assert.deepEqual(studied.result.occupation.newRecognitions,['Filigree specialist']);
+ assert.deepEqual(view(s,'a','player').career[0].specialisations,['filigree']);
+ assert.equal(act(s,'work','commission').result.reason,'professional-capability');
+ const work=act(s,'work','practise');assert.equal(work.result.success,true);s=work.state;
+ assert.ok(work.result.occupation.mastery.inlay.experience.earned>0);
+ assert.equal(work.result.occupation.cpDelta,undefined);
+ const exam=act(s,'qualify','exam');assert.deepEqual(exam.result.occupation.newRecognitions,['Chartered artisan']);
+ s=act(exam.state,'work','commission').state;assert.equal(s.targets.commission.profession.uses,9);
+ assert.deepEqual(view(s,'a','player').career[0].recognitions,['Chartered artisan','Filigree specialist']);
+ assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });

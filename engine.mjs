@@ -212,7 +212,7 @@ import {weaponDelivery,reconcileEquipment,spendEquipmentWear,spendEquipmentActiv
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,manifestationBody,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
-import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,professionalGoalDependency,professionalQualificationNeeded} from './professions.mjs';
+import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,professionalGoalDependency,professionalQualificationNeeded,professionalPrerequisites,professionalTerms} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,speechOnly,validDialogue,dialogueView,socialObligations,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
@@ -7518,7 +7518,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  // prerequisite lesson before the original paid work is possible. Use
  // the ordinary planner for each individual decision. No queued chain,
  // invented admission, automatic wage or awarded mastery.
- if(s.economy?.masteryCurve===2){
+ if(s.economy?.professions&&n.goals.some(g=>!g.done&&s.targets[g.targetId]?.profession)){
   const disclosed=t=>t?.location===a.location&&t.profession?.uses&&!t.secret&&!t.opportunity&&!t.profession.requiresKnowledge?.some(k=>!known.has(k));
   const lessons=localTargets.filter(([,t])=>disclosed(t)&&['apprentice','qualify'].includes(t.profession.kind));
   const eligibleGoal=g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||known.has(g.requiresKnowledge))&&!g.inputs&&['work','apprentice','qualify'].includes(g.intent)&&disclosed(s.targets[g.targetId])&&s.targets[g.targetId].profession.kind===g.intent;
@@ -7554,7 +7554,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   };
   // Existing autonomous work may also need funding, but only an explicit
   // personal goal motivates a new course of study.
-  if(localTargets.some(([,t])=>disclosed(t)&&t.profession.cost>a.mana)){
+  if(localTargets.some(([,t])=>disclosed(t)&&professionalTerms(t.profession).cost>a.mana)){
    for(const g of rankedGoals(s,actorId)){
     if(!eligibleGoal(g))continue;
     const result=assess(g.targetId,s.targets[g.targetId],g.intent);
@@ -7565,13 +7565,13 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
    const capabilityBlocked=x=>['professional-capability','professional-recognition'].includes(x.reason);
    for(const goal of n.goals){
     if(!eligibleGoal(goal))continue;
-    const target=s.targets[goal.targetId],p=target.profession;
+    const target=s.targets[goal.targetId],p=professionalPrerequisites(s,target.profession);
     if(!capabilityBlocked(assess(goal.targetId,target,goal.intent)))continue;
     const career=a.career?.[p.profession];
     // Direct prerequisites take precedence. One required examination can
     // expose a further lesson requirement; it does not grant the exam.
     const requirements=[p];
-    for(const [id,t] of lessons)if(id!==goal.targetId&&professionalQualificationNeeded(career,t.profession,p)&&capabilityBlocked(assess(id,t,'qualify')))requirements.push(t.profession);
+    for(const [id,t] of lessons)if(id!==goal.targetId&&professionalQualificationNeeded(career,t.profession,p)&&capabilityBlocked(assess(id,t,'qualify')))requirements.push(professionalPrerequisites(s,t.profession));
     const candidates=lessons.filter(([id,t])=>id!==goal.targetId&&!authored.has(id)&&requirements.some(required=>professionalGoalDependency(career,t.profession,required))).map(([id,t])=>({id,t,intent:t.profession.kind,result:assess(id,t,t.profession.kind)}));
     const ready=candidates.find(x=>!x.result.reason);
     if(ready&&add(ready.id,ready.t,ready.intent,goal))break;
@@ -9058,7 +9058,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  }
  // Combat training is not an occupation. Use ordinary decisions between
  // encounters, including for non-cultivators with chosen professional work.
- const professionalCommitment=s.economy?.masteryCurve===2&&a.agency.goals.some(g=>!g.done&&['work','apprentice','qualify'].includes(g.intent)&&s.targets[g.targetId]?.profession);
+ const professionalCommitment=!!s.economy?.professions&&a.agency.goals.some(g=>!g.done&&['work','apprentice','qualify'].includes(g.intent)&&s.targets[g.targetId]?.profession);
  const peacefulTactics=tactical&&!strategic&&!held&&!apprehensions.length&&!unpersonified(a)&&s.embodiedAscension===true&&(steepEmbodiedLaw(s,q.actorId)||professionalCommitment)&&!awareness.threats.size&&!awareness.trails.length&&!activeRecovery(s,q.actorId)&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
  const ordinaryDecision=!tactical||peacefulTactics;
  // A serious chosen survival or duty commitment takes precedence over

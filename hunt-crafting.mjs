@@ -1,3 +1,6 @@
+import {isDeepStrictEqual} from 'node:util';
+import {meetsRecognition} from './professions.mjs';
+import {targetValues} from './validation-targets.mjs';
 import {fieldMedicines} from './field-items.mjs';
 // Material properties belong to the existing material and crafting owners.
 const material=(grade,rarity,purity,condition,origin,form,properties,traits)=>({grade,rarity,purity,condition,origin,form,unit:'piece',properties,traits});
@@ -61,7 +64,7 @@ export function beastMaterial(id,progressionDifficulty='standard'){
 }
 const smith='smithing',alchemy='alchemy',artificers='guild-artificers',alchemists='guild-alchemists',forge='asteria-capital',lab='elaris-capital';
 export function huntCraftProfessions(){return {
- [smith]:{skills:['forging','enchantment'],qualifications:['beast-forging','resonant-forging'],levels:[{cp:0,title:'Apprentice smith'},{cp:4,title:'Beast-material smith',recognition:{qualifications:['beast-forging']}},{cp:12,title:'Resonant artificer',recognition:{qualifications:['resonant-forging'],mastery:{enchantment:20}}}]},
+ [smith]:{skills:['forging','enchantment','beast-forging'],qualifications:['beast-forging','resonant-forging'],levels:[{cp:0,title:'Apprentice smith'},{cp:4,title:'Beast-material smith',recognition:{qualifications:['beast-forging']}},{cp:12,title:'Resonant artificer',recognition:{qualifications:['resonant-forging'],mastery:{enchantment:20}}}]},
  [alchemy]:{skills:['preparation'],qualifications:['field-alchemy','remedy-alchemy'],levels:[{cp:0,title:'Alchemical apprentice'},{cp:4,title:'Field alchemist',recognition:{qualifications:['field-alchemy'],mastery:{preparation:20}}},{cp:12,title:'Remedy specialist',recognition:{qualifications:['remedy-alchemy'],mastery:{preparation:35}}}]}
 };}
 export const huntDesigns={
@@ -73,6 +76,47 @@ export const huntDesigns={
  'embercore-blade':{name:'Embercore Blade',kind:'weapon',inputs:{'cinderwake-core-shard':1,'forge-backing':1},properties:{resonance:['cinderwake-core-shard'],toughness:['cinderwake-core-shard','forge-backing']},challenge:65,channel:'magical',slot:'weapon',property:'resonance',divisor:12,advanced:true,activation:{name:'Ember Resonance',fact:'fact-ember-resonance',mana:5,property:'resonance',divisor:8,maximum:24,cooldown:45}},
  'oathbreaker-rod':{name:'Oathbreaker Rod',kind:'weapon',inputs:{'oathgrave-sigil-fragment':1,'forge-backing':1},properties:{resonance:['oathgrave-sigil-fragment'],toughness:['oathgrave-sigil-fragment','forge-backing']},challenge:70,channel:'spiritual',slot:'weapon',property:'resonance',divisor:12,advanced:true,activation:{name:'Oath Severance',fact:'fact-oath-severance',mana:5,property:'resonance',divisor:8,maximum:22,cooldown:50}}
 };
+function equipmentRecipe(id,x){
+ const credential={profession:smith,qualification:x.advanced?'resonant-forging':'beast-forging'};
+ const equipment={slot:x.slot,channel:x.channel,...(x.system?{system:x.system}:{}),property:x.property,divisor:x.divisor,durability:{property:'toughness',divisor:5,wear:1},...(x.activation?{activation:x.activation}:{})};
+ return {inputs:x.inputs,outputs:{[id+'-template']:1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},credential,creation:{profession:smith,skills:x.advanced?['forging','enchantment']:['forging'],properties:x.properties,challenge:x.challenge,equipment,...(x.native?{native:x.native}:{})}};
+}
+// These legacy patterns used the guild examination as their only route.
+// Match the original design as well as its key. An authored restriction
+// on a different commission, recipe or institution keeps its full effect.
+export function huntEquipmentDesign(s,id){
+ const design=Object.hasOwn(huntDesigns,id)&&huntDesigns[id];
+ return design&&isDeepStrictEqual(s.goods.recipes[id],equipmentRecipe(id,design))?design:null;
+}
+export function independentHuntCraft(s,a,id){
+ const design=huntEquipmentDesign(s,id);
+ if(!design)return false;
+ const mastery=design.advanced?{forging:'Competent',enchantment:'Apprentice'}:{forging:'Apprentice'};
+ if(!meetsRecognition(s,a,smith,{mastery}))return false;
+ const actor=s.actors[a];
+ if(actor.career[smith].skills.includes('beast-forging'))return true;
+ // Require familiarity with *each* beast material. A hunter can recognise
+ // the species by the actual source of its drop. An appraiser or a smith
+ // who previously worked that material need never have hunted it.
+ const needed=new Set(Object.keys(design.inputs).filter(k=>k!=='forge-backing'));
+ for(const item of needed){
+  const facts=Object.values(s.goods.items[item].appraisal??{});
+  if(facts.length&&facts.every(k=>actor.knowledge.includes(k)))needed.delete(item);
+ }
+ if(!needed.size)return true;
+ for(const {goods:g} of targetValues(s)){
+  if(g?.kind!=='gather'||!needed.has(g.item))continue;
+  const fact=s.wildSpecies?.[g.harvest?.species??g.carcass?.species]?.fact;
+  if(fact&&actor.knowledge.includes(fact))needed.delete(g.item);
+ }
+ if(!needed.size)return true;
+ for(const {creationRecord:r} of Object.values(s.goods.items)){
+  if(r?.maker!==a||r.residue||s.goods.recipes[r.design].creation.profession!==smith)continue;
+  for(const item of needed)if(r.components[item]>0)needed.delete(item);
+  if(!needed.size)return true;
+ }
+ return false;
+}
 export function installHuntEquipmentTargets(s,q,made,location){
  if(!made?.key)return;
  const d=s.goods.recipes[made.record.design].creation;
@@ -144,15 +188,14 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
  const training=(location,profession,employer,kind,extra)=>({location,progress:0,profession:{kind,profession,minimumCP:0,cost:1,seconds:600,dc:1,cp:0,uses:100,requiresSkills:[],requiresQualifications:[],wage:0,fee:0,employer,reputation:0,...extra}});
  b.targets['hunt-forging-training']=training(forge,smith,artificers,'apprentice',{skill:'forging',cp:1,development:{skills:['forging'],challenge:45}});
  b.targets['hunt-enchantment-training']=training(forge,smith,artificers,'apprentice',{skill:'enchantment',cp:1,requiresSkills:['forging'],development:{skills:['enchantment'],challenge:55}});
- b.targets['hunt-forging-exam']=training(forge,smith,artificers,'qualify',{minimumCP:2,requiresSkills:['forging'],qualification:'beast-forging',fee:1});
+ b.targets['hunt-beast-forging-training']=training(forge,smith,artificers,'apprentice',{skill:'beast-forging',requiresSkills:['forging'],minimumMastery:{forging:20},dc:8,cost:2,seconds:1800,development:{skills:['beast-forging'],challenge:35}});
+ b.targets['hunt-forging-exam']=training(forge,smith,artificers,'qualify',{requiresSkills:['forging'],minimumMastery:{forging:20},qualification:'beast-forging',fee:1,dc:10,cost:2,seconds:1800,development:{skills:['forging'],challenge:30}});
  b.targets['hunt-enchantment-exam']=training(forge,smith,artificers,'qualify',{minimumCP:4,requiresSkills:['forging','enchantment'],requiresQualifications:['beast-forging'],minimumMastery:{enchantment:20},qualification:'resonant-forging',fee:2});
  b.targets['hunt-alchemy-training']=training(lab,alchemy,alchemists,'apprentice',{skill:'preparation',cp:1,development:{skills:['preparation'],challenge:45}});
  b.targets['hunt-alchemy-exam']=training(lab,alchemy,alchemists,'qualify',{minimumCP:2,requiresSkills:['preparation'],minimumMastery:{preparation:20},qualification:'field-alchemy',fee:1});
  for(const [id,x] of Object.entries(huntDesigns)){
-  const template=id+'-template',credential={profession:smith,qualification:x.advanced?'resonant-forging':'beast-forging'};
-  b.items[template]={name:x.name,kind:x.kind};
-  const equipment={slot:x.slot,channel:x.channel,...(x.system?{system:x.system}:{}),property:x.property,divisor:x.divisor,durability:{property:'toughness',divisor:5,wear:1},...(x.activation?{activation:x.activation}:{})};
-  b.recipes[id]={inputs:x.inputs,outputs:{[template]:1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},credential,creation:{profession:smith,skills:x.advanced?['forging','enchantment']:['forging'],properties:x.properties,challenge:x.challenge,equipment,...(x.native?{native:x.native}:{})}};
+  b.items[id+'-template']={name:x.name,kind:x.kind};
+  b.recipes[id]=structuredClone(equipmentRecipe(id,x));
   b.targets['craft-'+id]=goods(forge,{kind:'craft',recipe:id,cost:x.advanced?5:2,seconds:1800,dc:x.advanced?12:8,uses:30});
   if(x.activation){const f=x.activation.fact;b.facts[f]={...fact(artificers,'The '+x.name+' can release '+x.activation.name+' using its actual resonance, stored structure and the wielder’s mana.'),discovery:'resolved'};b.targets['study-'+id]={location:forge,progress:0,context:{actorId:'a',description:'Study the crafted weapon activation method.',dc:1,cost:1,seconds:600,uses:1,requiresKnowledge:[],successFacts:[f]}};}
  }

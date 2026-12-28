@@ -1,3 +1,4 @@
+import {huntEquipmentDesign} from './hunt-crafting.mjs';
 import {earlierWork} from './architecture.mjs';
 import {creationGradeNames,finishedGradeView,knownAppraisals} from './creation-grades.mjs';
 import {workAssessment} from './authored-methods.mjs';
@@ -401,7 +402,13 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
  if(!meetsRecognition(s,a,d.profession,d.recognition))return {reason:'professional-recognition'};
  if(!nativeCreationReady(s,a,d))return {reason:'creation-native-capability'};
  const contributors=creationContributors(s,s.goods.recipes[recipe],selected.selection,a);if(!contributors)return {reason:'creation-contributor'};
- const competency=Math.floor(d.skills.reduce((sum,k)=>sum+(mastery[k]??10),0)/d.skills.length);
+ // Familiar designs train a learned speciality through the same attempt.
+ // A new learner keeps the benefit of their established forging skill.
+ const beast=career.skills.includes('beast-forging')&&huntEquipmentDesign(s,recipe);
+ const practiceSkills=beast?[...d.skills,'beast-forging']:undefined;
+ const skills=beast&&mastery['beast-forging']>(mastery.forging??10)
+  ?d.skills.map(k=>k==='forging'?'beast-forging':k):d.skills;
+ const competency=Math.floor(skills.reduce((sum,k)=>sum+(mastery[k]??10),0)/skills.length);
  // Challenge is technique complexity, not an elapsed-time requirement.
  // Ordinary generic attribute and proficiency still contribute to the roll.
  const tools={};
@@ -415,8 +422,8 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
   tools[property]={item:chosen,value:best};
   support=Math.max(support,Number((BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)>4n?4n:(BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)));
  }
- const adjustment=Math.floor((competency-d.challenge)/10)+support+(specialisation?.precision??0)+professionalPrecision(actor,profession,career,d.skills);
- return {recipe,competency,adjustment,tools,workmanship:specialisation?.workmanship??0,selection:selected.selection,contributors,...(institutionOwner!==a&&own(s.organisations,institutionOwner)?{institution:institutionOwner}:{})};
+ const adjustment=Math.floor((competency-d.challenge)/10)+support+(specialisation?.precision??0)+professionalPrecision(actor,profession,career,skills);
+ return {recipe,competency,adjustment,...(practiceSkills?{practiceSkills}:{}),tools,workmanship:specialisation?.workmanship??0,selection:selected.selection,contributors,...(institutionOwner!==a&&own(s.organisations,institutionOwner)?{institution:institutionOwner}:{})};
 }
 // Legacy batches use a common registered unit. Explicit measured batches
 // use grams per stock unit; different stock forms then share real mass.
@@ -498,7 +505,7 @@ export function finishCreation(s,a,plan,total,dc,modifier,nativeWork,seconds){
  const margin=Math.max(0,(total??(modifier+1))-dc);
  const shiftQuality=creationQuality(plan,d,margin),work=d.facility?.architecture;
  if(work&&s.targets[plan.recipe].progress<work.shifts){
-  const growth=advanceMastery(s.actors[a].career[d.profession],d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s,{application:creationLearningApplication(s,plan.recipe),seconds});
+  const growth=advanceMastery(s.actors[a].career[d.profession],plan.practiceSkills??d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s,{application:creationLearningApplication(s,plan.recipe),seconds});
   return {shiftQuality,growth};
  }
  const quality=work?Math.floor((earlierWork(s,plan.recipe)+shiftQuality)/work.shifts):shiftQuality;
@@ -512,7 +519,7 @@ export function finishCreation(s,a,plan,total,dc,modifier,nativeWork,seconds){
  s.goods.items[key]={name:template.name,kind:template.kind,creationRecord,...(processed?{material:processed.material}:{})};
  let residue;
  if(processed?.residue){const v=processed.residue,lot=key+'-residue',record={...creationRecord,residue:true,quantity:v.quantity,properties:v.material.properties};s.goods.items[lot]={name:s.goods.items[d.process.residue.item].name,kind:'material',creationRecord:record,material:v.material};residue={item:lot,quantity:v.quantity};}
- const growth=d.manuscript?.stationery?{}:advanceMastery(s.actors[a].career[d.profession],d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s,{application:creationLearningApplication(s,plan.recipe),seconds});
+ const growth=d.manuscript?.stationery?{}:advanceMastery(s.actors[a].career[d.profession],plan.practiceSkills??d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s,{application:creationLearningApplication(s,plan.recipe),seconds});
  const learned=d.insight&&!s.actors[a].knowledge.includes(d.insight)?[d.insight]:[];
  s.actors[a].knowledge.push(...learned);
  return {key,record:creationRecord,growth,...(work?{shiftQuality}:{}),quantity:processed?.quantity??1,learned,...(residue?{residue}:{})};

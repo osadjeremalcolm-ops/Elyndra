@@ -512,7 +512,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  base.professions.scholarship.qualifications.push('concord-742-research');base.professions.scholarship.talent={research:'academic',instruction:'instruction'};
  base.professions.governance.talent={administration:'administration',diplomacy:'diplomacy'};
  base.professions['guild-service'].talent={administration:'administration',assessment:'academic'};
- base.professions.smithing.talent={forging:'metalwork',enchantment:'inscription'};
+ base.professions.smithing.talent={forging:'metalwork','beast-forging':'metalwork',enchantment:'inscription'};
  base.professions.alchemy.talent={preparation:'biological-craft'};
  base.entities['continental-registers']=entity('archive','Continental Register Office','Published historical assessment records from participating scholarly institutions.');
  for(const r of registerDefinitions)base.facts[r.fact]=fact('continental-registers',r.title+'. '+r.basis+' '+r.entries.map((e,i)=>(i+1)+'. '+e.name+(e.score!==undefined?' ('+e.score+'/100)':'')).join('; '));

@@ -12,7 +12,8 @@ const only=(o,keys)=>record(o)&&Object.keys(o).every(k=>keys.includes(k));
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 const firms=s=>s.economy?.circulation?.enterprises;
 const terms=['kind','profession','employer','wage','fee','cost','seconds','uses','dc','cp','reputation',
- 'minimumCP','requiresSkills','requiresQualifications','requiresKnowledge','skill','development','minimumMastery','specialisation'];
+ 'minimumCP','requiresSkills','requiresQualifications','requiresKnowledge','skill','development','minimumMastery','specialisation',
+ 'minimumReputation','recognition'];
 
 function ordinary(s,id,tool=false){
  const item=s.goods.items[id];

@@ -193,9 +193,9 @@ test('a measured workshop capability accepts alternative tools and rejects inade
 test('individual manufacture and ordinary professional work share capability recognition',()=>{
  let s=creationFixture(70);
  s.economy.professions.smith.levels.push({cp:0,title:'Spatial metalworker',recognition:{mastery:{forging:71,metallurgy:71}}});
- validate(s);assert.equal(view(s,'a','player').career[0].title,'Smith');
+ validate(s);assert.equal(view(s,'a','player').career[0].title,'Expert smith');
  const r=act(s,'craft','createSword');assert.equal(r.result.success,true);validate(r.state);
- assert.equal(view(r.state,'a','player').career[0].title,'Spatial metalworker');assert.equal(r.state.actors.a.career.smith.cp,0);
+ assert.equal(view(r.state,'a','player').career[0].recognitions[0],'Spatial metalworker');assert.equal(r.state.actors.a.career.smith.cp,0);
 });
 
 test('individual creation reuses grouped potential across related professional skills with no extra item or rank',()=>{
@@ -927,14 +927,14 @@ function distinctionFixture(){
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));return {s:o.state,item};
 }
 test('independent examination of a real masterwork grants career reputation and recognition once without transferring the item',()=>{
- let {s,item}=distinctionFixture();assert.equal(view(s,'a','player').career[0].title,'Smith');reject(s,'certify','certify','certification-access');
+ let {s,item}=distinctionFixture();assert.equal(view(s,'a','player').career[0].title,'Grandmaster smith');reject(s,'certify','certify','certification-access');
  const examiner=(state,intent,target)=>act(state,intent,target,'b','examiner');
  assert.equal(examiner(s,'certify','certify').result.reason,'certification-access');
  s=step(s,'sell','sellMasterwork');const bought=examiner(s,'buy','buyMasterwork');assert.equal(bought.result.success,true);s=bought.state;
  const unskilled=structuredClone(s);unskilled.actors.b.career.smith.mastery.forging=59;assert.equal(examiner(unskilled,'certify','certify').result.reason,'professional-capability');
  const q=req(s,'certify','certify','b'),r=resolve(s,q,'examiner');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);
  assert.equal(r.state.goods.stocks.b[item],1);assert.equal(r.state.actors.a.career.smith.reputation,25);assert.equal(r.state.actors.b.career.smith.reputation,0);assert.equal(r.state.actors.b.career.smith.mastery.forging,71);assert.equal(r.state.actors.b.mana,s.actors.b.mana-2);
- assert.equal(view(r.state,'a','player').career[0].title,'Recognised master');assert.equal(view(r.state,'a','player').career[0].distinctions[0].item,item);assert.equal(view(r.state,'b','examiner').inventory.find(i=>i.item===item).distinction.title,'Spatial Masterwork');
+ assert.equal(view(r.state,'a','player').career[0].recognitions[0],'Recognised master');assert.equal(view(r.state,'a','player').career[0].distinctions[0].item,item);assert.equal(view(r.state,'b','examiner').inventory.find(i=>i.item===item).distinction.title,'Spatial Masterwork');
  assert.deepEqual(resolve(r.state,q,'examiner').result,r.result);assert.equal(examiner(r.state,'certify','certify').result.reason,'already-distinguished');
  const bad=structuredClone(r.state);bad.goods.distinctions[item].assessor='a';assert.throws(()=>validate(bad),/invalid artisan distinction/);
 });
@@ -1682,7 +1682,7 @@ test('actual personal market exchanges reinforce learned commerce without creati
  assert.equal(paid.state.economy.balances.a,7);assert.equal(paid.state.economy.balances.shop,23);
  assert.equal(paid.state.goods.stocks.a.hammer,1);assert.equal(paid.state.actors.a.career.commerce.mastery.accounting,13);
  assert.equal(paid.state.actors.a.career.commerce.cp,0);assert.equal(paid.state.actors.a.career.commerce.reputation,0);
- assert.ok(actionWindows(paid.result).windows.some(x=>x.rows.some(y=>y.label==='accounting mastery'&&y.value==='+3')));
+ assert.ok(actionWindows(paid.result).windows.some(x=>x.rows.some(y=>y.label==='accounting mastery'&&y.value===13&&y.change==='+3')));
  assert.deepEqual(resolve(paid.state,request,'player'),paid);validate(paid.state);
  const unaffordable=structuredClone(s);unaffordable.economy.balances.a=0;reject(unaffordable,'buy','hammer','funds');
  const familiar=structuredClone(s);familiar.actors.a.career.commerce.mastery={accounting:80};

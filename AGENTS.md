@@ -2,6 +2,10 @@
 
 Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered packages in [COMPLETION_ROADMAP.md](COMPLETION_ROADMAP.md) before development. The roadmap is the single current implementation sequence; its historical logs are evidence, not an alternative plan. The Campaign Bible and later explicit user-approved decisions govern Elyndra canon. User-approved decisions supersede older drafts; recovered Beastbound plans and the transfer master are setting-independent design references only, not canon, imported balance tables, or mandatory recovery protocols. Do not guess unrecovered requirements or claim candidate numerical values are approved.
 
+## Professions — 28 December 2026
+
+Follow [Professions and paid work](README.md#professions-and-paid-work). The user retired profession CP. Keep old values inert. Use actual skills, method knowledge, practice, equipment and relevant native abilities for players and NPCs. Require a licence where the job or institution calls for one. Give independent practitioners a practical route when the setting supports one. Extend an existing field through ordinary GM registration. Preserve personal forms of address, reputation and institutional distinctions separately. Apply no change to native competence or any campaign history.
+
 ## Contextual GM judgement — 27 December 2026
 
 Start or resume play with the [private scene read](README.md#private-scene-read). Follow [Filling the world during play](NARRATIVE_STANDARD.md#filling-the-world-during-play) for everyday scenes, new territory and returning characters. Carry ordinary authorship through to a usable world without asking the player to supply missing setting details. Use the existing registries before a new detail has consequences, respect the current scope and leave private sources out of narration.

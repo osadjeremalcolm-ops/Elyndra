@@ -162,7 +162,7 @@ function validNativeLegacies(t){
 // independent of its political surroundings. Ordinary economy owns all flows.
 function validTraditionalEconomy(t){
  const j=t.profession,w=t.workshop;
- if(j!==undefined&&(!record(j)||Object.keys(j).some(k=>!['id','skill','cp','reputation'].includes(k))||!identifier(j.id)||!identifier(j.skill)||!int(j.cp,0,1000000)||!int(j.reputation,0,100)))return false;
+ if(j!==undefined&&(!record(j)||Object.keys(j).some(k=>!['id','skill','cp','reputation'].includes(k))||!identifier(j.id)||!identifier(j.skill)||j.cp!==undefined&&!int(j.cp,0,1000000)||!int(j.reputation,0,100)))return false;
  if(w!==undefined){
   if(!record(w)||Object.keys(w).some(k=>!['recipe','stock','reserve','coinReserve','wage','seconds','dc','sales','supplies','wholesale','premises','hires'].includes(k))||!label(w.recipe,80)||!record(w.stock)||!record(w.reserve)||![w.stock,w.reserve].every(o=>Object.keys(o).length<=12&&Object.entries(o).every(([k,n])=>label(k,80)&&int(n,1,1000000)))||!int(w.coinReserve,0,800)||!int(w.wage,0,1000)||!int(w.seconds,1,86400)||!int(w.dc,1,1000))return false;
   if(w.premises!==undefined&&(!Array.isArray(w.premises)||!w.premises.length||w.premises.length>2||w.premises[0]?.office!=='headquarters'||new Set(w.premises.map(x=>x.at)).size!==w.premises.length||w.premises.some(x=>!record(x)||Object.keys(x).some(k=>!['at','name','office','supply'].includes(k))||!['capital','village'].includes(x.at)||!label(x.name,80)||!['headquarters','branch'].includes(x.office))||w.premises.slice(1).some(x=>x.office!=='branch')))return false;
@@ -412,7 +412,7 @@ export function eraSacredBatches(s,seed,era,land,h){
    const credential={profession:'ritual-service',qualification:'ritual-service-competency'};
    if(!s.economy.professions[credential.profession]?.qualifications.includes(credential.qualification))throw Error('unknown temple professional qualification');
    const career=b.backgrounds[worker].careers[credential.profession].record;
-   career.cp=Math.max(career.cp,30);career.qualifications=[credential.qualification];
+   career.qualifications=[credential.qualification];
    b.organisations[org].roles.keeper={title:'Qualified temple keeper',rank:1,permissions:['treasury']};
    b.organisations[org].members[worker].role='keeper';
    b.targets[org+'-work-member'].affiliation.roles=['keeper'];
@@ -455,7 +455,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
   b.facts[info]=fact(org,t.history+' This institution preserves '+t.system+' instruction independently of the local government. Admission and personal achievement do not follow from historical prestige.');
   const profession=t.profession?.id??p.profession,skill=t.profession?.skill??p.skill;
   if(!s.economy.professions[profession]?.skills.includes(skill))throw Error('unknown historical tradition profession');
-  const name=t.mentor??populationName(rng),bio=person(b,{id:mentor,name,location:loc,age:t.age,story:name+(t.native===null?' maintains the institution after the loss of its former native expertise. ':' has attained personal capabilities through the tradition of '+t.name+'. ')+t.history,traits:Array.from({length:5},()=>20+d(61)),job:career(profession,[skill],t.profession?.cp??15,t.profession?.reputation??24),org,goal:org+'-work',share:[info,'fact-'+prefix]});
+  const name=t.mentor??populationName(rng),bio=person(b,{id:mentor,name,location:loc,age:t.age,story:name+(t.native===null?' maintains the institution after the loss of its former native expertise. ':' has attained personal capabilities through the tradition of '+t.name+'. ')+t.history,traits:Array.from({length:5},()=>20+d(61)),job:career(profession,[skill],t.profession?.reputation??24,0),org,goal:org+'-work',share:[info,'fact-'+prefix]});
   b.actors[mentor].living=mortalBody(name,t.race,undefined,undefined,s);
   for(const key of t.knownFacts??[]){if(!s.world.facts[key])throw Error('unknown historical tradition fact');if(!b.actors[mentor].knowledge.includes(key))b.actors[mentor].knowledge.push(key);}
   b.organisations[org]=institution(leaderRoles('Tradition keeper','Student'),[[mentor,'leader']]);
@@ -476,7 +476,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
   for(const x of t.members??[]){
    const id=org+'-member-'+x.id,r=racialProfile(x.race,s),j=x.profession??t.profession,prof=j?.id??profession,sk=j?.skill??skill;
    if(!r||x.age<r.adultYears||!s.economy.professions[prof]?.skills.includes(sk))throw Error('invalid historical institution member');
-   const f=person(b,{id,name:x.name,location:loc,age:x.age,story:x.history,traits:Array.from({length:5},()=>20+d(61)),job:career(prof,[sk],j?.cp??10,j?.reputation??10),org,share:[info,'fact-'+prefix]});
+   const f=person(b,{id,name:x.name,location:loc,age:x.age,story:x.history,traits:Array.from({length:5},()=>20+d(61)),job:career(prof,[sk],j?.reputation??10,0),org,share:[info,'fact-'+prefix]});
    b.actors[id].living=mortalBody(x.name,x.race,undefined,undefined,s);
    b.organisations[org].members[id]={role:'member'};
    for(const key of x.knownFacts??[]){
