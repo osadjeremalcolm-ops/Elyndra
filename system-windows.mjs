@@ -253,14 +253,24 @@ function civicRecords(v,personal=false){
  add('treasury','Authorised fiscal records',[...treasuries.flatMap(x=>[row(x.name,x.coins,'coins'),row('Institutional reserve',x.reserveCoins,'coins'),row('Military budget',x.militaryFunds,'coins')]),...settlements.filter(x=>x.fiscal).flatMap(x=>[row(x.name,x.fiscal.coins,'coins'),row('Protected reserve',x.fiscal.reserveCoins,'coins'),row('Levy',x.fiscal.levyPercent,'%'),row('Daily cap',x.fiscal.dailyCap,'coins')])]);
  return out;
 }
+const skillName=(c,k)=>c?.techniques?.find(t=>t.skill===k)?.name??label(k);
+const toolWearRows=wear=>(wear??[]).map(c=>row(label(c.item)+' integrity',c.remaining+'/'+c.maximum));
 function professionalSkills(c,showExperience){
  const rows=[];
+ // A known account can be studied before any successful application.
+ // Neither the source fact nor a private method key belongs on the panel.
+ for(const t of c.techniques??[]){
+  const d=c.skillDegrees?.[t.skill];
+  rows.push(row(t.name,[t.stage,d?.name,num(t.mastery)?t.mastery+' mastery':null].filter(Boolean).join(' · ')));
+  if(showExperience&&d?.experience)rows.push(row('Unapplied skill experience',d.experience.available+' / '+d.experience.capacity,'SXP'));
+ }
  for(const [k,d] of Object.entries(c.skillDegrees??{})){
+  if(c.techniques?.some(t=>t.skill===k))continue;
   rows.push(row(label(k),d.name),row(label(k)+' mastery',d.mastery));
   if(showExperience&&d.experience)rows.push(row('Unapplied skill experience',d.experience.available+' / '+d.experience.capacity,'SXP'));
  }
  // Older projections may show a known skill without a degree.
- for(const [k,n] of Object.entries(c.mastery??{}))if(!Object.hasOwn(c.skillDegrees??{},k))rows.push(row(label(k)+' mastery',n));
+ for(const [k,n] of Object.entries(c.mastery??{}))if(!Object.hasOwn(c.skillDegrees??{},k)&&!c.techniques?.some(t=>t.skill===k))rows.push(row(label(k)+' mastery',n));
  for(const k of c.qualifications??[])rows.push(row('Qualification',label(k)));
  for(const k of c.specialisations??[])rows.push(row('Specialisation',label(k)));
  return rows;
@@ -271,7 +281,7 @@ function specialisedRecords(v,academies,structures,grouped){
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
  add('fighting-styles','Fighting styles',(v.fightingStyles??[]).flatMap(m=>m.moves.map(x=>
   row(m.name,x.name+' · '+label(x.form)+' · '+(x.proven?['Proven','Practised','Skilled','Expert','Mastered'][x.rank]:'Unproven')))));
- add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,list(c.skills)),...professionalSkills(c,true)])]);
+ add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,list(c.skills?.filter(k=>!c.techniques?.some(t=>t.skill===k)))),...professionalSkills(c,true)])]);
  add('skill-legacy','Exceptional skill and cultural legacy',[...(v.skillAttainments??[]).map(x=>row(label(x.skill),'Beyond conventional mastery')),...(v.skillEpithets??[]).map(x=>row(x.title,label(x.skill)+' · '+x.community))]);
  add('reputation','Known reputation',[...(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...distinctionRows(c)]),...(v.audienceReputation??[]).flatMap(x=>[row(x.subject+' · '+x.audienceName,label(x.attitude)+' ('+x.kind+')'),row('Reported standing',x.text)])]);
  add('academy','Academy record',[...academies.flatMap(x=>[row(x.name,x.title),row('Standing',x.standing)]),...(v.academicAssessments??[]).flatMap(x=>[row(label(x.edition)+(x.track?' · '+label(x.track):''),x.success?'Passed':'Unsuccessful'),row('Assessed score',x.score)]),...(v.studentCircles??[]).flatMap(x=>[row(x.name,label(x.role)??'Disclosed circle'),row('Membership',x.members+' / '+x.capacity)])]);
@@ -285,7 +295,13 @@ function specialisedRecords(v,academies,structures,grouped){
   ...(v.inventory??[]).filter(x=>x.creation||x.inscriptions?.length||x.integrity).flatMap(x=>[row(x.name,x.quantity),...gradeRows(x.creation)]),
   ...(v.facilities??[]).flatMap(x=>structures.has(x.item)?
    grouped?[]:[row('Facility',x.name),...gradeRows(x)]:[row('Facility',x.name),...gradeRows(x),row('Location',label(x.location))])]);
- add('research','Research opportunities',(v.researchOptions??[]).flatMap(x=>[row(x.description,x.seconds,'seconds'),row('Mana cost',x.cost),row('Required tools',amounts(x.tools)),row('Required samples',amounts(x.samples)),...(x.language?[row('Required linguistic competence',Object.entries(x.language.mastery).map(([k,n])=>label(k)+' '+n).join(' · ')),row('Comprehension',x.languageReady?'Ready':'Requires study')]:[])]),{options:options((v.researchOptions??[]).filter(x=>x.languageReady!==false),'attempt')});
+ add('research','Research opportunities',(v.researchOptions??[]).flatMap(x=>{
+  const p=x.practice,c=p&&v.career?.find(c=>c.profession===p.profession);
+  return [row(x.description,x.seconds,'seconds'),row('Mana cost',x.cost),row('Required tools',amounts(x.tools)),row('Required samples',amounts(x.samples)),
+   ...(x.language?[row('Required linguistic competence',Object.entries(x.language.mastery).map(([k,n])=>label(k)+' '+n).join(' · ')),row('Comprehension',x.languageReady?'Ready':'Requires study')]:[]),
+   ...(p?[row(label(p.profession)+' practice',p.skills.map(k=>skillName(c,k)).join(' · ')||undefined),row('Learning challenge',p.challenge),
+    row('Practical skills',x.practiceReady===false?'Further training needed':x.practiceReady?'Ready':undefined)]:[])];
+ }),{options:options((v.researchOptions??[]).filter(x=>x.languageReady!==false&&x.practiceReady!==false),'attempt')});
  add('interpreters','Local interpreters',(v.interpreterOptions??[]).flatMap(x=>[row('Speaker',x.speaker),row('Interpreter',x.interpreter),row('Duration',x.seconds,'seconds')]),{options:options(v.interpreterOptions??[],'interact')});
  add('realm-atlas','Known realms',(v.knownRealms??[]).flatMap(x=>[row(x.name,[x.stratum,x.category,...(x.categories??[])].map(label).filter(Boolean).join(' · ')),row('Aether',label(x.aether)),row('Fabric',label(x.fabric)),...(x.local?[row('Current realm','Present')]:[])]));
  add('rift-atlas','Known rifts',(v.knownRifts??[]).flatMap(x=>[row(x.name,label(x.schedule)),row('Origin',x.from?label(x.from.location):'Uncharted'),row('Destination',x.to?label(x.to.location):'Uncharted'),row('Window opens at',Object.hasOwn(x,'windowOpensAt')?x.windowOpensAt:x.opensAt),row('Window closes at',Object.hasOwn(x,'windowClosesAt')?x.windowClosesAt:x.closesAt),row('Next opening',x.nextOpensAt),row('Stability',x.stability,'%')]));
@@ -542,7 +558,7 @@ function recordDetails(all,v,actorId,noble,patternsOnly){
  if(gear.length)all.push(panel('equipment','Equipped possessions',gear.map(([k,x])=>row(label(k),gearName(x.item))),[],
   {sections:gear.map(([k,x])=>section(label(k),equipmentRows(x)))}));
  attach('career',(v.career??[]).map(c=>section(c.title,[
-  row('Primary skill',label(c.primarySkill)),...professionalSkills(c,false),row('Reputation',c.reputation),
+  row('Primary skill',skillName(c,c.primarySkill)),...professionalSkills(c,false),row('Reputation',c.reputation),
   ...(c.recognitions??[]).filter(x=>x!==c.title).map(x=>row('Recognition',x)),...distinctionRows(c)
  ])));
  attach('affiliations',(v.memberships??[]).map(x=>section(x.name,[row('Position',x.title),row('Role',label(x.role)),row('Standing',x.standing)])));
@@ -1088,18 +1104,23 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.health?.treatedInjury&&!r.health.medicineConsumed)rows.push(row('Injury treated',label(r.health.treatedSite)??'Yes'));
  if(num(r.occupation?.coinDelta)&&r.occupation.coinDelta)rows.push(row('Coins',signed(r.occupation.coinDelta)));
  if(r.occupation?.produced)rows.push(row('Made for employer',r.occupation.produced.name+' × '+r.occupation.produced.quantity));
- if(r.occupation?.title)rows.push(row('Professional title',r.occupation.title));
- for(const method of r.occupation?.newSpecialisations??[])rows.push(row('Specialisation',label(method)));
- for(const name of r.occupation?.newRecognitions??[])if(name!==r.occupation.title)rows.push(row('Recognition',name));
+ const work=r.occupation??r.discovery?.practice;
+ if(work?.title)rows.push(row('Professional title',work.title));
+ for(const method of work?.newSpecialisations??[])rows.push(row('Specialisation',label(method)));
+ for(const name of work?.newRecognitions??[])if(name!==work.title)rows.push(row('Recognition',name));
  if(r.occupation?.materials)for(const [item,n] of Object.entries(r.occupation.materials))rows.push(row(label(item),signed(n)));
- if(r.occupation?.skill)rows.push(row('Skill',label(r.occupation.skill)));
+ rows.push(...toolWearRows(r.occupation?.toolWear??r.discovery?.toolWear));
+ const technique=r.occupation?.technique;
+ if(technique&&r.success)rows.push(row(technique.learned?'Technique learned':'Technique practised',technique.name));
+ if(r.occupation?.skill&&r.occupation.skill!==technique?.skill)rows.push(row('Skill',label(r.occupation.skill)));
  if(r.occupation?.qualification)rows.push(row('Qualification',label(r.occupation.qualification)));
- const learning=r.occupation?.mastery??r.inventory?.mastery??r.health?.mastery;
+ const learning=work?.mastery??r.inventory?.mastery??r.health?.mastery;
+ const practisedName=k=>technique?.skill===k?technique.name:label(k);
  if(learning)for(const [k,x] of Object.entries(learning)){
-  if(x.after>x.before)rows.push({...row(label(k)+' mastery',x.after),change:signed(x.after-x.before)});
-  if(x.experience?.earned)rows.push(row(label(k)+(r.success===false?' · learning from failure':' · experience'),signed(x.experience.earned),'SXP'));
+  if(x.after>x.before)rows.push({...row(practisedName(k)+' mastery',x.after),change:signed(x.after-x.before)});
+  if(x.experience?.earned)rows.push(row(practisedName(k)+(r.success===false?' · learning from failure':' · experience'),signed(x.experience.earned),'SXP'));
  }
- for(const [skill,x] of Object.entries(r.occupation?.skillDegrees??{}))rows.push(row(label(skill)+' · attained degree',x.after));
+ for(const [skill,x] of Object.entries(work?.skillDegrees??{}))rows.push(row(practisedName(skill)+' · attained degree',x.after));
  if(r.discovery?.skillAttainment)rows.push(row('Exceptional skill attainment','Demonstrated'));
  const threshold=r.combat?.threshold;
  if(threshold?.signals?.some(x=>x.outbound))rows.push(row('Return threshold','Outward crossing recorded'));
@@ -1237,7 +1258,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
    ...(x.tariff?[row('Import duty paid by buyer',x.tariff,'coins')]:[]),
    ...Object.entries(x.items??{}).filter(([,v])=>num(v)&&v!==0).map(([item,v])=>row(item===c?.item&&title?title:label(item),signed(v))),
    ...Object.entries(x.tools??{}).map(([property,tool])=>row(label(property),label(tool.item)+' · '+tool.value)),
-   ...(x.toolWear??[]).map(c=>row(label(c.item)+' integrity',c.remaining+'/'+c.maximum)),
+   ...toolWearRows(x.toolWear),
    ...(review?[row('Evidence',Object.entries(review.accuracy).filter(([,v])=>v).map(([k,v])=>v+' '+k).join(' · ')),
     row('Original contributions',review.originalContributions||undefined),row('Linked depth',review.depth||undefined),
     row('Methods',review.teaching.methods||undefined)]:[]),

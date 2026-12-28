@@ -427,7 +427,7 @@ function repeatableActivity(s,q){
   return !!p&&!!m&&p.law===m.law&&native[key].includes(p.kind)&&Object.keys(t).every(k=>['location','progress',key].includes(k));
  }
  const p=t.profession;
- return ['work','apprentice'].includes(q.intent)&&p?.kind===q.intent&&Object.keys(t).every(k=>['location','progress','profession','affiliation'].includes(k))&&Object.keys(p).every(k=>['kind','profession','minimumCP','cost','seconds','dc','cp','uses','requiresSkills','requiresQualifications','requiresKnowledge','wage','fee','employer','reputation','skill','minimumMastery','development','minimumReputation','specialisation','mentor','recognition','legacyHall'].includes(k))&&!t.affiliation?.objective;
+ return ['work','apprentice'].includes(q.intent)&&p?.kind===q.intent&&Object.keys(t).every(k=>['location','progress','profession','affiliation'].includes(k))&&Object.keys(p).every(k=>['kind','profession','minimumCP','cost','seconds','dc','cp','uses','requiresSkills','requiresQualifications','requiresKnowledge','wage','fee','employer','reputation','skill','minimumMastery','development','minimumReputation','specialisation','mentor','recognition','legacyHall','practice'].includes(k))&&!t.affiliation?.objective;
 }
 function recognition(s,a){
  // A newly usable specialty or a public distinction may arrive without
@@ -591,11 +591,16 @@ function activityTotals(receipts,actorId){
  for(const r of receipts){
   if(r.success===true)successful++;else if(r.success===false)failed++;
   add('Mana',r.manaDelta);add('Stamina',r.staminaDelta);add('Stamina capacity',r.maxStaminaDelta);add('Health capacity',r.maxHpDelta);
-  if(r.occupation){const p=r.occupation;add('Coins',p.coinDelta);
-   for(const [skill,x] of Object.entries(p.mastery??{})){
-    add(p.profession+' · '+skill+' mastery',x.after-x.before);
-    add(p.profession+' · '+skill+' SXP earned',x.experience?.earned);
-   }
+  add('Coins',r.occupation?.coinDelta);
+  // Only the action that practised a skill owns its learning. Older
+  // manufacture receipts identify the exercised skill but no occupation.
+  const study=r.discovery?.practice;
+  const p=r.occupation??(study?.actorId===actorId?study:undefined)??r.inventory;
+  for(const [skill,x] of Object.entries(p?.mastery??{})){
+   const name=p.technique?.skill===skill?p.technique.name:skill;
+   const subject=p.profession?p.profession+' · '+name:name;
+   add(subject+' mastery',x.after-x.before);
+   add(subject+' SXP earned',x.experience?.earned);
   }
   for(const x of r.gameplayJustice??[])if(x.kind==='collect-fine')add('Coins',-x.fine);
   const gift=r.social?.support;if(gift?.dependent&&gift.from===actorId){add('Coins',-gift.amount);add('Child provision',gift.amount);}

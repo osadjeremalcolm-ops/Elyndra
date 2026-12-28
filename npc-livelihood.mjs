@@ -83,11 +83,23 @@ function policyGoals(s,a,owner,p){
  // lessons; preserve fees, teacher consent, available places and credentials.
  // These candidates are derived, not additional saved livelihood policies.
  const opportunities={...p.opportunities};
+ const method=x=>x.skill&&s.economy.professions[x.profession].techniques?.[x.skill];
+ const disclosed=x=>!!x?.uses&&(!x.mentor||actor.knowledge.includes(x.mentor.fact))&&
+   !x.requiresKnowledge?.some(k=>!actor.knowledge.includes(k));
+ const knownGoal=x=>{
+  if(!disclosed(x))return false;
+  const technique=method(x);
+  if(technique&&!actor.career?.[x.profession]?.skills.includes(x.skill)){
+   const source=x.mentor?.fact??technique.source;
+   if(!actor.knowledge.includes(source))return false;
+  }
+  return x.kind==='work'||x.kind==='qualify'||x.kind==='apprentice'&&!!technique;
+ };
  if(!institutional){
-  const goals=Object.entries(p.opportunities).flatMap(([id,fact])=>{const t=s.targets[id],x=t.profession;return actor.knowledge.includes(fact)&&!t.secret&&!t.opportunity&&!annihilatedLocation(s,t.location)&&x?.uses&&['work','qualify'].includes(x.kind)&&!x.requiresKnowledge?.some(k=>!actor.knowledge.includes(k))?[x]:[];});
+  const goals=Object.entries(p.opportunities).flatMap(([id,fact])=>{const t=s.targets[id],x=t.profession;return actor.knowledge.includes(fact)&&!t.secret&&!t.opportunity&&!annihilatedLocation(s,t.location)&&knownGoal(x)?[x]:[];});
   for(const [id,t] of Object.entries(s.targets)){
    const x=t.profession,knowledge=x?.requiresKnowledge;
-   if(own(opportunities,id)||!x?.legacyHall||!x.uses||t.secret||t.opportunity||t.location!==actor.location||!knowledge?.length||!knowledge.every(k=>actor.knowledge.includes(k))||!goals.some(g=>professionalGoalDependency(actor.career?.[x.profession],x,professionalPrerequisites(s,g))))continue;
+   if(own(opportunities,id)||!x?.legacyHall||!x.uses||t.secret||t.opportunity||t.location!==actor.location||!knowledge?.length||!knowledge.every(k=>actor.knowledge.includes(k))||!goals.some(g=>professionalGoalDependency(actor.career?.[x.profession],x,g,s)))continue;
    if(prepareProfession(s,actor,t,{actorId:a,intent:x.kind,targetId:id}).reason)continue;
    opportunities[id]=knowledge[0];
   }
@@ -143,6 +155,15 @@ function policyGoals(s,a,owner,p){
  // Known recipes create demand for inputs beyond protected reserves.
  const knowsGoods=t=>!t.goods?.requiresKnowledge?.some(k=>!actor.knowledge.includes(k));
  const eligible=Object.entries(opportunities).filter(([id,fact])=>!annihilatedLocation(s,s.targets[id].location)&&(!institutional||stockOwner===owner&&institutionalStockAt(s,owner,s.targets[id].location)===owner||s.targets[id].location===actor.location)&&!s.targets[id].secret&&!s.targets[id].opportunity&&actor.knowledge.includes(fact)&&knowsGoods(s.targets[id]));
+ // Keep known work in view when choosing lessons, even if the worker
+ // cannot yet take the job. Only pursue a shift or lesson they can use.
+ const goals=eligible.map(([id])=>s.targets[id].profession).filter(knownGoal);
+ const requirements=goals.map(x=>professionalPrerequisites(s,x));
+ const development=t=>{
+  const x=t.profession;
+  return disclosed(x)&&['apprentice','qualify'].includes(x.kind)&&meetsProfessionalRequirements(s,a,x)&&professionalStudyNeeded(actor.career?.[x.profession],x,requirements);
+ };
+ const paidLesson=x=>!institutional&&method(x)&&goals.some(g=>g!==x&&professionalGoalDependency(actor.career?.[x.profession],x,g,s));
  const required={...p.stock},plans={};
  // A disclosed local creation offer exposes its actual purchasable lot.
  // Remote offers can satisfy explicit output-type demand but do not reveal
@@ -162,6 +183,27 @@ function policyGoals(s,a,owner,p){
    if(r===design&&own(design.creation?.alternatives?.[k],'unit'))continue;
    const count=Math.min(Number.MAX_SAFE_INTEGER,(r.inputs[k]??0)+Math.max(wanted(k),r.tools[k]??0));
    required[k]=Math.max(required[k]??0,count);
+  }
+ }
+ // A practical lesson creates demand only once it is actually available.
+ // For private tuition this includes the teacher's live agreement. Buy or
+ // gather through disclosed offers, preserving both reserves and tuition.
+ const practiceFees=new Map();
+ if(!institutional)for(const [id] of eligible){
+  const t=s.targets[id],x=t.profession;
+  if(!x?.practice||t.location!==actor.location||closedBusiness(s,x.employer)||
+     !(development(t)||x.kind==='work'&&x.wage>x.fee&&(coins<p.coinReserve||paidLesson(x))))continue;
+  if(prepareProfession(s,actor,t,{actorId:a,targetId:id,intent:x.kind}).reason!=='materials-or-tools')continue;
+  const missing=[];
+  for(const [k,n] of Object.entries(x.practice.samples)){
+   const need=Math.min(Number.MAX_SAFE_INTEGER,wanted(k)+n);
+   if(have(k)<need)missing.push([k,need]);
+  }
+  for(const [k,n] of Object.entries(x.practice.tools))if(have(k)<n)missing.push([k,n]);
+  if(!missing.every(([k])=>supplies.includes(k)))continue;
+  for(const [k,n] of missing){
+   if(have(k)>=(required[k]??0)||practiceFees.has(k))practiceFees.set(k,Math.min(practiceFees.get(k)??x.fee,x.fee));
+   required[k]=Math.max(required[k]??0,n);
   }
  }
  const shortage=k=>Math.max(0,(required[k]??0)-have(k)-Math.min(wanted(k),produced[k]??0));
@@ -186,14 +228,6 @@ function policyGoals(s,a,owner,p){
   if(have(b.goods.item)-(required[b.goods.item]??0)<lot&&marketPrice(s,x.goods,'lower')-quote(b)>=r.margin)prices.push(quote(b));
  }
  const wages=institutional?eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='craft'&&t.goods.uses&&Object.keys(s.goods.recipes[t.goods.recipe].outputs).some(k=>deficit(k,t)>0)).map(t=>t.goods.institution.wage):[];
- const knownProfession=t=>!t.profession?.requiresKnowledge?.some(k=>!actor.knowledge.includes(k));
- // Keep known work in view when choosing lessons, even if the worker
- // cannot yet take the job. Only pursue a shift or lesson they can use.
- const requirements=eligible.map(([id])=>s.targets[id]).filter(t=>t.profession?.uses&&['work','qualify'].includes(t.profession.kind)&&knownProfession(t)).map(t=>professionalPrerequisites(s,t.profession));
- const development=t=>{
-  const x=t.profession;
-  return !!x?.uses&&meetsProfessionalRequirements(s,a,x)&&professionalStudyNeeded(actor.career?.[x.profession],x,requirements);
- };
  const tuition=institutional?[]:eligible.map(([id])=>s.targets[id]).filter(development).map(t=>t.profession.fee);
  const cashTarget=Math.min(Number.MAX_SAFE_INTEGER,p.coinReserve+(prices.length?Math.min(...prices):0)+(wages.length?Math.min(...wages):0)+(tuition.length?Math.min(...tuition):0)),cash=coins<cashTarget;
  const urgency=(missing,desired)=>Math.floor(30*missing/Math.max(1,desired));
@@ -205,8 +239,14 @@ function policyGoals(s,a,owner,p){
   let priority=0,motive='duty';
   if(k==='work'){
    const x=t.profession;
-   if(!cash||!x.uses||x.wage<=x.fee||coins<x.fee||!meetsProfessionalRequirements(s,a,x))continue;
-   priority=35+urgency(cashTarget-coins,cashTarget);motive='survival';
+   if(!x.uses||x.wage<=x.fee||coins<x.fee||!meetsProfessionalRequirements(s,a,x))continue;
+   if(cash){priority=35+urgency(cashTarget-coins,cashTarget);motive='survival';}
+   else{
+    // A paid learning shift may be worthwhile even with a full purse.
+    // Stop as soon as it no longer advances a separate, known objective.
+    if(!paidLesson(x))continue;
+    priority=45;motive='growth';
+   }
   }else if(k==='join'){
    // Explicitly chosen membership is a means to a known, viable livelihood,
    // not automatic enrollment, recruitment acceptance or hereditary office.
@@ -254,7 +294,7 @@ function policyGoals(s,a,owner,p){
     if(institutional&&x.institution.wage>0&&n.livelihood&&s.economy.balances[a]<n.livelihood.coinReserve)priority+=20;
    }else{
     const missing=supplyDemand(t);if(!missing)continue;
-    if(k==='buy'&&(coins<quote(t)||coins-quote(t)<p.coinReserve))continue;
+    if(k==='buy'&&coins-quote(t)<p.coinReserve+(practiceFees.get(suppliedItem(t))??0))continue;
     priority=(k==='gather'?25:15)+urgency(missing,Math.max(required[x.item]??0,required[suppliedItem(t)]??0));
    }
   }

@@ -5,6 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {lockedGameplayOperation,reconcileGameplayState} from './gameplay.mjs';
 import {contextualWindows,gameplayActionWindows,statusWindows} from './system-windows.mjs';
 import {renderGameplay,renderReceiptPanel} from './gameplay-renderer.mjs';
+import {narrationGrounding} from './scene-memory.mjs';
 
 const obsolete=/\bCP\b|career progress|professional progress|next progress requirement/i;
 test('professional record separates practice, recognised work and credentials without a career meter',()=>{
@@ -104,4 +105,87 @@ test('a real shift records the new title and independent recognition on exactly 
  const status=contextualWindows(v,{records:['career']});
  assert.ok(status.windows[0].sections[0].rows.some(x=>x.label==='Primary skill'&&x.value==='forging'));
  assert.doesNotMatch(JSON.stringify(contextualWindows(v,{hidden:['career']}).windows),/Apprentice smith/);
+});
+
+function workshopMethod(){
+ const {s,q}=workshop();
+ s.world={gm:'gm',entities:{guild:{name:'Foundry',kind:'site',summary:'The test bench.',links:[],revision:0}},
+  facts:{'fact-pattern':{entityId:'guild',kind:'fact',text:'Follow the edge through the turn.',discovery:'resolved',revision:0}}};
+ const d=s.economy.professions.smithing;
+ d.skills.push('rolled-eye');
+ d.techniques={'rolled-eye':{name:'Curl of the Reed',source:'fact-pattern',foundations:{forging:20}}};
+ Object.assign(s.targets.job.profession,{skill:'rolled-eye',development:{skills:['rolled-eye'],challenge:25}});
+ return {s,q};
+}
+
+test('a method appears only to its reader, remains theory until applied and retains its name through replay',()=>{
+ let {s,q}=workshopMethod();
+ const panels=n=>contextualWindows(view(n,'a','player'),{records:['career','skills']}).windows;
+ const remember=n=>narrationGrounding(n,'a',{exchange:'How do I practise Curl of the Reed?'}).grounding?.learning;
+ assert.doesNotMatch(JSON.stringify(panels(s)),/Curl of the Reed|fact-pattern|rolled eye/);
+ assert.equal(remember(s)?.craft,undefined);
+ s.world.facts['fact-sketch']={entityId:'guild',kind:'fact',text:'A sketched iron strip.',discovery:'narrative',revision:0};
+ s.actors.a.knowledge.push('fact-sketch');
+ s.actors.reader={...structuredClone(s.actors.a),controller:'reader-player'};
+ s.actors.reader.career.smithing.mastery.forging=15;
+ s.economy.balances.reader=0;
+ s.goods={items:{strip:{name:'Test strip',kind:'material'}},stocks:{a:{strip:1}},recipes:{}};
+ s.targets.compare={location:'yard',progress:0,context:{description:'Examine the turned strip.',requiresKnowledge:['fact-sketch'],
+  successFacts:['fact-pattern'],dc:1,cost:1,uses:1,seconds:180,research:{tools:{},samples:{strip:1},
+   practice:{profession:'smithing',skills:['forging'],challenge:25,minimumMastery:{forging:20}}}}};
+ const research=(n,id,principal)=>contextualWindows(view(n,id,principal),{records:['research']}).windows[0];
+ const available=research(s,'a','player'),blocked=research(s,'reader','reader-player');
+ assert.equal(available.options[0].targetId,'compare');
+ assert.ok(available.rows.some(r=>r.label==='Learning challenge'&&r.value===25));
+ assert.deepEqual(blocked.options,[]);
+ assert.doesNotMatch(JSON.stringify([available,blocked]),/Curl of the Reed|fact-pattern|rolled eye/);
+ const examine={...q,intent:'attempt',targetId:'compare',requestId:'read-the-pattern'};
+ const trial=lockedGameplayOperation(s,examine,'player',{worldTurns:0});
+ assert.equal(trial.result.success,true);
+ s=trial.state;q={...q,expectedRevision:s.revision};
+ const record=renderReceiptPanel(trial.result);
+ assert.equal(record.split('forging · experience').length,2);
+ assert.match(record,/Samples consumed/);
+ const cue=narrationGrounding(s,'a').grounding.learning;
+ assert.deepEqual(cue.professions,['smithing']);
+ assert.deepEqual(cue.discoveries,['fact-pattern']);
+ assert.equal(narrationGrounding(s,'reader').grounding?.learning?.craft,undefined);
+ const studied=panels(s);
+ assert.ok(studied[0].sections[0].rows.some(r=>r.label==='Curl of the Reed'&&r.value==='Studied'));
+ assert.deepEqual(remember(s).craft[0].techniques,[{skill:'rolled-eye',name:'Curl of the Reed',stage:'Studied'}]);
+ assert.deepEqual(remember(s).craft[0].skills,['forging']);
+ const first=lockedGameplayOperation(s,q,'player',{worldTurns:0});
+ assert.equal(first.result.status,'committed');
+ const html=renderReceiptPanel(first.result);
+ assert.match(html,/Technique learned/);
+ assert.match(html,/Curl of the Reed/);
+ assert.doesNotMatch(html,/fact-pattern|rolled[- ]eye/);
+ const applied=panels(first.state);
+ assert.match(JSON.stringify(applied),/Practised/);
+ assert.doesNotMatch(JSON.stringify(applied),/fact-pattern|rolled[- ]eye/);
+ assert.equal(remember(first.state).craft[0].techniques[0].stage,'Practised');
+ const next={...q,requestId:'apply-again',expectedRevision:first.state.revision};
+ const second=lockedGameplayOperation(first.state,next,'player',{worldTurns:0,repeat:2});
+ assert.equal(second.result.activity.completed,2);
+ assert.equal(second.result.activity.totals.rows.filter(r=>r.label==='smithing · Curl of the Reed SXP earned').length,1);
+ assert.doesNotMatch(renderReceiptPanel(second.result),/Technique learned|fact-pattern|rolled[- ]eye/);
+ assert.equal(renderReceiptPanel(reconcileGameplayState(second.state,q,'player')),html);
+ assert.equal(renderReceiptPanel(reconcileGameplayState(second.state,examine,'player')),record);
+ assert.doesNotMatch(record,/Technique learned|fact-pattern/);
+});
+
+test('repeated practice reports tool wear once and stops before a spent tool can fund another shift',()=>{
+ const {s,q}=workshop();
+ s.goods={items:{mandrel:{name:'Test mandrel',kind:'tool',functionalProperties:{'durability-max':2,'durability-wear':1}},
+  strip:{name:'Test strip',kind:'material'}},stocks:{a:{mandrel:1,strip:3}},recipes:{}};
+ s.targets.job.profession.practice={tools:{mandrel:1},samples:{strip:1}};
+ const {state,result}=lockedGameplayOperation(s,q,'player',{worldTurns:0,repeat:3});
+ assert.equal(result.activity.completed,2);
+ assert.equal(state.economy.balances.a,12);
+ assert.equal(state.goods.stocks.a.strip,1);
+ const html=renderReceiptPanel(result);
+ assert.equal(html.split('mandrel integrity').length,3);
+ assert.match(html,/1\/2/);
+ assert.match(html,/0\/2/);
+ assert.equal(renderReceiptPanel(reconcileGameplayState(state,q,'player')),html);
 });

@@ -2761,7 +2761,7 @@ Career points are retired for all professions. Old snapshots, offers and receipt
 
 ### Expanding a profession during play
 
-A trusted `gm-register` batch can add a new profession with `skills` and `qualifications` arrays. For an established field, use `professionExtensions`. This example assumes smithing already contains forging and the setting has established the indicated fact. The fact and the matching lesson or workshop can also be registered in the same batch.
+A trusted `gm-register` batch can add a new profession with `skills` and `qualifications` arrays. For an established field, use `professionExtensions`. This example assumes smithing already contains forging and the setting has established the indicated ordinary resolved fact. The fact and the matching lesson or workshop can also be registered in the same batch.
 
 ```json
 {
@@ -2770,6 +2770,13 @@ A trusted `gm-register` batch can add a new profession with `skills` and `qualif
       "skills": ["inlay"],
       "roles": {"inlay": "inlayer"},
       "talent": {"inlay": "metalwork"},
+      "techniques": {
+        "inlay": {
+          "name": "Wire inlay",
+          "source": "fact-wire-inlay",
+          "foundations": {"forging": "Apprentice"}
+        }
+      },
       "specialisations": {
         "filigree": {
           "knowledge": ["fact-wire-inlay"],
@@ -2792,6 +2799,41 @@ A trusted `gm-register` batch can add a new profession with `skills` and `qualif
 Extensions are additive. Declare talent and role names with the new skills they describe. Existing subjects and methods cannot be overwritten. A new definition teaches nobody. A practitioner who already meets the evidence requirements can qualify for the corresponding recognition immediately. Skill mastery, qualifications, usable specialisations, reputation and independently certified works can be combined in each recognition. Evaluate each recognition independently, including older named requirements. A specific language still matters to reading a text.
 
 For a design using the filigree technique, include both exercised skills in `creation.skills` and select `creation.specialisation`. Its precision and workmanship apply to that design. The ordinary creation rules retain materials, tools, contributors, approval for commissions and actual native requirements across the eight personal disciplines. This works for an individually developed method and for a school tradition. Other professions can use the same conditions on paid work or examinations. NPCs may seek known prerequisite lessons or certification for their own goals.
+
+### Learning and demonstrating a method
+
+A method can be as narrow as setting silver wire into a blade or taking soundings at a particular turn of the tide. Describe it in a resolved fact. Attach the fact to a new professional skill through `techniques`. Use existing ordinary skills for its `foundations`. The actor must meet every specified minimum. Keep achievements, protected appraisals and native proofs out of the source. An existing method cannot be attached retrospectively to change what a character already knows.
+
+1. **Study.** Reading the source, hearing it lawfully or discovering it through an experiment puts the method in the reader's record as *Studied*. Knowing the account allows an independent attempt once the foundations are ready.
+2. **Attempt.** Use an ordinary checked `work` or `apprentice` target with `skill` set to the method and include it in `development.skills`. Add personal materials and tools under `practice` when appropriate. Describe equipment supplied by the workshop separately. The ordinary action handles time, mana, effort, wages and fees. Each committed trial consumes the stated samples and wears applicable tools even on failure.
+3. **Instruction.** A named teacher can transmit a method during the same successful lesson. The teacher must know the source, meet the required mastery for the method and agree to the session. Use a separate public offer fact. Refusal, withdrawal, an expired offer or a failed lesson cannot reveal the method. An NPC can ask a teacher, buy supplies on known terms and practise for a chosen job. A refusal ends autonomous requests for that lesson.
+4. **Application.** The first successful demonstration changes the method to *Practised*. It now works anywhere the ordinary skill is required, including a design, examination or contract. Existing mastery, challenge, aptitude and failure rules govern further practice. A guild may still insist on a credential.
+
+For the wire example, the following fields belong inside a normal local research context. Provide its description, positive DC, known prerequisite facts, success facts containing `fact-wire-inlay`, duration, cost and single use. The smith exercises forging while discovering how to seat the wire.
+
+```json
+{
+  "research": {
+    "tools": {"punch": 1},
+    "samples": {"wire": 1},
+    "practice": {"profession": "smithing", "skills": ["forging"], "challenge": 40, "minimumMastery": {"forging": 19}}
+  }
+}
+```
+
+An experiment can exercise only skills the researcher holds. A failed attempt may teach from a close miss. Each retry needs its own time and supplies. Completing the discovery closes that research for that actor. Here are the corresponding fields for a later practical lesson or paid shift.
+
+```json
+{
+  "skill": "inlay",
+  "development": {"skills": ["inlay"], "challenge": 35},
+  "practice": {"tools": {"punch": 1}, "samples": {"wire": 1}}
+}
+```
+
+**Related crafts.** A jeweller's method based on the same source may declare `"transfer": {"profession": "smithing", "skill": "inlay"}`. When the prior application has higher mastery, success at the jeweller's bench earns an additional quarter of ordinary skill experience, rounded down. This provisional benefit ends when the new skill catches up. It never stacks with instruction, copies mastery, pays a second wage or grants a credential.
+
+**Evidence beyond crafted goods.** A pilots' guild could require `"recognition": {"demonstrations": ["sound-the-shoal", "chart-the-channel"]}`. Each entry must identify a professional action or professional experiment in the same field. Every named demonstration needs the practitioner's own successful action receipt. Knowing another person's result, working nearby, repeating one task, or having an older receipt without an attributable actor and target cannot fill the gap. Titles, jobs and creation designs can use the same evidence. Keep certified works under the existing distinction rules.
 
 ### Beast forging in play
 
