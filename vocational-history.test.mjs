@@ -82,3 +82,32 @@ test('an animal uses its actual niche and anatomy, independent of a court title 
  assert.deepEqual(career,{});assert.ok(profile.specialties.includes('swimming'));
  assert.ok(!profile.specialties.includes('leadership'));s.checkProfiles={n:profile};validateCheckProfiles(s);
 });
+
+test('earlier work shares a working life across trades and uses only established talent',()=>{
+ const s=sample('Nala negotiates contracts for the island council.');const a=s.actors.n;
+ s.economy.professions.governance.talent={diplomacy:'voices'};
+ a.career={governance:{cp:0,skills:['diplomacy'],qualifications:[],reputation:0}};
+ const estimate=()=>vocationalHistory(s,'n').career.governance.mastery.diplomacy;
+ const ordinary=estimate();
+ assert.equal(a.living.development,undefined);
+ a.living.development={potential:[{group:'speech',disciplines:['voices','song'],profile:'S'}]};
+ const skilled=estimate();
+ assert.ok(skilled>ordinary);
+ s.backgrounds={n:{careers:{trade:'bio'},events:[{fact:'bio',ageSeconds:26*YEAR}]}};
+ s.economy.professions.trade={skills:['barter'],qualifications:[]};
+ a.career.trade={cp:0,skills:['barter'],qualifications:[],reputation:0};
+ const copy=structuredClone(s);
+ assert.ok(estimate()<skilled);
+ assert.ok(vocationalHistory(s,'n').career.trade.mastery.barter>10);
+ assert.deepEqual(s,copy);
+ s.time+=YEAR*60;
+ assert.equal(estimate(),vocationalHistory(copy,'n').career.governance.mastery.diplomacy);
+});
+
+test('ordinary shared attributes cannot teach missing mastery in an unrelated trade',()=>{
+ const s=sample('Nala worked as a copyist.'); // Both call on concentration.
+ s.actors.n.career={smithing:{cp:200,skills:['forging'],qualifications:[],reputation:0}};
+ assert.deepEqual(vocationalHistory(s,'n').career,{});
+ s.world.facts.bio.text='Nala worked as a smith.';
+ assert.ok(vocationalHistory(s,'n').career.smithing.mastery.forging>10);
+});

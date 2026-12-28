@@ -3,31 +3,34 @@ import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view,inspectWorkshop} from './engine.mjs';
 import {huntDesigns} from './hunt-crafting.mjs';
+import {professionalMasteryCost} from './professions.mjs';
 const fresh=(region='asteria')=>createStartingWorld({campaignId:'hunt-crafting',playerName:'Mira',region});
+// A returning student has already banked all but one point of experience.
+// They must still demonstrate the skill on an actual lesson before the exam.
+function returningStudent(region,profession,skill,value){
+ const s=fresh(region);
+ s.actors.a.career={[profession]:{skills:[skill],qualifications:[],reputation:0,mastery:{[skill]:value},
+  masteryExperience:{[skill]:professionalMasteryCost(value,true)-1}}};
+ return harness(s);
+}
 function harness(s){return {get state(){return s;},act(intent,targetId){const q={requestId:'craft-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},learn(fact){const q={requestId:'learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[fact]}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed');s=r.state;}};}
 test('bestiary trophies and ordinary drops have measured material properties, and rare trophies are not fabricated in store stock',()=>{const s=fresh();validate(s);assert.equal(s.goods.items['tidevault-scale'].material.grade,8);assert.equal(s.goods.items['glasswing-scale'].material.properties.resonance,95);assert.ok(s.goods.items['cinderwake-core-shard'].material.properties.resonance>s.goods.items['glasswing-scale'].material.properties.resonance);for(const id of Object.keys(huntDesigns))assert.ok(s.goods.recipes[id].creation.equipment);assert.equal(s.goods.stocks['guild-adventurers']['tidevault-scale'],undefined);assert.equal(harness(s).act('buy','buy-recovered-tidevault-scale').reason,'stock');});
-test('ordinary beast material is gathered, paid for, crafted and equipped with real derived properties and provenance',()=>{const h=harness(fresh('lythria'));h.state.actors.a.attribute=100;h.learn('fact-species-tideclaw');assert.equal(h.act('move','road-wild-lythria').status,'committed');assert.equal(h.act('gather','wild-lythria-hunt').success,true);assert.equal(h.act('move','road-wild-lythria-return').status,'committed');assert.equal(h.act('move','road-lythria-valedorn').status,'committed');assert.equal(h.act('move','road-valedorn-asteria').status,'committed');assert.equal(h.act('craft','craft-beast-shell-plate').reason,'professional-capability');
+test('ordinary beast material is gathered, paid for, crafted and equipped with real derived properties and provenance',()=>{const h=returningStudent('lythria','smithing','forging',29);h.state.actors.a.attribute=100;h.learn('fact-species-tideclaw');assert.equal(h.act('move','road-wild-lythria').status,'committed');assert.equal(h.act('gather','wild-lythria-hunt').success,true);assert.equal(h.act('move','road-wild-lythria-return').status,'committed');assert.equal(h.act('move','road-lythria-valedorn').status,'committed');assert.equal(h.act('move','road-valedorn-asteria').status,'committed');assert.equal(h.act('craft','craft-beast-shell-plate').reason,'materials-or-tools');
  const exam=h.state.targets['hunt-forging-exam'].profession;
- assert.equal(exam.minimumMastery.forging,20);
- const attempts=h.state.targets['hunt-forging-training'].profession.uses;
- for(let i=0;i<attempts&&(h.state.actors.a.career?.smithing?.mastery?.forging??0)<20;i++){
-  assert.equal(h.act('apprentice','hunt-forging-training').success,true);
- }
+ assert.equal(exam.minimumMastery.forging,30);
+ assert.equal(h.act('qualify','hunt-forging-exam').reason,'professional-capability');
+ assert.equal(h.act('apprentice','hunt-forging-training').success,true);
+ assert.ok(h.state.actors.a.career.smithing.mastery.forging>=30);
  const result=h.act('qualify','hunt-forging-exam');
  assert.equal(result.occupation.qualification,'beast-forging');
  assert.equal(result.dc,10);assert.equal(result.elapsed,1800);
  assert.equal(h.act('buy','buy-forge-backing').status,'committed');assert.equal(h.act('buy','buy-hunt-smith-tools').status,'committed');const r=h.act('craft','craft-beast-shell-plate'),x=r.inventory.creation;assert.equal(r.success,true);assert.equal(x.components['tideclaw-shell'],1);assert.equal(h.state.goods.stocks.a['tideclaw-shell'],undefined);assert.equal(h.state.goods.stocks.a['hunt-smith-tools'],1);assert.ok(x.properties.hardness>0);assert.equal(h.act('equip','equip-'+x.item).inventory.equipment.item,x.item);assert.equal(view(h.state,'a','player').equipment.armor.capacity,Math.floor(x.properties.hardness/10));assert.equal(h.act('unequip','unequip-'+x.item).status,'committed');});
-test('alchemical training and a harvested herb produce medicine which restores actual health and is consumed once',()=>{const h=harness(fresh('elaris'));h.state.actors.a.attribute=100;h.learn('fact-species-moonleaf');assert.equal(h.act('move','road-wild-elaris').status,'committed');assert.equal(h.act('gather','wild-elaris-forage').success,true);assert.equal(h.act('move','road-wild-elaris-return').status,'committed');
+test('alchemical training and a harvested herb produce medicine which restores actual health and is consumed once',()=>{const h=returningStudent('elaris','alchemy','preparation',19);h.state.actors.a.attribute=100;h.learn('fact-species-moonleaf');assert.equal(h.act('move','road-wild-elaris').status,'committed');assert.equal(h.act('gather','wild-elaris-forage').success,true);assert.equal(h.act('move','road-wild-elaris-return').status,'committed');
  const exam=h.state.targets['hunt-alchemy-exam'].profession;
  assert.equal(exam.minimumMastery.preparation,20);
- // The current mastery curve is capability based. Ten lessons may leave
- // a student below the floor. Keep paying for training until eligible.
  const mastery=()=>h.state.actors.a.career?.alchemy?.mastery?.preparation??0;
  assert.equal(h.act('qualify','hunt-alchemy-exam').reason,'professional-capability');
- const attempts=h.state.targets['hunt-alchemy-training'].profession.uses;
- for(let i=0;i<attempts&&mastery()<exam.minimumMastery.preparation;i++){
-  assert.equal(h.act('apprentice','hunt-alchemy-training').success,true);
- }
+ assert.equal(h.act('apprentice','hunt-alchemy-training').success,true);
  assert.ok(mastery()>=20);
  assert.equal(h.act('qualify','hunt-alchemy-exam').occupation.qualification,'field-alchemy');
  assert.ok(h.state.actors.a.career.alchemy.qualifications.includes('field-alchemy'));assert.equal(h.act('buy','buy-hunt-alchemy-tools').status,'committed');assert.equal(h.act('buy','buy-medicine-solvent').status,'committed');assert.equal(h.act('craft','brew-moonleaf').success,true);assert.equal(h.state.goods.stocks.a['moonleaf'],undefined);const hp=h.state.actors.a.living.health.maxHp;h.state.actors.a.living.health.hp=hp-10;const r=h.act('treat','use-moonleaf-draught');assert.equal(r.health.hpDelta,10);assert.equal(h.state.goods.stocks.a['moonleaf-draught'],undefined);assert.equal(h.act('treat','use-moonleaf-draught').reason,'medicine-stock');});

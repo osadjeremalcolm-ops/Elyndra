@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**28 December 2026 — [Profession balance](README.md#professional-balance).** Practice scales with resolved working time across trades. Fresh junior offers can train to the skilled wage threshold. Stock tuition, exams, teaching quality and the starting experience of documented workers follow the same skill standards. Older campaigns retain earned mastery, live offers and receipts. The rates remain provisional. Earlier packages A through E merged in #131 through #135.
+
 **28 December 2026 — [Professions and paid work](README.md#professions-and-paid-work).** The user retired professional career points. Preserve old records without conversion. Show demonstrated practice, applicable methods, independent recognition, credentials, reputation and distinctions. Use the existing group potentials, skill learning, mentorship, creation, institutional, employment and NPC systems. Native development stays separate. Add new subjects to established fields through `professionExtensions`. A teaching opportunity still requires a real teacher or other source and a resolved action.
 
 Package A covers work, study, hiring, personal manufacture, the guild examination, independent title recognition, NPC prerequisites and records. In the unchanged Ren campaign the twelve smiths now span five skill degrees. All 114 previously point-gated opportunities retain a concrete requirement.

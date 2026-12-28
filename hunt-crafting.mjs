@@ -1,5 +1,5 @@
 import {isDeepStrictEqual} from 'node:util';
-import {meetsRecognition} from './professions.mjs';
+import {meetsRecognition,professionalTerms} from './professions.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {fieldMedicines} from './field-items.mjs';
 // Material properties belong to the existing material and crafting owners.
@@ -185,7 +185,7 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
  };b.recipes={};
  const goods=(location,p)=>({location,progress:0,goods:{cost:0,seconds:60,dc:0,uses:100,...p}});
  for(const [id,location,price] of [['forge-backing',forge,2],['hunt-smith-tools',forge,3],['hunt-alchemy-tools',lab,3],['medicine-solvent',lab,1],['moonleaf',lab,2]])b.targets['buy-'+id]=goods(location,{kind:'buy',vendor:store,item:id,quantity:1,price,uses:b.stocks[store][id]});
- const training=(location,profession,employer,kind,extra)=>({location,progress:0,profession:{kind,profession,minimumCP:0,cost:1,seconds:600,dc:1,cp:0,uses:100,requiresSkills:[],requiresQualifications:[],wage:0,fee:0,employer,reputation:0,...extra}});
+ const training=(location,profession,employer,kind,extra)=>({location,progress:0,profession:professionalTerms({kind,profession,minimumCP:0,cost:1,seconds:600,dc:1,cp:0,uses:100,requiresSkills:[],requiresQualifications:[],wage:0,fee:0,employer,reputation:0,...extra})});
  b.targets['hunt-forging-training']=training(forge,smith,artificers,'apprentice',{skill:'forging',cp:1,development:{skills:['forging'],challenge:45}});
  b.targets['hunt-enchantment-training']=training(forge,smith,artificers,'apprentice',{skill:'enchantment',cp:1,requiresSkills:['forging'],development:{skills:['enchantment'],challenge:55}});
  b.targets['hunt-beast-forging-training']=training(forge,smith,artificers,'apprentice',{skill:'beast-forging',requiresSkills:['forging'],minimumMastery:{forging:20},dc:8,cost:2,seconds:1800,development:{skills:['beast-forging'],challenge:35}});

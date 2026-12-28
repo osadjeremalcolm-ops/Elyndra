@@ -78,11 +78,70 @@ export function languageReady(a,r){
  const c=own(a.career,r.profession)?a.career[r.profession]:null;
  return !!c&&meetsMastery(c,r.mastery);
 }
-// Older snapshots keep the original exam offer. Price the same practical
-// demonstration in previews, NPC decisions and execution without rewriting it.
+// These stock introductory guild classes originally cost ten minutes.
+// Finite seats now buy substantial blocks of practical instruction. Never
+// reprice an authored tutorial, private agreement or workplace shift.
+const practicalClasses=new Map([
+ ['forging',['guild-artificers','smithing',45]],
+ ['enchantment',['guild-artificers','smithing',55]],
+ ['preparation',['guild-alchemists','alchemy',45]],
+ ['fieldcraft',['guild-adventurers','adventuring',40]],
+ ['monster-lore',['guild-adventurers','adventuring',45]]
+]);
+function practicalLesson(p){
+ // Some earlier academies have only one hundred seats. Preserve the
+ // remaining seats and per-hour resource price even in the shorter course.
+ if(p.skill==='research'&&p.seconds===3600&&p.dc===1){
+  const {uses,cp,minimumCP,employer,...terms}=p;
+  if(['asteria','dravaryn','valedorn','elaris','lythria'].some(id=>employer===id+'-academy')&&
+   isDeepStrictEqual(terms,{kind:'apprentice',profession:'scholarship',skill:'research',cost:1,seconds:3600,dc:1,
+    fee:0,wage:0,reputation:0,requiresSkills:[],requiresQualifications:[],development:{skills:['research'],challenge:45}}))
+    return {...p,seconds:10800,cost:3};
+ }
+ const entry=practicalClasses.get(p.skill);
+ if(!entry||p.seconds!==600||p.dc!==1)return p;
+ const [employer,profession,challenge]=entry;
+ const {uses,cp,minimumCP,skill,...terms}=p;
+ if(!isDeepStrictEqual(terms,{kind:'apprentice',profession,employer,cost:1,seconds:600,dc:1,fee:0,wage:0,reputation:0,
+    requiresSkills:skill==='enchantment'?['forging']:[],requiresQualifications:[],development:{skills:[skill],challenge}}))return p;
+ return {...p,seconds:skill==='preparation'?10800:7200,cost:3,dc:6};
+}
+// Only the original public examinations receive revised terms. A change of
+// tutor, requirements, fee, development or other authored condition survives.
+// Remaining seats and retired counters have no bearing on the standard.
 export function professionalTerms(p){
- if(p?.profession==='smithing'&&p.kind==='qualify'&&p.qualification==='beast-forging'&&p.employer==='guild-artificers'&&p.dc===1&&p.seconds===600&&p.cost===1&&!p.minimumMastery&&!p.development&&p.requiresSkills.includes('forging'))
-  return {...p,dc:10,seconds:1800,cost:2,minimumMastery:{forging:20},development:{skills:['forging'],challenge:30}};
+ if(p?.kind==='apprentice')return practicalLesson(p);
+ if(p?.kind!=='qualify'||(p.dc!==1&&p.dc!==10))return p;
+ const {uses,cp,minimumCP,employer,profession,qualification,...terms}=p;
+ const matches=(requiresSkills,fee,extra)=>isDeepStrictEqual(terms,{kind:'qualify',requiresSkills,requiresQualifications:[],
+  fee,wage:0,cost:1,dc:1,seconds:600,reputation:0,...extra});
+ if(employer==='guild-artificers'&&profession==='smithing'){
+  if(qualification==='beast-forging'&&(matches(['forging'],1)||matches(['forging'],1,{
+    cost:2,dc:10,seconds:1800,minimumMastery:{forging:20},development:{skills:['forging'],challenge:30}})))
+   return {...p,dc:10,seconds:1800,cost:2,minimumMastery:{forging:30},development:{skills:['forging'],challenge:40}};
+  if(qualification==='resonant-forging'&&matches(['forging','enchantment'],2,{
+    requiresQualifications:['beast-forging'],minimumMastery:{enchantment:20}}))
+   return {...p,dc:13,seconds:2700,cost:3,minimumMastery:{forging:30,enchantment:30},development:{skills:['forging','enchantment'],challenge:45}};
+ }
+ if(employer==='guild-alchemists'&&profession==='alchemy'){
+  if(qualification==='field-alchemy'&&matches(['preparation'],1,{minimumMastery:{preparation:20}}))
+   return {...p,dc:10,seconds:1200};
+  if(qualification==='remedy-alchemy'&&matches(['preparation'],2,{minimumMastery:{preparation:35},requiresQualifications:['field-alchemy']}))
+   return {...p,dc:12,seconds:1800,cost:2};
+ }
+ if(employer==='guild-adventurers'&&profession==='adventuring'){
+  if(qualification==='field-license'&&matches(['fieldcraft','monster-lore'],1,{seconds:1200}))return {...p,dc:8};
+  if(qualification==='hazard-license'&&matches(['fieldcraft','monster-lore'],2,{
+    seconds:1800,minimumMastery:{'monster-lore':20},requiresQualifications:['field-license']}))
+   return {...p,dc:11,minimumMastery:{fieldcraft:20,'monster-lore':20}};
+ }
+ // A regional competency exam should test the same difficulty as the
+ // first paid assignment. The affiliation check still belongs to the order.
+ if(employer?.startsWith('power-')&&qualification===profession+'-competency'){
+  const skill=({commerce:'accounting',surveying:'survey','field-service':'patrol','workshop-service':'inspection',
+   'civil-service':'relief','ritual-service':'ritual','archive-service':'interpretation'})[profession];
+  if(skill&&matches([skill],0,{seconds:1800,reputation:2,minimumMastery:{[skill]:20}}))return {...p,dc:8};
+ }
  return p;
 }
 // The NPC may study a missing skill or seek a credential required by a
@@ -152,11 +211,22 @@ export function professionalGoalDependency(career,lesson,goal,s){
 }
 // A discipline belongs to exactly one shared actor potential group. Profession
 // definitions opt in by mapping their relevant skills to those disciplines.
-// F is the ordinary baseline, including unmapped professions. Higher grades
+// F is the ordinary baseline where no potential has been recorded. Higher grades
 // accelerate earned learning but cannot exceed the demonstrated challenge.
 const learningRates=Object.freeze({F:3,E:4,D:6,C:9,B:13,A:18,S:25,SS:36});
+// Established subjects missing a talent declaration in early worlds.
+// A declaration on the profession takes precedence. Reading the definition
+// never rolls a potential or adds a skill to an existing career.
+const subjectTalents=new Map([
+ ['patrol','fieldcraft'],['fieldcraft','fieldcraft'],['monster-lore','natural-history'],
+ ['survey','surveying'],['accounting','accounting'],['inspection','workshop-inspection'],
+ ['relief','civil-relief'],['ritual','ritual-service'],['interpretation','academic'],
+ ['method-comparison','instruction'],...['old-imperial-script','old-imperial-speech','hydraulic-terminology',
+ 'trade-speech','dravaryn-script','elaris-speech','lythrian-nautical-terms'].map(k=>[k,'languages'])
+]);
+function talentFor(d,k){return d?.talent?.[k]??(d?.skills?.includes(k)?subjectTalents.get(k):undefined);}
 function profileFor(a,discipline){return a?.living?.development?.potential.find(g=>g.disciplines.includes(discipline))?.profile;}
-function learningRate(a,d,k){const p=profileFor(a,d?.talent?.[k]);return own(learningRates,p)?learningRates[p]:learningRates.F;}
+export function learningRate(a,d,k){const p=profileFor(a,talentFor(d,k));return own(learningRates,p)?learningRates[p]:learningRates.F;}
 // Aptitude improves application only through demonstrated competence.
 // A gifted novice does not gain a credential, skill, or expert precision.
 // Average across required skills rather than adding bonuses per skill.
@@ -165,7 +235,7 @@ export function professionalPrecision(actor,definition,career,skills){
  if(!career||!skills.length)return 0;
  return Math.floor(skills.reduce((sum,k)=>{
   if(!career.skills.includes(k))return sum;
-  const profile=profileFor(actor,definition?.talent?.[k]);
+  const profile=profileFor(actor,talentFor(definition,k));
   return sum+Math.min(precisionByProfile[profile]??0,Math.max(0,Math.floor((masteryValue(career,k)-10)/10)));
  },0)/skills.length);
 }
@@ -173,8 +243,8 @@ export function professionalPrecision(actor,definition,career,skills){
 // eight-grade distribution, only on committed demonstrated learning.
 const talentWeights=[400,250,150,100,60,30,9,1];
 function establishProfessionalPotential(s,a,d,k){
- const discipline=d?.talent?.[k];
- if(!s||!discipline||profileFor(a,discipline)!==undefined)return;
+ const discipline=steepMastery(s)?talentFor(d,k):d?.talent?.[k];
+ if(!s||!discipline||!a?.living||profileFor(a,discipline)!==undefined)return;
  const dev=a.living.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};
  let group=discipline,i=0;
  while(dev.potential.some(g=>g.group===group))group='professional-'+discipline+'-'+(++i);
@@ -396,18 +466,30 @@ function professionalRequirementFailure(s,actorId,p){
 export function meetsProfessionalRequirements(s,actorId,p){
  return !professionalRequirementFailure(s,actorId,professionalTerms(p));
 }
+// Fractions of the existing skill XP unit. Carry the numerator so a minute
+// divided into many short actions neither creates nor loses whole points.
+const hourUnits=3600*100*3;
+function saveFraction(c,k,x){
+ if(x)(c.masteryRemainder??={})[k]=x;
+ else if(own(c.masteryRemainder,k)){
+  delete c.masteryRemainder[k];
+  if(!Object.keys(c.masteryRemainder).length)delete c.masteryRemainder;
+ }
+}
 // One demonstrated-competence record for practical work, teaching and manufacture.
 // Authored challenge measures difficulty rather than time served; mastered tasks plateau.
 export function advanceMastery(c,skills,challenge,actor,definition,state,outcome={}){
  const growth={},failed=outcome.success===false;
  if(outcome.interrupted||failed&&(!Number.isSafeInteger(outcome.total)||!Number.isSafeInteger(outcome.dc)||outcome.dc-outcome.total<1||outcome.dc-outcome.total>5))return growth;
- const duration=Number.isSafeInteger(outcome.seconds)&&outcome.seconds>0?Math.min(3,1+Math.floor(Math.log2(1+outcome.seconds/60))):1;
+ const steep=steepMastery(state);
+ if(steep&&(!uint(outcome.seconds)||!outcome.seconds))return growth;
+ const duration=steep?1:Number.isSafeInteger(outcome.seconds)&&outcome.seconds>0?Math.min(3,1+Math.floor(Math.log2(1+outcome.seconds/60))):1;
  for(const k of skills){
   if(!c?.skills.includes(k)){if(failed)continue;throw Error('unknown professional skill');}
   const before=masteryValue(c,k),next=nextMastery(before);
   if(before>=100)continue;
   establishProfessionalPotential(state,actor,definition,k);
-  const steep=steepMastery(state),aptitude=learningRate(actor,definition,k),cost=experienceCost(before,steep),previous=c.masteryExperience?.[k]??0;
+  const aptitude=learningRate(actor,definition,k),cost=experienceCost(before,steep),previous=c.masteryExperience?.[k]??0;
   const limit=applicationLimit(before);
   let novel=false;
   if(limit&&!failed&&challenge>=next&&validApplication(outcome.application)&&(c.masteryApplications?.[k]?.length??0)<limit){
@@ -417,8 +499,13 @@ export function advanceMastery(c,skills,challenge,actor,definition,state,outcome
   // Challenging work earns more learning than familiar exercises; even
   // routine practice has diminishing but positive returns. A longer real
   // lesson and a genuinely new method improve learning, not task rewards.
-  const challengeDepth=steep&&challenge>=next?Math.max(1,Math.floor((next/20)**2)):1;
-  const base=aptitude*10*duration*challengeDepth;
+  // Credit the difficulty actually practised up to the next degree.
+  // A course ending between degrees (e.g. research 45) must not drop
+  // to beginner rates as soon as the learner crosses 40.
+  const challengeDepth=steep&&challenge>before?Math.max(1,Math.floor((Math.min(challenge,next)/20)**2)):1;
+  // In current worlds compute a rate per working hour, in hundredths
+  // until all teaching and method modifiers have been applied.
+  const base=aptitude*(steep?2000:10*duration)*challengeDepth;
   let earned=challenge>before?base:Math.max(1,Math.floor(base*challenge*challenge/(4*before*before)));
   if(!failed&&outcome.instructed){
    const teacher=outcome.mentorMastery?.[k];
@@ -426,7 +513,7 @@ export function advanceMastery(c,skills,challenge,actor,definition,state,outcome
    // On the steep curriculum a named teacher must actually know this
    // skill better than the learner to confer an instructional advantage.
    // The student's ordinary practice still earns experience.
-   if(!steep||!outcome.mentorMastery||Number.isSafeInteger(teacher)&&teacher>before)earned+=Math.floor(earned*(25+quality)/100);
+   if(!steep||Number.isSafeInteger(teacher)&&teacher>before)earned+=Math.floor(earned*(25+quality)/100);
   }
   // Familiarity transfers only between declared applications of the same
   // method, on a paid-for success. It never stacks with tuition.
@@ -435,7 +522,14 @@ export function advanceMastery(c,skills,challenge,actor,definition,state,outcome
   const transfer=!failed&&!outcome.instructed&&prior&&masteryValue(prior,related.skill)>before;
   if(transfer)earned+=Math.floor(earned/4);
   if(novel)earned+=Math.floor(earned/4);
-  if(failed)earned=Math.max(1,Math.floor(earned/3));
+  let fraction=0;
+  if(steep){
+   // A very long commission may overflow the integer product. Once
+   // saturated it already exceeds every possible skill cost and reserve.
+   const units=Math.min(Number.MAX_SAFE_INTEGER,earned*outcome.seconds*(failed?1:3)+(c.masteryRemainder?.[k]??0));
+   earned=Math.floor(units/hourUnits);
+   fraction=units%hourUnits;
+  }else if(failed)earned=Math.max(1,Math.floor(earned/3));
   const available=previous+earned;
   const divisor=before>=90?24:before>=80?12:before>=65?4:before>=50?2:1;
   const rate=Math.max(1,Math.floor(aptitude/divisor));
@@ -446,7 +540,8 @@ export function advanceMastery(c,skills,challenge,actor,definition,state,outcome
   let points=0,used=0;
   if(steep){const limit=Math.max(0,Math.min(gain,ceiling-before));while(points<limit){const price=experienceCost(before+points,true);if(available-used<price)break;used+=price;points++;}}
   else{points=Math.max(0,Math.min(gain,ceiling-before,Math.floor(available/cost)));used=points*cost;}
-  const after=before+points,remaining=Math.min(experienceCapacity(after,steep),available-used);
+  const after=before+points,capacity=experienceCapacity(after,steep),remaining=Math.min(capacity,available-used);
+  if(steep)saveFraction(c,k,remaining===capacity?0:fraction);
   if(points)(c.mastery??={})[k]=after;
   if(remaining)(c.masteryExperience??={})[k]=remaining;
   else if(own(c.masteryExperience,k)){delete c.masteryExperience[k];if(!Object.keys(c.masteryExperience).length)delete c.masteryExperience;}
@@ -471,7 +566,7 @@ export function validateProfessions(s){
  }
  // Several professions can use the same underlying potential discipline.
  // Validate that shared profile once per actor and discipline.
- const disciplines=new Set(Object.values(e?.professions??{}).flatMap(d=>Object.values(d.talent??{})));
+ const disciplines=new Set(Object.values(e?.professions??{}).flatMap(d=>d.skills.map(k=>talentFor(d,k)).filter(Boolean)));
  for(const a of Object.values(s.actors))for(const discipline of disciplines){const p=profileFor(a,discipline);if(p!==undefined&&!own(learningRates,p))throw Error('invalid professional potential profile');}
  for(const [actorId,a] of Object.entries(s.actors))if(own(a,'career')){
   if(!a.living||!rec(a.career)||!own(e?.balances,actorId))throw Error('invalid career');
@@ -479,6 +574,9 @@ export function validateProfessions(s){
    const d=e.professions[k];if(!own(e.professions,k)||!rec(c)||own(c,'cp')&&!uint(c.cp)||!list(c.skills)||!list(c.qualifications)||!Number.isSafeInteger(c.reputation)||Math.abs(c.reputation)>100||c.skills.some(x=>!d.skills.includes(x)||!methodReady(a,d,c,x))||c.qualifications.some(x=>!d.qualifications.includes(x))||c.mastery!==undefined&&(!rec(c.mastery)||Object.entries(c.mastery).some(([k,v])=>!c.skills.includes(k)||!uint(v)||v<10||v>100)))throw Error('invalid career record');
    if(c.masteryApplications!==undefined&&(!rec(c.masteryApplications)||!Object.keys(c.masteryApplications).length||Object.entries(c.masteryApplications).some(([skill,methods])=>!c.skills.includes(skill)||!Array.isArray(methods)||!methods.length||methods.length>applicationLimit(masteryValue(c,skill))||new Set(methods).size!==methods.length||!methods.every(validApplication))))throw Error('invalid professional application evidence');
    if(c.masteryExperience!==undefined&&(!rec(c.masteryExperience)||!Object.keys(c.masteryExperience).length||Object.entries(c.masteryExperience).some(([skill,x])=>!c.skills.includes(skill)||!uint(x)||!x||x>(steepMastery(s)?experienceCapacity(masteryValue(c,skill),true):2400))))throw Error('invalid professional skill experience');
+   if(c.masteryRemainder!==undefined&&(!steepMastery(s)||!rec(c.masteryRemainder)||!Object.keys(c.masteryRemainder).length||
+     Object.entries(c.masteryRemainder).some(([skill,x])=>!c.skills.includes(skill)||!uint(x)||!x||x>=hourUnits||
+     (c.masteryExperience?.[skill]??0)>=experienceCapacity(masteryValue(c,skill),true))))throw Error('invalid professional experience fraction');
   }
  }
  // Gather-source checks need the same local snapshot, not a fresh scan of

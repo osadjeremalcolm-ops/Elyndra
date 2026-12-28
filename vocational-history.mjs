@@ -3,7 +3,7 @@
 import {nativeAttainments} from './ancestry-evidence.mjs';
 import {racialAdultYears,unpersonified,YEAR} from './species.mjs';
 import {beastBand} from './beast-ranks.mjs';
-import {professionalMasteryCost,skillDegree,skillDegrees} from './professions.mjs';
+import {learningRate,professionalMasteryCost,skillDegree,skillDegrees} from './professions.mjs';
 
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,Math.round(x)));
 // Two equally qualified colleagues can favour different aspects of the same
@@ -98,13 +98,32 @@ function wildlife(s,id,a,add,adjust){
 // Only propose missing mastery for established work in a personal history.
 // Use age at registration, never elapsed campaign time or legacy points.
 // Existing mastery, earned experience and applications stay untouched.
-function earlierMastery(s,c,skill,years,fit,offset){
- if(c.mastery?.[skill]!==undefined)return;
- const score=10+Math.min(54,Math.sqrt(years)*10)+Math.min(years,30)/3+fit+offset;
+function earlierMastery(s,a,path,c,skill,years,fit,offset){
+ if(c.mastery?.[skill]!==undefined||!years)return;
+ // A recorded aptitude can improve the return on earlier work. A private
+ // history read must never roll a latent aptitude or convert it into a job.
+ const rate=learningRate(a,s.economy?.professions?.[path],skill);
+ const ordinary=learningRate(undefined,undefined,skill);
+ const exposure=Math.min(53,Math.sqrt(years)*9)+Math.min(years,30)/3;
+ const score=10+exposure*(1+Math.log2(rate/ordinary)/10)+fit+offset;
  const proposed=clamp(score,10,89);
  const d=skillDegree(proposed),cost=professionalMasteryCost(proposed,s.economy?.masteryCurve===2);
- if(s.economy?.masteryCurve===2&&(c.masteryExperience?.[skill]??0)>cost*(skillDegrees[d.degree].minimum-proposed))return;
+ const capacity=cost*(skillDegrees[d.degree].minimum-proposed);
+ const earned=c.masteryExperience?.[skill]??0;
+ if(s.economy?.masteryCurve===2&&(earned>capacity||earned===capacity&&c.masteryRemainder?.[skill]))return;
  return proposed;
+}
+
+// Sharing a check (e.g. concentration for both copyists and smiths)
+// does not establish a second career. Use a linked record or direct work.
+const practiced={
+ diplomacy:/\bnegotiat(?:e|es|ed|ing)\b/,administration:/\badminister(?:s|ed|ing)?\b/,
+ forging:/\b(?:forges|forged|blacksmith|smith)\b/,instruction:/\b(?:teaches|taught|instructor|tutor)\b/,
+ research:/\b(?:researches|researched|researcher)\b/,accounting:/\b(?:accountant|keeps accounts)\b/
+};
+function documented(s,id,path,skill,bio){
+ if(s.backgrounds?.[id]?.careers?.[path])return true;
+ return Object.hasOwn(practiced,skill)&&practiced[skill].test(bio);
 }
 
 export function vocationalHistory(s,id){
@@ -123,16 +142,20 @@ export function vocationalHistory(s,id){
  else{
   const bio=biography(s,id,a);
   for(const [match,skills] of trades)if(match.test(bio))for(const skill of skills)add(skill,5);
-  const biographicalSkills=new Set(interests.keys());
+  // Each trade draws on the same working life. Related
+  // skills share more practice within a trade than across different ones.
+  const work=Object.entries(a.career??{}).map(([path,c])=>
+   [path,c,c.skills.filter(skill=>documented(s,id,path,skill,bio))]);
+  const tradesHeld=work.filter(([,,skills])=>skills.length).length;
   const earlierYears=Math.max(0,Math.floor((life?.ageSeconds??0)/YEAR)-adult);
-  for(const [path,c] of Object.entries(a.career??{})){
+  for(const [path,c,recorded] of work){
+   const years=earlierYears/(1+Math.max(0,tradesHeld-1)/2+Math.max(0,recorded.length-1)/4);
    const mastery={};
    for(const skill of c.skills){
     const uses=transfer[skill]??(path==='linguistics'?['recall','concentration']:[]);
     const socialSkill=['instruction','diplomacy','handling','relief'].includes(skill);
     const fit=socialSkill?social+care:diligence+caution;
-    const knownWork=s.backgrounds?.[id]?.careers?.[path]||uses.some(k=>biographicalSkills.has(k));
-    const points=knownWork?earlierMastery(s,c,skill,earlierYears,fit,variation(id,path+'/'+skill,6)):undefined;
+    const points=recorded.includes(skill)?earlierMastery(s,a,path,c,skill,years,fit,variation(id,path+'/'+skill,6)):undefined;
     if(points!==undefined)mastery[skill]=points;
     const weight=skillDegree(c.mastery?.[skill]??points??10).degree;
     for(const [i,k] of uses.entries())add(k,3+weight/2-i);

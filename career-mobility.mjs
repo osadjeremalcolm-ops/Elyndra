@@ -37,7 +37,7 @@ function ordinarySource(s,id){
 
 // Public workshop practice may teach a trade the employer already exercises.
 // An ordinary merchant may instead pay for stock and ledger work.
-function template(s,vendor,source,senior,uses){
+function template(s,vendor,source,senior,uses,steep=s.economy.masteryCurve===2){
  const f=registry(s).firms[vendor],anchor=s.targets[f?.anchor],support=anchor?.profession;
  if(!support?.supportFor||support.employer!==vendor)return;
  let profession='commerce',skill=trades.commerce;
@@ -55,14 +55,16 @@ function template(s,vendor,source,senior,uses){
   profession=p.profession;skill=p.skill;
  }
  if(!s.economy.professions[profession]?.skills.includes(skill))return;
- // Keep the original vacancy shape for exact validation of existing posts.
+ // On the full mastery curve the skilled wage requires Competent work.
+ // Practising paid junior shifts must be able to reach that exact standard.
+ // Keep the compact curve and previously offered contracts at the old terms.
  // Legacy cp and minimumCP never decide a vacancy, eligibility or pay.
  return {location:anchor.location,progress:0,profession:{kind:'work',employer:vendor,profession,skill,
   fee:0,wage:senior?4:2,cost:1,seconds:3600,uses,dc:senior?13:9,cp:1,reputation:0,
   minimumCP:senior?4:0,requiresSkills:senior?[skill]:[],requiresQualifications:[],
-  ...(senior?{minimumMastery:{[skill]:20}}:{}),
+  ...(senior?{minimumMastery:{[skill]:steep?30:20}}:{}),
   ...(support.requiresKnowledge?{requiresKnowledge:[...support.requiresKnowledge]}:{}),
-  development:{skills:[skill],challenge:senior?40:25}}};
+  development:{skills:[skill],challenge:senior?40:steep?30:25}}};
 }
 
 export function installCareers(s){
@@ -111,7 +113,8 @@ export function validateCareers(s){
   if(!rec(x)||Object.keys(x).length!==3||!own(registry(s).firms,x.vendor)||typeof x.senior!=='boolean'||
      !(x.source===null||typeof x.source==='string'&&x.source.length)||k!==key(x.vendor,x.senior)||
      m.posts[key(x.vendor,!x.senior)]?.source!==x.source||!p||![0,1].includes(p.uses)||
-     !isDeepStrictEqual({...t,progress:0},template(s,x.vendor,x.source,x.senior,p.uses)))throw Error('invalid paid opportunity');
+     !isDeepStrictEqual({...t,progress:0},template(s,x.vendor,x.source,x.senior,p.uses))&&
+     !(s.economy.masteryCurve===2&&isDeepStrictEqual({...t,progress:0},template(s,x.vendor,x.source,x.senior,p.uses,false))))throw Error('invalid paid opportunity');
  }
 }
 
@@ -136,7 +139,7 @@ export function careerEligible(s,id,targetId){
 // On a new sale, a returning junior who has actually worked here can
 // keep a scarce opening useful until the skilled rate is within reach.
 // A proprietor knows their own hires, not the private careers of passers-by.
-function preferJunior(s,entry,lead,source){
+function preferJunior(s,entry,lead,source,qualifiedTerms){
  if(!s.targets[entry].progress&&!s.targets[lead].progress&&(!source||!s.targets[source].progress))return false;
  const local=s.targets[entry].location,m=careers(s),seen=new Set();
  for(const h of demonstrationHistory(s)){
@@ -146,7 +149,7 @@ function preferJunior(s,entry,lead,source){
   const actor=s.actors[id];
   if(actor?.location!==local||!actor.living?.health.hp||!careerEligible(s,id,entry)||
      !meetsProfessionalRequirements(s,id,s.targets[entry].profession))continue;
-  if(meetsProfessionalRequirements(s,id,s.targets[lead].profession))return false;
+  if(meetsProfessionalRequirements(s,id,qualifiedTerms))return false;
   seen.add(id);
  }
  return seen.size>0;
@@ -163,7 +166,11 @@ function offer(s,vendor,actorId,counter){
   if(sale?.location!==location||sale.goods?.vendor!==vendor||sale.goods.kind!=='buy')return;
   if(batch&&!own(s.goods.recipes[batch.recipe].outputs,sale.goods.item))return;
  }else if(actorId&&s.actors[actorId].location!==location)return;
- const junior=actorId?!meetsProfessionalRequirements(s,actorId,s.targets[lead].profession):preferJunior(s,entry,lead,source);
+ // Assess a returning worker against the next offer, even when the
+ // dormant post still carries a previous contract. Never reprice live work.
+ const skilled=template(s,vendor,source,true,1)?.profession;
+ if(!skilled)return;
+ const junior=actorId?!meetsProfessionalRequirements(s,actorId,skilled):preferJunior(s,entry,lead,source,skilled);
  // Keep a cushion for working capital, including one lot of each posted
  // procurement order. Payroll and other committed shifts are checked by
  // the ordinary enterprise owner.
@@ -172,9 +179,10 @@ function offer(s,vendor,actorId,counter){
   const g=s.targets[k].goods;if(g.vendor===vendor)reserve+=g.price;
  }
  for(const id of junior?[entry]:[lead,entry]){
-  const terms=s.targets[id].profession;
-  if(terms.uses||!businessCanBuy(s,vendor,reserve+terms.wage,true))continue;
-  terms.uses=1;return;
+  if(s.targets[id].profession.uses)continue;
+  const terms=id===lead?skilled:template(s,vendor,source,false,1)?.profession;
+  if(!terms||!businessCanBuy(s,vendor,reserve+terms.wage,true))continue;
+  s.targets[id].profession=terms;return;
  }
 }
 export function replenishCareers(s,vendor,receipts,counter){

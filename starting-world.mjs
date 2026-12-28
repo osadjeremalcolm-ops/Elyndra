@@ -1,3 +1,5 @@
+import {vocationalHistory} from './vocational-history.mjs';
+import {professionalTerms} from './professions.mjs';
 import {continentalBeasts,continentalHistories} from './starting-world-lives.mjs';
 import {installEnterprises} from './enterprise-finance.mjs';
 import {installCirculation} from './economic-circulation.mjs';
@@ -209,6 +211,8 @@ function academyBatch(r,progressionDifficulty='standard',roleSeed){
  b.targets[id+'-faculty-lesson']={location:academy,progress:0,profession:{...b.targets[id+'-research-apprentice'].profession,seconds:1800,dc:1,uses:40,development:{skills:['research'],challenge:55},mentor:{actor:professor,fact:schoolFact,mastery:{research:10,instruction:10}}},affiliation:{id:academy,roles:['member'],minimumStanding:3,standing:1}};
  b.targets[id+'-research-exam']={location:academy,progress:0,profession:{kind:'qualify',profession:'scholarship',minimumCP:0,cost:2,seconds:3600,dc:12,cp:0,uses:100,requiresSkills:['research'],requiresQualifications:[],qualification:'concord-742-research',minimumMastery:{research:25},wage:0,fee:1,employer:academy,reputation:2,assessment:{edition:EXAM_EDITION,fact:EXAM_FACT,skill:'research',maximumAge:20,opensAt:86400,closesAt:EXAM_CLOSE}},affiliation:{id:academy,roles:['member'],standing:2}};
  b.targets[id+'-public-preparation']={location:capital,progress:0,profession:{kind:'apprentice',profession:'scholarship',minimumCP:0,cost:1,seconds:3600,dc:1,cp:0,uses:360,requiresSkills:[],requiresQualifications:[],skill:'research',wage:0,fee:0,employer:academy,reputation:0,development:{skills:['research'],challenge:45}}};
+ const course=b.targets[id+'-public-preparation'];
+ course.profession=professionalTerms(course.profession);
  b.targets['leave-'+academy]={location:academy,progress:0,organisation:{id:academy,kind:'leave',seconds:1800,cost:0,uses:100}};
  b.targets['join-'+academy]={location:academy,progress:0,organisation:{id:academy,kind:'join',seconds:1800,cost:0,uses:50}};
  b.targets['road-'+id+'-academy']=route(capital,academy,900);b.targets['road-'+id+'-academy-return']=route(academy,capital,900);
@@ -701,6 +705,20 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
   const ranges=continentalBeasts(s);
   if(ranges)s=register(s,ranges,'earlier-ranges');
   for(const [i,b] of continentalHistories(s,worldSeed,era).entries())s=register(s,b,'earlier-life-'+i);
+ }else{
+  // The fixed opening omits the generated world's extra histories. Use
+  // its same professional estimates for established practitioners only.
+  // Preserve the starting course of people still seeking basic training.
+  for(const [id,b] of Object.entries(s.backgrounds??{})){
+   const a=s.actors[id];
+   if(a.controller!=='world'||!a.career)continue;
+   const {career}=vocationalHistory(s,id);
+   for(const [path,plan] of Object.entries(career)){
+    if(!b.careers[path]||a.agency.goals.some(g=>!g.done&&['apprentice','qualify'].includes(g.intent)&&s.targets[g.targetId]?.profession?.profession===path))continue;
+    const c=a.career[path];
+    c.mastery={...c.mastery,...plan.mastery};
+   }
+  }
  }
  s.economy.currencyUnit='copper';
  return {state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo:relief.info,worldFirst,era};

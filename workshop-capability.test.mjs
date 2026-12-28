@@ -4,6 +4,7 @@ import {createStartingWorld} from './starting-world.mjs';
 import {inspectWorkshop,resolve,validate} from './engine.mjs';
 import {prepareRecipeBatch} from './goods.mjs';
 import {prepareCreation} from './material-creation.mjs';
+import {professionalTerms,professionalPrerequisites,meetsProfessionalRequirements} from './professions.mjs';
 const shell='beast-shell-plate',plate='craft-'+shell;
 const base=createStartingWorld({campaignId:'workshop-capability',playerName:'Tess',region:'asteria'});
 function smith(forging=20){
@@ -60,8 +61,7 @@ test('a learned beast technique develops on the same work receipt, keeping forma
  assert.ok(result.inventory.mastery['beast-forging'].experience.earned>0);
  assert.ok(result.inventory.mastery.forging.experience.earned>0);
  assert.deepEqual(state.actors.a.career.smithing.qualifications,[]);
- const qualified=turn(state,'qualify','hunt-forging-exam');
- assert.deepEqual(qualified.state.actors.a.career.smithing.qualifications,['beast-forging']);
+ assert.equal(meetsProfessionalRequirements(state,'a',state.targets['hunt-forging-exam'].profession),false);
 });
 test('trained specialists cannot skip an authored credential requirement or native convergence',()=>{
  const s=smith(30),c=s.actors.a.career.smithing;
@@ -95,18 +95,58 @@ test('advanced work requires familiarity with every beast material and the relev
 });
 
 test('a saved exam applies current practical standards without changing its historical terms',()=>{
- const s=smith(19),p=s.targets['hunt-forging-exam'].profession;
+ const s=smith(29),p=s.targets['hunt-forging-exam'].profession;
  delete p.development;delete p.minimumMastery;
  Object.assign(p,{minimumCP:2,cost:1,seconds:600,dc:1});
  const before=structuredClone(p);
  s.actors.a.career.smithing.cp=51;
  const q={requestId:'legacy',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'qualify',targetId:'hunt-forging-exam'};
  assert.equal(resolve(s,q,'player').result.reason,'professional-capability');
- s.actors.a.career.smithing.mastery.forging=20;s.actors.a.career.smithing.cp=0;
+ s.actors.a.career.smithing.mastery.forging=30;s.actors.a.career.smithing.cp=0;
  const {state,result}=turn(s,'qualify','hunt-forging-exam');
  assert.equal(result.dc,10);assert.equal(state.time-s.time,1800);assert.equal(s.actors.a.mana-state.actors.a.mana,2);
  assert.equal(result.occupation.coinDelta,-1);assert.equal(result.occupation.qualification,'beast-forging');
  assert.ok(result.occupation.mastery.forging.experience.earned>0);
  assert.deepEqual(state.targets['hunt-forging-exam'].profession,{...before,uses:before.uses-1});
  assert.deepEqual(s.targets['hunt-forging-exam'].profession,before);
+});
+test('earlier practical exams and fresh offers agree, while a stricter custom guild standard remains in force',()=>{
+ const s=smith(21),raw=s.targets['hunt-forging-exam'].profession;
+ const old={...raw,uses:8,minimumMastery:{forging:20},development:{skills:['forging'],challenge:30}};
+ assert.equal(meetsProfessionalRequirements(s,'a',old),false);
+ assert.deepEqual(professionalTerms(old),{...raw,uses:8});
+ assert.deepEqual(professionalPrerequisites(s,old).minimumMastery,{forging:30});
+ for(const custom of [{...old,minimumMastery:{forging:45}},{...old,fee:5},{...old,employer:'private-workshop'},
+  {...old,requiresKnowledge:['manual']},{...old,development:{skills:['forging'],challenge:48}}])
+  assert.equal(professionalTerms(custom),custom);
+});
+test('an existing license stays valid but advanced artificers must demonstrate both crafts',()=>{
+ const s=smith(21),c=s.actors.a.career.smithing;
+ c.qualifications.push('beast-forging');
+ assert.equal(prepareRecipeBatch(s,'a',shell,1,'a',true).reason,undefined);
+ c.skills.push('enchantment');c.mastery.enchantment=30;
+ const p=s.targets['hunt-enchantment-exam'].profession;
+ assert.equal(meetsProfessionalRequirements(s,'a',p),false);
+ c.mastery.forging=30;c.mastery.enchantment=29;
+ assert.equal(meetsProfessionalRequirements(s,'a',p),false);
+ c.mastery.enchantment=30;
+ const {result}=turn(s,'qualify','hunt-enchantment-exam');
+ assert.equal(result.dc,13);assert.equal(result.elapsed,2700);
+ assert.equal(result.occupation.qualification,'resonant-forging');
+});
+test('all public guild and affiliated examinations use practical checks while academic assessments retain their own rules',()=>{
+ const exams=Object.values(base.targets).filter(t=>t.profession?.kind==='qualify').map(t=>t.profession);
+ const professions=new Set();
+ for(const raw of exams){
+  const p=professionalTerms(raw);
+  assert.ok(p.dc>=8,p.employer+' '+p.qualification);
+  assert.deepEqual(professionalTerms(p),p);
+  if(raw.assessment)assert.equal(p,raw);
+  professions.add(p.profession);
+ }
+ assert.ok(professions.size>=11);
+ const hazard=professionalTerms(base.targets['adventurer-hazard-license'].profession);
+ assert.deepEqual(hazard.minimumMastery,{fieldcraft:20,'monster-lore':20});
+ assert.deepEqual(hazard.requiresQualifications,['field-license']);
+ assert.equal(base.targets['hunt-remedy-exam'].profession.dc,12);
 });
