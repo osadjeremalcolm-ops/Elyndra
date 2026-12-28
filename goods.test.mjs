@@ -798,6 +798,27 @@ test('native inscription consumes a genuinely refined lot and retains native law
   assert.equal(proto.state.runicArtifacts.refinedRune.integrity,inventor.runicArtifacts.refinedRune.integrity-(preview.nativeWork.wear??0));
   assert.equal(proto.state.goods.stocks.a.riftMetal,undefined);assert.equal(proto.state.goods.stocks.a.channel,undefined);
   assert.deepEqual(resolve(proto.state,protoRequest,'player'),proto);
+  if(process.system==='runic'){
+   // Repeat from the prepared stock with a practised smithing method.
+   // Its native binding draws on the same proven inscription exactly once.
+   const branch=structuredClone(inventor),smith=branch.economy.professions.smith,c=branch.actors.a.career.smith;
+   const skill='heated-fold',source='fact-heated-fold';
+   branch.world.facts[source]={entityId:'refinedRune',kind:'fact',discovery:'resolved',revision:branch.revision,text:'Keep the overlap at an even heat.'};
+   branch.actors.a.knowledge.push(source);smith.skills.push(skill);c.skills.push(skill);c.mastery[skill]=45;
+   (smith.techniques??={})[skill]={name:'Heated fold',source,foundations:{forging:20}};
+   const quote=inspect(branch,{...spec,method:skill,property:'hardness'});
+   assert.ok(quote.ready,JSON.stringify(quote));assert.notEqual(quote.designId,preview.designId);
+   assert.deepEqual(quote.nativeWork,preview.nativeWork);
+   const request={...req(branch,'craft',quote.targetId),inputs:quote.inputs},crafted=resolve(branch,request,'player');
+   assert.equal(crafted.result.success,true,JSON.stringify(crafted.result));validate(crafted.state);
+   const piece=crafted.result.inventory.creation;
+   assert.deepEqual(piece.methods[0].native,{system:'runic',subject:'warm',application:'warm'});
+   assert.equal(piece.nativeWork.receipt,request.requestId);
+   assert.equal(crafted.state.actors.a.mana,branch.actors.a.mana-quote.manaCost);
+   assert.equal(crafted.state.runicArtifacts.refinedRune.integrity,branch.runicArtifacts.refinedRune.integrity-quote.nativeWork.wear);
+   assert.deepEqual(piece.components,prototype.components);
+   assert.deepEqual(resolve(crafted.state,request,'player'),crafted);
+  }
  }
 
 });

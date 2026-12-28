@@ -122,6 +122,39 @@ const systems=[
  ['mysticism','Mysticism','consecration','Consecration',v=>[pair('Sacred charge',v.charge),meter('Liturgy: '+(v.liturgy?.rite??''),v.liturgy?.current,v.liturgy?.required)],v=>[row('Minimum charge for breakthrough',v.breakthroughCharge?.minimum)]],
  ['godhood','Divine Firmament','rank','Divine rank',v=>[pair('Divine essence',v.essence,'DEU'),meter('Firmament',v.firmament?.opened,v.firmament?.total),meter('Alignment: '+(v.alignment?.rank??''),v.alignment?.current,v.alignment?.required)],()=>[]]
 ];
+// Occupations and workshop receipts expose the method names as they were
+// at the time of practice. A failed craft has no item to carry them.
+export function practisedMethodName(work,skill){
+ if(work?.technique?.skill===skill)return work.technique.name;
+ return (work?.creation?.methods??work?.methods)?.find(m=>m.skill===skill)?.name;
+}
+// The craft owner discloses the public name and any measured values.
+// A proposal never predicts a change, even when quoting an earlier design.
+function creationMethodRows(methods,preview=false){
+ return (methods??[]).flatMap(m=>{
+  if(!m.name)return [];
+  const n=m.native,path=n?.system==='martial'?'Martial':systems.find(([k])=>k===n?.system)?.[1];
+  const measured=!preview&&num(m.before)&&num(m.after);
+  const property=m.property&&label(m.property)+(measured?' '+m.before+' → '+m.after:'');
+  const technique=[num(m.mastery)?'Mastery '+m.mastery:null,property,path&&[path,label(n.application)].filter(Boolean).join(' ')].filter(Boolean);
+  return [row(m.name,technique.join(' · ')||'Technique')];
+ });
+}
+// Keep the raw workshop contract for ordinary inspections, plus a native
+// read-only record for a ready proposal with disclosed professional methods.
+export function withWorkshopRecord(quote){
+ if(!quote.ready||quote.intent!=='craft'||!quote.methods?.length)return quote;
+ const methods=creationMethodRows(quote.methods,true);
+ if(!methods.length)return quote;
+ // Arcane and Runic mana are already in the action's total.
+ const costs={vital:'Vital Force',su:'Soul units',charge:'Runic charge',wear:'Runic wear',sru:'Spatial resonance',
+  spatialStrain:'Spatial strain',gcu:'Genesis charge',metabolic:'Metabolic reserve',regulatoryStrain:'Regulatory strain',
+  cru:'Covenant resonance',covenantStrain:'Covenant strain',sacredCharge:'Sacred charge',manifestationUses:'Manifestation uses',deu:'Divine essence'};
+ const rows=[row('Proposed work',quote.name??quote.inputs?.physicalDesign?.name),...methods,
+  row('Duration',quote.seconds,'s'),row('Total mana',quote.mana??quote.manaCost,'MU')];
+ for(const [k,title] of Object.entries(costs))if(quote.nativeWork?.[k]>0)rows.push(row(title,quote.nativeWork[k]));
+ return {...quote,status:{windows:[panel('artifacts','Workshop quotation',rows)]}};
+}
 // Only an earned repertoire supplies the identity and available forms.
 // Current effects still come from the active, unexpired release.
 function beastManifestationPanel(power){
@@ -292,7 +325,7 @@ function specialisedRecords(v,academies,structures,grouped){
  add('commissions','Workshop commissions',(v.commissions??[]).flatMap(x=>[row(label(x.id),label(x.status)),row('Agreed price',x.price,'coins'),row('Minimum quality',x.minimumQuality,'%')]));
  add('artifacts','Works and facilities',[
   ...(v.workGrades??[]).flatMap(x=>[row('Work',x.name),...gradeRows(x)]),
-  ...(v.inventory??[]).filter(x=>x.creation||x.inscriptions?.length||x.integrity).flatMap(x=>[row(x.name,x.quantity),...gradeRows(x.creation)]),
+  ...(v.inventory??[]).filter(x=>x.creation||x.inscriptions?.length||x.integrity).flatMap(x=>[row(x.name,x.quantity),...gradeRows(x.creation),...creationMethodRows(x.creation?.methods)]),
   ...(v.facilities??[]).flatMap(x=>structures.has(x.item)?
    grouped?[]:[row('Facility',x.name),...gradeRows(x)]:[row('Facility',x.name),...gradeRows(x),row('Location',label(x.location))])]);
  add('research','Research opportunities',(v.researchOptions??[]).flatMap(x=>{
@@ -536,7 +569,7 @@ function recordDetails(all,v,actorId,noble,patternsOnly){
  const attach=(kind,sections)=>attachSections(all,kind,sections);
  const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
  if(Object.keys(runes).length)all.push(panel('runic-artifacts','Owned Runic artifacts',Object.entries(runes).map(([k,x])=>row(label(k),x.proven?'Proven':'Unproven')),[],{sections:Object.entries(runes).map(([k,x])=>section(label(k),[row('Pattern',label(x.pattern)),row('Charge',x.charge),row('Charge capacity',x.capacity),row('Integrity',x.integrity),row('Grade',x.grade),row('Location',label(x.location))]))}));
- attach('inventory',(v.inventory??[]).map(x=>section(x.name,[row('Quantity',x.quantity,x.material?.unit),row('Mass per item',x.massKg,'kg'),...gradeRows(x.creation),row(x.creation?'Material grade':'Grade',x.material?.grade),row('Rarity',label(x.material?.rarity)),row('Form',label(x.material?.form)),row('Purity',x.material?.purity,'%'),row('Condition',x.material?.condition,'%'),row('Origin',x.material?.origin),row('Workmanship',x.creation?.quality,'%'),row('Time to consume',x.creation?.serving?.seconds,'s'),...(x.work?.transcript?[row('Copy',x.work.excerpt?'Extract':'Full transcript'),row('Edition',x.work.edition),row('Passages',x.work.passages),row('Reading time',x.work.readingSeconds,'s')]:[]),...(x.creation?.work?[row('Edition',x.creation.work.edition),row('Passages',x.creation.work.passages),row('Reading time',x.creation.work.readingSeconds,'s')]:[]),row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined),...Object.entries(x.material?(x.material.properties??{}):(x.creation?.properties??x.functionalProperties??{})).map(([k,n])=>row(label(k),n)),row('Known traits',list(x.material?.traits))])));
+ attach('inventory',(v.inventory??[]).map(x=>section(x.name,[row('Quantity',x.quantity,x.material?.unit),row('Mass per item',x.massKg,'kg'),...gradeRows(x.creation),...creationMethodRows(x.creation?.methods),row(x.creation?'Material grade':'Grade',x.material?.grade),row('Rarity',label(x.material?.rarity)),row('Form',label(x.material?.form)),row('Purity',x.material?.purity,'%'),row('Condition',x.material?.condition,'%'),row('Origin',x.material?.origin),row('Workmanship',x.creation?.quality,'%'),row('Time to consume',x.creation?.serving?.seconds,'s'),...(x.work?.transcript?[row('Copy',x.work.excerpt?'Extract':'Full transcript'),row('Edition',x.work.edition),row('Passages',x.work.passages),row('Reading time',x.work.readingSeconds,'s')]:[]),...(x.creation?.work?[row('Edition',x.creation.work.edition),row('Passages',x.creation.work.passages),row('Reading time',x.creation.work.readingSeconds,'s')]:[]),row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined),...Object.entries(x.material?(x.material.properties??{}):(x.creation?.properties??x.functionalProperties??{})).map(([k,n])=>row(label(k),n)),row('Known traits',list(x.material?.traits))])));
  // Equipment on loan may be absent from ordinary stock. Use its
  // authorised form name in the equipment record as well.
  const gear=Object.entries(v.equipment??{});
@@ -1115,7 +1148,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.occupation?.skill&&r.occupation.skill!==technique?.skill)rows.push(row('Skill',label(r.occupation.skill)));
  if(r.occupation?.qualification)rows.push(row('Qualification',label(r.occupation.qualification)));
  const learning=work?.mastery??r.inventory?.mastery??r.health?.mastery;
- const practisedName=k=>technique?.skill===k?technique.name:label(k);
+ const practisedName=k=>practisedMethodName(work??r.inventory,k)??label(k);
  if(learning)for(const [k,x] of Object.entries(learning)){
   if(x.after>x.before)rows.push({...row(practisedName(k)+' mastery',x.after),change:signed(x.after-x.before)});
   if(x.experience?.earned)rows.push(row(practisedName(k)+(r.success===false?' · learning from failure':' · experience'),signed(x.experience.earned),'SXP'));
@@ -1263,7 +1296,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
     row('Original contributions',review.originalContributions||undefined),row('Linked depth',review.depth||undefined),
     row('Methods',review.teaching.methods||undefined)]:[]),
    ...(c?.mechanism?c.mechanism.stages.map((stage,i)=>row('Stage '+(i+1)+(stage.limiting?' · limiting':''),stage.capacity)):[]),
-   ...(c?[...(title?[]:[row('Creation',label(c.item))]),...(c.work?[row('Edition',c.work.edition),row('Sections',c.work.sections),row('Passages',c.work.passages)]:[]),...(c.facility&&!build?[row('Site',label(c.facility.location))]:[]),row('Design',title?undefined:label(c.design)),...gradeRows(c),row('Workmanship',c.quality,'%'),...Object.entries(c.properties??{}).map(([k,v])=>row(label(k),v)),...Object.entries(c.contributors??{}).map(([slot,v])=>row('Contributor · '+label(slot),label(v.maker)))]:[]),
+   ...(c?[...(title?[]:[row('Creation',label(c.item))]),...(c.work?[row('Edition',c.work.edition),row('Sections',c.work.sections),row('Passages',c.work.passages)]:[]),...(c.facility&&!build?[row('Site',label(c.facility.location))]:[]),row('Design',title?undefined:label(c.design)),...gradeRows(c),row('Workmanship',c.quality,'%'),...(r.success?creationMethodRows(c.methods):[]),...Object.entries(c.properties??{}).map(([k,v])=>row(label(k),v)),...Object.entries(c.contributors??{}).map(([slot,v])=>row('Contributor · '+label(slot),label(v.maker)))]:[]),
    ...(m?[row('Material',label(x.appraisal.item)),row('Category',label(m.category)),row('Grade',m.grade),row('Rarity',label(m.rarity)),row('Purity',m.purity,'%'),row('Condition',m.condition,'%'),row('Origin',label(m.origin)),row('Source',label(m.source)),...Object.entries(m.properties??{}).map(([k,v])=>row(label(k),v))]:[])
   ],[],{tone:r.success===false?'warning':'neutral'}));
  }

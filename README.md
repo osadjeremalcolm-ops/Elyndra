@@ -2835,6 +2835,47 @@ An experiment can exercise only skills the researcher holds. A failed attempt ma
 
 **Evidence beyond crafted goods.** A pilots' guild could require `"recognition": {"demonstrations": ["sound-the-shoal", "chart-the-channel"]}`. Each entry must identify a professional action or professional experiment in the same field. Every named demonstration needs the practitioner's own successful action receipt. Knowing another person's result, working nearby, repeating one task, or having an older receipt without an attributable actor and target cannot fill the gap. Titles, jobs and creation designs can use the same evidence. Keep certified works under the existing distinction rules.
 
+### Professional methods in Free Creation
+
+A weaver can know several braids and choose one for the stretch of a cord. A smith can apply wire inlay to the conductivity of a fitting. Start with the character's intended result and the properties of the available materials. Use a named method when a demonstrated skill matters to a particular property. Ordinary designs keep their existing rules.
+
+For example, the following `creation` block fits an existing design with iron and wire inputs. Both inputs must actually supply conductivity. An iron input must also supply hardness.
+
+```json
+{
+  "profession": "smithing",
+  "skills": ["forging", "inlay"],
+  "properties": {"conductivity": ["iron", "wire"], "hardness": ["iron"]},
+  "challenge": 45,
+  "methods": [{"skill": "inlay", "property": "conductivity", "minimum": 30}]
+}
+```
+
+- Include the practised skill and at least one of its ordinary foundations in `skills`. The actor must already meet every foundation of the method. An optional `minimum` requires 10–100 mastery. The default is 10.
+- Give each method one property. Two methods cannot claim the same property or spend the same native application twice. Each exercised skill practises once. Ordinary skill, tools, facilities, specialisations, native expenditure and the actual check determine the general result.
+- Measure the chosen material or component after substitutions. For an ordinary property the weakest effective source sets the limit. Existing mechanisms keep their capacity rules. A method can recover part of the loss to workmanship. Multiply the remaining gap by mastery at the start of the attempt, divide by 100 and round down. With a limit of 90, an ordinary result of 60 and mastery of 40, the method recovers 12 for a result of 72. This coefficient is provisional. Other properties, mass, purity, overall workmanship and material grade receive no method bonus.
+- For a native material treatment the limit is its existing authorised target. The binding must match the treatment's property and exact paid application. Residue stays untreated. An ordinary blend cannot acquire new properties through a name.
+- Keep sealed measurements private. Workshop inspection shows feasibility, the proposed method and actual costs. It cannot reveal the result in advance. The completed item retains the maker's mastery at the time, the measured change and the link to the original receipt. Later study leaves existing items unchanged. A purchaser can use the finished object without receiving the maker's method.
+
+**Personal disciplines.** When professional practice relies on a native operation, include the exact `system`, `subject` and `application` under the method's `native` field. These must match a paid entry in `creation.native`. A minimum attainment by itself cannot supply that operation. Keep the original capability, location, permission, tool, manifestation and expenditure checks of the native owner.
+
+| Discipline | Example of paid work | Resource or access checked by the owner |
+| --- | --- | --- |
+| Martial | Focused shaping | Proven technique and Vital Force |
+| Arcane | Heating a billet | Proven spell and mana |
+| Soul | Resonance finishing | Coherence, formation and Soul units |
+| Runic | Inscription | Proven artifact, charge, mana and wear as applicable |
+| Dimensional | Spatial weaving | Traversal, attuned local anchor and spatial resonance |
+| Living Transmutation | Cellular control | Genesis charge, metabolic reserve and strain |
+| Spirit Covenant | Spirit refinement or cooperative work | Earned form or the required pact and permission, plus resonance |
+| Divine Mysticism | Sacred finishing | Consecration, active manifestation, charge and a remaining use |
+
+Godhood retains its separate divine rules. A title, recipe or traded component never authorises a native action.
+
+**Original designs.** After the character has made the underlying design, a physical design request can include `method` and `property`. For example, use `{"workshop":"forge","name":"Silver-thread fitting","method":"inlay","property":"conductivity"}` if the demonstrated design at that workshop already has conductivity. A new property still requires a valid additional component. The new method uses the first available paid personal application in the proposed design, then the inherited design, if present. Reproduce or adapt through the usual manual and prototype rules. A second maker needs their own expertise and resources. A different title alone cannot earn fresh application experience.
+
+An NPC can pursue missing skills, lessons or qualifications for a disclosed local design under an existing work goal or livelihood. The actor must be able to use the native process. The ordinary workshop planner checks availability and supplies again at the bench. No training or consent is granted by a plan.
+
 ### Beast forging in play
 
 A smith making an established personal hunt design can rely on the guild credential or demonstrate ability. The independent route requires forging at 20, rising to 30 plus enchantment at 20 for advanced designs. It also requires the beast-forging skill or familiarity with each beast material through relevant species knowledge, actual appraisal or one's own previous smithwork with it. The same attempt also practises a learned beast-forging skill. Independent access covers the original personal patterns only. Explicit restrictions on altered designs, institutional work and commissions still apply.
