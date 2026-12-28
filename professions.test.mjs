@@ -159,6 +159,7 @@ test('voluntary mentorship gates actual apprenticeship without awarding unearned
  for(const state of [instructed,expert]){
   state.actors.a.career={smith:{cp:0,skills:['temper'],qualifications:[],reputation:0,mastery:{temper:50}}};
   state.targets.learn.profession.development.challenge=65;
+  state.targets.learn.profession.seconds=300;
  }
  const ordinaryLesson=resolve(instructed,q(instructed,'apprentice','learn'),'player'),expertLesson=resolve(expert,q(expert,'apprentice','learn'),'player');
  for(const result of [ordinaryLesson,expertLesson]){
@@ -386,6 +387,9 @@ test('steep autonomous trade ambition funds actual prerequisite study, earns a l
  const first=turn(s,'smith-learn-1');assert.equal(first.result.npcAction.targetId,'learn');s=first.state;
  assert.ok(s.actors.b.career.smith.skills.includes('temper'));assert.deepEqual(s.actors.b.career.smith.qualifications,[]);
  const second=turn(s,'smith-learn-2');assert.equal(second.result.npcAction.targetId,'learn');s=second.state;
+ assert.equal(s.actors.b.career.smith.masteryExperience.temper,120);
+ assert.equal(s.actors.b.career.smith.mastery?.temper,undefined);
+ const third=turn(s,'smith-learn-3');assert.equal(third.result.npcAction.targetId,'learn');s=third.state;
  assert.ok(s.actors.b.career.smith.mastery.temper>=11);
  assert.equal(s.targets.exam.profession.uses,3);assert.equal(s.targets.job.profession.uses,3);assert.equal(s.actors.b.agency.goals[0].done,false);
  const exam=turn(s,'smith-qualify');assert.equal(exam.result.npcAction.targetId,'exam');s=exam.state;

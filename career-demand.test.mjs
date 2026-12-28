@@ -135,3 +135,72 @@ test('a restricted service alone cannot teach its protected subject as routine a
  const taken=adopted(s,{targets:{book:work({profession:'commerce',skill:'accounting',requiresQualifications:['licence']})}});
  assert.deepEqual(registry(taken).posts,{});
 });
+
+function fullMarket(profile,mastery){
+ const s=market(500);
+ s.economy.masteryCurve=2;
+ s.economy.professions.milling.talent={grinding:'milling'};
+ s.actors.a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'mill',disciplines:['milling'],profile}]};
+ s.actors.a.career={milling:{skills:['grinding'],qualifications:[],reputation:0,mastery:{grinding:mastery}}};
+ s.goods.stocks.mill.flour=s.targets.flour.goods.uses=80;
+ s.economy.balances.b=200;
+ return s;
+}
+
+test('full careers pay the skilled rate at Competent and a junior can earn that standard through real shifts',()=>{
+ const learn=profile=>{
+  const s=adopted(fullMarket(profile,29)),[entry,lead]=posts(s);
+  assert.equal(s.targets[lead].profession.minimumMastery.grinding,30);
+  assert.equal(s.targets[entry].profession.development.challenge,30);
+  let n=run(s,'work','grind'),shifts=0;
+  while(n.actors.a.career.milling.mastery.grinding<30&&shifts<80){
+   assert.deepEqual(open(n),[1,0]);
+   const paid=run(n,'work',entry);
+   assert.equal(paid.economy.balances.a,n.economy.balances.a+2);
+   assert.equal(paid.time,n.time+3600);
+   assert.deepEqual(open(paid),[0,0]);
+   n=purchase(paid);shifts++;
+  }
+  assert.equal(n.actors.a.career.milling.mastery.grinding,30);
+  assert.deepEqual(open(n),[0,1]);
+  const paid=run(n,'work',lead);
+  assert.equal(paid.economy.balances.a,n.economy.balances.a+4);
+  assert.deepEqual(paid.actors.a.career.milling.qualifications,[]);
+  assert.equal(paid.economy.circulation.books.mill.payroll,2+shifts*2+4);
+  return shifts;
+ };
+ assert.ok(learn('F')>learn('SS'));
+});
+
+test('old vacancies keep their posted terms, and dormant posts take the new standard only when funded',()=>{
+ // Recreate a pre-balance pair in a campaign using the full curve.
+ const initial=fullMarket('F',21);
+ delete initial.economy.masteryCurve;
+ const offered=purchase(adopted(initial)),[entry,lead]=posts(offered);
+ offered.economy.masteryCurve=2;
+ const legacy=structuredClone(offered.targets[lead]);
+ const s=decodeCurrent(JSON.stringify(offered),offered.campaignId);
+ assert.equal(legacy.profession.minimumMastery.grinding,20);
+ assert.equal(s.targets[entry].profession.development.challenge,25);
+ const both=run(s,'work','grind');
+ assert.deepEqual(open(both),[1,1]);
+ assert.deepEqual(both.targets[lead],legacy);
+ assert.equal(both.targets[entry].profession.development.challenge,30);
+ const earned=run(both,'work',lead);
+ assert.equal(earned.economy.balances.a,both.economy.balances.a+4);
+ // The old promotion threshold must not steer future hiring.
+ const next=purchase(run(earned,'work',entry));
+ assert.deepEqual(open(next),[1,0]);
+ assert.equal(next.targets[entry].profession.development.challenge,30);
+ assert.equal(next.targets[lead].progress,earned.targets[lead].progress);
+ const departed=structuredClone(next);departed.actors.a.location='port';
+ const reopened=purchase(departed);
+ assert.deepEqual(open(reopened),[1,1]);
+ assert.equal(reopened.targets[lead].profession.minimumMastery.grinding,30);
+ reopened.actors.a.location='yard';
+ assert.equal(inspectLocalActions(reopened,'a','player').options.some(x=>x.targetId===lead),false);
+ for(const invalid of [t=>t[lead].profession.minimumMastery.grinding=19,t=>t[entry].profession.development.challenge=29,t=>t[lead].profession.wage++]){
+  const draft=structuredClone(reopened);invalid(draft.targets);
+  assert.throws(()=>validateCareers(draft),/invalid paid opportunity/);
+ }
+});
