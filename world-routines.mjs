@@ -34,7 +34,7 @@ export function validateRoutine(n){
 }
 export function targetLocation(s,t){return t.social?s.actors[t.social.npc].location:t.location;}
 export function opportunityIntent(t,intent){return t.opportunity.intent===intent||t.opportunity.intent==='treat'&&intent==='request-care';}
-export function opportunityAvailable(s,a,t){const o=t.opportunity;return !!o&&o.uses>0&&s.time>=o.opensAt&&s.time<o.closesAt&&a.knowledge.includes(o.knowledge);}
+export function opportunityAvailable(s,a,t,at=s.time){const o=t.opportunity;return !!o&&o.uses>0&&at>=o.opensAt&&at<o.closesAt&&a.knowledge.includes(o.knowledge);}
 // Optional unlawful work competes with legitimate occupations. A chosen
 // explicit goal remains possible; this is only autonomous opportunity uptake.
 function unlawfulOpportunityAllowed(s,a,id,t){

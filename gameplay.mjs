@@ -432,7 +432,7 @@ function repeatableActivity(s,q){
 function recognition(s,a){
  // A newly usable specialty or a public distinction may arrive without
  // changing the practitioner's general title. Stop the routine at that point.
- return JSON.stringify(careerView(s,a).career?.map(c=>[
+ return JSON.stringify(careerView(s,a,false).career?.map(c=>[
   c.profession,c.title,c.skills,c.qualifications,c.specialisations,c.recognitions,c.distinctions
  ])??[]);
 }

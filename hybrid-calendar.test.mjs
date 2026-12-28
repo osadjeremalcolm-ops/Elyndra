@@ -1,3 +1,4 @@
+import {professionalHistory} from './campaign-history.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture,validate} from './engine.mjs';
@@ -45,7 +46,10 @@ function checkShifts(s,counts,funds=1000){
   const actor=s.actors['scribe'+i],job=s.targets['work'+i];
   balances.guild-=count;
   balances['scribe'+i]=count;
-  assert.equal(actor.career.scribe.cp,count);
+  assert.equal(actor.career.scribe.cp,0);
+  const work=professionalHistory(s,'scribe'+i).scribe;
+  assert.equal(work?.paidShifts??0,count);
+  assert.equal(work?.seconds??0,count*job.profession.seconds);
   assert.equal(job.progress,count);
   assert.equal(job.profession.uses,365-count);
  }

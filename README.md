@@ -1311,6 +1311,8 @@ The optional `ventureOffers` map may also be supplied later. It uses an existing
 
 ### Employment and setbacks
 
+See [Living professions](#living-professions) for local hiring, NPC decisions and evidence recorded across calendar waits.
+
 Employers may post junior and skilled work in trades they support. A sale or qualifying paid work can fund a real vacancy once existing commitments, supplies and working cash are covered. Two successful paid shifts with participating employers or a matching skill qualify someone for junior work. Skilled work requires 20 mastery in the relevant skill. These one-hour jobs pay two and four copper respectively on success. Professional checks, stamina, knowledge and local access still apply. Assistance earns experience toward junior work without conferring a licence.
 
 A shortfall below the household reserve starts a clock. Savings count towards that reserve. Recovery ends the current shortfall. After a week of hardship, a skilled person without suitable work may consider ordinary helper shifts without losing their trade. NPCs weigh obligations, income, caution, ambition and family circumstances when acting. No automatic wages, promotions, crisis fees or family payments follow from the passage of time alone.
@@ -2924,6 +2926,26 @@ Each named entry states its own evidence directly. At the point of use, combine 
 Placing the order authorises the price. The customer keeps their money and can cancel while the order is open. The named artisan decides whether to take up the work. At delivery both parties must still be present and able to transact. Commercial orders honour explicit recipe licences. A direct artisan supplies the inputs, retains any rejected piece and receives the agreed price only for a qualifying delivery. The guild pays the normal wage for a successfully made piece even if the customer rejects it. A failed attempt costs its ordinary materials and time. The customer pays nothing in either case and can still cancel. A qualifying delivery transfers the piece once and applies any agreed gain to the maker's existing professional reputation, capped at 100.
 
 **NPCs.** A chosen job or guild role can motivate a real lesson, examination, demonstration or delivery to a customer who has already approached the artisan. A known open order can also motivate work through an existing livelihood policy, with protected stock respected. A prospective teacher may remember work personally received in the same trade. Each delivered order contributes four points to that decision and each distinct successful lesson they supervised contributes two, up to ten in total. This private consideration leaves relationships unchanged. A negative disposition still blocks ordinary consent and an explicit NPC decision takes precedence.
+
+### Living professions
+
+A mill sells its last sack of flour. The proceeds cover current wages, a grain order and enough working cash for another shift. A miller who has worked here before is still nearby. The proprietor can open junior work while the miller is learning. As their grinding improves, a later sale can support skilled work. Each opening needs a new cause. The miller can take another job, lose out to a rival or leave town.
+
+**Local hiring.** Businesses using the existing economic mobility rules can draw a pair of junior and skilled posts from an ordinary paid job teaching one skill. The employer must actually offer the work at that location. A production shift takes precedence, followed by other suitable paid work and the retail accounting option for shop counters. This works for professions introduced during play. A restricted technique, protected recipe, qualification or guild appointment cannot become an open lesson this way.
+
+A sale at another branch cannot fund a new posting through this rule. When a posting comes from a production order, the sale must concern its output. A firm can respond to its own paid work and to former workers still present and qualified. Existing vacancies retain their terms. A generated shift cannot perpetually fund its own replacement. Incidental support work keeps its established limits.
+
+**Professional choices.** Give an NPC a personal goal for a specific job or register known opportunities through their existing livelihood policy. A surveyor seeking a difficult post can practise on a paid coastal survey, gain reputation through real service, ask a tutor for a lesson or take a required examination. A shift can teach an ordinary skill if its own definition grants that skill. For further improvement, its development challenge must support the missing mastery. The worker stops pursuing the prerequisite when they meet it or when the opportunity goes away.
+
+For an income shortfall, known livelihood choices favour net hourly earnings including applicable premiums. When choosing a route to a qualification, a worker can prefer a shift that offers more room to improve or a different method. These preference weights are provisional. The usual personality, health, knowledge, other obligations and actual action checks still apply. A full purse alone never orders an NPC to take a job.
+
+**Passage of time.** Use the existing budgeted calendar wait and an NPC with a due routine. During that wait, an idle worker can reconsider local employment when the working day begins, when their existing rest interval ends, or when a transaction changes the work available. A professional lesson occupies both teacher and pupil and requires consent lasting through completion. A shift may finish at a deadline. An interrupted solo shift can carry its elapsed time across waits only when the quote still matches. Tied completions recheck stock, wages and remaining places in stable actor order.
+
+An NPC customer can place or cancel an order. An idle NPC artisan can independently choose an ordinary solo commission, spend their own time and materials and deliver to the customer. Native, collaborative and complex fabrication and transactions that would charge a player remain with the ordinary action scheduler. A long wait grants no invented work or income.
+
+**Career record.** Open the character's career window for recorded effort, paid shifts, lessons, passed examinations, pieces made, research and deliveries. Time comes from individual committed receipts, including attributable failed attempts. The worker's effort during a concurrent action counts once without extending world time. The summary never confers eligibility, and other people's clients, wages and appointments stay private.
+
+An older skill-bearing paid receipt with no worker ID can count for a sole player when it is marked as a player action and the trade, skill, duration and net wage match performed work. This display rule grants no demonstration credit. Ambiguous records and failed crafts without a reliable maker are omitted. Earlier campaigns need no conversion.
 
 ### Beast forging in play
 

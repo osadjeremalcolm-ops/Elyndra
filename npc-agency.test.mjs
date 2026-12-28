@@ -1,3 +1,4 @@
+import {professionalHistory} from './campaign-history.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture as fixture,resolve,validate,view} from './engine.mjs';
@@ -119,7 +120,8 @@ function livelihoodFixture(){
 test('independent livelihood earns finite wages, acquires recipe inputs, manufactures stock and sells only surplus',()=>{
  let s=livelihoodFixture();validate(s);
  const step=expected=>{const request=q(s,'npc-turn','b','b'),r=resolve(s,request,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,expected);assert.equal(r.result.success,true);validate(r.state);assert.deepEqual(resolve(r.state,request,'world').result,r.result);s=r.state;};
- step('wage');assert.equal(s.economy.balances.b,5);assert.equal(s.economy.balances.mill,25);assert.equal(s.actors.b.career.weaving.cp,1);
+ step('wage');assert.equal(s.economy.balances.b,5);assert.equal(s.economy.balances.mill,25);assert.equal(s.actors.b.career.weaving.cp,0);
+ assert.equal(professionalHistory(s,'b').weaving.paidShifts,1);
  step('fiber');assert.equal(s.goods.stocks.b.fiber,2);assert.equal(s.goods.stocks.mill.fiber,2);
  step('weave');assert.equal(s.goods.stocks.b.fiber,undefined);assert.equal(s.goods.stocks.b.cloth,2);assert.equal(s.goods.stocks.b.tool,1);
  assert.equal(turn(s).result.status,'rejected');
@@ -160,7 +162,11 @@ test('known professional qualification motivates repeated paid mastery practice 
  const earned=Object.values(s.history).map(h=>h.result).filter(r=>r.npcAction&&r.occupation?.profession==='weaving');
  const exam=earned.find(r=>r.npcAction.targetId==='exam');assert.equal(exam?.occupation.qualification,'journeyman');
  assert.ok(earned.filter(r=>r.npcAction.targetId==='lesson'&&r.occupation.coinDelta<0).length>=2);
- assert.equal(s.actors.b.career.weaving.cp,earned.reduce((sum,r)=>sum+r.occupation.cpDelta,0));assert.ok(s.actors.b.career.weaving.cp>=4);assert.ok(s.actors.b.career.weaving.mastery.weaving>=20);assert.ok(s.actors.b.career.weaving.qualifications.includes('journeyman'));assert.ok(s.economy.balances.b>=2);
+ assert.equal(s.actors.b.career.weaving.cp,0);assert.ok(earned.every(r=>!Object.hasOwn(r.occupation,'cpDelta')));
+ const record=professionalHistory(s,'b').weaving;
+ assert.equal(record.paidShifts,earned.filter(r=>r.npcAction.targetId==='wage'&&r.success).length);
+ assert.equal(record.exams,1);assert.ok(record.lessons>=2);
+ assert.ok(s.actors.b.career.weaving.mastery.weaving>=20);assert.ok(s.actors.b.career.weaving.qualifications.includes('journeyman'));assert.ok(s.economy.balances.b>=2);
  const saved=await provider.read();assert.deepEqual(await executeGameplay(provider,last.request,'player',{worldTurns:5}),last.out);assert.deepEqual(await provider.read(),saved);
  // Qualification closes the known study demand. No more fees or practice
  // solely to repeat a completed examination.
