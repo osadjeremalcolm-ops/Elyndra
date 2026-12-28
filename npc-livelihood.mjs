@@ -1,3 +1,5 @@
+import {opportunityAvailable} from './world-routines.mjs';
+import {localCalendarDate} from './immersion.mjs';
 import {civicGoals} from './economic-decisions.mjs';
 import {freightPermitted} from './trade-policy.mjs';
 import {savingsGoals} from './economic-mobility.mjs';
@@ -19,7 +21,7 @@ import {marketPrice,creationSupplyItem,prepareGoods} from './goods.mjs';
 import {craftedMedicine,selectMedicineDose} from './field-items.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
 import {prepareCommissionSale} from './workshop-commissions.mjs';
-import {combinedRecognition,professionalStudyNeeded,professionalGoalDependency,prepareProfession,meetsProfessionalRequirements,professionalPrerequisites} from './professions.mjs';
+import {combinedRecognition,professionalPay,professionalPreference,missingDemonstrations,professionalStudyNeeded,professionalGoalDependency,prepareProfession,meetsProfessionalRequirements,professionalPrerequisites} from './professions.mjs';
 import {prepareOrganisation} from './organisations.mjs';
 // Opt-in personal livelihood policies create candidates, never transactions.
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -104,7 +106,7 @@ function policyGoals(s,a,owner,p){
  const disclosed=x=>!!x?.uses&&(!x.mentor||actor.knowledge.includes(x.mentor.fact))&&
    !x.requiresKnowledge?.some(k=>!actor.knowledge.includes(k));
  const knownGoal=x=>{
-  if(!disclosed(x))return false;
+  if(!disclosed(x)||x.supportFor)return false;
   const technique=method(x);
   if(technique&&!actor.career?.[x.profession]?.skills.includes(x.skill)){
    const source=x.mentor?.fact??technique.source;
@@ -174,13 +176,25 @@ function policyGoals(s,a,owner,p){
  const eligible=Object.entries(opportunities).filter(([id,fact])=>!annihilatedLocation(s,s.targets[id].location)&&(!institutional||stockOwner===owner&&institutionalStockAt(s,owner,s.targets[id].location)===owner||s.targets[id].location===actor.location)&&!s.targets[id].secret&&!s.targets[id].opportunity&&actor.knowledge.includes(fact)&&knowsGoods(s.targets[id]));
  // Keep known work in view when choosing lessons, even if the worker
  // cannot yet take the job. Only pursue a shift or lesson they can use.
- const goals=eligible.map(([id])=>s.targets[id].profession).filter(knownGoal);
+ const goals=eligible.flatMap(([id])=>{
+  const t=s.targets[id],x=t.profession;if(!knownGoal(x))return [];
+  // A distant notice supplies no private budget information. A local
+  // worker can check whether there is an actual paying job to pursue.
+  if(x.kind==='work'&&t.location===actor.location&&
+     (closedBusiness(s,x.employer)||professionalPay(s,a,x).wage>s.economy.balances[x.employer]))return [];
+  return [x];
+ });
  const requirements=goals.map(x=>professionalPrerequisites(s,x));
  const development=t=>{
   const x=t.profession;
   return disclosed(x)&&['apprentice','qualify'].includes(x.kind)&&meetsProfessionalRequirements(s,a,x)&&professionalStudyNeeded(actor.career?.[x.profession],x,requirements);
  };
- const paidLesson=x=>!institutional&&method(x)&&goals.some(g=>g!==x&&professionalGoalDependency(actor.career?.[x.profession],x,g,s));
+ const paidLesson=x=>!institutional&&!x.supportFor&&goals.some((g,i)=>{
+  if(g===x||g.profession!==x.profession)return false;
+  if(professionalGoalDependency(actor.career?.[x.profession],x,g,s))return true;
+  const proof=requirements[i].recognition?.demonstrations;
+  return proof?.some(id=>s.targets[id]?.profession===x&&missingDemonstrations(s,a,x.profession,[id]).size);
+ });
  // A known, open order creates demand for one delivery, even if this
  // workshop has no reason to keep a finished example for itself.
  const required={...p.stock},plans={},orders=new Set();
@@ -271,7 +285,8 @@ function policyGoals(s,a,owner,p){
   let priority=0,motive='duty';
   if(k==='work'){
    const x=t.profession;
-   if(!x.uses||x.wage<=x.fee||coins<x.fee||!meetsProfessionalRequirements(s,a,x))continue;
+   if(!x.uses||x.wage<=x.fee||coins<x.fee||!meetsProfessionalRequirements(s,a,x)||
+      t.location===actor.location&&professionalPay(s,a,x).wage>s.economy.balances[x.employer])continue;
    if(cash){priority=35+urgency(cashTarget-coins,cashTarget);motive='survival';}
    else{
     // A paid learning shift may be worthwhile even with a full purse.
@@ -279,6 +294,7 @@ function policyGoals(s,a,owner,p){
     if(!paidLesson(x))continue;
     priority=45;motive='growth';
    }
+   if(!institutional)priority+=professionalPreference(s,a,x,cash);
   }else if(k==='join'){
    // Explicitly chosen membership is a means to a known, viable livelihood,
    // not automatic enrollment, recruitment acceptance or hereditary office.
@@ -342,4 +358,50 @@ function policyGoals(s,a,owner,p){
   out.push({id:targetId,source:'commerce',targetId,intent,motive:'duty',priority,repeat:true,done:false});
  }
  return [...expansion,...out];
+}
+
+// Only reconsider a clock-gated local opening when the ordinary livelihood
+// owners could actually propose it at the next working instant. The preview
+// never advances the state, reserves a shift or promises work in the future.
+export function nextEmploymentBoundary(s,id,end){
+ const a=s.actors[id],n=a.agency;
+ if(!s.economy?.circulation||!s.lifecycles?.[id]||a.wildlife||n.militaryStrategy||n.politicalStrategy||n.civilianStewardship)return Infinity;
+ let at=s.time;
+ for(const m of n.memory)if(m.actorId===id&&m.intent==='work')at=Math.max(at,m.time+21600);
+ if(at>=end)return Infinity;
+ const clock=localCalendarDate(s,a.location,at);
+ if(clock&&(clock.hour<7||clock.hour>=19))
+  at+=((clock.hour<7?7:31)-clock.hour)*3600-clock.minute*60-clock.second;
+ if(at<=s.time||at>=end)return Infinity;
+ const preview={...s,time:at};
+ return careerGoals(preview,id).length||workshopGoals(preview,id).length||subsistenceGoals(preview,id).length?at:Infinity;
+}
+
+// A market transaction can make a waiting job feasible. Wake only local
+// workers with a relevant interest. No notice is itself an offer, an event
+// in memory, or knowledge of the buyer, seller's books or competing goals.
+export function employmentNotice(s,id,t,receipt,openings){
+ const a=s.actors[id],n=a.agency;
+ if(a.location!==t.location||a.wildlife||!receipt.success)return false;
+ const c=receipt.inventory?.commission;
+ if(c?.status==='open'&&c.independent&&c.maker===id)return true;
+ const vendor=t.profession?.employer??t.goods?.vendor??t.goods?.institution?.id??t.enterprise?.vendor;
+ if(!vendor&&!c)return false;
+ const interested=key=>{
+  const x=s.targets[key];
+  if(!x||x.location!==a.location||x.secret||x.opportunity&&!opportunityAvailable(s,a,x))return false;
+  const p=x.profession??x.goods;
+  if(!p?.uses||p.requiresKnowledge?.some(k=>!a.knowledge.includes(k)))return false;
+  if(c&&x.goods?.order===c.id)return true;
+  return !!vendor&&(p.employer===vendor||p.vendor===vendor||p.institution?.id===vendor);
+ };
+ if(openings.get(vendor)?.some(interested))return true;
+ if(n.goals.some(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&interested(g.targetId)))return true;
+ const policy=p=>p&&Object.entries(p.opportunities).some(([k,f])=>a.knowledge.includes(f)&&interested(k));
+ if(policy(n.livelihood)||Object.values(s.organisations??{}).some(o=>o.members[id]&&policy(o.livelihood)))return true;
+ // Ambient jobs come from the existing commercial registry. A successful
+ // sale can also replenish a workshop shift or helper vacancy.
+ if(!s.economy?.circulation||!s.lifecycles?.[id]||!vendor)return false;
+ const e=s.economy.circulation.enterprises;
+ return !!e?.firms?.[vendor]||!!s.targets['casual-shift-'+vendor]?.profession?.uses;
 }

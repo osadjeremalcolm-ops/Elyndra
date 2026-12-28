@@ -208,13 +208,13 @@ import {deliverArchive} from './manifestation-archive.mjs';
 import {institutionalMedicineOptions,clinicalSupplyOptions,validateGoods,prepareGoods,applyGoods,applyReading,goodsView} from './goods.mjs';
 import {validStorageInputs,contextualStorage,storageOptions,carriedTravel,evacuationLoad} from './storage-items.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials,creationProfessionalRequirements,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
-import {localCraftDesign} from './npc-livelihood.mjs';
+import {localCraftDesign,nextEmploymentBoundary,employmentNotice} from './npc-livelihood.mjs';
 import {independentHuntCraft} from './hunt-crafting.mjs';
 import {weaponDelivery,reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,manifestationBody,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
-import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,missingDemonstrations,professionalGoalDependency,professionalQualificationNeeded,professionalPrerequisites,professionalTerms,combinedRecognition,completedCommissions} from './professions.mjs';
+import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,missingDemonstrations,professionalGoalDependency,professionalQualificationNeeded,professionalPrerequisites,professionalTerms,combinedRecognition,completedCommissions,professionalPreference,professionalPay} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,speechOnly,validDialogue,dialogueView,socialObligations,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
@@ -6664,7 +6664,7 @@ function evacuationOptions(s,actorId,principal){
  }
  return out.sort((a,b)=>acuity[b.urgency]-acuity[a.urgency]);
 }
-function planAction(s,q,principal,remaining,direction,combining=false,committedCombination){
+function planAction(s,q,principal,remaining,direction,combining=false,committedCombination,professionalStart){
  const fail=reason=>({reason});
  const waiting=q.intent==='wait',waitSeconds=waiting?waitDuration(q):null,longPeriod=waiting&&waitSeconds>3600;
  const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat','eat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',enterpriseIntent=q.intent==='enterprise',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read','store-item','retrieve-item'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
@@ -6845,10 +6845,13 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
  const enterprise=enterpriseIntent?prepareEnterprise(s,q,t):null;
  if(enterprise?.reason)return fail(enterprise.reason);
  if(!!t.profession!==professionIntent)return fail('unsupported');
- const profession=professionIntent?prepareProfession(s,a,t,q):null;
+ const profession=professionIntent?prepareProfession(s,a,t,q,professionalStart):null;
  if(profession?.reason)return fail(profession.reason);
  if(t.travel&&!moveIntent||moveIntent&&!t.travel)return fail('unsupported');
- if(t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,q.intent)))return fail('opportunity-unavailable');
+ // The completion re-quote is for the originally admitted shift. The
+ // opening must be valid at its start and still have a place to spend.
+ const opportunityStart=profession&&professionalStart!==undefined?professionalStart:s.time;
+ if(t.opportunity&&(!opportunityAvailable(s,a,t,opportunityStart)||!opportunityIntent(t,q.intent)))return fail('opportunity-unavailable');
  let gateTravel=moveIntent?prepareGateTravel(s,q.actorId,t):null;if(gateTravel?.reason)return fail(gateTravel.reason);
  let travel=moveIntent?prepareManifestedTravel(a,t,s,q.inputs?.evacuate):warfare?.travel??covenant?.travel??dimensional?.travel??runic?.travel??null;
  if(moveIntent&&travel?.reason==='route-obstructed')travel=prepareCovenantPassage(s,q.actorId,q.targetId,t)??travel;
@@ -6998,7 +7001,7 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
  if(!calendarAllows(s,t,action.seconds))return fail('calendar-closed');
  if(!contractContributionAllowed(s,affiliation,action.seconds,q.actorId,q.targetId))return fail('contract-window');
  if(a.mana<action.cost) return fail('resource');
- if(t.opportunity&&action.seconds>t.opportunity.closesAt-s.time)return fail('opportunity-unavailable');
+ if(t.opportunity&&action.seconds>t.opportunity.closesAt-opportunityStart)return fail('opportunity-unavailable');
  if(s.revision===Number.MAX_SAFE_INTEGER || s.time>Number.MAX_SAFE_INTEGER-action.seconds || t.progress===Number.MAX_SAFE_INTEGER || a.proficiency>Number.MAX_SAFE_INTEGER-Math.floor(a.attribute/2)-20) return fail("overflow");
  const modifier=context?.routine?0:warfare&&!warfare.certain?warfare.modifier:(context?.check?.actor.modifier??goods?.creation?.personalModifier??(Math.floor((a.attribute-10)/2)+a.proficiency))+(martial?.modifier??0)+(soul?.modifier??0)+(arcane?.modifier??0)+(arcaneUse?.modifier??0)+(runic?.modifier??0)+(runicUse?.modifier??0)+(soulAccess?.modifier??0)+(technique?.modifier??0)+(grand?.modifier??0)+(support?.modifier??0)+(dimensional?.modifier??0)+(transmutation?.modifier??0)+(covenant?.modifier??0)+(mysticism?.modifier??0)+(godhood?.modifier??0)+(patronageEffect?.modifier??0)+(patronage?.modifier??0)+(combat?.precision??0)+(combat?.fighting?.bonus??0)+(profession?.modifier??0)+(context?.practice?.modifier??0)+beastTalent(s,q.actorId,t)+beastConditioningBonus(s,q.actorId,t)+(goods?.creation?.adjustment??0)+(goods?.appraisal?.adjustment??0)+(goods?.repair?.adjustment??0)+(goods?.certification?.adjustment??0);
  if(!Number.isSafeInteger(modifier+20))return fail('overflow');
@@ -7572,7 +7575,10 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
     const order=s.targets[goods.order]?.goods?.commission;
     if(order?.recognition)need.recognition=combinedRecognition(s.economy.professions[d.profession],need.recognition,order.recognition);
     work.set(g,need);
-   }else if(ordinaryGoal(g,t))work.set(g,t.profession);
+   }else if(ordinaryGoal(g,t)){
+    const p=t.profession;
+    if(p.kind!=='work'||professionalPay(s,actorId,p).wage<=s.economy.balances[p.employer])work.set(g,p);
+   }
   }
   for(const [goal,p] of work)work.set(goal,professionalPrerequisites(s,p));
   const proofs=new Set([...work.values()].flatMap(p=>p.recognition?.demonstrations??[]));
@@ -7580,7 +7586,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
    if(!disclosed(t))return false;
    if(proofs.has(id))return true;
    const p=t.profession;
-   return ['apprentice','qualify'].includes(p.kind)||p.kind==='work'&&p.wage>p.fee&&Object.hasOwn(s.economy.professions[p.profession]?.techniques??{},p.skill);
+   return ['apprentice','qualify'].includes(p.kind)||p.kind==='work'&&p.wage>p.fee&&!p.supportFor&&(p.skill||p.development||p.reputation>0);
   });
   // In this bounded read-only pass, assess funding only when the actual
   // planner reports a resource shortfall. Never commit the preview.
@@ -7623,7 +7629,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
    }
   }
   if(lessons.length||s.goods?.commissions){
-   const capabilityBlocked=x=>['professional-capability','professional-recognition'].includes(x.reason);
+   const capabilityBlocked=x=>['professional-capability','professional-recognition','professional-reputation'].includes(x.reason);
    for(const [goal,p] of work){
     const target=s.targets[goal.targetId];
     if(!capabilityBlocked(assess(goal.targetId,target,goal.intent)))continue;
@@ -7653,7 +7659,14 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
       candidates.push({id,t,intent:'craft',result:assess(id,t,'craft')});
      }
     }
-    const ready=candidates.find(x=>!x.result.reason);
+    // Respect an actual named proof or a required exam before optional
+    // alternatives. Compare viable paid practice by its real terms.
+    let ready=candidates.find(x=>!x.result.reason);
+    if(ready?.intent==='work'&&!missing.has(ready.id)){
+     const value=x=>professionalPreference(s,actorId,x.t.profession,goal.motive==='survival');
+     for(const x of candidates)if(!x.result.reason&&x.intent==='work'&&
+       (missing.has(x.id)||value(x)>value(ready))) {ready=x;if(missing.has(x.id))break;}
+    }
     if(ready&&add(ready.id,ready.t,ready.intent,goal))break;
     if(candidates.some(x=>x.result.reason==='resource'&&recover(x.result.needed,goal)))break;
     // A blocked lesson can motivate a request through mentorshipGoals.
@@ -8989,7 +9002,7 @@ function companionStrike(s,q,principal,follow,choices,targets){
   return {practised,score};
  }
 }
-function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activeLesson){
+function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activeLesson,continuingShift){
  if(absentBody(s.actors[q.actorId])||s.actors[q.actorId].possession)return null;
  const a=s.actors[q.actorId],strategic=!!a.agency.militaryStrategy;
  const potential=a.agency.combatTactics===true||!!(contactAwareness||recentAssault(s,q.actorId))&&personalDefender(s,q.actorId);
@@ -9537,6 +9550,14 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   const planning=entry?.state??invention?.state??lessonState??(contextualTarget?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
   const application=goal.source==='native-development'&&growth.applications?.[goal.targetId];
   let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:invention?.inputs?{inputs:invention.inputs}:goal.inputs?{inputs:goal.inputs}:{})},planned=application?.planned??planAction(planning,selected,principal);
+  // A split wait may leave enough time for the remaining work but not
+  // for a fresh shift. Only the unchanged pending quote can use its own
+  // original starting instant. A new applicant must fit the full job.
+  if(continuingShift?.through===s.time&&!remote&&t.profession&&t.opportunity&&
+     planned.reason==='opportunity-unavailable'&&s.time-continuingShift.startedAt<professionalTerms(t.profession).seconds){
+   const resumed=planAction(planning,selected,principal,undefined,undefined,false,undefined,continuingShift.startedAt);
+   if(!resumed.reason&&calendarQuote(s,goal,selected,resumed)===continuingShift.signature)planned=resumed;
+  }
   // A duty or personal objective is not a request to use a particular
   // formula. If the ordinary route fails, consider a personally proven
   // alternative while preserving the same goal, context and permissions.
@@ -10166,8 +10187,24 @@ function calendarWork(s,selected,focus){
  }
  if(p.enterprise)return q.intent==='enterprise'&&plain('enterprise');
  if(p.profession)return ['work','qualify','apprentice'].includes(q.intent)&&plain('profession','affiliation','opportunity')&&
-  !p.profession.mentorship&&!p.profession.hunt&&!p.profession.survey&&!p.profession.assessment&&!p.profession.p.beastTraining&&!p.profession.p.legacyHall;
- if(p.goods)return ['gather','buy','sell','craft'].includes(q.intent)&&plain('goods','affiliation')&&!t.goods.theft&&!t.goods.rift&&!t.goods.carcass&&!t.goods.creationSupply&&!t.goods.medicineSupply&&!p.goods.creation&&!p.goods.hunt&&!p.goods.commissionSale;
+  !p.profession.hunt&&!p.profession.survey&&!p.profession.assessment&&!p.profession.p.beastTraining&&!p.profession.p.legacyHall;
+ if(p.goods){
+  const g=t.goods;
+  if(!plain('goods','affiliation')||g.theft||g.rift||g.carcass||g.creationSupply||g.medicineSupply||p.goods.hunt)return false;
+  // A customer may place or withdraw a real order. Settlement still
+  // requires a separate decision by an eligible local worker.
+  if(p.goods.commissionAction)return ['commission','cancel-commission'].includes(q.intent);
+  if(p.goods.creation){
+   const d=s.goods.recipes[g.recipe].creation;
+   // Complex, native or cooperative works stay with their ordinary turn.
+   // A quiet wait must never decide a transaction on the player's behalf.
+   if(q.intent!=='craft'||d.native?.length||d.facility||d.process||d.mechanism||
+      Object.keys(p.goods.creation.contributors).length)return false;
+   const sale=p.goods.commissionSale;
+   if(sale&&s.actors[sale.customer]?.controller!=='world')return false;
+  }
+  return ['gather','buy','sell','craft'].includes(q.intent);
+ }
  return false;
 }
 function calendarRequest(s,actorId,wait=false){
@@ -10223,6 +10260,14 @@ function calendarStudy(s,selected,span,carried){
 function runCalendar(start,request,principal,action,completeBy){
  const end=start.time+action.seconds,ready=new Map(),running=new Map(),managed=new Set(),reserved=new Map(),idle=new Set();
  let s=start,interruption,finished=0;
+ // Keep only target identities for the duration of this wait. Terms,
+ // funds, uses and each observer's knowledge are re-read on every notice.
+ const openings=new Map();
+ for(const [key,t] of targetEntries(s))if(t.opportunity&&t.profession&&!t.secret){
+  const vendor=t.profession.employer;
+  if(!openings.has(vendor))openings.set(vendor,[]);
+  openings.get(vendor).push(key);
+ }
  const ids=Object.keys(s.actors).sort();
  for(const id of ids){
   const a=s.actors[id],routine=a.agency?.routine;
@@ -10242,14 +10287,14 @@ function runCalendar(start,request,principal,action,completeBy){
    const a=s.actors[id],routine=a.agency.routine;
    if(!due(a,s.time)||absentBody(a)||a.possession||activeControl(s,id)||activeRecovery(s,id))continue;
    view??=calendarView(s);
-   const chosen=selectNpc(view,calendarRequest(s,id),'world');
+   const chosen=selectNpc(view,calendarRequest(s,id),'world',undefined,undefined,undefined,undefined,routine.pending);
    // Between encounters even a combat-trained practitioner can tend
    // their own depleted reserves. All other tactical choices stay on
    // the encounter scheduler, including any observed threat or pursuit.
    if(a.wildlife?chosen?.beast?.option.kind!=='den-rest':a.agency.combatTactics&&!chosen?.goal.readiness)continue;
    if(!chosen){
     idle.add(id);
-    const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextPracticeRecovery(a,s.time),nextEstateBoundary(view,id),nextCourtBoundary(view,id),nextDiplomaticBoundary(view,id),nextDefenceBoundary(view,id),nextWarBoundary(view,id),nextSettlementBoundary(view,id),nextAnnalsBoundary(view,id)));
+    const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextEmploymentBoundary(view,id,end),nextPracticeRecovery(a,s.time),nextEstateBoundary(view,id),nextCourtBoundary(view,id),nextDiplomaticBoundary(view,id),nextDefenceBoundary(view,id),nextWarBoundary(view,id),nextSettlementBoundary(view,id),nextAnnalsBoundary(view,id)));
     if(reconsider<end){ready.set(id,reconsider);next=Math.min(next,reconsider);}
     managed.add(id);continue;
    }
@@ -10272,7 +10317,7 @@ function runCalendar(start,request,principal,action,completeBy){
    if(quiet.seconds<horizon-s.time){
     const at=s.time+quiet.seconds;ready.set(id,at);next=Math.min(next,at);managed.add(id);continue;
    }
-   const other=planned.social?.npcId??planned.care?.patientId;
+   const other=planned.social?.npcId??planned.care?.patientId??(planned.profession?.mentorship?planned.profession.p.mentor.actor:undefined);
    const partner=other&&other!==id?other:undefined;
    if(partner){
     const b=s.actors[partner];
@@ -10327,7 +10372,7 @@ function runCalendar(start,request,principal,action,completeBy){
    const work=fresh?.q??{...q,targetId:slot.targetId,intent:slot.intent,...(slot.inputs?{inputs:slot.inputs}:{})};
    const contextualTarget=s.targets[work.targetId]?undefined:fresh?.contextualTarget??slot.contextualTarget;
    const planning=!fresh&&contextualTarget?{...s,targets:{...s.targets,[work.targetId]:contextualTarget}}:s;
-   const p=fresh?.planned??planAction(planning,work,'world');
+   const p=fresh?.planned??planAction(planning,work,'world',undefined,undefined,false,undefined,slot.from);
    if(p.reason||calendarQuote(s,fresh?.goal??slot.goal,work,p,slot.denRest)!==slot.signature){
     // A rival took the last place, or the terms changed. Let the worker
     // reconsider at this instant without charging a failed preview.
@@ -10337,6 +10382,12 @@ function runCalendar(start,request,principal,action,completeBy){
    const out=resolveAction(s,q,'world',false,selected,true,undefined,slot.from,s.time,false,false,undefined,undefined,{continuing:true});
    if(out.state===s)throw Error('calendar work rejected: '+out.result.reason);
    s=out.state;finished++;
+   // Idle workers can respond to new local demand within this same wait.
+   // Only a fresh choice can start work, from this instant onwards.
+   if(out.result.success&&(p.goods||p.profession||p.enterprise))for(const other of idle){
+    if(reserved.has(other)||running.has(other)||ready.get(other)===s.time)continue;
+    if(employmentNotice(s,other,p.t,out.result,openings))ready.set(other,s.time);
+   }
    if(out.result.success&&(s.courtGovernment&&(validCourtInputs(work)||validDiplomaticInputs(work))||s.territorialDefence&&validDefenceInputs(work)||s.conquest&&validWarInputs(work)||s.geopolitics&&validSettlementInputs(work))){
     for(const other of idle){
      if(reserved.has(other)||running.has(other))continue;

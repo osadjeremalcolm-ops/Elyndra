@@ -4,7 +4,7 @@ import {careerEligible,recordPaidShift} from './career-mobility.mjs';
 import {workshopReady} from './standing-production.mjs';
 import {closedBusiness} from './business-resolution.mjs';
 import {supportAvailable} from './subsistence-work.mjs';
-import {mentorshipHistory,socialHistory,demonstrationHistory} from './campaign-history.mjs';
+import {mentorshipHistory,socialHistory,demonstrationHistory,professionalHistory} from './campaign-history.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {spiritProofLesson} from './spirit-evolution.mjs';
@@ -135,11 +135,14 @@ export function professionalGoalDependency(career,lesson,goal,s){
  if(s){
   goal=professionalPrerequisites(s,goal);
   lesson=professionalPrerequisites(s,lesson);
-  // A paid practical trial can teach the very technique a later job uses.
-  // This substitution belongs to dependency selection only. Its actual
-  // intent, wage, costs and success still come from the original job.
-  if(lesson.kind==='work'&&lesson.wage>lesson.fee&&own(s.economy.professions[lesson.profession].techniques,lesson.skill)&&lesson.development?.skills.includes(lesson.skill))
-   lesson={...lesson,kind:'apprentice'};
+  // A paid shift may teach an ordinary skill, exercise an existing
+  // skill, or build the reputation needed for a particular contract.
+  // Treat it as instruction only while selecting a prerequisite.
+  if(lesson.kind==='work'&&lesson.wage>lesson.fee&&!lesson.supportFor){
+   if(goal.kind==='qualify'&&c.qualifications.includes(goal.qualification))return false;
+   if(lesson.reputation>0&&c.reputation<Math.max(goal.minimumReputation??-100,goal.recognition?.reputation??-100))return true;
+   if(lesson.skill||lesson.development?.skills.length)lesson={...lesson,kind:'apprentice'};
+  }
  }else goal=professionalTerms(goal);
  const requiredSkills=new Set([...goal.requiresSkills,...Object.keys(goal.minimumMastery??{}),...Object.keys(goal.recognition?.mastery??{}),...(goal.development?.skills??[]).filter(k=>k!==goal.skill)]);
  if(lesson.kind==='qualify')return professionalQualificationNeeded(c,lesson,goal)&&professionalStudyNeeded(c,lesson,[goal]);
@@ -357,6 +360,24 @@ export function professionalPay(s,actorId,p){
  const bonus=p.premium&&meetsRecognition(s,actorId,p.profession,p.premium.recognition)?p.premium.bonus:0;
  return {wage:p.wage+bonus,...(bonus?{bonus}:{})};
 }
+// A bounded preference among attainable, disclosed shifts. Urgent needs
+// favour net earnings per hour. For a learning objective, the room to
+// practise a skill matters more. This never modifies the work itself.
+export function professionalPreference(s,actorId,p,earning=false){
+ if(p?.kind!=='work'||p.supportFor)return 0;
+ const pay=professionalPay(s,actorId,p).wage-p.fee;
+ const rate=Math.min(10,Math.floor(Math.log2(1+3600*Math.max(0,pay)/p.seconds)));
+ const c=s.actors[actorId].career?.[p.profession]??empty();
+ let practice=0;
+ for(const k of p.development?.skills??[]){
+  const level=masteryValue(c,k);
+  if(level>=p.development.challenge)continue;
+  const method=professionalApplication(p);
+  const variety=applicationLimit(level)&&!c.masteryApplications?.[k]?.includes(method)?2:0;
+  practice=Math.max(practice,Math.min(8,Math.ceil((p.development.challenge-level)/5))+variety);
+ }
+ return earning?rate+Math.floor(practice/4):practice+Math.floor(rate/4);
+}
 function professionalRequirementFailure(s,actorId,p){
  const a=s.actors[actorId],c=a?.career?.[p.profession]??empty();
  if(!a||!own(s.economy?.professions,p.profession)||p.requiresSkills.some(x=>!c.skills.includes(x))||
@@ -508,7 +529,7 @@ export function validateProfessions(s){
 // A named mentor opens an existing apprenticeship opportunity through
 // voluntary, finite consent. No skill or native proof is awarded by dialogue.
 const mentorAlive=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
-export function mentorships(s,a){
+export function mentorships(s,a,at=s.time){
  const rs=[],closed=new Set(),used=new Set();
  for(const {result:r} of mentorshipHistory(s)){
   const x=r.social?.mentorship;
@@ -519,7 +540,7 @@ export function mentorships(s,a){
   if(r.occupation?.mentorship)used.add(r.occupation.mentorship);
   if(r.trainingMentorship?.id)used.add(r.trainingMentorship.id);
  }
- return rs.filter(x=>x.kind==='accepted'&&(x.student===a||x.mentor===a)).map(x=>({...x,status:used.has(x.id)?'completed':closed.has(x.id)||!mentorAlive(s,x.mentor)||!mentorAlive(s,x.student)?'withdrawn':s.time>=x.until?'expired':'active'}));
+ return rs.filter(x=>x.kind==='accepted'&&(x.student===a||x.mentor===a)).map(x=>({...x,status:used.has(x.id)?'completed':closed.has(x.id)||!mentorAlive(s,x.mentor)||!mentorAlive(s,x.student)?'withdrawn':at>=x.until?'expired':'active'}));
 }
 // A native lesson is an existing registered practice action, not a new
 // profession or a second progression owner. Qualification is earned native
@@ -753,7 +774,7 @@ export function mentorshipGoals(s,a,development=[],developmentTargets={}){
  }
  return out;
 }
-export function prepareProfession(s,a,t,q){
+export function prepareProfession(s,a,t,q,startedAt=s.time){
  const p=professionalTerms(t.profession);if(!p||p.kind!==q.intent)return {reason:'unsupported'};
  if(closedBusiness(s,p.employer))return {reason:'business-closed'};
  if(annihilatedLocation(s,t.location))return {reason:'world-annihilated'};
@@ -764,7 +785,9 @@ export function prepareProfession(s,a,t,q){
  if(p.mentor){
   const m=p.mentor;
   if(q.actorId===m.actor||!a.knowledge.includes(m.fact)||!mentorQualified(s,t))return {reason:'mentorship-capability'};
-  mentorship=mentorships(s,q.actorId).find(x=>x.student===q.actorId&&x.mentor===m.actor&&x.target===q.targetId&&x.status==='active'&&s.time+p.seconds<=x.until);
+  // A calendar re-quote checks the same paid interval once. Withdrawal,
+  // death, qualification and prior use are still checked at settlement.
+  mentorship=mentorships(s,q.actorId,startedAt).find(x=>x.student===q.actorId&&x.mentor===m.actor&&x.target===q.targetId&&x.status==='active'&&startedAt+p.seconds<=x.until&&s.time<=x.until);
   if(!mentorship)return {reason:'mentorship-consent'};
  }
  if(p.legacyHall!==undefined&&!legacyHallAccess(s,q.actorId,t))return {reason:'legacy-hall-access'};
@@ -868,12 +891,13 @@ export function validateCredential(s,r){
  if(!rec(r)||!id(r.profession)||!id(r.qualification)||!own(s.economy?.professions,r.profession)||!s.economy.professions[r.profession].qualifications.includes(r.qualification))throw Error('invalid credential requirement');
 }
 export function hasCredential(a,r){return own(a.career,r.profession)&&a.career[r.profession].qualifications.includes(r.qualification);}
-export function careerView(s,actorId){
+export function careerView(s,actorId,withHistory=true){
  if(!own(s.economy?.balances,actorId))return {};
+ const history=withHistory?professionalHistory(s,actorId):{};
  const career=Object.entries(s.actors[actorId].career??{}).map(([profession,c])=>{
   const d=s.economy.professions[profession],a=s.actors[actorId],awards=artisanAwards(s,actorId,profession);
   const techniques=professionalTechniques(s,actorId,profession),completed=completedCommissions(s,actorId,profession);
-  return {profession,...(completed?{completedCommissions:completed}:{}),...professionalStanding(s,actorId,profession,c),...(techniques.length?{techniques}:{}),skills:[...c.skills],qualifications:[...c.qualifications],reputation:c.reputation,
+  return {profession,...(own(history,profession)?{history:history[profession]}:{}),...(completed?{completedCommissions:completed}:{}),...professionalStanding(s,actorId,profession,c),...(techniques.length?{techniques}:{}),skills:[...c.skills],qualifications:[...c.qualifications],reputation:c.reputation,
    ...(awards.length?{distinctions:awards}:{}),...(c.mastery?{mastery:{...c.mastery}}:{}),
    skillDegrees:Object.fromEntries(c.skills.map(k=>[k,skillProgress(c,k,steepMastery(s))])),
    ...(d.specialisations?{specialisations:Object.keys(d.specialisations).filter(k=>eligibleSpecialisation(a,d,c,k))}:{})};

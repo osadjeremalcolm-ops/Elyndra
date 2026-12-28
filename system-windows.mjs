@@ -69,6 +69,16 @@ const archiveRights=(x,granted=false)=>[
  row(granted?'Archive rights granted':'Proposed archive rights',x.archive.map(k=>archiveActions[k][0]).join(' · ')),
  ...(x.workTitles?[row('Limited to',x.workTitles.join(' · '))]:[])
 ];
+// Work effort is the sum of this practitioner's own recorded intervals.
+// Keep it out of ordinary scene windows and away from other actors' views.
+function professionalHistoryRows(h){
+ if(!h?.attempts)return [];
+ const hours=Math.floor(h.seconds/3600),minutes=Math.floor(h.seconds%3600/60),seconds=h.seconds%60;
+ const duration=[hours&&hours+'h',minutes&&minutes+'m',seconds&&seconds+'s'].filter(Boolean).join(' ');
+ const counts=[[h.paidShifts,'Paid shifts'],[h.lessons,'Lessons'],[h.exams,'Exams passed'],[h.crafts,'Pieces made'],[h.research,'Research']];
+ return [row('Recorded attempts',h.attempts),...(duration?[row('Time spent',duration)]:[]),
+  ...counts.filter(([v])=>v).map(([v,k])=>row(k,v))];
+}
 function archiveRows(x,success){
  const preview=success===undefined,rows=[row(archiveActions[x.kind][preview?0:success?1:2],x.title)];
  if(num(x.passages))rows.push(row('Passages',x.passages));
@@ -592,6 +602,7 @@ function recordDetails(all,v,actorId,noble,patternsOnly){
   {sections:gear.map(([k,x])=>section(label(k),equipmentRows(x)))}));
  attach('career',(v.career??[]).map(c=>section(c.title,[
   row('Primary skill',skillName(c,c.primarySkill)),...professionalSkills(c,false),row('Reputation',c.reputation),
+  ...professionalHistoryRows(c.history),
   ...(c.completedCommissions?[row('Commissions delivered',c.completedCommissions)]:[]),
   ...(c.recognitions??[]).filter(x=>x!==c.title).map(x=>row('Recognition',x)),...distinctionRows(c)
  ])));

@@ -1,3 +1,4 @@
+import {lockedGameplayOperation} from './gameplay.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture,resolveCurrent,validate,inspectLocalActions} from './engine.mjs';
@@ -114,4 +115,19 @@ test('earlier helper work keeps its terms, and late adoption does not backfill p
  assert.deepEqual(after.actors,prior.actors);assert.equal(after.time,prior.time);assert.equal(after.rng,prior.rng);
  assert.deepEqual(mobilityCareerView(after,'a'),{shifts:0,qualified:0});
  const fresh=worked(after);assert.equal(work(fresh).experience.a,1);assert.equal(available(fresh,post(fresh)),false);
+});
+
+test('an eligible worker can notice the start of local working hours inside a long wait',()=>{
+ const s=start();s.actors.a.mana=100;s.economy.balances.a=6;s.actors.b.career=expert();
+ const n=step(s,'buy','tea');n.actors.b.attribute=50;
+ n.calendars={common:{name:'Harbour',era:'Port',year:1,day:0,second:6*3600,weekday:0,
+  weekdays:['Firstday'],months:[{name:'Harvest',days:30,season:'autumn'}]}};
+ validate(n);assert.deepEqual(careerGoals(n,'b'),[]);
+ const q=request(n,'wait','wait-period-9000','a'),options={maxSeconds:9000,worldTurns:1};
+ const {state:after,result}=lockedGameplayOperation(n,q,'player',options);
+ assert.equal(result.status,'committed',result.reason);validate(after);
+ const paid=Object.values(after.history).find(h=>h.result.occupation?.targetId===post(n,true))?.result;
+ assert.equal(paid?.concurrent?.startedAt,3600);assert.equal(paid.concurrent.completedAt,7200);
+ assert.equal(after.economy.balances.b,4);assert.equal(cash(after),cash(n));
+ assert.equal(lockedGameplayOperation(after,q,'player',options).state,after);
 });

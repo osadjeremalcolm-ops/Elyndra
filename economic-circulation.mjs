@@ -119,7 +119,7 @@ function sale(n,t,total,targetId){
   }
  }
  replaceShift(n,targetId,total-duty);
- replenishCareers(n,id,total-duty);
+ replenishCareers(n,id,total-duty,targetId);
  replenishWork(n,id,total-duty);
 }
 
