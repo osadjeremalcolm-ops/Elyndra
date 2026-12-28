@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import {planConstruction,settleConstruction} from './architecture.mjs';
 import {isPersonified} from './species.mjs';
 import {importCharge,settleImport} from './trade-policy.mjs';
@@ -23,7 +24,7 @@ import {ordinaryIntegrity,functionalProperties} from './item-functions.mjs';
 import {storageProfile,validateStorage,validStorageTarget,prepareStorage,applyStorage,storageView,carriedLoad} from './storage-items.mjs';
 import {spendOrdinaryUse} from './crafted-equipment.mjs';
 import {ecologyDepleted,regionAt,untrackedPopulation} from './world-scope.mjs';
-import {validateCredential,hasCredential,advanceMastery,professionalPrecision,practiceSnapshot,practiceChanges} from './professions.mjs';
+import {validateCredential,hasCredential,advanceMastery,professionalPrecision,professionalApproach,creationSpecialisation,practiceSnapshot,practiceChanges} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -124,7 +125,7 @@ function appraisalDefinition(s,p){
  const a=p.appraisal,d=s.economy?.professions?.[a?.profession],item=s.goods?.items?.[p.item];
  return rec(a)&&Object.keys(a).every(k=>['profession','skill','minimumMastery','challenge','fact','tool','support'].includes(k))&&!!d&&d.skills.includes(a.skill)&&uint(a.minimumMastery)&&a.minimumMastery>=10&&a.minimumMastery<=100&&uint(a.challenge)&&a.challenge>=10&&a.challenge<=100&&!!item?.material&&Object.values(item.appraisal??{}).includes(a.fact)&&(a.tool===undefined||s.goods.items[a.tool]?.kind==='tool')&&(a.support===undefined||rec(a.support)&&Object.keys(a.support).length===2&&id(a.support.property)&&positive(a.support.minimum));
 }
-import {installHuntEquipmentTargets,independentHuntCraft} from './hunt-crafting.mjs';
+import {installHuntEquipmentTargets,independentHuntCraft,independentAlchemyCraft,fieldAlchemyDesign} from './hunt-crafting.mjs';
 import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,readableManuscript,understandsManuscript,craftedManuscript,workSummary,validateOrdinaryManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
 import {validateHuntContract,prepareHuntContract,cooperativeHunt} from './adventurer-contracts.mjs';
 const transcriptId=k=>/^transcript-[0-9]+$/.test(k);
@@ -238,15 +239,17 @@ function change(m,delta){for(const [k,v] of Object.entries(delta)){const n=count
 export function prepareOwnedMaterial(s,actor,item,amount=1){return positive(amount)&&s.goods?.items[item]?.kind==='material'&&count(s.goods?.stocks?.[actor],item)>=amount?{success:{[item]:-amount},failure:{[item]:-amount}}:{reason:'materials-or-tools'};}
 function net(inputs,outputs){const d={};for(const [k,v] of Object.entries(inputs))d[k]=-v;for(const [k,v] of Object.entries(outputs))d[k]=count(d,k)+v;return d;}
 // Shared recipe evaluation: each unit consumes inputs, reusable tools remain in stock.
-export function prepareRecipeBatch(s,a,recipe,units=1,stockOwner=a,individualCreation=false,selectedInputs){
+export function prepareRecipeBatch(s,a,recipe,units=1,stockOwner=a,individualCreation=false,selectedInputs,personal=individualCreation){
  const g=s.goods,r=g?.recipes[recipe],actor=s.actors[a],m=g?.stocks[stockOwner];
  if(!actor?.living||!own(g?.stocks,stockOwner))return {reason:'inventory-unavailable'};
  if(!r||!positive(units)||units>4||r.creation&&(!individualCreation||units!==1))return {reason:'unsupported'};
  if(r.manual&&!actor.knowledge.includes(r.manual))return {reason:'goods-knowledge'};
- // Personal work on an established hunt design can rely on practical
+ // Personal work on an established hunt or field alchemy design can rely on practical
  // ability. Guild and commission stock still requires the actual licence.
  if(r.credential&&!hasCredential(actor,r.credential)&&
-    (stockOwner!==a||!individualCreation||!independentHuntCraft(s,a,recipe)))return {reason:'professional-capability'};
+    (stockOwner!==a||!individualCreation||!personal||units!==1||
+     selectedInputs!==undefined&&!isDeepStrictEqual(selectedInputs,r.inputs)||
+     !(independentHuntCraft(s,a,recipe)||independentAlchemyCraft(s,a,recipe))))return {reason:'professional-capability'};
  const scale=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v*units]));
  const inputs=scale(selectedInputs??r.inputs),outputs=scale(r.outputs),failure=scale(r.failure);
  if([inputs,outputs,failure].some(o=>Object.values(o).some(v=>!positive(v))))return {reason:'overflow'};
@@ -476,12 +479,22 @@ export function prepareGoods(s,a,t,q){
   // The shared batch planner checks professional credentials before stock.
   // Livelihood reserves are an additional restriction, not a replacement
   // for the ordinary recipe's capability and inventory gates.
-  const batch=prepareRecipeBatch(s,q.actorId,p.recipe,1,stockOwner,true,selected.recipe.inputs);if(batch.reason)return batch;
+  const batch=prepareRecipeBatch(s,q.actorId,p.recipe,1,stockOwner,true,selected.recipe.inputs,!institution&&!sale&&!t.affiliation);if(batch.reason)return batch;
   if(Object.entries(selected.recipe.inputs).some(([k,n])=>count(g.stocks[stockOwner],k)-n<(reserve[k]??0)))return {reason:'materials-or-tools'};
   const creation=prepareCreation(s,q.actorId,p.recipe,stockOwner,selected,owner);if(creation?.reason)return creation;
+  // Fixed doses have no created item record. Share the approach and
+  // check, but keep their original dose and the ordinary inventory path.
+  const formula=!creation&&fieldAlchemyDesign(s,p.recipe);
+  const key=formula&&creationSpecialisation(s,p.recipe);
+  const approach=key?professionalApproach(s,q.actorId,'alchemy',key,p.recipe):creation?.approach;
+  if(key&&!approach)return {reason:'professional-capability'};
+  if(approach){
+   action.cost+=approach.extraCost;
+   if(!Number.isSafeInteger(action.cost)||action.cost<0)return {reason:'overflow'};
+  }
   if(recipe.creation?.facility){if(sale)return {reason:'fixed-facility'};creation.facility={target:q.targetId,location:t.location};}
   const wage=institution?.wage??0,b=s.economy?.balances;if(wage&&(!own(b,q.actorId)||b[owner]<wage||b[q.actorId]>Number.MAX_SAFE_INTEGER-wage))return {reason:'funds'};
-  return {action,...batch,...(construction?{construction}:{}),...(creation?{creation}:{}),...(institution?{owner,stockOwner,wage}:{}),...(sale?{commissionSale:sale}:{})};
+  return {action,...batch,...(approach?{approach}:{}),...(formula?{preparationChallenge:formula.advanced?55:45}:{}),...(construction?{construction}:{}),...(creation?{creation}:{}),...(institution?{owner,stockOwner,wage}:{}),...(sale?{commissionSale:sale}:{})};
  }
  // A unique, durable object cannot be minted again by a harvest.
  if((p.harvest||p.carcass)&&(g.items[p.item].fusedFrom||g.items[p.item].transcriptOf))return {reason:'stock'};
@@ -595,7 +608,10 @@ export function applyGoods(s,q,plan,success,resolution={}){
  const before=success&&sale&&a.career?.[sale.profession]?practiceSnapshot(s,q.actorId,sale.profession):null;
  const made=success&&plan.creation?finishCreation(s,q.actorId,plan.creation,resolution.total,resolution.dc,resolution.modifier,resolution.nativeWork,p.seconds,q.requestId):null;
  const architecture=plan.construction&&settleConstruction(s,q,plan.construction,success,made);
- const failedDesign=!success&&plan.creation?s.goods.recipes[plan.creation.recipe].creation:null;
+ const preparation=plan.preparationChallenge&&a.career?.alchemy?.skills.includes('preparation')
+  ?{profession:'alchemy',skills:['preparation'],challenge:plan.preparationChallenge}:null;
+ const prepared=success&&preparation?advanceMastery(a.career.alchemy,preparation.skills,preparation.challenge,a,s.economy.professions.alchemy,s,{seconds:p.seconds,application:'craft:'+p.recipe}):null;
+ const failedDesign=success?null:plan.creation?s.goods.recipes[plan.creation.recipe].creation:preparation;
  const failedLearning=failedDesign&&!failedDesign.manuscript?.stationery?failedGoodsLearning(s,q,failedDesign.profession,plan.creation.practiceSkills??failedDesign.skills,failedDesign.challenge,resolution):{};
  if(made?.key){installHuntEquipmentTargets(s,q,made,s.targets[q.targetId].location);installCraftedMedicine(s,made.key,s.targets[q.targetId].location);installCraftedManuscript(s,made.key,s.targets[q.targetId].location);}
  const wage=success?(plan.wage??0):0;if(wage){s.economy.balances[owner]-=wage;s.economy.balances[q.actorId]+=wage;}
@@ -604,7 +620,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  if(before&&proceeds)Object.assign(commission,practiceChanges(s,q.actorId,sale.profession,before,made.growth));
  if(made?.key&&!made.record.facility&&commission?.status!=='complete')m[made.key]=made.quantity;
  if(made?.residue)m[made.residue.item]=made.residue.quantity;
- return {kind:p.kind,...worn,...(architecture?{architecture}:{}),...(plan.gatheringTools?{tools:plan.gatheringTools}:{}),...failedLearning,
+ return {kind:p.kind,...worn,...(plan.approach?{approach:{...plan.approach}}:{}),...(prepared&&Object.keys(prepared).length?{mastery:prepared}:{}),...(architecture?{architecture}:{}),...(plan.gatheringTools?{tools:plan.gatheringTools}:{}),...failedLearning,
   ...(!made?.key&&plan.creation?.methods?{methods:structuredClone(plan.creation.methods)}:{}),...(tradeMastery&&Object.keys(tradeMastery).length?{mastery:tradeMastery}:{}),...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...craftedWork(s,made.key,true),...structuredClone(made.record),...finishedGradeView(s,made.record,knownAppraisals(s,q.actorId))},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:architecture&&made?{mastery:made.growth}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(success&&plan.importCharge?{tariff:plan.importCharge.amount}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0)+proceeds-(architecture?.fee??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+proceeds-(architecture?.fee??0):0}:{})};
 }
 function craftedWork(s,item,assessed=false){

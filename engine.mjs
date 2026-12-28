@@ -207,14 +207,13 @@ import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,a
 import {deliverArchive} from './manifestation-archive.mjs';
 import {institutionalMedicineOptions,clinicalSupplyOptions,validateGoods,prepareGoods,applyGoods,applyReading,goodsView} from './goods.mjs';
 import {validStorageInputs,contextualStorage,storageOptions,carriedTravel,evacuationLoad} from './storage-items.mjs';
-import {chooseNpcCreationMaterials,resolveCreationMaterials,creationProfessionalRequirements,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
-import {localCraftDesign,nextEmploymentBoundary,employmentNotice} from './npc-livelihood.mjs';
-import {independentHuntCraft} from './hunt-crafting.mjs';
+import {chooseNpcCreationMaterials,resolveCreationMaterials,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
+import {localCraftDesign,localCraftRequirements,nextEmploymentBoundary,employmentNotice} from './npc-livelihood.mjs';
 import {weaponDelivery,reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,manifestationBody,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
-import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,missingDemonstrations,professionalGoalDependency,professionalQualificationNeeded,professionalPrerequisites,professionalTerms,combinedRecognition,completedCommissions,professionalPreference,professionalPay} from './professions.mjs';
+import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,missingDemonstrations,professionalGoalDependency,professionalQualificationNeeded,professionalPrerequisites,professionalTerms,professionalApproach,workSpecialisation,completedCommissions,professionalPreference,professionalPay} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,speechOnly,validDialogue,dialogueView,socialObligations,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
@@ -1865,8 +1864,12 @@ function originalPhysicalPlan(s,a,x){
 }
 // Both established workshops and original designs report the same native
 // expenditures from the authoritative craft plan; this is inspection only.
+function approachQuote(plan){
+ const approach=plan.profession?.approach??plan.goods?.approach??plan.goods?.creation?.approach;
+ return approach?{approach:structuredClone(approach)}:{};
+}
 function workshopNativeQuote(s,recipe,p){
- const mechanism={...(recipe?.creation?.mechanism?{mechanism:mechanismView(s,recipe,p.goods.creation.selection)}:{}),
+ const mechanism={...approachQuote(p),...(recipe?.creation?.mechanism?{mechanism:mechanismView(s,recipe,p.goods.creation.selection)}:{}),
   ...(p.goods?.creation?.methods?{methods:structuredClone(p.goods.creation.methods)}:{})};
  return recipe?.creation?.native?.some(n=>n.application)?{...mechanism,nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{}),...(p.covenant?{cru:p.covenant.cru,covenantStrain:p.covenant.strain}:{}),...(p.mysticism?{sacredCharge:p.mysticism.charge,manifestationUses:1}:{}),...(p.godhood?{deu:p.godhood.deu}:{})}}:mechanism;
 }
@@ -1910,7 +1913,7 @@ export function inspectOriginalManuscript(s,actorId,principal,design,materials){
  if(p.reason)return {ready:false,reason:p.reason};
  const recipe=x.state.goods.recipes[x.id],b=recipe.creation.manuscript;
  return {ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,
-  ...designGrade(x.state,actorId,x.id),subjectGrade:b.subjectGrade,...(b.review?{assessment:workAssessment(x.state,b)}:{}),...(b.sections||b.parent?{edition:b.edition??1,readingSeconds:b.seconds,
+  ...approachQuote(p),...designGrade(x.state,actorId,x.id),subjectGrade:b.subjectGrade,...(b.review?{assessment:workAssessment(x.state,b)}:{}),...(b.sections||b.parent?{edition:b.edition??1,readingSeconds:b.seconds,
    passages:b.facts.length,...(b.stationery?{supplies:{...recipe.inputs}}:{})}:{})};
 }
 // Reproduction is a paid ordinary craft at a compatible local workshop.
@@ -7003,7 +7006,7 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
  if(a.mana<action.cost) return fail('resource');
  if(t.opportunity&&action.seconds>t.opportunity.closesAt-opportunityStart)return fail('opportunity-unavailable');
  if(s.revision===Number.MAX_SAFE_INTEGER || s.time>Number.MAX_SAFE_INTEGER-action.seconds || t.progress===Number.MAX_SAFE_INTEGER || a.proficiency>Number.MAX_SAFE_INTEGER-Math.floor(a.attribute/2)-20) return fail("overflow");
- const modifier=context?.routine?0:warfare&&!warfare.certain?warfare.modifier:(context?.check?.actor.modifier??goods?.creation?.personalModifier??(Math.floor((a.attribute-10)/2)+a.proficiency))+(martial?.modifier??0)+(soul?.modifier??0)+(arcane?.modifier??0)+(arcaneUse?.modifier??0)+(runic?.modifier??0)+(runicUse?.modifier??0)+(soulAccess?.modifier??0)+(technique?.modifier??0)+(grand?.modifier??0)+(support?.modifier??0)+(dimensional?.modifier??0)+(transmutation?.modifier??0)+(covenant?.modifier??0)+(mysticism?.modifier??0)+(godhood?.modifier??0)+(patronageEffect?.modifier??0)+(patronage?.modifier??0)+(combat?.precision??0)+(combat?.fighting?.bonus??0)+(profession?.modifier??0)+(context?.practice?.modifier??0)+beastTalent(s,q.actorId,t)+beastConditioningBonus(s,q.actorId,t)+(goods?.creation?.adjustment??0)+(goods?.appraisal?.adjustment??0)+(goods?.repair?.adjustment??0)+(goods?.certification?.adjustment??0);
+ const modifier=context?.routine?0:warfare&&!warfare.certain?warfare.modifier:(context?.check?.actor.modifier??goods?.creation?.personalModifier??(Math.floor((a.attribute-10)/2)+a.proficiency))+(martial?.modifier??0)+(soul?.modifier??0)+(arcane?.modifier??0)+(arcaneUse?.modifier??0)+(runic?.modifier??0)+(runicUse?.modifier??0)+(soulAccess?.modifier??0)+(technique?.modifier??0)+(grand?.modifier??0)+(support?.modifier??0)+(dimensional?.modifier??0)+(transmutation?.modifier??0)+(covenant?.modifier??0)+(mysticism?.modifier??0)+(godhood?.modifier??0)+(patronageEffect?.modifier??0)+(patronage?.modifier??0)+(combat?.precision??0)+(combat?.fighting?.bonus??0)+(profession?.modifier??0)+(context?.practice?.modifier??0)+beastTalent(s,q.actorId,t)+beastConditioningBonus(s,q.actorId,t)+(goods?.creation?goods.creation.adjustment??0:goods?.approach?.precision??0)+(goods?.appraisal?.adjustment??0)+(goods?.repair?.adjustment??0)+(goods?.certification?.adjustment??0);
  if(!Number.isSafeInteger(modifier+20))return fail('overflow');
  // Do not consume rare materials or wear a facility for an already certain proof.
  if(cultivationAid?.mode==='breakthrough'&&modifier-cultivationAid.proofModifier+1>=action.dc)return fail('cultivation-aid');
@@ -7548,7 +7551,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  // and its own prerequisite lesson before the work is possible. Use
  // the ordinary planner for each individual decision. No queued chain,
  // invented admission, automatic wage or awarded mastery.
- if(s.economy?.professions&&n.goals.some(g=>!g.done&&(s.targets[g.targetId]?.profession||g.intent==='craft'||g.intent==='join'))){
+ if(s.economy?.professions&&(n.livelihood||n.goals.some(g=>!g.done&&(s.targets[g.targetId]?.profession||g.intent==='craft'||g.intent==='join')))){
   const disclosed=t=>t?.location===a.location&&t.profession?.uses&&!t.secret&&!t.opportunity&&!t.profession.requiresKnowledge?.some(k=>!known.has(k));
   const availableGoal=g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||known.has(g.requiresKnowledge))&&!g.inputs;
   const ordinaryGoal=(g,t)=>disclosed(t)&&t.profession.kind===g.intent;
@@ -7566,21 +7569,14 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
      requiresQualifications:credential?.profession===profession?[credential.qualification]:[],
      ...(standard?.profession===profession?{recognition:standard.recognition}:{})});
    }else if(g.intent==='craft'){
-    const d=localCraftDesign(s,actorId,t);if(!d)continue;
-    const need=creationProfessionalRequirements(s,d),goods=t.goods,credential=s.goods.recipes[goods.recipe].credential;
-    // Ordinary independent hunting crafts retain their practical route.
-    // A workshop licence for another trade never grants skills in this one.
-    if(credential?.profession===d.profession&&(goods.institution||goods.order||!independentHuntCraft(s,actorId,goods.recipe)))
-     need.requiresQualifications=[...new Set([...need.requiresQualifications,credential.qualification])];
-    const order=s.targets[goods.order]?.goods?.commission;
-    if(order?.recognition)need.recognition=combinedRecognition(s.economy.professions[d.profession],need.recognition,order.recognition);
-    work.set(g,need);
+    const need=localCraftRequirements(s,actorId,t);
+    if(need)work.set(g,need);
    }else if(ordinaryGoal(g,t)){
     const p=t.profession;
     if(p.kind!=='work'||professionalPay(s,actorId,p).wage<=s.economy.balances[p.employer])work.set(g,p);
    }
   }
-  for(const [goal,p] of work)work.set(goal,professionalPrerequisites(s,p));
+  for(const [goal,p] of work)work.set(goal,professionalPrerequisites(s,p,actorId));
   const proofs=new Set([...work.values()].flatMap(p=>p.recognition?.demonstrations??[]));
   const lessons=localTargets.filter(([id,t])=>{
    if(!disclosed(t))return false;
@@ -7620,10 +7616,25 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   };
   // Existing autonomous work may also need funding, but only an explicit
   // personal goal motivates a new course of study.
-  if(localTargets.some(([,t])=>disclosed(t)&&professionalTerms(t.profession).cost>a.mana)||
-     [...work.keys()].some(g=>g.intent==='craft'&&s.targets[g.targetId].goods.cost>a.mana)){
+  // A fallback method may cost more than the advertised base effort.
+  // Let the same planner price it before choosing a recovery action.
+  const short=(p,cost=p.cost,recipe)=>{
+   if(cost>a.mana)return true;
+   const key=workSpecialisation(s,p);
+   return key&&cost+(professionalApproach(s,actorId,p.profession,key,recipe)?.extraCost??0)>a.mana;
+  };
+  const policyCraft=new Set();
+  for(const [id,fact] of Object.entries(n.livelihood?.opportunities??{})){
+   const t=s.targets[id];
+   if(t.goods?.kind!=='craft'||!known.has(fact))continue;
+   const need=localCraftRequirements(s,actorId,t);
+   if(need&&short(need,t.goods.cost,t.goods.recipe))policyCraft.add(id);
+  }
+  if(policyCraft.size||localTargets.some(([,t])=>disclosed(t)&&short(professionalTerms(t.profession)))||
+     [...work].some(([g,p])=>g.intent==='craft'&&short(p,s.targets[g.targetId].goods.cost,s.targets[g.targetId].goods.recipe))){
    for(const g of rankedGoals(s,actorId)){
-    if(!work.has(g)&&(!availableGoal(g)||!ordinaryGoal(g,s.targets[g.targetId])))continue;
+    const policy=g.source==='livelihood'&&g.intent==='craft'&&policyCraft.has(g.targetId);
+    if(!policy&&!work.has(g)&&(!availableGoal(g)||!ordinaryGoal(g,s.targets[g.targetId])))continue;
     const result=assess(g.targetId,s.targets[g.targetId],g.intent);
     if(result.reason==='resource'&&recover(result.needed,g))break;
    }
@@ -7639,10 +7650,10 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
     const requirements=[p],missing=missingDemonstrations(s,actorId,p.profession,p.recognition?.demonstrations);
     for(const [id,t] of lessons){
      if(id===goal.targetId||!missing.has(id)&&!professionalQualificationNeeded(career,t.profession,p))continue;
-     if(capabilityBlocked(assess(id,t,t.profession.kind)))requirements.push(professionalPrerequisites(s,t.profession));
+     if(capabilityBlocked(assess(id,t,t.profession.kind)))requirements.push(professionalPrerequisites(s,t.profession,actorId));
     }
     const candidates=lessons.filter(([id,t])=>id!==goal.targetId&&!authored.has(id)&&
-     (missing.has(id)||requirements.some(required=>professionalGoalDependency(career,t.profession,required,s)))
+     (missing.has(id)||requirements.some(required=>professionalGoalDependency(career,t.profession,required,s,actorId)))
     ).map(([id,t])=>({id,t,intent:t.profession.kind,result:assess(id,t,t.profession.kind)}));
     // An actual local request addressed to this artisan can supply
     // experience needed for a chosen job. Never invent a customer or
@@ -8732,7 +8743,7 @@ function supplyStep(s,id,principal,need){
   for(const step of institutionalMedicineOptions(s,id,need.institution,request)){
    if(x.window!==undefined&&step.supplySeconds>x.window)continue;
    const p=planAction(s,{actorId:id,targetId:step.targetId,intent:step.intent},principal);
-   if(!p.reason)return {...step,seconds:p.action.seconds,mana:p.action.cost,...(x.emergency?{emergency:true}:{}),...(x.urgency?{urgency:x.urgency}:{}),
+   if(!p.reason)return {...step,seconds:p.action.seconds,mana:p.action.cost,...approachQuote(p),...(x.emergency?{emergency:true}:{}),...(x.urgency?{urgency:x.urgency}:{}),
     ...(p.goods?.coin?{coin:p.goods.coin}:{}),expenditure:combatExpenditure(p)};
   }
  }
@@ -8823,7 +8834,7 @@ function clinicWork(s,id,principal){
     if(step.supplySeconds>latestStart-s.time)continue;
     const p=planAction(s,{actorId:id,targetId:step.targetId,intent:step.intent},principal);
     if(p.reason)continue;
-    options.push({...step,...common,seconds:p.action.seconds,mana:p.action.cost,
+    options.push({...step,...common,seconds:p.action.seconds,mana:p.action.cost,...approachQuote(p),
      ...(p.goods?.coin?{coin:p.goods.coin}:{}),expenditure:combatExpenditure(p)});
     break;
    }
@@ -10945,7 +10956,7 @@ function inspectLocalActionsPrepared(s,actorId,principal,preview){
   const offeredItem=t.goods?.creationSupply||t.goods?.medicineSupply?Object.keys(plan.goods.success)[0]:undefined;
   const offered=offeredItem?s.goods.items[offeredItem]:undefined,dose=t.goods?.medicineSupply&&offeredItem?craftedMedicine(s,offeredItem):null;
   const lot=offered?{item:offeredItem,quality:offered.creationRecord.quality,grade:offered.creationRecord.grade,...finishedGradeView(s,offered.creationRecord,knownAppraisals(s,actorId)),properties:structuredClone(offered.creationRecord.properties),...(offered.material?{material:structuredClone(offered.material)}:{}),...(dose?{medicine:dose}:{})}:undefined;
-  options.push({targetId,intent,name:offered?.name??name,seconds:plan.action.seconds,mana:plan.action.cost,...(plan.exertion.remainder!==undefined&&plan.exertion.cost?{stamina:plan.exertion.cost}:{}),...(plan.context?.check?{check:checkPreview(plan.context.check,plan.modifier)}:{}),...(inputs?{inputs:structuredClone(inputs)}:{}),...(npc&&intent==='attempt'||templeAction?{expenditure:combatExpenditure(plan)}:{}),
+  options.push({targetId,intent,name:offered?.name??name,seconds:plan.action.seconds,mana:plan.action.cost,...approachQuote(plan),...(plan.exertion.remainder!==undefined&&plan.exertion.cost?{stamina:plan.exertion.cost}:{}),...(plan.context?.check?{check:checkPreview(plan.context.check,plan.modifier)}:{}),...(inputs?{inputs:structuredClone(inputs)}:{}),...(npc&&intent==='attempt'||templeAction?{expenditure:combatExpenditure(plan)}:{}),
    ...(templeAction?{kind:'temple-service',site:t.mysticism.site,...(t.mysticism.subject?{service:t.mysticism.subject}:{}),...(plan.mysticism?.reserve?{templeReserveCost:plan.mysticism.reserve}:{}),...(t.mysticism.kind==='deliver-temple-service'?{fee:s.mysticismServices[t.mysticism.subject].fee}: {})}:{}),
    ...(observation||survey||contextualTask?{kind:observation?'observation':survey?'survey':'contextual-task',...(t.physical?.onFailure?{hazardous:true}:{}),...(t.opportunity?{closesAt:t.opportunity.closesAt}:{}),...(t.context.requirements?{requirements:structuredClone(t.context.requirements)}:{}),...(t.context.reward?{reward:structuredClone(t.context.reward)}:{}),...(t.affiliation?{institution:t.affiliation.id}:{})}:{}),
    ...(training?{kind:'training',technique:t.martialUse.technique,application:t.martialUse.application,intensity:t.martialTrial.intensity,...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
@@ -11069,7 +11080,7 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
    if(!stock[p.item]||a.knowledge.includes(p.appraisal.fact))continue;
    options.push({targetId:id,intent:p.kind,name:g.items[p.item].name});
   }else{
-   const r=g.recipes[p.recipe];if(!known(r.creation?.knowledge))continue;
+   const r=g.recipes[p.recipe];if(r.manual&&!a.knowledge.includes(r.manual)||!known(r.creation?.knowledge))continue;
    const order=p.order&&s.targets[p.order].goods.commission;
    if(order&&(order.maker!==actorId||g.commissions?.[p.order]?.status!=='open'))continue;
    const kind=g.items[Object.keys(r.outputs)[0]].kind;

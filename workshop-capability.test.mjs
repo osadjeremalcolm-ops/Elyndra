@@ -27,6 +27,7 @@ test('personal shell work needs skill and material familiarity, with no guild, f
  delete s.targets['hunt-beast-forging-training'];
  const d=s.economy.professions.smithing;
  d.skills=d.skills.filter(k=>k!=='beast-forging');delete d.talent['beast-forging'];
+ delete d.specialisations;
  const preview=()=>inspectWorkshop(s,'a','player',plate);
  a.knowledge.push('fact-species-tideclaw');
  assert.equal(preview().reason,'professional-capability');
