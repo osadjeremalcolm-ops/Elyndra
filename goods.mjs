@@ -124,7 +124,7 @@ function appraisalDefinition(s,p){
  const a=p.appraisal,d=s.economy?.professions?.[a?.profession],item=s.goods?.items?.[p.item];
  return rec(a)&&Object.keys(a).every(k=>['profession','skill','minimumMastery','challenge','fact','tool','support'].includes(k))&&!!d&&d.skills.includes(a.skill)&&uint(a.minimumMastery)&&a.minimumMastery>=10&&a.minimumMastery<=100&&uint(a.challenge)&&a.challenge>=10&&a.challenge<=100&&!!item?.material&&Object.values(item.appraisal??{}).includes(a.fact)&&(a.tool===undefined||s.goods.items[a.tool]?.kind==='tool')&&(a.support===undefined||rec(a.support)&&Object.keys(a.support).length===2&&id(a.support.property)&&positive(a.support.minimum));
 }
-import {installHuntEquipmentTargets} from './hunt-crafting.mjs';
+import {installHuntEquipmentTargets,independentHuntCraft} from './hunt-crafting.mjs';
 import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,readableManuscript,understandsManuscript,craftedManuscript,workSummary,validateOrdinaryManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
 import {validateHuntContract,prepareHuntContract,cooperativeHunt} from './adventurer-contracts.mjs';
 const transcriptId=k=>/^transcript-[0-9]+$/.test(k);
@@ -243,7 +243,10 @@ export function prepareRecipeBatch(s,a,recipe,units=1,stockOwner=a,individualCre
  if(!actor?.living||!own(g?.stocks,stockOwner))return {reason:'inventory-unavailable'};
  if(!r||!positive(units)||units>4||r.creation&&(!individualCreation||units!==1))return {reason:'unsupported'};
  if(r.manual&&!actor.knowledge.includes(r.manual))return {reason:'goods-knowledge'};
- if(r.credential&&!hasCredential(actor,r.credential))return {reason:'professional-capability'};
+ // Personal work on an established hunt design can rely on practical
+ // ability. Guild and commission stock still requires the actual licence.
+ if(r.credential&&!hasCredential(actor,r.credential)&&
+    (stockOwner!==a||!individualCreation||!independentHuntCraft(s,a,recipe)))return {reason:'professional-capability'};
  const scale=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v*units]));
  const inputs=scale(selectedInputs??r.inputs),outputs=scale(r.outputs),failure=scale(r.failure);
  if([inputs,outputs,failure].some(o=>Object.values(o).some(v=>!positive(v))))return {reason:'overflow'};
@@ -558,7 +561,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  const made=success&&plan.creation?finishCreation(s,q.actorId,plan.creation,resolution.total,resolution.dc,resolution.modifier,resolution.nativeWork,p.seconds):null;
  const architecture=plan.construction&&settleConstruction(s,q,plan.construction,success,made);
  const failedDesign=!success&&plan.creation?s.goods.recipes[plan.creation.recipe].creation:null;
- const failedLearning=failedDesign&&!failedDesign.manuscript?.stationery?failedGoodsLearning(s,q,failedDesign.profession,failedDesign.skills,failedDesign.challenge,resolution):{};
+ const failedLearning=failedDesign&&!failedDesign.manuscript?.stationery?failedGoodsLearning(s,q,failedDesign.profession,plan.creation.practiceSkills??failedDesign.skills,failedDesign.challenge,resolution):{};
  if(made?.key){installHuntEquipmentTargets(s,q,made,s.targets[q.targetId].location);installCraftedMedicine(s,made.key,s.targets[q.targetId].location);installCraftedManuscript(s,made.key,s.targets[q.targetId].location);}
  const wage=success?(plan.wage??0):0;if(wage){s.economy.balances[owner]-=wage;s.economy.balances[q.actorId]+=wage;}
  const commission=made?.key&&plan.commissionSale?settleCommission(s,q,plan.commissionSale,made,owner):null;

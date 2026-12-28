@@ -1,5 +1,9 @@
 ## Phase VI — practical gameplay release
 
+**28 December 2026 — [Professions and paid work](README.md#professions-and-paid-work).** The user retired professional career points. Preserve old records without conversion. Show demonstrated practice, applicable methods, independent recognition, credentials, reputation and distinctions. Use the existing group potentials, skill learning, mentorship, creation, institutional, employment and NPC systems. Native development stays separate. Add new subjects to established fields through `professionExtensions`. A teaching opportunity still requires a real teacher or other source and a resolved action.
+
+The first connected pass covers work, study, hiring, personal manufacture, the guild examination, independent title recognition, NPC prerequisites and records. In the unchanged Ren campaign the twelve smiths now span five skill degrees. All 114 previously point-gated opportunities retain a concrete requirement. The next application is to connect independent methods to wider fields through practical instruction, research and professional history, including evidence from non-crafting achievements. Preserve the same skill and knowledge owners.
+
 **27 December 2026 — [Private scene read](README.md#private-scene-read).** Returning scenes now draw together the last observation, earlier terms, linked people and places, local conditions and potential actions. The contextual GM fills ordinary gaps in play and registers consequences through existing owners. Setting preparation, including for existing campaigns, leaves player decisions and clock advancement to play.
 
 **27 December 2026 — [Local prices and availability](NARRATIVE_STANDARD.md#local-prices-and-availability).** The standing private GM guide now covers all economic enquiries, including unlisted goods, services and complete project costs. Current terms and supply govern actual exchanges. Estimates leave campaign state unchanged.

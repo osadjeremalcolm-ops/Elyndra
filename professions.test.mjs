@@ -16,12 +16,12 @@ const reject=(s,intent,targetId,reason)=>{const o=act(s,intent,targetId);assert.
 const trained=s=>act(s,'apprentice','learn').state;
 const qualified=s=>act(trained(s),'qualify','exam').state;
 test('apprenticeship, competence, qualification and paid work form a persistent trajectory',()=>{
- let s=setup();reject(s,'work','job','professional-capability');reject(s,'qualify','exam','professional-capability');s=trained(s);assert.equal(view(s,'a','player').career[0].title,'Journeyman');reject(s,'work','job','professional-capability');s=act(s,'qualify','exam').state;assert.equal(s.economy.balances.a,8);reject(s,'qualify','exam','already-qualified');const req=q(s,'work','job'),o=resolve(s,req,'player');assert.equal(o.result.occupation.coinDelta,8);assert.equal(o.state.economy.balances.guild,94);assert.equal(o.state.economy.balances.a,16);assert.equal(o.state.actors.a.career.smith.cp,8);assert.equal(o.state.actors.a.career.smith.reputation,3);assert.equal(o.state.time,15);assert.equal(o.state.actors.a.mana,97);const n=decode(JSON.stringify(o.state),'disposable');assert.deepEqual(resolve(n,req,'player'),{state:n,result:o.result});assert.equal(n.targets.job.profession.uses,2);
+ let s=setup();reject(s,'work','job','professional-capability');reject(s,'qualify','exam','professional-capability');s=trained(s);assert.equal(view(s,'a','player').career[0].title,'Beginner smith');reject(s,'work','job','professional-capability');s=act(s,'qualify','exam').state;assert.equal(s.economy.balances.a,8);reject(s,'qualify','exam','already-qualified');const req=q(s,'work','job'),o=resolve(s,req,'player');assert.equal(o.result.occupation.coinDelta,8);assert.equal(o.state.economy.balances.guild,94);assert.equal(o.state.economy.balances.a,16);assert.equal(o.state.actors.a.career.smith.cp,0);assert.equal(o.state.actors.a.career.smith.reputation,3);assert.equal(o.state.time,15);assert.equal(o.state.actors.a.mana,97);const n=decode(JSON.stringify(o.state),'disposable');assert.deepEqual(resolve(n,req,'player'),{state:n,result:o.result});assert.equal(n.targets.job.profession.uses,2);
 });
 test('CP and profession titles alone cannot grant occupational skills or licenses',()=>{const s=setup();s.actors.a.career={smith:{cp:100,skills:[],qualifications:[],reputation:0}};reject(s,'qualify','exam','professional-capability');reject(s,'work','job','professional-capability');});
-test('profession progression is separate and definitions determine titles',()=>{let s=trained(setup());s.targets.alchemy=structuredClone(s.targets.learn);Object.assign(s.targets.alchemy.profession,{profession:'alchemy',skill:'distill',cp:3});s=act(s,'apprentice','alchemy').state;const c=view(s,'a','player').career;assert.equal(c.find(x=>x.profession==='smith').title,'Journeyman');assert.equal(c.find(x=>x.profession==='alchemy').title,'Novice');assert.equal(c.find(x=>x.profession==='alchemy').nextCP,10);});
+test('profession progression is separate and definitions determine titles',()=>{let s=trained(setup());s.targets.alchemy=structuredClone(s.targets.learn);Object.assign(s.targets.alchemy.profession,{profession:'alchemy',skill:'distill',cp:3});s=act(s,'apprentice','alchemy').state;const c=view(s,'a','player').career;assert.equal(c.find(x=>x.profession==='smith').title,'Beginner smith');assert.equal(c.find(x=>x.profession==='alchemy').title,'Beginner alchemist');assert.equal(c.find(x=>x.profession==='alchemy').nextCP,undefined);});
 test('finite payroll, exam fees and work slots are checked before action',()=>{const s=qualified(setup());s.economy.balances.guild=7;reject(s,'work','job','funds');s.economy.balances.guild=100;s.targets.job.profession.uses=0;reject(s,'work','job','job-unavailable');const p=trained(setup());p.economy.balances.a=1;reject(p,'qualify','exam','funds');});
-test('failed exam consumes fee and time but grants no credential or CP',()=>{const s=trained(setup());s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.exam.profession.dc=20;const o=act(s,'qualify','exam');assert.equal(o.result.success,false);assert.equal(o.state.economy.balances.a,8);assert.equal(o.state.actors.a.career.smith.qualifications.length,0);assert.equal(o.state.actors.a.career.smith.cp,4);assert.equal(o.state.time,10);});
+test('failed exam consumes fee and time but grants no credential or CP',()=>{const s=trained(setup());s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.exam.profession.dc=20;const o=act(s,'qualify','exam');assert.equal(o.result.success,false);assert.equal(o.state.economy.balances.a,8);assert.equal(o.state.actors.a.career.smith.qualifications.length,0);assert.equal(o.state.actors.a.career.smith.cp,0);assert.equal(o.state.time,10);});
 test('impossible or incapacitated professional actions cannot spend funds or time',()=>{const s=qualified(setup());s.targets.job.profession.dc=100;reject(s,'work','job','capability');s.actors.a.living.health.hp=0;reject(s,'work','job','incapacitated');});
 test('physical professional requirements and unrelated intents are enforced',()=>{const s=qualified(setup());s.targets.job.physical={requires:['grip']};s.actors.a.living.health.injuries=[{id:'wound',site:'arm',description:'fracture',blocks:['grip']}];reject(s,'work','job','physical-capability');reject(s,'practice','job','unsupported');reject(s,'work','stone','unsupported');});
 test('NPC independently accepts a known paid job using shared funds and availability',()=>{const s=qualified(setup());s.actors.b={...structuredClone(s.actors.a),controller:'world',knowledge:['notice'],agency:{personality:{ambition:50,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:10,nextAt:0}}};s.economy.balances.b=0;s.targets.job.opportunity={intent:'work',motive:'duty',priority:30,knowledge:'notice',opensAt:0,closesAt:100,uses:1};const request=nextNpcTurn(s,'world');assert.equal(request.actorId,'b');const o=resolve(s,request,'world');assert.equal(o.result.npcAction.intent,'work');assert.equal(o.state.economy.balances.b,8);assert.equal(o.state.targets.job.opportunity.uses,0);assert.equal(o.state.actors.b.agency.memory[0].intent,'work');assert.deepEqual(o.state.actors.a,s.actors.a);assert.equal(nextNpcTurn(o.state,'world'),null);});
@@ -40,12 +40,12 @@ test('capability recognition can advance with zero CP only after demonstrated sk
  validate(s);reject(s,'qualify','exam','professional-capability');
  let r=act(s,'apprentice','learn');assert.equal(r.result.status,'committed');s=r.state;
  assert.deepEqual(r.result.occupation.mastery,{temper:{before:10,after:13,experience:{earned:30,used:30,available:0}}});
- assert.equal(view(s,'a','player').career[0].title,'Metalworker');
- assert.deepEqual(view(s,'a','player').career[0].nextRecognition,{mastery:{temper:16},qualifications:['license']});
+ assert.equal(view(s,'a','player').career[0].recognitions[0],'Metalworker');
+ assert.deepEqual(view(s,'a','player').career[0].recognitions,['Metalworker']);assert.deepEqual(r.result.occupation.newRecognitions,['Metalworker']);
  s=act(s,'apprentice','learn').state;assert.equal(s.actors.a.career.smith.mastery.temper,13);
- s=act(s,'qualify','exam').state;assert.equal(view(s,'a','player').career[0].title,'Metalworker');
+ s=act(s,'qualify','exam').state;assert.equal(view(s,'a','player').career[0].recognitions[0],'Metalworker');
  const request=q(s,'work','job');r=resolve(s,request,'player');s=r.state;
- assert.equal(s.actors.a.career.smith.cp,0);assert.equal(view(s,'a','player').career[0].title,'Certified temperer');assert.equal(s.actors.a.career.smith.mastery.temper,16);
+ assert.equal(s.actors.a.career.smith.cp,0);assert.deepEqual(view(s,'a','player').career[0].recognitions,['Metalworker','Certified temperer']);assert.deepEqual(r.result.occupation.newRecognitions,['Certified temperer']);assert.equal(s.actors.a.career.smith.mastery.temper,16);
  assert.deepEqual(resolve(s,request,'player').result,r.result);validate(s);
  s=act(s,'work','job').state;assert.equal(s.actors.a.career.smith.mastery.temper,16);
 });
@@ -53,7 +53,7 @@ test('career points cannot substitute for demonstrated mastery and skilled tasks
  const s=setup();s.actors.a.career={smith:{cp:999,skills:['temper'],qualifications:[],reputation:0}};
  s.economy.professions.smith.levels[1].recognition={mastery:{temper:20}};
  s.targets.exam.profession.minimumMastery={temper:20};validate(s);
- assert.equal(view(s,'a','player').career[0].title,'Apprentice');reject(s,'qualify','exam','professional-capability');
+ assert.equal(view(s,'a','player').career[0].title,'Beginner smith');reject(s,'qualify','exam','professional-capability');
  s.economy.professions.smith.skills.push('casting');
  s.targets.learn.profession.development={skills:['casting'],challenge:30};validate(s);
  reject(s,'apprentice','learn','professional-capability');
@@ -67,7 +67,7 @@ test('a failed professional task teaches only from a meaningful near miss and pr
  assert.ok(near&&far);assert.equal(far.state.actors.a.career.smith.mastery,undefined);
  const r=near.y;assert.equal(r.state.actors.a.career.smith.mastery.temper,11);assert.equal(r.result.occupation.learningFromFailure,true);
  assert.deepEqual(r.result.occupation.mastery,{temper:{before:10,after:11,experience:{earned:10,used:10,available:0}}});
- assert.equal(r.result.occupation.coinDelta,0);assert.equal(r.result.occupation.cpDelta,0);assert.equal(r.state.time,s.time+5);assert.equal(r.state.actors.a.mana,s.actors.a.mana-1);validate(r.state);
+ assert.equal(r.result.occupation.coinDelta,0);assert.equal(r.result.occupation.cpDelta,undefined);assert.equal(r.state.time,s.time+5);assert.equal(r.state.actors.a.mana,s.actors.a.mana-1);validate(r.state);
  assert.deepEqual(resolve(r.state,q(near.x,'work','job'),'player'),r);
  const atBoundary=structuredClone(near.x);atBoundary.actors.a.career.smith.mastery={temper:19};const boundary=act(atBoundary,'work','job');assert.equal(boundary.result.success,false);assert.equal(boundary.state.actors.a.career.smith.mastery.temper,19);
  const impossible=structuredClone(s);impossible.targets.job.profession.dc=100;reject(impossible,'work','job','capability');
@@ -83,7 +83,7 @@ test('grouped potential changes demonstrated professional learning without grant
   reject(s,'work','job','professional-capability');
   const r=act(s,'apprentice','learn');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);validate(r.state);
   assert.equal(r.state.actors.a.career.smith.mastery.temper,want);assert.deepEqual(r.state.actors.a.career.smith.skills,['temper']);
-  assert.equal(r.state.actors.a.career.smith.cp,0);assert.equal(view(r.state,'a','player').career[0].title,'Apprentice');
+  assert.equal(r.state.actors.a.career.smith.cp,0);assert.equal(view(r.state,'a','player').career[0].title,view(r.state,'a','player').career[0].skillDegrees.temper.name+' smith');assert.equal(view(r.state,'a','player').career[0].recognitions,undefined);
   assert.equal(view(r.state,'a','player').career[0].potential,undefined);
  }
  const invalid=make('A');invalid.actors.a.living.development.potential[0].profile='unknown';assert.throws(()=>validate(invalid),/professional potential profile/);
@@ -118,12 +118,12 @@ test('independent livelihood advances from known apprenticeship to credential an
  const routine=lockedGameplayOperation(s,q(s,'apprentice','learn'),'player',{repeat:3,maxSeconds:300,worldTurns:1});
  assert.equal(routine.result.activity.stop,'changed-circumstances');assert.equal(routine.result.activity.completed,1);assert.equal(routine.state.revision,s.revision+1);assert.equal(routine.state.time,s.time+5);assert.deepEqual(routine.state.actors.b,s.actors.b);assert.equal(nextNpcTurn(routine.state,'world').actorId,'b');
  const turn=expected=>{s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);const request=nextNpcTurn(s,'world');assert.ok(request);const out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,expected,JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);s=out.state;return out.result;};
- turn('learn');assert.deepEqual(s.actors.b.career.smith.skills,['temper']);assert.equal(s.actors.b.career.smith.cp,4);
+ turn('learn');assert.deepEqual(s.actors.b.career.smith.skills,['temper']);assert.equal(s.actors.b.career.smith.cp,0);
  turn('exam');assert.deepEqual(s.actors.b.career.smith.qualifications,['license']);assert.equal(s.economy.balances.b,5);
  // Ordinary livelihood work responds to the actual reserve, not a
  // mandatory background wage. A legitimate local expenditure opens work.
  s.economy.balances.b=4;s.economy.balances.guild++;
- turn('job');assert.equal(s.economy.balances.b,12);assert.equal(s.actors.b.career.smith.cp,8);assert.equal(s.economy.balances.guild,95);
+ turn('job');assert.equal(s.economy.balances.b,12);assert.equal(s.actors.b.career.smith.cp,0);assert.equal(s.economy.balances.guild,95);
  s.time=s.actors.b.agency.routine.nextAt;assert.equal(nextNpcTurn(s,'world'),null);
  assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
@@ -265,7 +265,7 @@ test('named conventional degrees use earned competence and gate actual work and 
  // A mastered easy task does not manufacture advancement.
  assert.equal(skill().mastery,30);
  s.economy.professions.smith.levels.push({cp:4,title:'Guild master',recognition:{mastery:{temper:'Pinnacle'}}});
- assert.equal(career().title,'Journeyman');
+ assert.equal(career().title,'Competent smith');
  const invalid=structuredClone(s);invalid.targets.job.profession.minimumMastery.temper='Sword Saint';assert.throws(()=>validate(invalid),/professional mastery requirement/);
  for(const [minimum,name] of [[10,'Beginner'],[20,'Apprentice'],[30,'Competent'],[40,'Proficient'],[50,'Advanced'],[65,'Expert'],[80,'Master'],[90,'Grandmaster'],[100,'Pinnacle']]){
   const x=structuredClone(s);x.actors.a.career.smith.mastery.temper=minimum;
@@ -274,7 +274,7 @@ test('named conventional degrees use earned competence and gate actual work and 
  s.targets.learn.profession.development.challenge=100;s.targets.learn.profession.uses=180;s.actors.a.mana=250;variedLearning(s);
  for(const k of ['method-0','method-1','method-2'])s.targets[k].profession.uses=180;
  for(let i=0;i<180;i++){const out=act(s,'apprentice','method-'+i%3);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;}
- assert.equal(skill().name,'Pinnacle');assert.equal(skill().mastery,100);assert.equal(skill().next,null);assert.equal(career().title,'Guild master');
+ assert.equal(skill().name,'Pinnacle');assert.equal(skill().mastery,100);assert.equal(skill().next,null);assert.equal(career().title,'Pinnacle smith');assert.deepEqual(career().recognitions,['Guild master']);
  assert.equal(view(s,'a','player').skillAttainments,undefined);validate(s);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
 
@@ -320,7 +320,7 @@ test('training accumulates experience without a fixed variety gate or an automat
 test('recurring paid work consumes actual finite slots and payroll across months',()=>{
  const s=qualified(setup()),month=30*86400,request=q(s,'work','job'),options={repeat:4,sequence:[{intent:'wait',targetId:'wait-period-'+month}],maxSeconds:4*(month+5),worldTurns:1};
  const r=lockedGameplayOperation(s,request,'player',options);assert.equal(r.result.activity.completed,6);assert.equal(r.result.activity.stop,'job-unavailable');assert.equal(r.result.activity.elapsed,3*(month+5));
- assert.equal(r.state.economy.balances.a,32);assert.equal(r.state.economy.balances.guild,78);assert.equal(r.state.targets.job.profession.uses,0);assert.equal(r.state.actors.a.career.smith.cp,16);assert.equal(r.result.activity.totals.rows.find(x=>x.label==='Coins').value,'+24');assert.equal(r.result.activity.totals.rows.find(x=>x.label==='smith · professional progress').value,'+12');
+ assert.equal(r.state.economy.balances.a,32);assert.equal(r.state.economy.balances.guild,78);assert.equal(r.state.targets.job.profession.uses,0);assert.equal(r.state.actors.a.career.smith.cp,0);assert.equal(r.result.activity.totals.rows.find(x=>x.label==='Coins').value,'+24');assert.equal(r.result.activity.totals.rows.find(x=>x.label==='smith · professional progress'),undefined);
  assert.deepEqual(lockedGameplayOperation(r.state,request,'player',options),r);
 });
 
@@ -445,7 +445,7 @@ test('a GM-portrayed independent artisan earns credentials and wages, then compe
  assert.equal(lockedGameplayOperation(pause.state,waiting,'player',budget).state,pause.state);validate(pause.state);
  s=perform(s,'work','job',q(s,'work','job','a'));
  assert.equal(s.economy.balances.b,8);assert.equal(s.economy.balances.guild,beforeWork.economy.balances.guild-8);assert.equal(s.targets.job.opportunity.uses,0);
- assert.equal(s.actors.b.career.smith.cp,8);assert.deepEqual(s.actors.a,beforeWork.actors.a);
+ assert.equal(s.actors.b.career.smith.cp,0);assert.deepEqual(s.actors.a,beforeWork.actors.a);
  assert.ok(!player(s).some(x=>x.targetId==='job'));assert.ok(read(s).some(x=>x.targetId==='buyOre'&&x.price===3));
  const beforeTrade=structuredClone(s);s=perform(s,'buy','buyOre',q(s,'buy','buyOre','a'));
  assert.equal(s.economy.balances.b,5);assert.equal(s.economy.balances.guild,beforeTrade.economy.balances.guild+3);
@@ -488,5 +488,63 @@ test('historical professional biographies create independently capable new worke
  const forged=structuredClone(request);forged.inputs.historicalAttainment.veteran.career.smith.mastery.temper=101;assert.equal(resolve(s,forged,'gm').result.status,'rejected');
  const out=resolve(s,request,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(s.actors.veteran.career,career);assert.deepEqual(out.result.world.historicalAttainment.veteran.career,career);assert.equal(s.economy.balances.veteran,0);assert.deepEqual(resolve(s,request,'gm'),out);
  const rewrite={...request,requestId:'rewrite-veteran',expectedRevision:s.revision,inputs:{historicalAttainment:{veteran:{fact,career}}}};assert.equal(resolve(s,rewrite,'gm').result.status,'rejected');
- const paid=act(s,'work','job','veteran','gm');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.result.success,true);assert.equal(paid.state.economy.balances.veteran,8);assert.equal(paid.state.actors.veteran.career.smith.cp,44);assert.equal(paid.state.economy.balances.guild,92);assert.equal(paid.state.actors.a.career,undefined);validate(paid.state);
+ const paid=act(s,'work','job','veteran','gm');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.result.success,true);assert.equal(paid.state.economy.balances.veteran,8);assert.equal(paid.state.actors.veteran.career.smith.cp,40);assert.equal(paid.state.economy.balances.guild,92);assert.equal(paid.state.actors.a.career,undefined);validate(paid.state);
+});
+
+test('independent capability descriptions, methods and earned titles ignore points, missing branches and novice skills',()=>{
+ const s=setup(),a=s.actors.a;
+ const d=s.economy.professions.smith;
+ d.skills.push('casting');
+ d.roles={temper:'smith',casting:'caster'};
+ d.levels[1].recognition={qualifications:['license']};
+ d.recognitions={works:{title:'Independent craftsman',recognition:{mastery:{temper:'Expert'},reputation:12}}};
+ a.career={smith:{cp:51,skills:['temper','casting'],qualifications:[],mastery:{temper:79,casting:10},reputation:29}};
+ const record=()=>view(s,'a','player').career[0];
+ const before=record();
+ assert.equal(before.title,'Expert smith');assert.equal(before.primarySkill,'temper');
+ assert.deepEqual(before.recognitions,['Independent craftsman']);
+ assert.ok(!['cp','nextCP','level','nextRecognition'].some(k=>Object.hasOwn(before,k)));
+ a.career.smith.cp=0;assert.deepEqual(record(),before);
+ a.career.smith.mastery.casting=90;
+ assert.equal(record().title,'Grandmaster caster');assert.equal(record().primarySkill,'casting');
+ assert.deepEqual(record().recognitions,['Independent craftsman']);
+ s.targets.exam.profession.minimumCP=Number.MAX_SAFE_INTEGER;
+ const qualified=act(s,'qualify','exam');
+ assert.deepEqual(qualified.result.occupation.newRecognitions,['Journeyman']);
+ assert.equal(view(qualified.state,'a','player').career[0].title,'Grandmaster caster');
+ const high=qualified.state;high.actors.a.career.smith.cp=Number.MAX_SAFE_INTEGER;
+ const paid=act(high,'work','job');assert.equal(paid.result.success,true);
+ assert.equal(paid.state.actors.a.career.smith.cp,Number.MAX_SAFE_INTEGER);
+ assert.equal(paid.result.occupation.cpDelta,undefined);validate(paid.state);
+});
+
+test('NPC professional goals can seek training and a licence inside the required specialisation',()=>{
+ let s=setup();
+ s.economy.professions.smith.specialisations={tempering:{mastery:{temper:14},qualifications:['license'],precision:1,workmanship:0}};
+ Object.assign(s.targets.job.profession,{requiresSkills:[],requiresQualifications:[],recognition:{specialisations:['tempering']}});
+ Object.assign(s.targets.learn.profession,{development:{skills:['temper'],challenge:25}});
+ s.targets.exam.profession.minimumMastery={temper:14};
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',attribute:100,agency:{personality:{ambition:90,diligence:90,caution:10,compassion:10,sociability:20},relationships:{},goals:[{id:'job',targetId:'job',intent:'work',motive:'duty',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ s.economy.balances.b=4;
+ validate(s);
+ for(const id of ['learn','learn','exam','job']){
+  const request=q(s,'npc-turn','b','b'),r=resolve(s,request,'world');
+  assert.equal(r.result.npcAction?.targetId,id,JSON.stringify(r.result));assert.equal(r.result.success,true);
+  s=r.state;assert.deepEqual(resolve(s,request,'world').result,r.result);
+  if(id==='exam')assert.deepEqual(r.result.occupation.newSpecialisations,['tempering']);
+ }
+ assert.equal(s.economy.balances.b,10);assert.equal(s.actors.a.career,undefined);validate(s);
+});
+
+test('linguistics can recognise another language while each reading still needs the right script',async()=>{
+ const {languageReady}=await import('./professions.mjs');
+ const s=setup(),a=s.actors.a;
+ s.economy.professions.linguistics={skills:['old-imperial-script','trade-speech'],qualifications:[],
+  levels:[{cp:0,title:'Language student'},{cp:20,title:'Linguist',recognition:{mastery:{'old-imperial-script':65}}}]};
+ a.career={linguistics:{skills:['trade-speech'],mastery:{'trade-speech':65},reputation:0,qualifications:[]}};
+ validate(s);
+ const c=view(s,'a','player').career[0];
+ assert.equal(c.title,'Expert linguist');assert.deepEqual(c.recognitions,['Linguist']);
+ assert.equal(languageReady(a,{profession:'linguistics',mastery:{'old-imperial-script':10}}),false);
+ assert.equal(languageReady(a,{profession:'linguistics',mastery:{'trade-speech':65}}),true);
 });

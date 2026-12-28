@@ -2,7 +2,7 @@
 // existing employer's cash and advances an existing profession through work.
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
-import {prepareProfession} from './professions.mjs';
+import {meetsProfessionalRequirements,prepareProfession} from './professions.mjs';
 import {businessCanBuy,inArrears} from './enterprise-finance.mjs';
 import {managedBusiness} from './business-resolution.mjs';
 import {householdBudget} from './household-economy.mjs';
@@ -37,6 +37,8 @@ function template(s,vendor,source,senior,uses){
  }
  const skill=trades[profession];
  if(!s.economy.professions[profession]?.skills.includes(skill))return;
+ // Keep the original vacancy shape for exact validation of existing posts.
+ // Legacy cp and minimumCP never decide a vacancy, eligibility or pay.
  return {location:anchor.location,progress:0,profession:{kind:'work',employer:vendor,profession,skill,
   fee:0,wage:senior?4:2,cost:1,seconds:3600,uses,dc:senior?13:9,cp:1,reputation:0,
   minimumCP:senior?4:0,requiresSkills:senior?[skill]:[],requiresQualifications:[],
@@ -95,15 +97,14 @@ export function careerEligible(s,id,targetId){
     Math.ceil(racialAdultYears(a.living,s)*5/6)*31536000)return false;
  // Existing, proven careers travel with their practitioners. The profession
  // owner also checks mastery, qualifications, fees, time and knowledge.
- return x.senior||m.experience[id]>=2||!!(c?.cp>=1&&c.skills.includes(p.skill));
+ return x.senior||m.experience[id]>=2||!!c?.skills.includes(p.skill);
 }
 
 function offer(s,vendor,actorId){
  const m=careers(s);if(!m||!openFirm(s,vendor))return;
  const entry=key(vendor,false),lead=key(vendor,true);
  if(!own(m.posts,entry))return;
- const a=s.actors[actorId],p=s.targets[entry].profession,c=a?.career?.[p.profession];
- const senior=c?.cp>=4&&c?.mastery?.[p.skill]>=20;
+ const senior=actorId&&meetsProfessionalRequirements(s,actorId,s.targets[lead].profession);
  // Keep a cushion for working capital, including one lot of each posted
  // procurement order. Payroll and other committed shifts are checked by
  // the ordinary enterprise owner.

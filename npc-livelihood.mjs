@@ -17,7 +17,7 @@ import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-cr
 import {marketPrice,creationSupplyItem} from './goods.mjs';
 import {craftedMedicine,selectMedicineDose} from './field-items.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
-import {professionalStudyNeeded,professionalGoalDependency,prepareProfession} from './professions.mjs';
+import {professionalStudyNeeded,professionalGoalDependency,prepareProfession,meetsProfessionalRequirements,professionalPrerequisites} from './professions.mjs';
 import {prepareOrganisation} from './organisations.mjs';
 // Opt-in personal livelihood policies create candidates, never transactions.
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -87,7 +87,7 @@ function policyGoals(s,a,owner,p){
   const goals=Object.entries(p.opportunities).flatMap(([id,fact])=>{const t=s.targets[id],x=t.profession;return actor.knowledge.includes(fact)&&!t.secret&&!t.opportunity&&!annihilatedLocation(s,t.location)&&x?.uses&&['work','qualify'].includes(x.kind)&&!x.requiresKnowledge?.some(k=>!actor.knowledge.includes(k))?[x]:[];});
   for(const [id,t] of Object.entries(s.targets)){
    const x=t.profession,knowledge=x?.requiresKnowledge;
-   if(own(opportunities,id)||!x?.legacyHall||!x.uses||t.secret||t.opportunity||t.location!==actor.location||!knowledge?.length||!knowledge.every(k=>actor.knowledge.includes(k))||!goals.some(g=>professionalGoalDependency(actor.career?.[x.profession],x,g)))continue;
+   if(own(opportunities,id)||!x?.legacyHall||!x.uses||t.secret||t.opportunity||t.location!==actor.location||!knowledge?.length||!knowledge.every(k=>actor.knowledge.includes(k))||!goals.some(g=>professionalGoalDependency(actor.career?.[x.profession],x,professionalPrerequisites(s,g))))continue;
    if(prepareProfession(s,actor,t,{actorId:a,intent:x.kind,targetId:id}).reason)continue;
    opportunities[id]=knowledge[0];
   }
@@ -187,10 +187,12 @@ function policyGoals(s,a,owner,p){
  }
  const wages=institutional?eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='craft'&&t.goods.uses&&Object.keys(s.goods.recipes[t.goods.recipe].outputs).some(k=>deficit(k,t)>0)).map(t=>t.goods.institution.wage):[];
  const knownProfession=t=>!t.profession?.requiresKnowledge?.some(k=>!actor.knowledge.includes(k));
- const requirements=eligible.map(([id])=>s.targets[id]).filter(t=>t.profession?.uses&&['work','qualify'].includes(t.profession.kind)&&knownProfession(t)).map(t=>t.profession);
+ // Keep known work in view when choosing lessons, even if the worker
+ // cannot yet take the job. Only pursue a shift or lesson they can use.
+ const requirements=eligible.map(([id])=>s.targets[id]).filter(t=>t.profession?.uses&&['work','qualify'].includes(t.profession.kind)&&knownProfession(t)).map(t=>professionalPrerequisites(s,t.profession));
  const development=t=>{
   const x=t.profession;
-  return !!x?.uses&&knownProfession(t)&&professionalStudyNeeded(actor.career?.[x.profession],x,requirements);
+  return !!x?.uses&&meetsProfessionalRequirements(s,a,x)&&professionalStudyNeeded(actor.career?.[x.profession],x,requirements);
  };
  const tuition=institutional?[]:eligible.map(([id])=>s.targets[id]).filter(development).map(t=>t.profession.fee);
  const cashTarget=Math.min(Number.MAX_SAFE_INTEGER,p.coinReserve+(prices.length?Math.min(...prices):0)+(wages.length?Math.min(...wages):0)+(tuition.length?Math.min(...tuition):0)),cash=coins<cashTarget;
@@ -203,7 +205,7 @@ function policyGoals(s,a,owner,p){
   let priority=0,motive='duty';
   if(k==='work'){
    const x=t.profession;
-   if(!cash||!x.uses||x.wage<=x.fee||coins<x.fee)continue;
+   if(!cash||!x.uses||x.wage<=x.fee||coins<x.fee||!meetsProfessionalRequirements(s,a,x))continue;
    priority=35+urgency(cashTarget-coins,cashTarget);motive='survival';
   }else if(k==='join'){
    // Explicitly chosen membership is a means to a known, viable livelihood,

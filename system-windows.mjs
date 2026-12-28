@@ -216,7 +216,7 @@ function baseStatusWindows(v){
  if(v.party?.length)out.push(panel('party','Travelling companions',v.party.flatMap(x=>[row(x.name,(x.beastBond?'Taming bond · ':'')+(x.together?(x.ready===false?'Recovering or unwilling':'Present'):'Separated')),...(x.rewardShare||x.expenseShare?[row('Reward share',x.rewardShare,'%'),row('Field expense share',x.expenseShare,'%')]:[])]),[],{options:v.party.flatMap(x=>[...(x.intent?[{targetId:x.targetId,intent:x.intent,inputs:x.inputs}]:[]),...(x.senseRequest?[x.senseRequest]:[])])}));
  if(v.partyExpenses?.length)out.push(panel('party-expenses','Unsettled field expenses',v.partyExpenses.map(x=>row(label(x.item),x.amount,'coins')),[],{options:v.partyExpenses.map(x=>({targetId:x.targetId,intent:x.intent,inputs:x.inputs}))}));
  if(v.localExpeditions?.length)out.push(panel('expeditions','Local expedition agreements',v.localExpeditions.flatMap(x=>[row(x.name,label(x.status)),row('Companion wage share',x.wageShare,'coins'),row('Companion expense share',x.feeShare,'coins'),...(x.personalCoinDelta!==undefined?[row('Your settled coin change',x.personalCoinDelta,'coins')]:[])]),[],{options:v.localExpeditions.filter(x=>x.intent).map(x=>({targetId:x.targetId,intent:x.intent,...(x.inputs?{inputs:x.inputs}:{})}))}));
- if(v.career?.length)out.push(panel('career','Professions',v.career.map(x=>row(x.title,x.cp,'CP'))));
+ if(v.career?.length)out.push(panel('career','Professions',v.career.map(x=>row(label(x.profession)??'Profession',x.title))));
  if(v.inventory?.length)out.push(panel('inventory','Inventory',v.inventory.map(x=>row(x.name,x.quantity))));
  if(v.carriedLoad)out.push(panel('carried-load','Carried load',[row('Known mass',v.carriedLoad.knownKg,'kg'),row('Supported capacity',v.carriedLoad.capacityKg,'kg'),row('Unmeasured units',v.carriedLoad.unknownUnits),row('Overloaded',v.carriedLoad.overloaded?'Yes':'No')]));
  if(v.storage?.length)out.push(panel('storage','Storage equipment',v.storage.map(x=>row(x.name,x.kg?x.usedKg+' / '+x.kg+' kg':x.usedUnits+' / '+x.units)),[],{sections:v.storage.map(x=>section(x.name,x.contents.map(i=>row(i.name,i.quantity))))}));
@@ -253,14 +253,27 @@ function civicRecords(v,personal=false){
  add('treasury','Authorised fiscal records',[...treasuries.flatMap(x=>[row(x.name,x.coins,'coins'),row('Institutional reserve',x.reserveCoins,'coins'),row('Military budget',x.militaryFunds,'coins')]),...settlements.filter(x=>x.fiscal).flatMap(x=>[row(x.name,x.fiscal.coins,'coins'),row('Protected reserve',x.fiscal.reserveCoins,'coins'),row('Levy',x.fiscal.levyPercent,'%'),row('Daily cap',x.fiscal.dailyCap,'coins')])]);
  return out;
 }
+function professionalSkills(c,showExperience){
+ const rows=[];
+ for(const [k,d] of Object.entries(c.skillDegrees??{})){
+  rows.push(row(label(k),d.name),row(label(k)+' mastery',d.mastery));
+  if(showExperience&&d.experience)rows.push(row('Unapplied skill experience',d.experience.available+' / '+d.experience.capacity,'SXP'));
+ }
+ // Older projections may show a known skill without a degree.
+ for(const [k,n] of Object.entries(c.mastery??{}))if(!Object.hasOwn(c.skillDegrees??{},k))rows.push(row(label(k)+' mastery',n));
+ for(const k of c.qualifications??[])rows.push(row('Qualification',label(k)));
+ for(const k of c.specialisations??[])rows.push(row('Specialisation',label(k)));
+ return rows;
+}
+const distinctionRows=c=>(c.distinctions??[]).map(x=>row('Distinction',x.name??x.title??(typeof x==='string'?x:undefined)));
 function specialisedRecords(v,academies,structures,grouped){
  const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
  add('fighting-styles','Fighting styles',(v.fightingStyles??[]).flatMap(m=>m.moves.map(x=>
   row(m.name,x.name+' · '+label(x.form)+' · '+(x.proven?['Proven','Practised','Skilled','Expert','Mastered'][x.rank]:'Unproven')))));
- add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,(c.skills??[]).map(label).join(', ')||undefined),...Object.entries(c.skillDegrees??{}).flatMap(([k,d])=>[row(label(k),d.name),...(d.experience?[row('Unapplied skill experience',d.experience.available+' / '+d.experience.capacity,'SXP')]:[])]),...(!c.skillDegrees?Object.entries(c.mastery??{}).map(([k,n])=>row(label(k)+' mastery',n)):[]),...(c.qualifications??[]).map(k=>row('Qualification',label(k))),...(c.specialisations??[]).map(k=>row('Specialisation',label(k)))])]);
+ add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,list(c.skills)),...professionalSkills(c,true)])]);
  add('skill-legacy','Exceptional skill and cultural legacy',[...(v.skillAttainments??[]).map(x=>row(label(x.skill),'Beyond conventional mastery')),...(v.skillEpithets??[]).map(x=>row(x.title,label(x.skill)+' · '+x.community))]);
- add('reputation','Known reputation',[...(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...(c.distinctions??[]).map(x=>row('Distinction',x.name??x.title??(typeof x==='string'?x:undefined)))]),...(v.audienceReputation??[]).flatMap(x=>[row(x.subject+' · '+x.audienceName,label(x.attitude)+' ('+x.kind+')'),row('Reported standing',x.text)])]);
+ add('reputation','Known reputation',[...(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...distinctionRows(c)]),...(v.audienceReputation??[]).flatMap(x=>[row(x.subject+' · '+x.audienceName,label(x.attitude)+' ('+x.kind+')'),row('Reported standing',x.text)])]);
  add('academy','Academy record',[...academies.flatMap(x=>[row(x.name,x.title),row('Standing',x.standing)]),...(v.academicAssessments??[]).flatMap(x=>[row(label(x.edition)+(x.track?' · '+label(x.track):''),x.success?'Passed':'Unsuccessful'),row('Assessed score',x.score)]),...(v.studentCircles??[]).flatMap(x=>[row(x.name,label(x.role)??'Disclosed circle'),row('Membership',x.members+' / '+x.capacity)])]);
  add('academic-register','Published academic results',(v.academicBoards??[]).flatMap(b=>[row('Edition',label(b.edition)),row('Subject',label(b.track)),row('Cohort',label(b.cohort)),row('Basis',b.basis),...b.entries.map(x=>row('#'+x.rank+' '+x.name,x.score))]));
  add('arena','Known arena contests',(v.arenaContests??[]).flatMap(x=>[row(x.participants.map(p=>p.name).join(' / '),label(x.status)),row('Winner',x.winner==='draw'?'Draw':x.participants.find(p=>p.id===x.winner)?.name)]),{options:options(v.arenaOptions??[],'attempt')});
@@ -528,7 +541,10 @@ function recordDetails(all,v,actorId,noble,patternsOnly){
  };
  if(gear.length)all.push(panel('equipment','Equipped possessions',gear.map(([k,x])=>row(label(k),gearName(x.item))),[],
   {sections:gear.map(([k,x])=>section(label(k),equipmentRows(x)))}));
- attach('career',(v.career??[]).map(c=>section(c.title,[row('Profession',label(c.profession)),row('Progress',c.cp,'CP'),row('Next progress requirement',c.nextCP,'CP'),row('Reputation',c.reputation),row('Required qualifications',list(c.nextRecognition?.qualifications)),row('Required reputation',c.nextRecognition?.reputation),row('Required distinctions',c.nextRecognition?.distinctions),...Object.entries(c.nextRecognition?.mastery??{}).map(([k,n])=>row('Required '+label(k)+' mastery',n))])));
+ attach('career',(v.career??[]).map(c=>section(c.title,[
+  row('Primary skill',label(c.primarySkill)),...professionalSkills(c,false),row('Reputation',c.reputation),
+  ...(c.recognitions??[]).filter(x=>x!==c.title).map(x=>row('Recognition',x)),...distinctionRows(c)
+ ])));
  attach('affiliations',(v.memberships??[]).map(x=>section(x.name,[row('Position',x.title),row('Role',label(x.role)),row('Standing',x.standing)])));
 }
 // Use the same planner-filtered choices already supplied to the scene. The
@@ -700,7 +716,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  }
  if(base){
   const rows=base.rows.filter(x=>!['Mana','Coins','Injuries','Attained lifespan expectancy'].includes(x.label));
-  for(const c of v.career??[])rows.push(row('Profession',c.title));
+  if(!personal&&!selected.includes('career')&&!hidden?.includes('career'))for(const c of v.career??[])rows.push(row('Profession',c.title));
   for(const m of v.memberships??[])rows.push(row('Affiliation',m.name+' · '+m.title));
   for(const f of v.families??[])rows.push(row('Family',f.name));
   if(v.persona?.traits?.length)rows.push(row('Temperament',v.persona.traits.join(' · ')));
@@ -1072,13 +1088,15 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.health?.treatedInjury&&!r.health.medicineConsumed)rows.push(row('Injury treated',label(r.health.treatedSite)??'Yes'));
  if(num(r.occupation?.coinDelta)&&r.occupation.coinDelta)rows.push(row('Coins',signed(r.occupation.coinDelta)));
  if(r.occupation?.produced)rows.push(row('Made for employer',r.occupation.produced.name+' × '+r.occupation.produced.quantity));
- if(num(r.occupation?.cpDelta)&&r.occupation.cpDelta)rows.push(row('Professional progress',signed(r.occupation.cpDelta),'CP'));
+ if(r.occupation?.title)rows.push(row('Professional title',r.occupation.title));
+ for(const method of r.occupation?.newSpecialisations??[])rows.push(row('Specialisation',label(method)));
+ for(const name of r.occupation?.newRecognitions??[])if(name!==r.occupation.title)rows.push(row('Recognition',name));
  if(r.occupation?.materials)for(const [item,n] of Object.entries(r.occupation.materials))rows.push(row(label(item),signed(n)));
  if(r.occupation?.skill)rows.push(row('Skill',label(r.occupation.skill)));
  if(r.occupation?.qualification)rows.push(row('Qualification',label(r.occupation.qualification)));
  const learning=r.occupation?.mastery??r.inventory?.mastery??r.health?.mastery;
  if(learning)for(const [k,x] of Object.entries(learning)){
-  if(x.after>x.before)rows.push(row(label(k)+' mastery',signed(x.after-x.before)));
+  if(x.after>x.before)rows.push({...row(label(k)+' mastery',x.after),change:signed(x.after-x.before)});
   if(x.experience?.earned)rows.push(row(label(k)+(r.success===false?' · learning from failure':' · experience'),signed(x.experience.earned),'SXP'));
  }
  for(const [skill,x] of Object.entries(r.occupation?.skillDegrees??{}))rows.push(row(label(skill)+' · attained degree',x.after));
@@ -1163,8 +1181,8 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
    row('Observation',r.health.clinic.until-r.health.clinic.admittedAt-r.elapsed,'s')]:[])]));
  if(r.inventory?.storage){const x=r.inventory.storage;out.push(panel('stored-item',x.store?'Item stored':'Item retrieved',[row('Container',label(x.container)),row('Item',label(x.item)),row('Quantity',x.quantity),...(x.integrity?[row('Container integrity',x.integrity.remaining+'/'+x.integrity.maximum)]:[])]));}
  if(r.inventory?.huntContract)out.push(panel('hunt-contract','Verified hunt completed',[row('Creature',label(r.inventory.huntContract.creature)),row('Guild reward',r.inventory.coinDelta,'coins')]));
- if(r.occupation?.surveyReport)out.push(panel('survey-report','Field report accepted',[row('Survey',label(r.occupation.surveyReport.survey)),row('Sample',label(r.occupation.surveyReport.sample)),row('Wages',r.occupation.coinDelta,'coins'),row('Career progress',r.occupation.cpDelta,'CP'),row('Reputation',r.occupation.reputation)]));
- if(r.occupation?.huntReport)out.push(panel('hunt-report','Hunt assessed',[row('Career progress',r.occupation.cpDelta),row('Reputation',r.occupation.reputation)]));
+ if(r.occupation?.surveyReport)out.push(panel('survey-report','Field report accepted',[row('Survey',label(r.occupation.surveyReport.survey)),row('Sample',label(r.occupation.surveyReport.sample)),row('Reputation',r.occupation.reputation)]));
+ if(r.occupation?.huntReport)out.push(panel('hunt-report','Hunt assessed',[row('Reputation',r.occupation.reputation)]));
  if(r.combat?.kind==='guard'){const x=r.combat;out.push(panel('combat-defence','Defensive stance',[...styleRows(x),row('Outcome',x.established?'Established':'Unsuccessful'),row('Stance',label(x.mode)),row('Expires at',x.until),row('Interception channel',label(x.counter?.against))]));}
  if(r.combat?.kind==='reposition'){const x=r.combat;out.push(panel('combat-movement','Tactical movement',[row('Outcome',x.moved?'Moved':'Unsuccessful'),row('Destination',x.moved&&x.to?x.to.x+', '+x.to.y:undefined),row('Distance',x.distance,'m'),row('Guard on arrival',x.guard?.established?x.guard.mode:undefined)]));}
  if(r.combat?.kind==='reinforce'){const x=r.combat.reinforcement;out.push(panel('sustained-reinforcement','Active native reinforcement',[row('Result',r.combat.established?'Established':'Failed'),row('Previous reinforcement',r.combat.replaced?label(r.combat.replaced.system)+' released':undefined),...reinforcementRows(x),...reinforcementCosts.filter(([key])=>num(x?.[key])&&x[key]>0).map(([key,name,unit])=>row(name+' spent',x[key],unit)),row('Until',r.combat.until)]));}

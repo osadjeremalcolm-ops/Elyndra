@@ -80,7 +80,7 @@ function practiceSubjects(viewer,entries,playerSteps){
   if(r.formulaInsight)disciplines.add('arcane');
   if(r.glyphInsight)disciplines.add('runic');
   const job=r.occupation;
-  if(job?.profession&&(job.mentorship||job.mastery||job.cpDelta||job.skill||job.qualification))professions.add(job.profession);
+  if(job?.profession&&(job.mentorship||job.mastery||job.skill||job.qualification))professions.add(job.profession);
   if(job?.skill)skills.add(job.skill);
   for(const work of [job,r.inventory,r.health]){
    for(const k of Object.keys(work?.mastery??{}))skills.add(k);

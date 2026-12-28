@@ -77,20 +77,41 @@ export function languageReady(a,r){
  const c=own(a.career,r.profession)?a.career[r.profession]:null;
  return !!c&&meetsMastery(c,r.mastery);
 }
-// A known occupation or examination can motivate further training in an
-// already acquired skill. Use the same named/numeric mastery thresholds
-// as ordinary professional preparation; practice cannot satisfy a target
-// beyond the actual lesson's challenge.
+// Older snapshots keep the original exam offer. Price the same practical
+// demonstration in previews, NPC decisions and execution without rewriting it.
+export function professionalTerms(p){
+ if(p?.profession==='smithing'&&p.kind==='qualify'&&p.qualification==='beast-forging'&&p.employer==='guild-artificers'&&p.dc===1&&p.seconds===600&&p.cost===1&&!p.minimumMastery&&!p.development&&p.requiresSkills.includes('forging'))
+  return {...p,dc:10,seconds:1800,cost:2,minimumMastery:{forging:20},development:{skills:['forging'],challenge:30}};
+ return p;
+}
+// The NPC may study a missing skill or seek a credential required by a
+// specialist method. The real planner still decides access and consent.
+export function professionalPrerequisites(s,raw){
+ const p=professionalTerms(raw);
+ if(!p.specialisation&&!p.recognition?.specialisations)return p;
+ const d=s.economy.professions[p.profession],mastery={...p.minimumMastery};
+ const credentials=new Set(p.requiresQualifications);
+ for(const key of [p.specialisation,...(p.recognition?.specialisations??[])].filter(Boolean)){
+  const method=d.specialisations[key];
+  for(const [k,v] of Object.entries(method.mastery))mastery[k]=Math.max(masteryMinimum(mastery[k])??0,masteryMinimum(v));
+  for(const name of method.qualifications??[])credentials.add(name);
+ }
+ return {...p,minimumMastery:mastery,requiresQualifications:[...credentials]};
+}
+// Exercise only the missing skill up to the lesson's actual challenge.
 export function professionalStudyNeeded(career,lesson,requirements){
+ lesson=professionalTerms(lesson);
  const c=career??empty();
- if(c.cp<lesson.minimumCP||lesson.requiresSkills.some(k=>!c.skills.includes(k))||lesson.requiresQualifications.some(k=>!c.qualifications.includes(k))||!meetsMastery(c,lesson.minimumMastery))return false;
+ if(lesson.requiresSkills.some(k=>!c.skills.includes(k))||lesson.requiresQualifications.some(k=>!c.qualifications.includes(k))||!meetsMastery(c,lesson.minimumMastery))return false;
  if(lesson.kind==='qualify')return !c.qualifications.includes(lesson.qualification);
  if(lesson.kind!=='apprentice')return false;
  if(lesson.skill&&!c.skills.includes(lesson.skill))return true;
- return requirements.some(p=>p.profession===lesson.profession&&(p.kind!=='qualify'||!c.qualifications.includes(p.qualification))&&(
-  lesson.cp>0&&c.cp<p.minimumCP||
-  (lesson.development?.skills??[]).some(k=>c.skills.includes(k)&&[p.minimumMastery?.[k],p.recognition?.mastery?.[k]].some(v=>v!==undefined&&masteryValue(c,k)<Math.min(masteryMinimum(v),lesson.development.challenge)))
- ));
+ return requirements.some(raw=>{
+  const p=professionalTerms(raw);
+  if(p.profession!==lesson.profession||p.kind==='qualify'&&c.qualifications.includes(p.qualification))return false;
+  return (lesson.development?.skills??[]).some(k=>c.skills.includes(k)&&
+   [p.minimumMastery?.[k],p.recognition?.mastery?.[k]].some(v=>v!==undefined&&masteryValue(c,k)<Math.min(masteryMinimum(v),lesson.development.challenge)));
+ });
 }
 // An independently chosen profession goal may require an actual lesson or
 // examination first. Select only a missing prerequisite of that goal;
@@ -103,6 +124,7 @@ export function professionalQualificationNeeded(career,exam,goal){
 export function professionalGoalDependency(career,lesson,goal){
  if(!lesson||!goal||lesson.profession!==goal.profession||!lesson.uses)return false;
  const c=career??empty();
+ goal=professionalTerms(goal);
  const requiredSkills=new Set([...goal.requiresSkills,...Object.keys(goal.minimumMastery??{}),...Object.keys(goal.recognition?.mastery??{}),...(goal.development?.skills??[]).filter(k=>k!==goal.skill)]);
  if(lesson.kind==='qualify')return professionalQualificationNeeded(c,lesson,goal)&&professionalStudyNeeded(c,lesson,[goal]);
  if(lesson.kind!=='apprentice')return false;
@@ -154,14 +176,79 @@ export function eligibleSpecialisation(a,d,c,key){
  return x;
 }
 export function validCreationSpecialisation(d,key,skills){const x=own(d?.specialisations,key)?d.specialisations[key]:null;return !!x&&Object.keys(x.mastery).every(k=>skills.includes(k));}
+// Earned acknowledgements are independent. A guild office, named method or
+// certificate can matter to a commission without imposing a universal ladder.
 export function validRecognition(d,r){
- return only(r,['mastery','qualifications','distinctions','reputation'])&&(r.distinctions===undefined||uint(r.distinctions)&&r.distinctions>0)&&(r.reputation===undefined||Number.isSafeInteger(r.reputation)&&r.reputation>=-100&&r.reputation<=100)&&(r.mastery===undefined||masteryRequirements(d,r.mastery))&&(r.qualifications===undefined||list(r.qualifications)&&r.qualifications.length>0&&r.qualifications.every(k=>d.qualifications.includes(k)))&&(r.mastery!==undefined||r.qualifications!==undefined||r.distinctions!==undefined||r.reputation!==undefined);
+ return only(r,['mastery','qualifications','specialisations','distinctions','reputation'])&&
+  (r.distinctions===undefined||uint(r.distinctions)&&r.distinctions>0)&&
+  (r.reputation===undefined||Number.isSafeInteger(r.reputation)&&Math.abs(r.reputation)<=100)&&
+  (r.mastery===undefined||masteryRequirements(d,r.mastery))&&
+  (r.qualifications===undefined||list(r.qualifications)&&r.qualifications.length>0&&r.qualifications.every(k=>d.qualifications.includes(k)))&&
+  (r.specialisations===undefined||list(r.specialisations)&&r.specialisations.length>0&&r.specialisations.every(k=>own(d.specialisations,k)))&&
+  Object.values(r).some(v=>v!==undefined);
 }
 export function meetsRecognition(s,a,profession,r){
- if(!r)return true;const c=s.actors[a]?.career?.[profession];return !!c&&meetsMastery(c,r.mastery)&&!r.qualifications?.some(k=>!c.qualifications.includes(k))&&c.reputation>=(r.reputation??-100)&&artisanAwards(s,a,profession).length>=(r.distinctions??0);
+ if(!r)return true;
+ const actor=s.actors[a],c=actor?.career?.[profession];
+ return !!c&&meetsMastery(c,r.mastery)&&!r.qualifications?.some(k=>!c.qualifications.includes(k))&&
+  c.reputation>=(r.reputation??-100)&&
+  !r.specialisations?.some(k=>!eligibleSpecialisation(actor,s.economy.professions[profession],c,k))&&
+  (!r.distinctions||artisanAwards(s,a,profession).length>=r.distinctions);
 }
+const titleText=x=>typeof x==='string'&&!!x.trim();
 function validLevels(d){
- return Array.isArray(d.levels)&&d.levels.length>0&&d.levels[0]?.cp===0&&d.levels.every((l,i)=>rec(l)&&uint(l.cp)&&typeof l.title==='string'&&l.title.trim()&&(i===0?l.recognition===undefined:l.cp>=d.levels[i-1].cp&&(l.cp>d.levels[i-1].cp||l.recognition!==undefined))&&(l.recognition===undefined||validRecognition(d,l.recognition)));
+ if(d.roles!==undefined&&(!rec(d.roles)||Object.entries(d.roles).some(([k,v])=>!d.skills.includes(k)||!titleText(v))))return false;
+ if(d.recognitions!==undefined&&(!rec(d.recognitions)||Object.entries(d.recognitions).some(([k,v])=>!id(k)||!only(v,['title','recognition'])||!titleText(v.title)||!validRecognition(d,v.recognition))))return false;
+ // Legacy numeric fields are checked for save integrity only. New professions
+ // need neither points nor levels, and may name roles by area of practice.
+ if(d.levels===undefined)return true;
+ return Array.isArray(d.levels)&&d.levels.length>0&&d.levels.every((l,i)=>{
+  if(!rec(l)||!titleText(l.title)||l.recognition!==undefined&&!validRecognition(d,l.recognition))return false;
+  if(l.cp===undefined)return i===0?!l.recognition:!!l.recognition;
+  if(!uint(l.cp))return false;
+  const prev=d.levels[i-1]?.cp??0;
+  return i===0?l.cp===0&&!l.recognition:l.cp>prev||l.cp===prev&&!!l.recognition;
+ });
+}
+const occupations=new Map(Object.entries({
+ smithing:'smith',linguistics:'linguist',alchemy:'alchemist',adventuring:'adventurer',
+ 'beast-training':'beast trainer',commerce:'merchant',surveying:'surveyor',
+ 'workshop-service':'inspector',scholarship:'scholar',governance:'administrator',
+ 'guild-service':'guild worker','field-service':'field worker','civil-service':'civil servant',
+ 'ritual-service':'ritualist','archive-service':'archivist','lineage-instruction':'instructor'
+}));
+function professionalStanding(s,a,k,c){
+ const d=s.economy.professions[k],recognitions=[];
+ // A second skill cannot dilute the first. Report which skill supports
+ // the description. The title itself never authorises work or practice.
+ let primary;
+ for(const skill of c.skills)if(!primary||masteryValue(c,skill)>masteryValue(c,primary))primary=skill;
+ const specialty=k==='smithing'&&primary==='enchantment'?'enchanter':k==='smithing'&&primary==='beast-forging'?'beast-material smith':undefined;
+ const role=(primary&&own(d.roles,primary)?d.roles[primary]:undefined)??specialty??occupations.get(k)??k.replaceAll('-',' ');
+ const title=primary?skillDegree(masteryValue(c,primary)).name+' '+role:d.skills.length?'Unrated '+role:d.levels?.[0]?.title??role;
+ for(const entry of [...(d.levels??[]),...Object.values(d.recognitions??{})]){
+  const r=entry.recognition;
+  if(!r)continue;
+  // Earlier language records used a single script as a stand-in for
+  // the profession. Specific scripts remain binding on actual translations.
+  const language=k==='linguistics'&&entry.title==='Linguist'&&Object.keys(r).length===1&&
+   Object.keys(r.mastery??{}).length===1&&r.mastery['old-imperial-script']===65;
+  if(language?primary&&masteryValue(c,primary)>=65:meetsRecognition(s,a,k,r))recognitions.push(entry.title);
+ }
+ return {title,...(primary?{primarySkill:primary}:{}),...(recognitions.length?{recognitions:[...new Set(recognitions)]}:{})};
+}
+function professionalRequirementFailure(s,actorId,p){
+ const a=s.actors[actorId],c=a?.career?.[p.profession]??empty();
+ if(!a||!own(s.economy?.professions,p.profession)||p.requiresSkills.some(x=>!c.skills.includes(x))||
+    p.requiresQualifications.some(x=>!c.qualifications.includes(x))||!meetsMastery(c,p.minimumMastery)||
+    p.specialisation!==undefined&&!eligibleSpecialisation(a,s.economy.professions[p.profession],c,p.specialisation)||
+    p.development?.skills.some(k=>!c.skills.includes(k)&&k!==p.skill))return 'professional-capability';
+ if(p.requiresKnowledge?.some(k=>!a.knowledge.includes(k)))return 'professional-knowledge';
+ if(!meetsRecognition(s,actorId,p.profession,p.recognition))return 'professional-recognition';
+ if(p.minimumReputation!==undefined&&c.reputation<p.minimumReputation)return 'professional-reputation';
+}
+export function meetsProfessionalRequirements(s,actorId,p){
+ return !professionalRequirementFailure(s,actorId,professionalTerms(p));
 }
 // One demonstrated-competence record for practical work, teaching and manufacture.
 // Authored challenge measures difficulty rather than time served; mastered tasks plateau.
@@ -237,7 +324,7 @@ export function validateProfessions(s){
  for(const [actorId,a] of Object.entries(s.actors))if(own(a,'career')){
   if(!a.living||!rec(a.career)||!own(e?.balances,actorId))throw Error('invalid career');
   for(const [k,c] of Object.entries(a.career)){
-   const d=e.professions[k];if(!own(e.professions,k)||!rec(c)||!uint(c.cp)||!list(c.skills)||!list(c.qualifications)||!Number.isSafeInteger(c.reputation)||Math.abs(c.reputation)>100||c.skills.some(x=>!d.skills.includes(x))||c.qualifications.some(x=>!d.qualifications.includes(x))||c.mastery!==undefined&&(!rec(c.mastery)||Object.entries(c.mastery).some(([k,v])=>!c.skills.includes(k)||!uint(v)||v<10||v>100)))throw Error('invalid career record');
+   const d=e.professions[k];if(!own(e.professions,k)||!rec(c)||own(c,'cp')&&!uint(c.cp)||!list(c.skills)||!list(c.qualifications)||!Number.isSafeInteger(c.reputation)||Math.abs(c.reputation)>100||c.skills.some(x=>!d.skills.includes(x))||c.qualifications.some(x=>!d.qualifications.includes(x))||c.mastery!==undefined&&(!rec(c.mastery)||Object.entries(c.mastery).some(([k,v])=>!c.skills.includes(k)||!uint(v)||v<10||v>100)))throw Error('invalid career record');
    if(c.masteryApplications!==undefined&&(!rec(c.masteryApplications)||!Object.keys(c.masteryApplications).length||Object.entries(c.masteryApplications).some(([skill,methods])=>!c.skills.includes(skill)||!Array.isArray(methods)||!methods.length||methods.length>applicationLimit(masteryValue(c,skill))||new Set(methods).size!==methods.length||!methods.every(validApplication))))throw Error('invalid professional application evidence');
    if(c.masteryExperience!==undefined&&(!rec(c.masteryExperience)||!Object.keys(c.masteryExperience).length||Object.entries(c.masteryExperience).some(([skill,x])=>!c.skills.includes(skill)||!uint(x)||!x||x>(steepMastery(s)?experienceCapacity(masteryValue(c,skill),true):2400))))throw Error('invalid professional skill experience');
   }
@@ -249,7 +336,7 @@ export function validateProfessions(s){
  const gathers=()=>gathering??=targets.filter(t=>t.goods?.kind==='gather');
  for(const t of targets)if(own(t,'profession')){
   const p=t.profession,d=e?.professions?.[p?.profession];
-  if(!rec(p)||!id(p.profession)||!own(e?.professions,p.profession)||!kinds.includes(p.kind)||!uint(p.minimumCP)||!uint(p.cost)||!uint(p.seconds)||!p.seconds||!uint(p.dc)||!uint(p.cp)||!uint(p.uses)||!list(p.requiresSkills)||!list(p.requiresQualifications)||p.requiresSkills.some(x=>!d.skills.includes(x))||p.requiresQualifications.some(x=>!d.qualifications.includes(x))||p.skill!==undefined&&!d.skills.includes(p.skill)||p.kind==='qualify'&&(!d.qualifications.includes(p.qualification)||p.requiresQualifications.includes(p.qualification)||p.cp!==0||p.skill!==undefined)||p.kind!=='qualify'&&own(p,'qualification')||!uint(p.wage)||!uint(p.fee)||!id(p.employer)||!own(e.balances,p.employer)||own(s.actors,p.employer)&&!(p.kind==='apprentice'&&p.mentor?.actor===p.employer&&p.wage===0&&p.reputation===0&&!t.affiliation&&!p.legacyHall&&!p.beastTraining&&!p.surveyReport&&!p.huntReport)||!Number.isSafeInteger(p.reputation)||Math.abs(p.reputation)>100||['travel','social','healthCare','nativePractice','nativeChallenge'].some(k=>own(t,k)))throw Error('invalid professional target');
+  if(!rec(p)||!id(p.profession)||!own(e?.professions,p.profession)||!kinds.includes(p.kind)||own(p,'minimumCP')&&!uint(p.minimumCP)||!uint(p.cost)||!uint(p.seconds)||!p.seconds||!uint(p.dc)||own(p,'cp')&&!uint(p.cp)||!uint(p.uses)||!list(p.requiresSkills)||!list(p.requiresQualifications)||p.requiresSkills.some(x=>!d.skills.includes(x))||p.requiresQualifications.some(x=>!d.qualifications.includes(x))||p.skill!==undefined&&!d.skills.includes(p.skill)||p.kind==='qualify'&&(!d.qualifications.includes(p.qualification)||p.requiresQualifications.includes(p.qualification)||(p.cp??0)!==0||p.skill!==undefined)||p.kind!=='qualify'&&own(p,'qualification')||!uint(p.wage)||!uint(p.fee)||!id(p.employer)||!own(e.balances,p.employer)||own(s.actors,p.employer)&&!(p.kind==='apprentice'&&p.mentor?.actor===p.employer&&p.wage===0&&p.reputation===0&&!t.affiliation&&!p.legacyHall&&!p.beastTraining&&!p.surveyReport&&!p.huntReport)||!Number.isSafeInteger(p.reputation)||Math.abs(p.reputation)>100||['travel','social','healthCare','nativePractice','nativeChallenge'].some(k=>own(t,k)))throw Error('invalid professional target');
   if(own(p,'supportFor')&&e.circulation?.version!==1)throw Error('inactive local support work');
   if(p.requiresKnowledge!==undefined&&(!list(p.requiresKnowledge)||!p.requiresKnowledge.length||p.requiresKnowledge.some(k=>s.world?.facts[k]?.kind!=='fact')))throw Error('invalid professional knowledge');
   if(p.specialisation!==undefined&&(!id(p.specialisation)||!own(d.specialisations,p.specialisation)))throw Error('invalid professional specialisation');
@@ -263,7 +350,7 @@ export function validateProfessions(s){
    if(!only(x,['actor','trial','material','feeding'])||own(x,'feeding')&&x.feeding!==true||!b?.wildlife||!b.agency||p.profession!=='beast-training'||!['apprentice','work'].includes(p.kind)||p.wage!==0||p.dc===0||!p.development?.skills.includes('handling')||!p.requiresKnowledge?.includes(s.wildSpecies[b.wildlife.species].fact)||x.trial!==undefined&&(!id(x.trial)||trial?.biologicalTrial?.actor!==x.actor||trial.location!==t.location||p.kind!=='work'||!p.requiresSkills.includes('handling')))throw Error('invalid beast training');
    if(x.feeding===true){
     const prey=provisionSpecies(s,x.actor);
-    if(!prey||x.trial!==undefined||p.kind!=='work'||p.cp!==0||p.reputation!==0||!p.requiresSkills.includes('handling')||!p.requiresKnowledge.includes(s.wildSpecies[prey].fact)||!id(x.material)||s.goods?.items[x.material]?.kind!=='material'||!gathers().some(t0=>t0.goods.item===x.material&&t0.goods.harvest?.species===prey))throw Error('invalid beast provision');
+    if(!prey||x.trial!==undefined||p.kind!=='work'||(p.cp??0)!==0||p.reputation!==0||!p.requiresSkills.includes('handling')||!p.requiresKnowledge.includes(s.wildSpecies[prey].fact)||!id(x.material)||s.goods?.items[x.material]?.kind!=='material'||!gathers().some(t0=>t0.goods.item===x.material&&t0.goods.harvest?.species===prey))throw Error('invalid beast provision');
    }else if(x.material!==undefined){
     const approach=!x.trial;
     if(!id(x.material)||s.goods?.items[x.material]?.kind!=='material'||!p.specialisation||approach&&(!b.wildlife.aggressive||p.specialisation!=='dangerous-beast-handling'||p.kind!=='work'||!p.requiresSkills.includes('handling'))||!gathers().some(t0=>t0.location===t.location&&t0.goods.item===x.material&&(approach?!!t0.goods.harvest&&t0.goods.harvest.species===(s.biospheres?.[regionAt(s,t.location)]?.diet?.[b.wildlife.species]?.prey??s.wildSpecies[b.wildlife.species].provisionPrey)&&p.requiresKnowledge.includes(s.wildSpecies[t0.goods.harvest.species].fact):s.wildSpecies[t0.goods.harvest?.species]?.family==='plant')))throw Error('invalid beast conditioning material');
@@ -525,7 +612,7 @@ export function mentorshipGoals(s,a,development=[],developmentTargets={}){
  return out;
 }
 export function prepareProfession(s,a,t,q){
- const p=t.profession;if(!p||p.kind!==q.intent)return {reason:'unsupported'};
+ const p=professionalTerms(t.profession);if(!p||p.kind!==q.intent)return {reason:'unsupported'};
  if(closedBusiness(s,p.employer))return {reason:'business-closed'};
  if(annihilatedLocation(s,t.location))return {reason:'world-annihilated'};
  if(!a.living||!own(s.economy.balances,q.actorId))return {reason:'career-unavailable'};
@@ -539,10 +626,8 @@ export function prepareProfession(s,a,t,q){
   if(!mentorship)return {reason:'mentorship-consent'};
  }
  if(p.legacyHall!==undefined&&!legacyHallAccess(s,q.actorId,t))return {reason:'legacy-hall-access'};
- if(c.cp<p.minimumCP||p.requiresSkills.some(x=>!c.skills.includes(x))||p.requiresQualifications.some(x=>!c.qualifications.includes(x))||!meetsMastery(c,p.minimumMastery)||p.specialisation!==undefined&&!eligibleSpecialisation(a,s.economy.professions[p.profession],c,p.specialisation)||p.development?.skills.some(k=>!c.skills.includes(k)&&k!==p.skill))return {reason:'professional-capability'};
- if(p.requiresKnowledge?.some(k=>!a.knowledge.includes(k)))return {reason:'professional-knowledge'};
- if(!meetsRecognition(s,q.actorId,p.profession,p.recognition))return {reason:'professional-recognition'};
- if(p.minimumReputation!==undefined&&c.reputation<p.minimumReputation)return {reason:'professional-reputation'};
+ const reason=professionalRequirementFailure(s,q.actorId,p);
+ if(reason)return {reason};
  const hunt=prepareHuntReport(s,q,t);if(hunt?.reason)return hunt;
  const survey=prepareSurveyReport(s,q,t);if(survey?.reason)return survey;
  const assessment=prepareAssessment(s,q.actorId,t);if(assessment?.reason)return assessment;
@@ -561,7 +646,7 @@ export function prepareProfession(s,a,t,q){
  const b=s.economy.balances,worker=b[q.actorId],employer=b[p.employer];
  const fee=p.fee-(survey?.feeShare??0),wage=p.wage-(survey?.wageShare??0);
  if(worker<fee||employer<p.wage)return {reason:'funds'};
- if(worker-fee>Number.MAX_SAFE_INTEGER-wage||employer>Number.MAX_SAFE_INTEGER-p.fee||c.cp>Number.MAX_SAFE_INTEGER-p.cp)return {reason:'overflow'};
+ if(worker-fee>Number.MAX_SAFE_INTEGER-wage||employer>Number.MAX_SAFE_INTEGER-p.fee)return {reason:'overflow'};
  // Only skills actually exercised by this task contribute; newly learned
  // skills cannot grant precision before they are acquired and mastered.
  const relevantSkills=[...new Set([...p.requiresSkills,...Object.keys(p.minimumMastery??{}),...(p.development?.skills??[]),...(p.skill?[p.skill]:[])])];
@@ -577,9 +662,12 @@ export function applyProfession(s,q,plan,success,resolution={}){
  s.targets[q.targetId].profession.uses--;
  recordPaidShift(s,q,p,success);
  // An incidental shift does not give the helper a new profession or training.
- if(own(p,'supportFor'))return {profession:p.profession,cpDelta:0,coinDelta:wage-fee,reputation:0};
+ if(own(p,'supportFor'))return {profession:p.profession,coinDelta:wage-fee,reputation:0};
  const career=a.career??={},c=career[p.profession]??=empty();
- if(success){c.cp+=p.cp;if(p.skill&&!c.skills.includes(p.skill))c.skills.push(p.skill);if(p.qualification)c.qualifications.push(p.qualification);c.reputation=Math.max(-100,Math.min(100,c.reputation+p.reputation));}
+ const before=professionalStanding(s,q.actorId,p.profession,c);
+ const methods=s.economy.professions[p.profession].specialisations;
+ const locked=Object.keys(methods??{}).filter(key=>!eligibleSpecialisation(a,s.economy.professions[p.profession],c,key));
+ if(success){if(p.skill&&!c.skills.includes(p.skill))c.skills.push(p.skill);if(p.qualification)c.qualifications.push(p.qualification);c.reputation=Math.max(-100,Math.min(100,c.reputation+p.reputation));}
  const teacher=plan.mentorship?s.actors[p.mentor.actor].career?.[p.profession]:null;
  const mentorMastery=teacher&&p.development?Object.fromEntries(p.development.skills.filter(k=>teacher.skills.includes(k)).map(k=>[k,masteryValue(teacher,k)])):undefined;
  const growth=p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession],s,{...resolution,success,application:professionalApplication(p),seconds:p.seconds,instructed:!!plan.mentorship,mentorMastery}):null;
@@ -591,7 +679,10 @@ export function applyProfession(s,q,plan,success,resolution={}){
  const conditioning=plan.conditioning?applyRecipeBatch(s,q.actorId,plan.conditioning,success):null;
  const beastTraining=success&&p.beastTraining?recordBeastTraining(s,q,p.beastTraining):null;
  const degrees=Object.fromEntries(Object.entries(growth??{}).flatMap(([k,v])=>{const before=skillDegree(v.before),after=skillDegree(v.after);return before?.degree===after?.degree?[]:[[k,{before:before?.name??null,after:after.name}]];}));
- return {...(Object.keys(degrees).length?{skillDegrees:degrees}:{}),...(plan.mentorship?{mentorship:plan.mentorship}:{}),...(p.legacyHall?{legacyHall:p.legacyHall}:{}),...(success&&plan.hunt?{huntReport:plan.hunt.target}:{}),...(success&&plan.survey?{surveyReport:plan.survey}:{}),...(assessment?{assessment}:{}),...(beastTraining?{beastTraining}:{}),...(conditioning?{materials:conditioning}:{}),...(growth?{mastery:growth}:{}),...(!success&&Object.keys(growth??{}).length?{learningFromFailure:true}:{}),profession:p.profession,cpDelta:success?p.cp:0,coinDelta:wage-fee,...(share?{companionCoinDelta:partnerWage-partnerFee}:{}),...(success&&p.qualification?{qualification:p.qualification}:{}),...(success&&p.skill?{skill:p.skill}:{}),reputation:c.reputation};
+ const after=professionalStanding(s,q.actorId,p.profession,c);
+ const unlocked=locked.filter(key=>eligibleSpecialisation(a,s.economy.professions[p.profession],c,key));
+ const gained=after.recognitions?.filter(x=>!before.recognitions?.includes(x));
+ return {...(unlocked.length?{newSpecialisations:unlocked}:{}),...(gained?.length?{newRecognitions:gained}:{}),...(before.title!==after.title?{title:after.title}:{}),...(Object.keys(degrees).length?{skillDegrees:degrees}:{}),...(plan.mentorship?{mentorship:plan.mentorship}:{}),...(p.legacyHall?{legacyHall:p.legacyHall}:{}),...(success&&plan.hunt?{huntReport:plan.hunt.target}:{}),...(success&&plan.survey?{surveyReport:plan.survey}:{}),...(assessment?{assessment}:{}),...(beastTraining?{beastTraining}:{}),...(conditioning?{materials:conditioning}:{}),...(growth?{mastery:growth}:{}),...(!success&&Object.keys(growth??{}).length?{learningFromFailure:true}:{}),profession:p.profession,coinDelta:wage-fee,...(share?{companionCoinDelta:partnerWage-partnerFee}:{}),...(success&&p.qualification?{qualification:p.qualification}:{}),...(success&&p.skill?{skill:p.skill}:{}),reputation:c.reputation};
 }
 // Other systems may require a named credential without owning professional advancement.
 export function validateCredential(s,r){
@@ -600,7 +691,13 @@ export function validateCredential(s,r){
 export function hasCredential(a,r){return own(a.career,r.profession)&&a.career[r.profession].qualifications.includes(r.qualification);}
 export function careerView(s,actorId){
  if(!own(s.economy?.balances,actorId))return {};
- const career=Object.entries(s.actors[actorId].career??{}).map(([profession,c])=>{const d=s.economy.professions[profession],levels=d.levels,a=s.actors[actorId],awards=artisanAwards(s,actorId,profession);let index=0;for(let i=1;i<levels.length;i++){const l=levels[i],r=l.recognition;if(l.cp>c.cp||!meetsRecognition(s,actorId,profession,r))break;index=i;}return {profession,cp:c.cp,level:index+1,title:levels[index].title,nextCP:levels[index+1]?.cp??null,...(levels[index+1]?.recognition?{nextRecognition:structuredClone(levels[index+1].recognition)}:{}),skills:[...c.skills],qualifications:[...c.qualifications],reputation:c.reputation,...(awards.length?{distinctions:awards}:{}),...(c.mastery?{mastery:{...c.mastery}}:{}),skillDegrees:Object.fromEntries(c.skills.map(k=>[k,skillProgress(c,k,steepMastery(s))])),...(d.specialisations?{specialisations:Object.keys(d.specialisations).filter(k=>eligibleSpecialisation(a,d,c,k))}: {})};});
+ const career=Object.entries(s.actors[actorId].career??{}).map(([profession,c])=>{
+  const d=s.economy.professions[profession],a=s.actors[actorId],awards=artisanAwards(s,actorId,profession);
+  return {profession,...professionalStanding(s,actorId,profession,c),skills:[...c.skills],qualifications:[...c.qualifications],reputation:c.reputation,
+   ...(awards.length?{distinctions:awards}:{}),...(c.mastery?{mastery:{...c.mastery}}:{}),
+   skillDegrees:Object.fromEntries(c.skills.map(k=>[k,skillProgress(c,k,steepMastery(s))])),
+   ...(d.specialisations?{specialisations:Object.keys(d.specialisations).filter(k=>eligibleSpecialisation(a,d,c,k))}:{})};
+ });
  const agreements=mentorships(s,actorId),lessons=localMentorshipOptions(s,actorId);
  return {coins:s.economy.balances[actorId],...(s.economy.currencyUnit?{currencyUnit:s.economy.currencyUnit}:{}),career,...(agreements.length?{mentorships:agreements}:{}),...(lessons.length?{mentorshipOptions:lessons}:{})};
 }

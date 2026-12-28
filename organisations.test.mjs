@@ -4,6 +4,7 @@ import {currentFixture as fixture,resolve,validate,view,worldView,nextNpcTurn} f
 import {ordinaryHuman} from './living-actor.mjs';
 import {freightGoals,medicalFreightNeeds} from './institutional-freight.mjs';
 import {livelihoodGoals} from './npc-livelihood.mjs';
+import {recruitmentGoals} from './organisations.mjs';
 import {dailyCivilian} from './civilian-economy.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -32,7 +33,7 @@ test('GM cannot give existing actors membership or replace institutions',()=>{co
 test('NPC independently discovers an enrollment opportunity',()=>{const s=setup();s.actors.c={...npc(),living:ordinaryHuman('Applicant')};s.targets.join.opportunity={intent:'join',motive:'duty',priority:50,knowledge:'notice',opensAt:0,closesAt:100,uses:1};const q=nextNpcTurn(s,'world');assert.equal(q.actorId,'c');const o=resolve(s,q,'world');assert.equal(o.result.institution.role,'member');assert.equal(o.state.targets.join.opportunity.uses,0);assert.equal(o.state.actors.c.agency.memory[0].intent,'join');});
 test('treasury transfers persist exactly once through cloud bridge and private view',()=>{const s=joined(),q=req(s,'contribute','gift'),p=prepare({revision:'p1',text:JSON.stringify(s)},q,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable');assert.deepEqual(reconcile({text:p.after},q,'player'),resolve(s,q,'player').result);assert.deepEqual(resolve(n,q,'player'),{state:n,result:resolve(s,q,'player').result});assert.equal(n.economy.balances.guild,4);assert.equal(worldView(n,'player','a').organisations,undefined);assert.equal(worldView(n,'gm').organisations.guild.members.b.role,'leader');});
 test('invalid privileged entry, role references and objectives reject saves',()=>{const s=setup();s.organisations.guild.entryRole='leader';assert.throws(()=>validate(s),/privileged entry/);s.organisations.guild.entryRole='member';s.targets.task.affiliation.roles=['fake'];assert.throws(()=>validate(s),/affiliation/);s.targets.task.affiliation.roles=['member'];s.organisations.guild.objectives.research.progress=3;assert.throws(()=>validate(s),/objective/);});
-test('institutional work draws on its existing treasury and advances its objective in one action',()=>{let s=joined();s.economy.professions.scribe={skills:[],qualifications:[],levels:[{cp:0,title:'Scribe'}]};s=step(s,'contribute','gift');s.targets.job={location:'yard',progress:0,profession:{kind:'work',profession:'scribe',minimumCP:0,cost:1,seconds:5,dc:1,cp:2,uses:1,requiresSkills:[],requiresQualifications:[],wage:2,fee:0,employer:'guild',reputation:1},affiliation:{id:'guild',roles:['member'],objective:'research',progress:2,standing:8}};const o=act(s,'work','job');assert.equal(o.result.occupation.coinDelta,2);assert.equal(o.result.affiliation.complete,true);assert.equal(o.state.economy.balances.guild,2);assert.equal(o.state.actors.a.career.scribe.cp,2);assert.equal(o.state.organisations.guild.members.a.standing,8);});
+test('institutional work draws on its existing treasury and advances its objective in one action',()=>{let s=joined();s.economy.professions.scribe={skills:[],qualifications:[],levels:[{cp:0,title:'Scribe'}]};s=step(s,'contribute','gift');s.targets.job={location:'yard',progress:0,profession:{kind:'work',profession:'scribe',minimumCP:0,cost:1,seconds:5,dc:1,cp:2,uses:1,requiresSkills:[],requiresQualifications:[],wage:2,fee:0,employer:'guild',reputation:1},affiliation:{id:'guild',roles:['member'],objective:'research',progress:2,standing:8}};const o=act(s,'work','job');assert.equal(o.result.occupation.coinDelta,2);assert.equal(o.result.affiliation.complete,true);assert.equal(o.state.economy.balances.guild,2);assert.equal(o.state.actors.a.career.scribe.cp,0);assert.equal(o.state.actors.a.career.scribe.reputation,1);assert.equal(o.state.organisations.guild.members.a.standing,8);});
 test('NPC members use the same affiliated tasks and update collective progress',()=>{let s=setup();s.actors.c={...npc(),living:ordinaryHuman('Applicant')};s.targets.join.opportunity={intent:'join',motive:'duty',priority:50,knowledge:'notice',opensAt:0,closesAt:100,uses:1};s=resolve(s,nextNpcTurn(s,'world'),'world').state;s.actors.c.agency.goals=[goal('practice','task')];s.targets.join2=target('join');s=step(s,'join','join2');s=step(s,'practice','task');const q=nextNpcTurn(s,'world');assert.equal(q.actorId,'c');const o=resolve(s,q,'world');assert.equal(o.result.affiliation.complete,true);assert.equal(o.state.organisations.guild.members.c.standing,5);assert.equal(o.state.organisations.guild.members.a.standing,5);});
 
 function commissionFixture(){
@@ -195,6 +196,17 @@ test('an independent job invitation interrupts the applicant, then a personal re
  s.actors.b.knowledge.push('fact-applicant');s.economy.balances.guild=7;
  s.organisations.guild.livelihood={coinReserve:1,stock:{},opportunities:{},staffing:[{control:'invite',fact:'fact-applicant',...spec}]};
  validate(s);
+ const skilled=structuredClone(s),applicant=skilled.actors.a;
+ skilled.economy.professions.scribe.skills=['copying'];
+ Object.assign(skilled.targets.job.profession,{minimumCP:100,minimumMastery:{copying:40},recognition:{reputation:5}});
+ applicant.career={scribe:{skills:['copying'],cp:100,mastery:{copying:39},reputation:5,qualifications:[]}};
+ validate(skilled);
+ const vacancy=()=>recruitmentGoals(skilled,'b').some(g=>g.targetId==='invite');
+ assert.equal(vacancy(),false);
+ Object.assign(applicant.career.scribe,{cp:0,mastery:{copying:40},reputation:4});
+ assert.equal(vacancy(),false);
+ applicant.career.scribe.reputation=5;validate(skilled);
+ assert.equal(vacancy(),true);
  const wait=req(s,'wait','wait-60'),opts={repeat:4,worldTurns:1};
  const offer=lockedGameplayOperation(s,wait,'player',opts);
  assert.equal(offer.result.activity.completed,1);assert.equal(offer.result.activity.stop,'changed-circumstances');
@@ -247,7 +259,7 @@ test('closed guild recruitment preserves independent consent, negotiated role an
  const acceptRequest=nextNpcTurn(s,'world'),accepted=resolve(s,acceptRequest,'world');assert.equal(accepted.result.institution.status,'accepted',JSON.stringify(accepted.result));s=accepted.state;validate(s);
  assert.equal(s.organisations.guild.members.c.role,'officer');assert.equal(s.economy.balances.c,3);assert.equal(s.economy.balances.guild,4);assert.deepEqual(resolve(s,acceptRequest,'world'),accepted);
  s.time=s.actors.c.agency.routine.nextAt;
- const work=resolve(s,nextNpcTurn(s,'world'),'world');assert.equal(work.result.npcAction.targetId,'job');assert.equal(work.result.success,true);assert.equal(work.state.economy.balances.c,5);assert.equal(work.state.economy.balances.guild,2);assert.equal(work.state.actors.c.career.scribe.cp,2);validate(work.state);
+ const work=resolve(s,nextNpcTurn(s,'world'),'world');assert.equal(work.result.npcAction.targetId,'job');assert.equal(work.result.success,true);assert.equal(work.state.economy.balances.c,5);assert.equal(work.state.economy.balances.guild,2);assert.equal(work.state.actors.c.career.scribe.cp,0);assert.equal(work.state.actors.c.career.scribe.reputation,1);validate(work.state);
  assert.deepEqual(decode(JSON.stringify(work.state),work.state.campaignId),work.state);
  const ending=author(work.state,{targets:{endEmployment:{...target('end-employment'),organisation:{...target('end-employment').organisation,variable:true}}}});assert.equal(ending.result.status,'committed',JSON.stringify(ending.result));
  const end=resolve(ending.state,{...req(ending.state,'end-employment','endEmployment','b'),inputs:{offer:key}},'manager');assert.equal(end.result.status,'committed',JSON.stringify(end.result));assert.equal(end.state.organisations.guild.recruitment[key].status,'ended');assert.equal(end.state.organisations.guild.members.c.role,'officer');
@@ -581,7 +593,7 @@ test('strategic leaders independently perform disclosed funded institutional dut
  const before=JSON.stringify(s),request=choose(s);assert.ok(request);assert.equal(JSON.stringify(s),before);
  let r=resolve(s,request,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,'researchDuty');assert.equal(r.result.success,true);assert.equal(r.state.organisations.guild.objectives.research.progress,1);assert.equal(r.state.economy.balances.guild,2);assert.equal(r.state.economy.balances.b,2);assert.deepEqual(resolve(r.state,request,'world'),r);validate(r.state);
  s=r.state;s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);
- const next=choose(s);assert.ok(next);r=resolve(s,next,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.affiliation.complete,true);assert.equal(r.state.organisations.guild.objectives.research.progress,2);assert.equal(r.state.economy.balances.guild,0);assert.equal(r.state.economy.balances.b,4);assert.deepEqual(r.state.actors.b.agency.goals,[]);assert.equal(r.state.actors.b.career.scribe.cp,4);validate(r.state);
+ const next=choose(s);assert.ok(next);r=resolve(s,next,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.affiliation.complete,true);assert.equal(r.state.organisations.guild.objectives.research.progress,2);assert.equal(r.state.economy.balances.guild,0);assert.equal(r.state.economy.balances.b,4);assert.deepEqual(r.state.actors.b.agency.goals,[]);assert.equal(r.state.actors.b.career.scribe.cp,0);assert.equal(r.state.actors.b.career.scribe.reputation,2);validate(r.state);
  s=r.state;s.economy.balances.guild=4;s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);assert.equal(choose(s),null);
 });
 

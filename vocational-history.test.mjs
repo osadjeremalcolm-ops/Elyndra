@@ -26,7 +26,7 @@ test('a proposed vocational history is reproducible, career-specific and preserv
  assert.ok(proposal.profile.specialties.includes('negotiation'));
  const {mastery}=proposal.career.governance;
  assert.deepEqual(Object.keys(mastery),['diplomacy']);assert.ok(mastery.diplomacy>50);
- c.governance.cp=2;assert.ok(vocationalHistory(s,'n').career.governance.mastery.diplomacy<mastery.diplomacy);c.governance.cp=24;
+ c.governance.cp=0;assert.deepEqual(vocationalHistory(s,'n'),proposal);c.governance.cp=24;
  s.checkProfiles={n:proposal.profile};validateCheckProfiles(s);
  extendNpcBackground(s,'n','bio',proposal.career);validateProfessions(s);
  assert.deepEqual(c.governance,{...before.actors.n.career.governance,mastery:{administration:38,...mastery}});
@@ -50,6 +50,18 @@ test('biographical work changes a nonworker profile, without creating a professi
  assert.equal(filled.attributes.dexterity,21);
  assert.deepEqual(filled.specialties,['tactics']);assert.deepEqual(filled.traits,['reckless']);
  ferry.actors.n.controller='player';assert.throws(()=>vocationalHistory(ferry,'n'),/NPC/);
+});
+test('a dormant career cannot turn elapsed time or a legacy counter into mastery',()=>{
+ const s=sample('Nala keeps a garden.');
+ const c=s.actors.n.career={governance:{cp:999,skills:['diplomacy'],qualifications:[],reputation:0}};
+ assert.deepEqual(vocationalHistory(s,'n').career,{});
+ s.time+=20*YEAR;
+ assert.deepEqual(vocationalHistory(s,'n').career,{});
+ const changes=extendNpcBackground(s,'n','bio',{governance:{cp:0,mastery:{diplomacy:31}}});
+ assert.deepEqual(changes,{governance:{mastery:{diplomacy:31}}});
+ assert.equal(c.governance.cp,999);
+ assert.equal(c.governance.mastery.diplomacy,31);
+ validateProfessions(s);
 });
 test('actual weapon training informs contact without writing practice or promoting an untrained observer',()=>{
  const s=sample('Nala is a spear disciple.');

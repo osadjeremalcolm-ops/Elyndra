@@ -1311,7 +1311,7 @@ The optional `ventureOffers` map may also be supplied later. It uses an existing
 
 ### Employment and setbacks
 
-Employers may post junior and skilled work in trades they support. A sale or qualifying paid work can fund a real vacancy once existing commitments, supplies and working cash are covered. Two successful paid shifts with participating employers or a matching skill and at least one career point qualify someone for junior work. Skilled work requires four career points and 20 mastery in the relevant skill. These one-hour jobs pay two and four copper respectively on success. Professional checks, stamina, knowledge and local access still apply. Assistance earns experience toward junior work without conferring a licence.
+Employers may post junior and skilled work in trades they support. A sale or qualifying paid work can fund a real vacancy once existing commitments, supplies and working cash are covered. Two successful paid shifts with participating employers or a matching skill qualify someone for junior work. Skilled work requires 20 mastery in the relevant skill. These one-hour jobs pay two and four copper respectively on success. Professional checks, stamina, knowledge and local access still apply. Assistance earns experience toward junior work without conferring a licence.
 
 A shortfall below the household reserve starts a clock. Savings count towards that reserve. Recovery ends the current shortfall. After a week of hardship, a skilled person without suitable work may consider ordinary helper shifts without losing their trade. NPCs weigh obligations, income, caution, ambition and family circumstances when acting. No automatic wages, promotions, crisis fees or family payments follow from the passage of time alone.
 
@@ -1414,7 +1414,7 @@ New staged gateway drafts accept `worldOptions.era`: `random`, `concord`, `culti
 The sections below are chronological implementation notes, not a current list of missing functionality. Their historical test counts, early candidate limits and "future work" statements describe the revision at which each section was written. For current scope, approved amendments and outstanding work use [COMPLETION_ROADMAP.md](COMPLETION_ROADMAP.md), [AGENTS.md](AGENTS.md), the native law implementations and [PANEL_STANDARD.md](PANEL_STANDARD.md). Do not restore an earlier candidate rule merely because it appears in the historical notes.
 
 - **GM and engine:** the GM interprets freeform intent, portrays characters, creates coherent contextual opportunities and narrates authorised results. The engine owns uncertainty, actual resource expenditure, eligibility, independent decisions, knowledge, time and persistent consequences. A contextual attempt is a fallback, never a bypass of an applicable native or professional law.
-- **Advancement:** the nine distinct native systems use their own architecture, demonstrations, refinement and capabilities. Grouped potential and congenital or inherited advantages change opportunities, aptitude, efficiency and native capabilities; a shared time requirement, CP ladder or generic rank equivalence is not a replacement. Profession-specific CP, skills and mastery retain their own owner. Early guided-practice examples remain supported where registered but are not the normal native progression law.
+- **Advancement:** the nine distinct native systems use their own architecture, demonstrations, refinement and capabilities. Grouped potential and congenital or inherited advantages change opportunities, aptitude, efficiency and native capabilities; a shared time requirement, CP ladder or generic rank equivalence is not a replacement. Professional practice advances the skills exercised in the work. Early guided-practice examples remain supported where registered but are not the normal native progression law.
 - **Current native law and combat:** Martial, Arcane, Runic, Soul, Dimensional, Living Transmutation, Spirit Covenant, Mysticism and Godhood retain separate attained anatomy, mastery, resources, expressions and conditions. Phase V longitudinal progression and combat balance are integrated in PR #78; the final targeted regression passed 195/195, with earlier protected world-scale 13/13. GM-led narrative duration and repertoire use follow AGENTS.md and NARRATIVE_STANDARD.md; engine outcomes and persistent chronology remain authoritative. Practical gameplay/runtime release is distinct from source integration. Current gameplay uses the refined native laws and rejects obsolete rule configurations rather than silently upgrading saves. Attained capabilities and funded active manifestations are distinct; actual combat, recovery, original creation and transmission use existing native owners and shared chronology. World/realm-scale applications must have real consequences; no universal rank multiplier or automatic authority from a title.
 - [Personal manifestations](#designing-a-personal-manifestation-in-play) can take any form in all eight personal disciplines. Start with a vivid ability and a real choice it creates. Keep its active benefits, paid techniques and potential growth distinct. Let the practitioner give it character. The same underlying action can serve very different people. Each discipline retains its own limits, evidence, resource costs, permissions and resistance. Ascension preserves a mortal's earned personal manifestation under its own law. Godhood grants no second one.
 - **Beast Taming:** a specialised professional and relational framework, not a tenth personal cultivation path. Creature-owned biology, inherited supernatural power, voluntary bonds and independent resources remain authoritative. No borrowed DNA/sync mechanic or automatic transfer of beast power to a trainer.
@@ -2751,9 +2751,53 @@ Local suite: 90 passing tests (14 new world routine and gateway tests). Fixed a 
 
 ## Professions and paid work
 
-Optional economy records define profession-specific CP levels and titles, skill and qualification vocabularies, and finite actor/employer balances. Apprenticeship, qualification and work targets require demonstrated skills, CP, credentials and optionally reputation; successful work pays from employer funds, while an attempted examination can charge a fee even on failure. NPCs may independently pursue known professional opportunities. Qualified medical procedures can require a named professional credential, including before NPC consent is requested. All consequences share the existing action transaction, time and resource ownership. No migration or new universal rank ladder. Actual occupation catalogues, employers, contracts, production and prices remain future work; fixture calibrations are provisional.
+Career points are retired for all professions. Old snapshots, offers and receipts can keep those fields. Leave them in place when reading an existing save. Never convert them to mastery, qualifications, reputation or money. Native demonstration requirements continue to use their own laws.
 
-Local suite: 103 passing tests (13 new profession tests).
+**Read the record.** The occupational description uses the strongest demonstrated skill and names it in the record. Equal mastery keeps the earlier skill. A learner can begin a second specialism without losing standing in the first. A learned skill starts at Beginner. A career with no learned skill carries no competence. Use the person's established form of address in dialogue. A professional description grants no job, institutional title, credential, consent or technique.
+
+**Judge the particular task.** A smith can be an expert at ironwork, a beginner at working horn and a stranger to the local guild. Check the requested work against the skills it uses. Use `minimumMastery` for competence, `requiresKnowledge` for an actual source, `specialisation` for a method, and `requiresQualifications` for a credential the employer or service really requires. A restricted medical procedure keeps its credential and consent checks. Passing an examination can earn a licence. The fee, time and effort of an attempted examination are real even on failure. Employers pay successful work from actual funds.
+
+**Teach through play.** The same mastery rules cover work, apprenticeship and Free Creation. An accessible method can come from a teacher, a manual, research or a personal discovery. Preserve the source as knowledge. For a distinct practical ability, an `apprentice` or `work` target can teach one named `skill` on success. Use `development.skills` for skills actually exercised, `challenge` for the ceiling of this application, and `method` for a required known fact. Use the mentorship system when the teacher's personal participation matters. The learner's potential affects progress. Routine work can bank experience, a difficult near miss can teach, and crossing a degree requires a successful demonstration. Resolve the work once.
+
+### Expanding a profession during play
+
+A trusted `gm-register` batch can add a new profession with `skills` and `qualifications` arrays. For an established field, use `professionExtensions`. This example assumes smithing already contains forging and the setting has established the indicated fact. The fact and the matching lesson or workshop can also be registered in the same batch.
+
+```json
+{
+  "professionExtensions": {
+    "smithing": {
+      "skills": ["inlay"],
+      "roles": {"inlay": "inlayer"},
+      "talent": {"inlay": "metalwork"},
+      "specialisations": {
+        "filigree": {
+          "knowledge": ["fact-wire-inlay"],
+          "mastery": {"forging": "Apprentice", "inlay": "Competent"},
+          "precision": 1,
+          "workmanship": 2
+        }
+      },
+      "recognitions": {
+        "filigree-master": {
+          "title": "Master of filigree",
+          "recognition": {"mastery": {"inlay": "Master"}, "specialisations": ["filigree"], "distinctions": 1}
+        }
+      }
+    }
+  }
+}
+```
+
+Extensions are additive. Declare talent and role names with the new skills they describe. Existing subjects and methods cannot be overwritten. A new definition teaches nobody. A practitioner who already meets the evidence requirements can qualify for the corresponding recognition immediately. Skill mastery, qualifications, usable specialisations, reputation and independently certified works can be combined in each recognition. Evaluate each recognition independently, including older named requirements. A specific language still matters to reading a text.
+
+For a design using the filigree technique, include both exercised skills in `creation.skills` and select `creation.specialisation`. Its precision and workmanship apply to that design. The ordinary creation rules retain materials, tools, contributors, approval for commissions and actual native requirements across the eight personal disciplines. This works for an individually developed method and for a school tradition. Other professions can use the same conditions on paid work or examinations. NPCs may seek known prerequisite lessons or certification for their own goals.
+
+### Beast forging in play
+
+A smith making an established personal hunt design can rely on the guild credential or demonstrate ability. The independent route requires forging at 20, rising to 30 plus enchantment at 20 for advanced designs. It also requires the beast-forging skill or familiarity with each beast material through relevant species knowledge, actual appraisal or one's own previous smithwork with it. The same attempt also practises a learned beast-forging skill. Independent access covers the original personal patterns only. Explicit restrictions on altered designs, institutional work and commissions still apply.
+
+New worlds have a practical lesson at the guild. Other teachers can offer instruction under their own terms. If an older campaign lacks the skill, add it through the regular authoring path when the teaching opportunity arises. Existing guild examinations use the same practical standard as new ones. The provisional examination requires forging 20, lasts half an hour, costs one copper and two mana and uses DC 10. The examination neither enrols an apprentice nor confers a general smithing rank.
 
 ## GM-led persistent world
 
@@ -3677,7 +3721,7 @@ Opt-in creation designs extend existing recipes, not a separate inventory or act
 
 A successful individual creation produces a distinct item ID in the existing owner's goods stock, with persistent maker, design, components, resolved properties, quality and revision. Legacy ordinary recipes keep their existing outputs and failure byproducts. Failed creation consumes inputs, retains tools, creates no individual object and grants no mastery. The new identity cannot be authored directly through GM registration, reproduced by static recipe outputs, or held by multiple stock owners. Existing sale, acquisition and inheritance stock operations preserve provenance. NPC livelihood production counts actual individual creations toward the output type's requested stock. Individual designs use ordinary personal or institutional craft; legacy automated recipe batches cannot manufacture these individual outputs until a meaningful machinery-quality law exists.
 
-Career competency is an optional per-skill record, independent of formal CP titles. Successful challenging creation increases only the skills exercised while the design's challenge exceeds demonstrated competency; repeating already mastered work does not award further mastery. Existing professional qualifications and career records retain their behaviour. Professional potential, talent, research, native techniques and capability-based rank recognition need further implementation; no universal progression ladder introduced.
+Practical competence is recorded by skill. Successful challenging creation increases only the skills exercised while the design's challenge exceeds demonstrated competency; repeating already mastered work does not award further mastery. Existing professional qualifications and career records retain their behaviour. See [Professions and paid work](#professions-and-paid-work) for the current rules.
 
 Three engine transaction regressions cover actual finite material gathering, component-dependent properties above 100, unique output and provenance, different artisans working identical materials, real skill growth, replay, sale and failed/unauthorised crafting. Latest regression pending (PR #19). Material refinement and transformation, rift resource discovery and ecological replenishment, per-item equipment use and wear, native artifact integration, experimentation and wider professional progression are the next connected work. No campaign migration.
 
@@ -3693,8 +3737,7 @@ Four new engine transaction tests cover refinement and conserved content, use of
 
 ## Creation III — recognised professional capability
 
-Existing profession titles may now require named demonstrated skill mastery and earned qualifications, including levels with no increase in career points. Prior levels must be met in order; ordinary CP-defined professions retain their behaviour. The career projection exposes the next recognition requirements without granting a credential or skill. Professional actions may independently require minimum demonstrated mastery. Authored challenging paid work, examinations and apprenticeships can exercise known skills (or the specific skill taught by that action); a successful action develops only those skills, plateaus at the challenge and shares exactly the same mastery routine as individual manufacture. Failed or impossible actions award no mastery. These are optional, profession-specific authored capabilities, not a new universal rank scheme. Growth currently uses the existing three-point ceiling per successful challenge; talent-sensitive growth, native techniques and exceptional constitutions are not yet integrated. Four new transaction tests cover capability-only titles, shared manufacture recognition, challenge plateaus, qualification gates, no CP substitution, failed work and replay. Corrected Creation II fixture fact IDs to the registry's canonical fact- prefix and made its failure scenario feasible rather than impossible. No campaign migration; expanded CI pending.
-
+Professional recognition uses the shared evidence checks described in [Professions and paid work](#professions-and-paid-work). A qualifying achievement can unlock work, a design and an earned title in the same field. Evidence from a different speciality matters only when that work requires it.
 
 ### Native precision in manufacture
 
@@ -3996,7 +4039,7 @@ Book XXXV confirmed 1423/1423. Book XXXVI's 96 failures traced to a single rejec
 
 ## World Foundation XXXVIII — The Age of Adventurers
 
-Connect the expanded bestiary to the existing guild, profession, goods and combat systems. Adventuring has fieldcraft, monster lore, earned field and hazard licences, four career titles and paid survey work. Six hostile bestiary bounty targets require actual guild membership, the appropriate qualification, verified fatal encounter and recovered trophy; payment transfers existing guild funds and stock exactly once. A separate one-use report requires the committed bounty receipt and awards real career CP and reputation. Three finite-stock specialist consumables (Hardened Bolt, Resonance Flare, Spirit Seal) enable appropriate paid kinetic, magical or spiritual counters only with the corresponding licence and actual stock, consumed on the attempted strike. They are consumable field equipment, not durable crafted armour/weapons; no free native cultivation powers. Intelligent non-hostile creatures have no kill contracts. Existing knowledge gates and nature damage responses apply. Three new tests cover earned career, one-time bounty/report and counter ownership. Balance provisional; no ecology expansion or campaign migration. CI pending.
+Connect the expanded bestiary to the existing guild, profession, goods and combat systems. Adventuring has fieldcraft, monster lore, earned field and hazard licences, independent professional recognition and paid survey work. Six hostile bestiary bounty targets require actual guild membership, the appropriate qualification, verified fatal encounter and recovered trophy; payment transfers existing guild funds and stock exactly once. A separate one-use report requires the committed bounty receipt and develops monster lore and awards reputation. Three finite-stock specialist consumables (Hardened Bolt, Resonance Flare, Spirit Seal) enable appropriate paid kinetic, magical or spiritual counters only with the corresponding licence and actual stock, consumed on the attempted strike. They are consumable field equipment, not durable crafted armour/weapons; no free native cultivation powers. Intelligent non-hostile creatures have no kill contracts. Existing knowledge gates and nature damage responses apply. Three new tests cover earned career, one-time bounty/report and counter ownership. Balance provisional; no ecology expansion or campaign migration. CI pending.
 
 ## World Foundation XXXIX — The Relics of the Hunt
 

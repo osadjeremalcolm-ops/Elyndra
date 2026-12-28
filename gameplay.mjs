@@ -429,7 +429,13 @@ function repeatableActivity(s,q){
  const p=t.profession;
  return ['work','apprentice'].includes(q.intent)&&p?.kind===q.intent&&Object.keys(t).every(k=>['location','progress','profession','affiliation'].includes(k))&&Object.keys(p).every(k=>['kind','profession','minimumCP','cost','seconds','dc','cp','uses','requiresSkills','requiresQualifications','requiresKnowledge','wage','fee','employer','reputation','skill','minimumMastery','development','minimumReputation','specialisation','mentor','recognition','legacyHall'].includes(k))&&!t.affiliation?.objective;
 }
-function recognition(s,a){return JSON.stringify(careerView(s,a).career?.map(c=>[c.profession,c.title,c.skills,c.qualifications])??[]);}
+function recognition(s,a){
+ // A newly usable specialty or a public distinction may arrive without
+ // changing the practitioner's general title. Stop the routine at that point.
+ return JSON.stringify(careerView(s,a).career?.map(c=>[
+  c.profession,c.title,c.skills,c.qualifications,c.specialisations,c.recognitions,c.distinctions
+ ])??[]);
+}
 // Only statuses known to this character and relevant to their location
 // can interrupt the skip. Remote undiscovered events are not revealed.
 function localEvents(s,a){return JSON.stringify((eventView(s,a).worldEvents??[]).filter(x=>x.location===s.actors[a].location).map(x=>[x.id,x.status]));}
@@ -585,8 +591,11 @@ function activityTotals(receipts,actorId){
  for(const r of receipts){
   if(r.success===true)successful++;else if(r.success===false)failed++;
   add('Mana',r.manaDelta);add('Stamina',r.staminaDelta);add('Stamina capacity',r.maxStaminaDelta);add('Health capacity',r.maxHpDelta);
-  if(r.occupation){const p=r.occupation;add('Coins',p.coinDelta);add(p.profession+' · professional progress',p.cpDelta);
-   for(const [skill,x] of Object.entries(p.mastery??{}))add(p.profession+' · '+skill+' mastery',x.after-x.before);
+  if(r.occupation){const p=r.occupation;add('Coins',p.coinDelta);
+   for(const [skill,x] of Object.entries(p.mastery??{})){
+    add(p.profession+' · '+skill+' mastery',x.after-x.before);
+    add(p.profession+' · '+skill+' SXP earned',x.experience?.earned);
+   }
   }
   for(const x of r.gameplayJustice??[])if(x.kind==='collect-fine')add('Coins',-x.fine);
   const gift=r.social?.support;if(gift?.dependent&&gift.from===actorId){add('Coins',-gift.amount);add('Child provision',gift.amount);}
