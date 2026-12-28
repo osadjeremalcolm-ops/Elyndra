@@ -4,7 +4,7 @@ import {creationGradeNames,finishedGradeView,knownAppraisals} from './creation-g
 import {workAssessment} from './authored-methods.mjs';
 import {createHash} from 'node:crypto';
 import {facilityOwner} from './facility-title.mjs';
-import {advanceMastery,eligibleSpecialisation,validCreationSpecialisation,validRecognition,meetsRecognition,professionalPrecision,validLanguageRequirement,languageReady} from './professions.mjs';
+import {advanceMastery,professionalApproach,creationSpecialisation,validCreationSpecialisation,validRecognition,meetsRecognition,professionalPrecision,validLanguageRequirement,languageReady} from './professions.mjs';
 import {validConvergence,nativeCreationReady,contributorMatches,creationContributors,validContributorRecord,validNativeWorkRecord} from './creation-convergence.mjs';
 import {validDistinction} from './artisan-distinction.mjs';
 import {validEquipmentDesign,equipmentCondition} from './crafted-equipment.mjs';
@@ -252,11 +252,12 @@ function validMethods(d,profession){
 }
 // This is a read-only description of the work for NPC study decisions.
 // Material access, institutional permission and native use stay in the planner.
-export function creationProfessionalRequirements(s,d){
+export function creationProfessionalRequirements(s,d,recipe){
  if(!d||d.manuscript?.stationery||!own(s.economy?.professions,d.profession))return null;
+ const specialisation=recipe===undefined?d.specialisation:creationSpecialisation(s,recipe)??d.specialisation;
  return {kind:'work',profession:d.profession,requiresSkills:[...d.skills],requiresQualifications:[],
   minimumMastery:Object.fromEntries((d.methods??[]).map(m=>[m.skill,m.minimum??10])),
-  ...(d.recognition?{recognition:d.recognition}:{}),...(d.specialisation?{specialisation:d.specialisation}:{}),
+  ...(d.recognition?{recognition:d.recognition}:{}),...(specialisation?{specialisation}:{}),
   ...(d.knowledge?{requiresKnowledge:d.knowledge}:{})};
 }
 function creationMethods(d,profession,career){
@@ -464,8 +465,9 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
   return {recipe,competency:Math.max(1,Math.min(100,writer.score)),
    personalModifier:writer.modifier,tools:{},selection:selected.selection,contributors:{}};
  }
- const profession=s.economy.professions[d.profession],specialisation=d.specialisation===undefined?null:eligibleSpecialisation(actor,profession,career,d.specialisation);
- if(d.specialisation!==undefined&&!specialisation)return {reason:'professional-capability'};
+ const profession=s.economy.professions[d.profession],key=creationSpecialisation(s,recipe)??d.specialisation;
+ const specialisation=key===undefined?null:professionalApproach(s,a,d.profession,key,recipe);
+ if(key!==undefined&&!specialisation)return {reason:'professional-capability'};
  if(d.methods?.some(m=>(mastery[m.skill]??10)<(m.minimum??10)))return {reason:'professional-capability'};
  if(d.methods&&d.process&&!Object.keys(r.inputs).some(k=>own(s.goods.items[k].material?.properties,d.process.treatment.property)))return {reason:'material-selection'};
  // The before/after reading cannot serve as a free assay. An unrelated
@@ -505,7 +507,7 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
   support=Math.max(support,Number((BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)>4n?4n:(BigInt(best)-BigInt(minimum))*4n/BigInt(minimum)));
  }
  const adjustment=Math.floor((competency-d.challenge)/10)+support+(specialisation?.precision??0)+professionalPrecision(actor,profession,career,skills);
- return {recipe,competency,adjustment,...(methods?{methods}:{}),...(practiceSkills?{practiceSkills}:{}),tools,workmanship:specialisation?.workmanship??0,selection:selected.selection,contributors,...(institutionOwner!==a&&own(s.organisations,institutionOwner)?{institution:institutionOwner}:{})};
+ return {recipe,competency,adjustment,...(specialisation?{approach:specialisation}:{}),...(methods?{methods}:{}),...(practiceSkills?{practiceSkills}:{}),tools,workmanship:specialisation?.workmanship??0,selection:selected.selection,contributors,...(institutionOwner!==a&&own(s.organisations,institutionOwner)?{institution:institutionOwner}:{})};
 }
 // Legacy batches use a common registered unit. Explicit measured batches
 // use grams per stock unit; different stock forms then share real mass.

@@ -95,10 +95,37 @@ export function independentHuntCraft(s,a,id){
  if(!meetsRecognition(s,a,smith,{mastery}))return false;
  const actor=s.actors[a];
  if(actor.career[smith].skills.includes('beast-forging'))return true;
- // Require familiarity with *each* beast material. A hunter can recognise
- // the species by the actual source of its drop. An appraiser or a smith
- // who previously worked that material need never have hunted it.
- const needed=new Set(Object.keys(design.inputs).filter(k=>k!=='forge-backing'));
+ return familiarInputs(s,a,smith,design.inputs,'forge-backing');
+}
+// Keep the historic stock recipes intact so a modified design cannot
+// inherit a personal exception to the credential written on it.
+const formulae={
+ 'brew-moonleaf':{ingredients:['moonleaf'],item:'moonleaf-draught',advanced:false},
+ 'brew-wintermoss':{ingredients:['winter-moss'],item:'wintermoss-salve',advanced:false},
+ 'brew-measured-moonleaf':{ingredients:['moonleaf'],item:'measured-moonleaf-draught',advanced:false,measured:true},
+ 'brew-stonebreak-elixir':{ingredients:['glasswing-scale','moonleaf'],item:'stonebreak-elixir',advanced:true},
+ 'brew-venomclearing-tonic':{ingredients:['thornstag-antler','winter-moss'],item:'venomclearing-tonic',advanced:true}
+};
+function fieldRecipe({ingredients,item,advanced,measured}){
+ const inputs=Object.fromEntries([...ingredients,'medicine-solvent'].map(k=>[k,1]));
+ const credential={profession:alchemy,qualification:advanced?'remedy-alchemy':'field-alchemy'};
+ const recipe={inputs,outputs:{[item]:1},failure:{'hunt-scrap':1},tools:{'hunt-alchemy-tools':1},credential};
+ if(measured)recipe.creation={profession:alchemy,skills:['preparation'],properties:{medicine:['moonleaf']},challenge:45,medicine:{property:'medicine',divisor:3,maximum:25,seconds:30}};
+ return recipe;
+}
+export function fieldAlchemyDesign(s,id){
+ const design=Object.hasOwn(formulae,id)&&formulae[id];
+ return design&&isDeepStrictEqual(s.goods.recipes[id],fieldRecipe(design))?design:null;
+}
+export function independentAlchemyCraft(s,a,id){
+ const design=fieldAlchemyDesign(s,id);
+ return !!design&&meetsRecognition(s,a,alchemy,{mastery:{preparation:design.advanced?35:20}})
+  &&familiarInputs(s,a,alchemy,s.goods.recipes[id].inputs,'medicine-solvent');
+}
+// A maker can know each active material by appraisal, knowledge of its
+// source species, or prior successful use in this trade.
+function familiarInputs(s,a,profession,inputs,carrier){
+ const actor=s.actors[a],needed=new Set(Object.keys(inputs).filter(k=>k!==carrier));
  for(const item of needed){
   const facts=Object.values(s.goods.items[item].appraisal??{});
   if(facts.length&&facts.every(k=>actor.knowledge.includes(k)))needed.delete(item);
@@ -110,12 +137,26 @@ export function independentHuntCraft(s,a,id){
   if(fact&&actor.knowledge.includes(fact))needed.delete(g.item);
  }
  if(!needed.size)return true;
+ return usedMaterials(s,a,profession,needed);
+}
+function usedMaterials(s,a,profession,needed){
  for(const {creationRecord:r} of Object.values(s.goods.items)){
-  if(r?.maker!==a||r.residue||s.goods.recipes[r.design].creation.profession!==smith)continue;
+  if(r?.maker!==a||r.residue||s.goods.recipes[r.design].creation.profession!==profession)continue;
   for(const item of needed)if(r.components[item]>0)needed.delete(item);
   if(!needed.size)return true;
  }
  return false;
+}
+// Licensing and independent access are checked by the batch owner.
+// This distinction only prices the unfamiliar work after that check.
+export function relyingOnMaterialKnowledge(s,a,recipe){
+ const r=s.goods.recipes[recipe],trade=r?.credential?.profession;
+ if(!r?.credential||!((trade===alchemy&&fieldAlchemyDesign(s,recipe))||(trade===smith&&huntEquipmentDesign(s,recipe))))return false;
+ const c=s.actors[a].career?.[trade];
+ if(!c||c.qualifications.includes(r.credential.qualification)||trade===smith&&c.skills.includes('beast-forging'))return false;
+ const active=new Set(Object.keys(r.inputs));
+ active.delete(trade===smith?'forge-backing':'medicine-solvent');
+ return !usedMaterials(s,a,trade,active);
 }
 export function installHuntEquipmentTargets(s,q,made,location){
  if(!made?.key)return;
@@ -199,8 +240,9 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
   b.targets['craft-'+id]=goods(forge,{kind:'craft',recipe:id,cost:x.advanced?5:2,seconds:1800,dc:x.advanced?12:8,uses:30});
   if(x.activation){const f=x.activation.fact;b.facts[f]={...fact(artificers,'The '+x.name+' can release '+x.activation.name+' using its actual resonance, stored structure and the wielder’s mana.'),discovery:'resolved'};b.targets['study-'+id]={location:forge,progress:0,context:{actorId:'a',description:'Study the crafted weapon activation method.',dc:1,cost:1,seconds:600,uses:1,requiresKnowledge:[],successFacts:[f]}};}
  }
- for(const [recipe,input,out,hp] of [['brew-moonleaf','moonleaf','moonleaf-draught',20],['brew-wintermoss','winter-moss','wintermoss-salve',14]]){
-  b.recipes[recipe]={inputs:{[input]:1,'medicine-solvent':1},outputs:{[out]:1},failure:{'hunt-scrap':1},tools:{'hunt-alchemy-tools':1},credential:{profession:alchemy,qualification:'field-alchemy'}};
+ for(const [recipe,hp] of [['brew-moonleaf',20],['brew-wintermoss',14]]){
+  const out=formulae[recipe].item;
+  b.recipes[recipe]=fieldRecipe(formulae[recipe]);
   b.targets[recipe]=goods(lab,{kind:'craft',recipe,cost:2,seconds:600,dc:8,uses:50});
   b.targets['use-'+out]={location:lab,progress:0,portableItem:true,healthCare:{kind:'treat',hp,cost:0,seconds:30,uses:100,medicine:{item:out,amount:1}}};
  }
@@ -208,13 +250,14 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
  // field medicines compatible. Real market stock, tools and solvent are
  // sufficient for an ordinary apprentice to begin earning through craft.
  const measured='brew-measured-moonleaf',dose='measured-moonleaf-draught';
- b.recipes[measured]={inputs:{moonleaf:1,'medicine-solvent':1},outputs:{[dose]:1},failure:{'hunt-scrap':1},tools:{'hunt-alchemy-tools':1},credential:{profession:alchemy,qualification:'field-alchemy'},creation:{profession:alchemy,skills:['preparation'],properties:{medicine:['moonleaf']},challenge:45,medicine:{property:'medicine',divisor:3,maximum:25,seconds:30}}};
+ b.recipes[measured]=fieldRecipe(formulae[measured]);
  b.targets[measured]=goods(lab,{kind:'craft',recipe:measured,cost:2,seconds:600,dc:8,uses:30});
  b.targets['sell-measured-moonleaf']=goods(lab,{kind:'sell',vendor:store,item:dose,quantity:1,price:5,uses:30,medicineSupply:{design:measured,minimumPotency:1}});
  b.targets['buy-measured-moonleaf']=goods(lab,{kind:'buy',vendor:store,item:dose,quantity:1,price:6,uses:30,medicineSupply:{design:measured,minimumPotency:1}});
  b.targets['hunt-remedy-exam']=training(lab,alchemy,alchemists,'qualify',{minimumCP:6,requiresSkills:['preparation'],requiresQualifications:['field-alchemy'],minimumMastery:{preparation:35},qualification:'remedy-alchemy',fee:2});
- for(const [out,inputs] of [['stonebreak-elixir',{'glasswing-scale':1,'moonleaf':1,'medicine-solvent':1}],['venomclearing-tonic',{'thornstag-antler':1,'winter-moss':1,'medicine-solvent':1}]]){
-  const recipe='brew-'+out,m=fieldMedicines[out];b.recipes[recipe]={inputs,outputs:{[out]:1},failure:{'hunt-scrap':1},tools:{'hunt-alchemy-tools':1},credential:{profession:alchemy,qualification:'remedy-alchemy'}};
+ for(const out of ['stonebreak-elixir','venomclearing-tonic']){
+  const recipe='brew-'+out,m=fieldMedicines[out];
+  b.recipes[recipe]=fieldRecipe(formulae[recipe]);
   b.targets[recipe]=goods(lab,{kind:'craft',recipe,cost:3,seconds:900,dc:12,uses:50});
   b.targets['use-'+out]={location:lab,progress:0,portableItem:true,healthCare:{kind:'treat',hp:m.hp,cost:0,seconds:m.seconds,uses:100,medicine:{item:out,amount:1},remedy:true}};
  }

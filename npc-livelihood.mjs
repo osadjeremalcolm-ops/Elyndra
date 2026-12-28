@@ -18,6 +18,7 @@ import {facilityOwner} from './facility-title.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials,creationProfessionalRequirements} from './material-creation.mjs';
 import {nativeCreationReady} from './creation-convergence.mjs';
 import {marketPrice,creationSupplyItem,prepareGoods} from './goods.mjs';
+import {independentHuntCraft,independentAlchemyCraft,fieldAlchemyDesign} from './hunt-crafting.mjs';
 import {craftedMedicine,selectMedicineDose} from './field-items.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
 import {prepareCommissionSale} from './workshop-commissions.mjs';
@@ -69,11 +70,28 @@ export function localCraftDesign(s,id,t){
   const order=s.targets[p.order]?.goods?.commission;
   if(s.goods.commissions?.[p.order]?.status!=='open'||order?.maker&&order.maker!==id||s.goods.commissions[p.order].customer===id)return;
  }
- const r=s.goods.recipes[p.recipe],d=r.creation;
+ // Fixed-dose preparations have no Free Creation record. Only the
+ // original, unchanged field formulae disclose this method.
+ const r=s.goods.recipes[p.recipe],d=r.creation??(fieldAlchemyDesign(s,p.recipe)&&{profession:r.credential.profession,skills:['preparation']});
  if(!d||d.manuscript?.stationery||r.manual&&!actor.knowledge.includes(r.manual)||
     [p.requiresKnowledge,d.knowledge,d.manuscript?.requiresKnowledge,d.manuscript?.facts].some(keys=>keys?.some(k=>!actor.knowledge.includes(k)))||
     !nativeCreationReady(s,id,d))return;
  return d;
+}
+// A personal goal and a livelihood policy use the same disclosed method.
+// Orders and institutional work always retain their licence requirements.
+export function localCraftRequirements(s,a,t){
+ const d=localCraftDesign(s,a,t);
+ if(!d)return;
+ const {recipe,order,institution}=t.goods,{credential}=s.goods.recipes[recipe];
+ const need=creationProfessionalRequirements(s,d,recipe);
+ if(!need)return;
+ if(credential?.profession===d.profession&&(institution||order||t.affiliation||
+    !(independentHuntCraft(s,a,recipe)||independentAlchemyCraft(s,a,recipe))))
+  need.requiresQualifications=[...new Set([...need.requiresQualifications,credential.qualification])];
+ const recognition=s.targets[order]?.goods?.commission?.recognition;
+ if(recognition)need.recognition=combinedRecognition(s.economy.professions[d.profession],need.recognition,recognition);
+ return need;
 }
 export function livelihoodGoals(s,a){
  const actor=s.actors[a],n=actor.agency;
@@ -118,7 +136,7 @@ function policyGoals(s,a,owner,p){
   const goals=Object.entries(p.opportunities).flatMap(([id,fact])=>{const t=s.targets[id],x=t.profession;return actor.knowledge.includes(fact)&&!t.secret&&!t.opportunity&&!annihilatedLocation(s,t.location)&&knownGoal(x)?[x]:[];});
   for(const [id,t] of Object.entries(s.targets)){
    const x=t.profession,knowledge=x?.requiresKnowledge;
-   if(own(opportunities,id)||!x?.legacyHall||!x.uses||t.secret||t.opportunity||t.location!==actor.location||!knowledge?.length||!knowledge.every(k=>actor.knowledge.includes(k))||!goals.some(g=>professionalGoalDependency(actor.career?.[x.profession],x,g,s)))continue;
+   if(own(opportunities,id)||!x?.legacyHall||!x.uses||t.secret||t.opportunity||t.location!==actor.location||!knowledge?.length||!knowledge.every(k=>actor.knowledge.includes(k))||!goals.some(g=>professionalGoalDependency(actor.career?.[x.profession],x,g,s,a)))continue;
    if(prepareProfession(s,actor,t,{actorId:a,intent:x.kind,targetId:id}).reason)continue;
    opportunities[id]=knowledge[0];
   }
@@ -172,7 +190,11 @@ function policyGoals(s,a,owner,p){
   return !!c?.skills.includes(r.skill)&&(c.mastery?.[r.skill]??10)>=r.minimumMastery&&condition.maximum-condition.remaining>=Math.min(r.restore,condition.maximum);
  };
  // Known recipes create demand for inputs beyond protected reserves.
- const knowsGoods=t=>!t.goods?.requiresKnowledge?.some(k=>!actor.knowledge.includes(k));
+ const knowsGoods=t=>{
+  const x=t.goods,r=x?.kind==='craft'&&s.goods.recipes[x.recipe];
+  return !x?.requiresKnowledge?.some(k=>!actor.knowledge.includes(k))&&(!r||
+   (!r.manual||actor.knowledge.includes(r.manual))&&!r.creation?.knowledge?.some(k=>!actor.knowledge.includes(k)));
+ };
  const eligible=Object.entries(opportunities).filter(([id,fact])=>!annihilatedLocation(s,s.targets[id].location)&&(!institutional||stockOwner===owner&&institutionalStockAt(s,owner,s.targets[id].location)===owner||s.targets[id].location===actor.location)&&!s.targets[id].secret&&!s.targets[id].opportunity&&actor.knowledge.includes(fact)&&knowsGoods(s.targets[id]));
  // Keep known work in view when choosing lessons, even if the worker
  // cannot yet take the job. Only pursue a shift or lesson they can use.
@@ -184,20 +206,20 @@ function policyGoals(s,a,owner,p){
      (closedBusiness(s,x.employer)||professionalPay(s,a,x).wage>s.economy.balances[x.employer]))return [];
   return [x];
  });
- const requirements=goals.map(x=>professionalPrerequisites(s,x));
+ const requirements=goals.map(x=>professionalPrerequisites(s,x,a));
  const development=t=>{
   const x=t.profession;
   return disclosed(x)&&['apprentice','qualify'].includes(x.kind)&&meetsProfessionalRequirements(s,a,x)&&professionalStudyNeeded(actor.career?.[x.profession],x,requirements);
  };
  const paidLesson=x=>!institutional&&!x.supportFor&&goals.some((g,i)=>{
   if(g===x||g.profession!==x.profession)return false;
-  if(professionalGoalDependency(actor.career?.[x.profession],x,g,s))return true;
+  if(professionalGoalDependency(actor.career?.[x.profession],x,g,s,a))return true;
   const proof=requirements[i].recognition?.demonstrations;
   return proof?.some(id=>s.targets[id]?.profession===x&&missingDemonstrations(s,a,x.profession,[id]).size);
  });
  // A known, open order creates demand for one delivery, even if this
  // workshop has no reason to keep a finished example for itself.
- const required={...p.stock},plans={},orders=new Set();
+ const required={...p.stock},plans={},orders=new Set(),precision=new Map();
  // A disclosed local creation offer exposes its actual purchasable lot.
  // Remote offers can satisfy explicit output-type demand but do not reveal
  // hidden lot identities or intrinsic compatibility before arrival.
@@ -216,12 +238,12 @@ function policyGoals(s,a,owner,p){
   }else if(!Object.keys(design.outputs).some(k=>deficit(k,t)>0))continue;
   // Training for an unmet personal order comes from known policy offers.
   // Let the workshop check supplies and access before pursuing a lesson.
-  const d=!institutional&&localCraftDesign(s,a,t);
-  if(d&&['professional-capability','professional-recognition'].includes(prepareGoods(s,actor,t,{actorId:a,targetId:id,intent:'craft'}).reason)){
-   const need=creationProfessionalRequirements(s,d);
-   const order=s.targets[x.order]?.goods?.commission;
-   if(order?.recognition)need.recognition=combinedRecognition(s.economy.professions[d.profession],need.recognition,order.recognition);
-   goals.push(need);requirements.push(professionalPrerequisites(s,need));
+  const need=!institutional&&localCraftRequirements(s,a,t);
+  if(need){
+   const plan=prepareGoods(s,actor,t,{actorId:a,targetId:id,intent:'craft'});
+   if(['professional-capability','professional-recognition'].includes(plan.reason)){
+    goals.push(need);requirements.push(professionalPrerequisites(s,need,a));
+   }else if(plan.approach)precision.set(id,plan.approach.precision);
   }
   const choice=chooseNpcCreationMaterials(s,design,stockOwner,a,{reserve:p.stock,supplies}),r=choice===null?design:resolveCreationMaterials(s,design,choice)?.recipe??design;
   plans[id]=r;
@@ -339,6 +361,8 @@ function policyGoals(s,a,owner,p){
     // Retain explicitly protected reserves, including reusable tools.
     if(Object.entries(r.inputs).some(([k,v])=>have(k)-v<wanted(k)))continue;
     priority=x.order?60:35+Math.max(...missing.map(k=>urgency(deficit(k,t),Math.min(Number.MAX_SAFE_INTEGER,wanted(k)+(sales.get(k)??0)))));
+    // Prefer the more reliable of similarly urgent personal orders.
+    priority+=precision.get(targetId)??0;
     if(institutional&&x.institution.wage>0&&n.livelihood&&s.economy.balances[a]<n.livelihood.coinReserve)priority+=20;
    }else{
     const missing=supplyDemand(t);if(!missing)continue;

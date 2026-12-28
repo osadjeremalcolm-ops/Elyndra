@@ -1,4 +1,5 @@
 import {vocationalHistory} from './vocational-history.mjs';
+import {standardFields} from './professional-fields.mjs';
 import {professionalTerms} from './professions.mjs';
 import {continentalBeasts,continentalHistories} from './starting-world-lives.mjs';
 import {installEnterprises} from './enterprise-finance.mjs';
@@ -286,6 +287,10 @@ function communityBatch(c,roleSeed){
  return b;
 }
 function register(s,inputs,tag){
+ // Each era may introduce a different trade after the initial foundation.
+ for(const [trade,x] of Object.entries(standardFields(inputs.professions??{}))){
+  Object.assign(inputs.professions[trade].specialisations??={},x.specialisations);
+ }
  const q={requestId:'foundation-'+tag,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};
  const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error('Foundation '+tag+': '+JSON.stringify(r.result));return r.state;
 }

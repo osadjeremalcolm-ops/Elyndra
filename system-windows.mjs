@@ -150,11 +150,19 @@ function creationMethodRows(methods,preview=false){
   return [row(m.name,technique.join(' · ')||'Technique')];
  });
 }
+function approachRows(approach,created=false){
+ if(!approach)return [];
+ const terms=[label(approach.route)];
+ if(approach.precision)terms.push('precision '+signed(approach.precision));
+ if(approach.workmanship&&created)terms.push('workmanship '+signed(approach.workmanship));
+ if(approach.extraCost)terms.push('effort +'+approach.extraCost+' MU');
+ return [row(label(approach.key),terms.join(' · '))];
+}
 // Keep the raw workshop contract for ordinary inspections, plus a native
 // read-only record for a ready proposal with disclosed professional methods.
 export function withWorkshopRecord(quote){
- if(!quote.ready||quote.intent!=='craft'||!quote.methods?.length)return quote;
- const methods=creationMethodRows(quote.methods,true);
+ if(!quote.ready||quote.intent!=='craft'||!quote.methods?.length&&!quote.approach)return quote;
+ const methods=[...approachRows(quote.approach),...creationMethodRows(quote.methods,true)];
  if(!methods.length)return quote;
  // Arcane and Runic mana are already in the action's total.
  const costs={vital:'Vital Force',su:'Soul units',charge:'Runic charge',wear:'Runic wear',sru:'Spatial resonance',
@@ -1147,6 +1155,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(num(r.maxHpDelta)&&r.maxHpDelta)rows.push(row('Health capacity',signed(r.maxHpDelta),'HP'));
  if(num(r.health?.hpDelta)&&r.health.hpDelta&&!r.health.medicineConsumed)rows.push(row('Health',signed(r.health.hpDelta),'HP'));
  if(r.health?.treatedInjury&&!r.health.medicineConsumed)rows.push(row('Injury treated',label(r.health.treatedSite)??'Yes'));
+ rows.push(...approachRows(r.occupation?.approach??r.inventory?.approach,!!r.inventory?.creation));
  if(num(r.occupation?.coinDelta)&&r.occupation.coinDelta)rows.push(row('Coins',signed(r.occupation.coinDelta)));
  if(r.occupation?.produced)rows.push(row('Made for employer',r.occupation.produced.name+' × '+r.occupation.produced.quantity));
  if(r.occupation?.bonus)rows.push(row('Premium included',r.occupation.bonus,'coins'));

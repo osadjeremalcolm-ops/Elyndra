@@ -2775,6 +2775,43 @@ The engine carries fractions below one XP under the relevant skill until they ad
 
 These rates and standards are provisional. Assess a specific situation using actual access, tuition, materials, living expenses and other obligations. Never convert old points or replay historical actions to apply a change of rules.
 
+### Specialised work across professions
+
+Start with the work. A surveyor who has taken bearings can attempt a difficult survey. A specialist in precision surveying has a better chance of getting it right. If the client requires a licensed surveyor or a guild-recognised expert, check that condition separately. Keep an early lesson, a simple helper shift and an examination on their existing terms.
+
+New worlds install the relevant fields for their professions, including those introduced by historical civilisations. The 24 skilled professions across the different eras support 36 standard fields. Market assistance remains ordinary unskilled work. The existing campaign registration accepts `standardFields(state.economy.professions)` from `professional-fields.mjs` as `professionExtensions`. Use this once when adopting the rules in an existing campaign. It skips missing skills and existing definitions. It awards no skills, titles or qualifications.
+
+For an authored trade, this example allows a river pilot to attempt a crossing under several conditions. The example assumes an existing steering skill, shoal notes and a real ferry job in the same profession.
+
+```json
+{
+  "pilotage": {
+    "mastery": {"steering": 40},
+    "precision": 2,
+    "workmanship": 3,
+    "generalist": {
+      "mastery": {"steering": 20},
+      "demonstrations": ["ferry"],
+      "knowledge": ["fact-shoals"],
+      "experiment": true
+    }
+  }
+}
+```
+
+Place this entry under `specialisations`. Set `specialisation` on the job or creation to select the field. The planner checks the following routes in order. It charges the quoted cost once on a committed attempt, including a failed attempt.
+
+| Route | Evidence for this crossing | Precision | Workmanship when creating | Extra effort |
+| --- | --- | ---: | ---: | ---: |
+| Specialist | Steering 40 | +2 | +3 | 0 |
+| Experience | Steering 20 and a successful ferry job by this pilot | −1 | −1 | 0 |
+| Knowledge | Steering 20 and the shoal notes | −2 | −2 | 1 MU |
+| Experiment | Steering 20 and an offer permitting experimentation | −4 | −3 | 2 MU |
+
+The generalist foundation always applies to the three alternatives. Omit an alternative to withhold it. A foundation alone accepts demonstrated skill. Each list requires every listed entry. The standard fields use the relevant working skill. A character relying on material knowledge for an independent personal pattern pays the knowledge cost. A trained or experienced maker can use the cheaper route. Workmanship affects created objects only. The workshop, resource and action owners resolve the full cost, stock, outcome and learning.
+
+Use `recognition.specialisations` on a contract for a compulsory field. A protected professional technique can declare its own `specialisation` alongside its source and foundations. Those always require full specialist eligibility. Required skills, knowledge of the actual method, qualifications, expressed constitutions, consent and native powers remain binding. A generalist can attempt the outcome without acquiring a protected method. Only skills actually exercised receive practice. Existing authored fields with no alternative remain exclusive. NPCs use the same terms when choosing work, arranging instruction and recovering enough to complete a shift.
+
 ### Expanding a profession during play
 
 A trusted `gm-register` batch can add a new profession with `skills` and `qualifications` arrays. For an established field, use `professionExtensions`. This example assumes smithing already contains forging and the setting has established the indicated ordinary resolved fact. The fact and the matching lesson or workshop can also be registered in the same batch.
@@ -2962,6 +2999,10 @@ An NPC customer can place or cancel an order. An idle NPC artisan can independen
 An older skill-bearing paid receipt with no worker ID can count for a sole player when it is marked as a player action and the trade, skill, duration and net wage match performed work. This display rule grants no demonstration credit. Ambiguous records and failed crafts without a reliable maker are omitted. Earlier campaigns need no conversion.
 
 ### Beast forging in play
+
+Specialist precision and workmanship for beast forging require 30 in both forging and beast forging. Training in the subject, independent ability, recognition as a specialist and the guild credential are separate.
+
+The parallel field alchemy rule covers five standard personal formulae. Basic preparations require preparation 20 and advanced remedies require 35, along with familiarity with every active ingredient. Specialist medicinal preparation begins at 50. A fixed dose retains its original effect. Measured doses use the ordinary workmanship and potency rules. A changed recipe or commissioned or institutional brew retains its stated credential.
 
 A smith making an established personal hunt design can rely on the guild credential or demonstrate ability. The independent route requires forging at 20, rising to 30 plus enchantment at 20 for advanced designs. It also requires the beast-forging skill or familiarity with each beast material through relevant species knowledge, actual appraisal or one's own previous smithwork with it. The same attempt also practises a learned beast-forging skill. Independent access covers the original personal patterns only. Explicit restrictions on altered designs, institutional work and commissions still apply.
 
@@ -3916,7 +3957,7 @@ The established Runic professional-precision service can now support an individu
 
 Optional profession talent maps connect named professional skills to disciplines in the existing shared actor development potential groups. Related skills can use the same discipline and multiple related disciplines can share one group, including native disciplines, without a parallel talent roll. Unmapped or absent potential retains the legacy growth ceiling of three. Initial F/E/D/C/B/A/S/SS ceilings per successful challenging action are 1/2/3/4/6/9/13/18 mastery points, bounded by the actual challenge. Potential alone grants no skill, credential, knowledge, item, rank or successful action. Both manufacture and professional development use the same rule; private grades are not added to career projections. Existing native enrollment or authored actor development provides the group; independent professional assessment and population generation remain future integration.
 
-Optional profession-specific specialisations require actual named skill mastery and may also require known facts, earned qualifications and an expressed matching constitutional identity in the existing development record. A profession target may require such a specialisation. A creation design may explicitly bind one relevant specialisation whose mastery skills are all exercised by the design. Bounded precision and workmanship bonuses apply only to that design; no bypass of stock, tools, consent, or native capabilities, and no general combat or power-system modifier. Career projection shows eligible specialisations only. The phase-tempering test is an illustrative authored technique, not a new canonical constitution or power system. Four new transaction tests exercise talent divergence, challenge plateau, group reuse in crafting, inherited specialisation gating and realised quality. Coefficients and specialisation caps remain provisional; no campaign migration.
+Optional profession-specific specialisations require actual named skill mastery and may also require known facts, earned qualifications and an expressed matching constitutional identity in the existing development record. A profession target may require such a specialisation. A creation design can bind a field through its exercised skills. See [specialised work](#specialised-work-across-professions) for generalist foundations and protected methods. Benefits apply to the relevant work or design. Stock, tools, consent and native capabilities remain required. Career projection shows eligible specialisations only. The phase-tempering test is an illustrative authored technique, not a new canonical constitution or power system. Four new transaction tests exercise talent divergence, challenge plateau, group reuse in crafting, inherited specialisation gating and realised quality. Coefficients and specialisation caps remain provisional; no campaign migration.
 
 
 ## Creation V — reusable designs and material choice
