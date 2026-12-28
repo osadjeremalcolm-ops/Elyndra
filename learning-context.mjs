@@ -5,6 +5,7 @@ import {mortalDisciplines} from './world-inheritance.mjs';
 import {isNativePreparation} from './native-development.mjs';
 import {pursuitContext} from './pursuit-learning.mjs';
 import {ordinarySkillNames,ordinarySkillView,personalLessons} from './contextual-checks.mjs';
+import {professionalTechniques} from './professions.mjs';
 import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {restrictedTitle} from './families.mjs';
 
@@ -28,7 +29,7 @@ const paths={
  mysticism:[/\b(mysticism|liturgy|consecration|sacred rite)\b/i,
   'Liturgy, local observance and a patron’s own will.']
 };
-const lesson=/\b(?:practi[cs](?:e[sd]?|ing)|train(?:s|ed|ing)?|learn(?:s|t|ed|ing)?|teach(?:es|ing|ers?)?|taught|instruct(?:ion|or|ed|ing)|lessons?|students?|pupils?|drills?|spar(?:ring)?|exercises?|apprentice\w*|mentor(?:ship|ing)?|stud(?:y|ying|ied|ies)|tutor(?:ing)?|manuals?|workmanship|copying|rehears\w*|cultivat\w*|conditioning|demonstrat\w*|try again|show me how)\b/i;
+const lesson=/\b(?:practi[cs](?:e[sd]?|ing)|train(?:s|ed|ing)?|learn(?:s|t|ed|ing)?|teach(?:es|ing|ers?)?|taught|instruct(?:ion|or|ed|ing)|lessons?|students?|pupils?|drills?|spar(?:ring)?|exercises?|apprentice\w*|mentor(?:ship|ing)?|stud(?:y|ying|ied|ies)|tutor(?:ing)?|manuals?|research(?:ed|ing)?|experiment(?:s|ed|ing|ation)?|workmanship|copying|rehears\w*|cultivat\w*|conditioning|demonstrat\w*|try again|show me how)\b/i;
 const profile=/\b(?:biography|personal profile|outlook|temperament|upbringing|raised (?:by|in|among)|grew up|former|prefers?|habit|impatient|insists?|by trade|self taught|learns? best|tends to)\b/i;
 const tradition=/\b(?:tradition\w*|customs?|teaching style|apprentices usually|by convention|(?:school|lineage|guild|college|monastery|workshop|household|academy|temple|clan) (?:teaches|holds|expects|requires|favours))\b/i;
 const verbal=/\b(?:predict\w*|compar\w*|explain\w*|what did|what would|reported|described|wants to know|hypothes\w*)\b/i;
@@ -46,7 +47,7 @@ function request(x){
  return x;
 }
 
-// Only the batch knows which unlabelled trade receipts belong to its player.
+// Older work receipts without an actor can be attributed only inside their own player batch.
 // Historical native training and checks must name their own participant.
 function practiceSubjects(viewer,entries,playerSteps){
  const disciplines=new Set(),skills=new Set(),professions=new Set(),actions=[],preparation=new Map(),learned=new Set();
@@ -73,16 +74,28 @@ function practiceSubjects(viewer,entries,playerSteps){
     preparation.set(d,{revision:r.revision,kind:r[field].kind,success:r.success});
    }
   }
+  // Research names its own practitioner, even outside a player batch.
+  // An NPC's experiment cannot be evidence of the viewer's practice.
+  const study=r.discovery?.practice;
+  if(study?.actorId===viewer){
+   professions.add(study.profession);
+   for(const k of Object.keys(study.mastery??{}))skills.add(k);
+   if(r.success)for(const id of r.discovery.learned??[])learned.add(id);
+  }
+  const job=r.occupation;
+  if(job?.actorId===viewer||playerSteps&&job&&!job.actorId){
+   if(job.profession&&(job.mentorship||job.mastery||job.skill||job.qualification||job.technique))professions.add(job.profession);
+   if(job.skill)skills.add(job.skill);
+   if(job.technique)skills.add(job.technique.skill);
+   for(const k of Object.keys(job.mastery??{}))skills.add(k);
+  }
   if(!playerSteps)continue;
   // Contextual attempts can also exercise a native art.
   if(r.martialConditioning?.trainingDelta||r.martialMastery)disciplines.add('martial');
   if(r.spiritualInsight?.gain)disciplines.add('soul');
   if(r.formulaInsight)disciplines.add('arcane');
   if(r.glyphInsight)disciplines.add('runic');
-  const job=r.occupation;
-  if(job?.profession&&(job.mentorship||job.mastery||job.skill||job.qualification))professions.add(job.profession);
-  if(job?.skill)skills.add(job.skill);
-  for(const work of [job,r.inventory,r.health]){
+  for(const work of [r.inventory,r.health]){
    for(const k of Object.keys(work?.mastery??{}))skills.add(k);
   }
  }
@@ -186,8 +199,17 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
  if(hint.profession)professions.add(hint.profession);
  if(!disciplines.size)for(const d of mortalDisciplines)if(paths[d][0].test(topic))disciplines.add(d);
  if(!skills.size)for(const k of ordinarySkillNames)if(text.includes(phrase(k)))skills.add(k);
- if(!professions.size)for(const [k,c] of Object.entries(actor.career??{})){
-  if(text.includes(phrase(k))||c.skills.some(skill=>text.includes(phrase(skill))||skills.has(skill)))professions.add(k);
+ // A reader may know the method's name before taking up the trade.
+ // Match only the viewer's own sources, never a teacher's private ones.
+ const methods=new Map();
+ for(const k of professions.size?professions:Object.keys(s.economy?.professions??{})){
+  if(!Object.hasOwn(s.economy?.professions??{},k))continue;
+  const knownMethods=professionalTechniques(s,viewer,k);
+  const mentioned=knownMethods.filter(t=>text.includes(phrase(t.name))||skills.has(t.skill));
+  if(mentioned.length||text.includes(phrase(k))||actor.career?.[k]?.skills.some(skill=>text.includes(phrase(skill))||skills.has(skill))){
+   if(actor.career?.[k]||knownMethods.length)professions.add(k);
+  }
+  if(knownMethods.length)methods.set(k,mentioned.length?mentioned:knownMethods);
  }
  if(restrictedTitle(s,viewer))disciplines.clear();
  // Use earned, actor-scoped evidence. A request by itself says nothing
@@ -196,11 +218,13 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
  const experience=practiceRecord?.slice(0,4).map(({skill,successes,setbacks})=>({skill,successes,setbacks}));
  const craft=[...professions].flatMap(profession=>{
   const c=Object.hasOwn(actor.career??{},profession)?actor.career[profession]:null;
-  if(!c)return [];
-  const relevant=c.skills.filter(k=>skills.has(k));
-  return [{profession,skills:(relevant.length?relevant:c.skills).slice(0,4),qualifications:c.qualifications.slice(0,3)}];
+  const techniques=methods.get(profession)?.slice(0,4);
+  if(!c&&!techniques)return [];
+  const held=c?.skills??[],relevant=held.filter(k=>skills.has(k));
+  return [{profession,skills:(relevant.length?relevant:held).slice(0,4),qualifications:c?.qualifications.slice(0,3)??[],
+   ...(techniques?{techniques}:{})}];
  }).slice(0,4);
- const subjects=[...disciplines,...skills,...professions];
+ const subjects=[...disciplines,...skills,...professions,...craft.flatMap(c=>c.techniques?.map(t=>t.name)??[])];
  const phrases=subjects.map(phrase);
  const localFocus=subjects.length&&topic?tokens(topic).some(w=>w.length>=4&&!lesson.test(w)):false;
  const query=new Set(tokens([topic,...subjects].join(' ')).filter(w=>w.length>=4&&!filler.has(w)));

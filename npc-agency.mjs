@@ -381,7 +381,12 @@ export function rankedGoals(s,actorId,awareness,development=[],developmentTarget
  // The expedition owner has already assessed the return budget. Do not
  // re-offer generic surveys that contradict its decision to withdraw.
  const surveys=frontier.some(g=>g.intent==='move'&&g.motive==='survival')?[]:surveyGoals(s,actorId);
- return [...n.goals.filter(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&nativeGoalRelevant(s,actorId,g)),...opportunityGoals(s,a),...eventGoals(s,a),...academicGoals(s,actorId),...justiceGoals(s,actorId),...obligationGoals(s,actorId),...familyBondGoals(s,actorId),...mentorshipGoals(s,actorId,development,developmentTargets),...expeditionGoals(s,actorId,!frontier.some(g=>g.intent==='move'&&g.motive==='survival')),...surveys,...frontier,...militaryGoals(s,actorId),...reactiveCombatGoals(s,actorId,awareness),...rehabilitationGoals(s,actorId),...healerGoals(s,actorId),...sacredResponseGoals(s,actorId),...livelihoodGoals(s,actorId),...civilianGoals(s,actorId),...sponsorshipGoals(s,actorId),...circleCompetitionGoals(s,actorId),...arenaGoals(s,actorId)].map(g=>({g,score:goalScore(s,actorId,g)})).sort((a,b)=>b.score-a.score||(a.g.id<b.g.id?-1:a.g.id>b.g.id?1:0)).map(x=>x.g);
+ // A chosen livelihood lesson can motivate a request. The conversation
+ // and the actual supervised work still resolve as separate actions.
+ const employment=livelihoodGoals(s,actorId);
+ const tuition=employment.filter(g=>g.intent==='apprentice'&&s.targets[g.targetId]?.profession?.mentor);
+ const mentorship=mentorshipGoals(s,actorId,tuition.length?[...development,...tuition]:development,developmentTargets);
+ return [...n.goals.filter(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&nativeGoalRelevant(s,actorId,g)),...opportunityGoals(s,a),...eventGoals(s,a),...academicGoals(s,actorId),...justiceGoals(s,actorId),...obligationGoals(s,actorId),...familyBondGoals(s,actorId),...mentorship,...expeditionGoals(s,actorId,!frontier.some(g=>g.intent==='move'&&g.motive==='survival')),...surveys,...frontier,...militaryGoals(s,actorId),...reactiveCombatGoals(s,actorId,awareness),...rehabilitationGoals(s,actorId),...healerGoals(s,actorId),...sacredResponseGoals(s,actorId),...employment,...civilianGoals(s,actorId),...sponsorshipGoals(s,actorId),...circleCompetitionGoals(s,actorId),...arenaGoals(s,actorId)].map(g=>({g,score:goalScore(s,actorId,g)})).sort((a,b)=>b.score-a.score||(a.g.id<b.g.id?-1:a.g.id>b.g.id?1:0)).map(x=>x.g);
 }
 // The two principals know the disposition even without a party or a
 // formal introduction. An ordinary forced hold or an escape is not peace.

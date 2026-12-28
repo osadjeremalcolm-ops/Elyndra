@@ -256,6 +256,39 @@ export function prepareRecipeBatch(s,a,recipe,units=1,stockOwner=a,individualCre
  return {success:yes,failure:no};
 }
 export function applyRecipeBatch(s,a,plan,success,stockOwner=a){const delta=success?plan.success:plan.failure;change(s.goods.stocks[stockOwner],delta);return {...delta};}
+// A practical exercise uses the worker's own samples, even on a failed
+// attempt. It creates no recipe output, credential, sale or extra check.
+export function validPracticeGoods(s,p){
+ const x=p.practice,g=s.goods;
+ return !!g&&rec(x)&&Object.keys(x).every(k=>k==='samples'||k==='tools')&&
+  quantities(g,x.samples)&&quantities(g,x.tools)&&
+  Object.keys(x.samples).length+Object.keys(x.tools).length>0&&
+  Object.keys(x.samples).every(k=>g.items[k].kind==='material'&&k!==p.beastTraining?.material)&&
+  Object.keys(x.tools).every(k=>g.items[k].kind==='tool');
+}
+export function preparePracticeBatch(s,a,{samples,tools},conditioning){
+ const stock=s.goods.stocks[a],reserve=s.actors[a].agency?.livelihood?.stock;
+ const spent=net(samples,{});
+ // A training feed has its own quantity. Validation prevents assigning
+ // the same material to both purposes. Settle both in one stock change.
+ const success={...conditioning?.success,...spent},failure={...conditioning?.failure,...spent};
+ if(!stock||!fits(stock,success)||!fits(stock,failure)||
+    Object.keys(samples).some(k=>count(stock,k)-samples[k]<count(reserve,k)))return {reason:'materials-or-tools'};
+ const retained=[];
+ for(const [item,n] of Object.entries(tools)){
+  const condition=ordinaryIntegrity(s,item);
+  if(count(stock,item)<n||condition?.remaining===0)return {reason:'materials-or-tools'};
+  // Include the current integrity in the scheduler's quote. A changed
+  // or spent tool cannot complete a previously planned exercise.
+  if(condition)retained.push({item,remaining:condition.remaining});
+ }
+ return {success,failure,retained};
+}
+export function applyPracticeBatch(s,a,plan,success){
+ const materials=applyRecipeBatch(s,a,plan,success);
+ const toolWear=(plan.retained??[]).map(({item})=>spendOrdinaryUse(s,item)).filter(Boolean);
+ return {...(Object.keys(materials).length?{materials}:{}),...(toolWear.length?{toolWear}:{})};
+}
 // Disclose only the next local purchase, gathering action or preparation.
 // Quote the whole ingredient bill before proposing any expenditure. A
 // later sale, failed brew or exhausted source changes the next decision.

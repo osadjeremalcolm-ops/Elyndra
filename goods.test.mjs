@@ -3041,3 +3041,25 @@ test('institutional medicine opens a new branch depot only on a successful local
  const collision=structuredClone(s);collision.world.entities[depot]=structuredClone(s.world.entities.shop);collision.goods.stocks[depot]={};
  assert.deepEqual(next(collision),[]);reject(collision,'buy','doses','inventory-unavailable');
 });
+
+test('a studied technique becomes usable in a real design only after successful practice',()=>{
+ const s=creationFixture(70,true),d=s.economy.professions.smith;
+ const source='fact-wire-setting';
+ s.world.facts[source]={kind:'fact',entityId:'shop',text:'Set the channel against the grain.',discovery:'resolved',revision:0};
+ s.actors.a.knowledge.push(source);
+ d.skills.push('wires');d.techniques={wires:{name:'Channel inlay',source,foundations:{forging:20}}};
+ s.targets.setting={location:'yard',progress:0,profession:{profession:'smith',kind:'apprentice',employer:'shop',skill:'wires',
+  requiresSkills:[],requiresQualifications:[],wage:0,fee:0,seconds:60,cost:1,reputation:0,uses:2,dc:1,
+  development:{skills:['wires'],challenge:35}}};
+ const design=s.goods.recipes.design.creation;
+ design.skills.push('wires');
+ design.recognition={demonstrations:['setting']};
+ validate(s);
+ reject(s,'craft','createSword','professional-capability');
+ const n=step(s,'apprentice','setting');
+ const made=act(n,'craft','createSword');
+ assert.equal(made.result.success,true,made.result.reason);
+ assert.ok(made.result.inventory.mastery.wires);
+ assert.equal(made.state.goods.stocks.a[made.result.inventory.creation.item],1);
+ validate(made.state);
+});

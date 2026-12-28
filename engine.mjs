@@ -212,7 +212,7 @@ import {weaponDelivery,reconcileEquipment,spendEquipmentWear,spendEquipmentActiv
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,manifestationBody,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
-import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,professionalGoalDependency,professionalQualificationNeeded,professionalPrerequisites,professionalTerms} from './professions.mjs';
+import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,missingDemonstrations,professionalGoalDependency,professionalQualificationNeeded,professionalPrerequisites,professionalTerms} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,speechOnly,validDialogue,dialogueView,socialObligations,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
@@ -5504,7 +5504,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const transit=movement&&gateTravel?applyGateTravel(n,q.actorId,gateTravel):null;
  const finance=enterprise&&success?applyEnterprise(n,q,enterprise):null;
  const occupation=profession?applyProfession(n,q,profession,success,{total,dc:action.dc,interrupted}):null;
- const discovery=context?applyContext(n,q,context,success):null;
+ const discovery=context?applyContext(n,q,context,success,{total,dc:action.dc,interrupted}):null;
  if(joint)for(let i=1;i<joint.parts.length;i++){
   const {targetId}=joint.parts[i];
   if(success)n.targets[targetId].progress++;
@@ -6973,7 +6973,7 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
  if(a.mana<action.cost) return fail('resource');
  if(t.opportunity&&action.seconds>t.opportunity.closesAt-s.time)return fail('opportunity-unavailable');
  if(s.revision===Number.MAX_SAFE_INTEGER || s.time>Number.MAX_SAFE_INTEGER-action.seconds || t.progress===Number.MAX_SAFE_INTEGER || a.proficiency>Number.MAX_SAFE_INTEGER-Math.floor(a.attribute/2)-20) return fail("overflow");
- const modifier=context?.routine?0:warfare&&!warfare.certain?warfare.modifier:(context?.check?.actor.modifier??goods?.creation?.personalModifier??(Math.floor((a.attribute-10)/2)+a.proficiency))+(martial?.modifier??0)+(soul?.modifier??0)+(arcane?.modifier??0)+(arcaneUse?.modifier??0)+(runic?.modifier??0)+(runicUse?.modifier??0)+(soulAccess?.modifier??0)+(technique?.modifier??0)+(grand?.modifier??0)+(support?.modifier??0)+(dimensional?.modifier??0)+(transmutation?.modifier??0)+(covenant?.modifier??0)+(mysticism?.modifier??0)+(godhood?.modifier??0)+(patronageEffect?.modifier??0)+(patronage?.modifier??0)+(combat?.precision??0)+(combat?.fighting?.bonus??0)+(profession?.modifier??0)+beastTalent(s,q.actorId,t)+beastConditioningBonus(s,q.actorId,t)+(goods?.creation?.adjustment??0)+(goods?.appraisal?.adjustment??0)+(goods?.repair?.adjustment??0)+(goods?.certification?.adjustment??0);
+ const modifier=context?.routine?0:warfare&&!warfare.certain?warfare.modifier:(context?.check?.actor.modifier??goods?.creation?.personalModifier??(Math.floor((a.attribute-10)/2)+a.proficiency))+(martial?.modifier??0)+(soul?.modifier??0)+(arcane?.modifier??0)+(arcaneUse?.modifier??0)+(runic?.modifier??0)+(runicUse?.modifier??0)+(soulAccess?.modifier??0)+(technique?.modifier??0)+(grand?.modifier??0)+(support?.modifier??0)+(dimensional?.modifier??0)+(transmutation?.modifier??0)+(covenant?.modifier??0)+(mysticism?.modifier??0)+(godhood?.modifier??0)+(patronageEffect?.modifier??0)+(patronage?.modifier??0)+(combat?.precision??0)+(combat?.fighting?.bonus??0)+(profession?.modifier??0)+(context?.practice?.modifier??0)+beastTalent(s,q.actorId,t)+beastConditioningBonus(s,q.actorId,t)+(goods?.creation?.adjustment??0)+(goods?.appraisal?.adjustment??0)+(goods?.repair?.adjustment??0)+(goods?.certification?.adjustment??0);
  if(!Number.isSafeInteger(modifier+20))return fail('overflow');
  // Do not consume rare materials or wear a facility for an already certain proof.
  if(cultivationAid?.mode==='breakthrough'&&modifier-cultivationAid.proofModifier+1>=action.dc)return fail('cultivation-aid');
@@ -7520,7 +7520,13 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  // invented admission, automatic wage or awarded mastery.
  if(s.economy?.professions&&n.goals.some(g=>!g.done&&s.targets[g.targetId]?.profession)){
   const disclosed=t=>t?.location===a.location&&t.profession?.uses&&!t.secret&&!t.opportunity&&!t.profession.requiresKnowledge?.some(k=>!known.has(k));
-  const lessons=localTargets.filter(([,t])=>disclosed(t)&&['apprentice','qualify'].includes(t.profession.kind));
+  const proofs=new Set(n.goals.filter(g=>!g.done).flatMap(g=>s.targets[g.targetId]?.profession?.recognition?.demonstrations??[]));
+  const lessons=localTargets.filter(([id,t])=>{
+   if(!disclosed(t))return false;
+   if(proofs.has(id))return true;
+   const p=t.profession;
+   return ['apprentice','qualify'].includes(p.kind)||p.kind==='work'&&p.wage>p.fee&&Object.hasOwn(s.economy.professions[p.profession]?.techniques??{},p.skill);
+  });
   const eligibleGoal=g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||known.has(g.requiresKnowledge))&&!g.inputs&&['work','apprentice','qualify'].includes(g.intent)&&disclosed(s.targets[g.targetId])&&s.targets[g.targetId].profession.kind===g.intent;
   // In this bounded read-only pass, assess funding only when the actual
   // planner reports a resource shortfall. Never commit the preview.
@@ -7570,12 +7576,21 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
     const career=a.career?.[p.profession];
     // Direct prerequisites take precedence. One required examination can
     // expose a further lesson requirement; it does not grant the exam.
-    const requirements=[p];
-    for(const [id,t] of lessons)if(id!==goal.targetId&&professionalQualificationNeeded(career,t.profession,p)&&capabilityBlocked(assess(id,t,'qualify')))requirements.push(professionalPrerequisites(s,t.profession));
-    const candidates=lessons.filter(([id,t])=>id!==goal.targetId&&!authored.has(id)&&requirements.some(required=>professionalGoalDependency(career,t.profession,required))).map(([id,t])=>({id,t,intent:t.profession.kind,result:assess(id,t,t.profession.kind)}));
+    const requirements=[p],missing=missingDemonstrations(s,actorId,p.profession,p.recognition?.demonstrations);
+    for(const [id,t] of lessons){
+     if(id===goal.targetId||!missing.has(id)&&!professionalQualificationNeeded(career,t.profession,p))continue;
+     if(capabilityBlocked(assess(id,t,t.profession.kind)))requirements.push(professionalPrerequisites(s,t.profession));
+    }
+    const candidates=lessons.filter(([id,t])=>id!==goal.targetId&&!authored.has(id)&&
+     (missing.has(id)||requirements.some(required=>professionalGoalDependency(career,t.profession,required,s)))
+    ).map(([id,t])=>({id,t,intent:t.profession.kind,result:assess(id,t,t.profession.kind)}));
     const ready=candidates.find(x=>!x.result.reason);
     if(ready&&add(ready.id,ready.t,ready.intent,goal))break;
     if(candidates.some(x=>x.result.reason==='resource'&&recover(x.result.needed,goal)))break;
+    // A blocked lesson can motivate a request through mentorshipGoals.
+    // The ordinary planner still refuses the lesson until consent exists.
+    for(const x of candidates)if(x.intent==='apprentice'&&x.result.reason==='mentorship-consent')
+     choices.push({id:x.id,source:'native-development',targetId:x.id,intent:x.intent,motive:goal.motive,priority:goal.priority,repeat:false,done:false});
    }
   }
  }

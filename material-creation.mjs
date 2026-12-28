@@ -271,7 +271,7 @@ export function validateCreation(s,r){
       JSON.stringify(b.language)!==JSON.stringify(prior.language))throw Error('invalid manuscript edition');
   }else if(b.edition!==undefined&&b.edition!==1)throw Error('invalid manuscript edition');
  }
- if(d.recognition!==undefined&&!validRecognition(profession,d.recognition))throw Error('invalid creation recognition');
+ if(d.recognition!==undefined&&!validRecognition(profession,d.recognition,s))throw Error('invalid creation recognition');
  if(!validDistinction(d))throw Error('invalid creation distinction');
  if(!validConvergence(s,r))throw Error('invalid creation convergence');
  if(!validEquipmentDesign(s,d,s.goods.items[out[0][0]].kind))throw Error('invalid creation equipment design');

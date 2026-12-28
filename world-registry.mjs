@@ -100,9 +100,9 @@ import {registerSponsorships} from './academy-sponsorship.mjs';
 import {registerArenaMatches} from './academy-arena.mjs';
 import {registerEvents} from './world-events.mjs';
 import {registerJustice,sharedJusticeKinds,judicialNotice,validJudicialSighting} from './justice.mjs';
-import {registerGoods,applyRecipeBatch} from './goods.mjs';
+import {registerGoods,applyRecipeBatch,preparePracticeBatch,applyPracticeBatch} from './goods.mjs';
 import {masteryPoints} from './martial-mastery.mjs';
-import {skillDegree,validateCredential,hasCredential,validLanguageRequirement,languageReady} from './professions.mjs';
+import {skillDegree,validateCredential,hasCredential,validLanguageRequirement,languageReady,validResearchPractice,prepareResearchPractice,applyResearchPractice} from './professions.mjs';
 import {repeatableBeastManifestation} from './beast-utility.mjs';
 import {registerRegionalLocations,regionAt} from './world-scope.mjs';
 // GM authors world definitions; only the shared resolver commits consequential actions.
@@ -248,7 +248,7 @@ export function applyRegistration(s,inputs){
  // Extend an existing field as a craft evolves. No change to a person's
  // knowledge, skills or standing is made by declaring a skill or method.
  for(const [key,ext] of Object.entries(inputs.professionExtensions??{})){
-  if(!id(key)||!own(s.economy?.professions,key)||!only(ext,['skills','qualifications','talent','roles','specialisations','recognitions']))throw Error('invalid profession extension');
+  if(!id(key)||!own(s.economy?.professions,key)||!only(ext,['skills','qualifications','talent','roles','techniques','specialisations','recognitions']))throw Error('invalid profession extension');
   const d=s.economy.professions[key];
   let size=0;
   for(const k of ['skills','qualifications'])if(own(ext,k)){
@@ -256,8 +256,8 @@ export function applyRegistration(s,inputs){
    size+=ext[k].length;
    d[k].push(...ext[k]);
   }
-  for(const k of ['talent','roles','specialisations','recognitions'])if(own(ext,k)){
-   if(!rec(ext[k])||(['talent','roles'].includes(k)&&Object.keys(ext[k]).some(x=>!ext.skills?.includes(x))))throw Error('invalid professional method');
+  for(const k of ['talent','roles','techniques','specialisations','recognitions'])if(own(ext,k)){
+   if(!rec(ext[k])||(['talent','roles','techniques'].includes(k)&&Object.keys(ext[k]).some(x=>!ext.skills?.includes(x))))throw Error('invalid professional method');
    size+=Object.keys(ext[k]).length;
    add(d[k]??={},ext[k],copy);
   }
@@ -906,7 +906,7 @@ function validArtGrant(s,t,b){
    native[0]==='covenantUse'?only(t.covenantUse,['law','pact','mode','method','focus'])&&t.covenantUse.mode==='cooperative':
    only(t.godhoodUse,['law','domain','mode','shaping'])&&t.godhoodUse.mode==='anchor'
   );
-  if(!only(x,['tools','samples','language'])||x.language!==undefined&&!validLanguageRequirement(s,x.language)||!stockMap(x.tools)||!stockMap(x.samples)||c.uses!==1||!c.successFacts.length||!c.requiresKnowledge.length||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k))||own(c,'sharedSurvey')||own(c,'sharedJustice')||own(c,'siteSurvey')||own(c,'riftSurvey')||!only(t,['location','progress','context','physical',...(personal?native:[])]))throw Error('invalid contextual research');
+  if(!only(x,['tools','samples','language','practice'])||own(x,'practice')&&(!(c.dc>0)||c.check||!validResearchPractice(s,x.practice))||x.language!==undefined&&!validLanguageRequirement(s,x.language)||!stockMap(x.tools)||!stockMap(x.samples)||c.uses!==1||!c.successFacts.length||!c.requiresKnowledge.length||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k))||own(c,'sharedSurvey')||own(c,'sharedJustice')||own(c,'siteSurvey')||own(c,'riftSurvey')||!only(t,['location','progress','context','physical',...(personal?native:[])]))throw Error('invalid contextual research');
  }
  if(own(c,'sharedJustice')&&(c.sharedJustice!==true||own(c,'actorId')||c.uses!==1||c.successFacts.length||!only(t,['location','progress','context'])||own(c,'sharedSurvey')||own(c,'siteSurvey')||own(c,'riftSurvey')||!Object.entries(s.justiceActions??{}).some(([k,p])=>s.targets[k]===t&&sharedJusticeKinds.includes(p.kind)&&!own(p,'offense'))))throw Error('invalid shared justice procedure');
  // A shared observation can concern an ordinary local mystery, not only a
@@ -950,19 +950,26 @@ export function prepareContext(a,t,q,s){
  if(requirements){const stock=s.goods?.stocks[q.actorId]??{};for(const k of new Set([...Object.keys(requirements.tools),...Object.keys(requirements.supplies)]))if((stock[k]??0)-(requirements.supplies[k]??0)<(requirements.tools[k]??0))return {reason:'contextual-materials'};}
  const x=c.research;
  if(x&&!languageReady(a,x.language))return {reason:'language-comprehension'};
+ const practice=x?.practice?prepareResearchPractice(s,q.actorId,x.practice):null;
+ if(practice?.reason)return practice;
  if(x){const stock=s.goods?.stocks[q.actorId]??{};for(const k of new Set([...Object.keys(x.tools),...Object.keys(x.samples)]))if((stock[k]??0)-(x.samples[k]??0)<(x.tools[k]??0))return {reason:'research-materials'};}
+ // Professional experiments use the same reserves and wear as lessons.
+ // Their supplies are already priced here, never as a second action.
+ const batch=practice&&(Object.keys(x.tools).length||Object.keys(x.samples).length)?preparePracticeBatch(s,q.actorId,x):null;
+ if(batch?.reason)return {reason:'research-materials'};
  const check=c.check?prepareCheck(s,t):null;
  if(check?.reason)return check;
- return {action:{cost:c.cost,seconds:c.seconds,dc:c.dc??null},...(check?{check}:!own(c,'dc')?{routine:true}:{}),successFacts:c.successFacts,...(x?{samples:Object.fromEntries(Object.entries(x.samples).map(([k,n])=>[k,-n]))}:{}),...(use?{facility:use.item}:{}),...(requirements?{supplies:Object.fromEntries(Object.entries(requirements.supplies).map(([k,n])=>[k,-n]))}:{}),...(reward?{reward}:{})};
+ return {action:{cost:c.cost,seconds:c.seconds,dc:c.dc??null},...(check?{check}:!own(c,'dc')?{routine:true}:{}),successFacts:c.successFacts,...(practice?{practice}:{}),...(batch?{batch}:x?{samples:Object.fromEntries(Object.entries(x.samples).map(([k,n])=>[k,-n]))}:{}),...(use?{facility:use.item}:{}),...(requirements?{supplies:Object.fromEntries(Object.entries(requirements.supplies).map(([k,n])=>[k,-n]))}:{}),...(reward?{reward}:{})};
 }
-export function applyContext(s,q,plan,success){
+export function applyContext(s,q,plan,success,resolution={}){
  if(!sharedContextWork(s.targets[q.targetId])&&!s.targets[q.targetId].context.research&&s.targets[q.targetId].context.sharedSurvey!==true&&s.targets[q.targetId].context.sharedJustice!==true&&s.targets[q.targetId].context.publicNotice!==true&&!(s.targets[q.targetId].warfare&&s.targets[q.targetId].militaryRoutine===true)&&s.targets[q.targetId].combat?.repeatable!==true&&!repeatableBeastManifestation(s.targets[q.targetId],s)&&!repeatableGuardian(s,s.targets[q.targetId])&&s.targets[q.targetId].martialTrial?.training!==true&&s.targets[q.targetId].wildlifeInstinct?.kind!=='feed'&&(!s.targets[q.targetId].biologicalEvolution||success))s.targets[q.targetId].context.uses--;
  const source=s.targets[q.targetId].covenantUse?.source;
  if(source){const original=s.targets[source];if(!original?.context.uses)throw Error('cooperative source exhausted');original.context.uses--;if(success)original.progress++;}
  const a=s.actors[q.actorId],learned=success?plan.successFacts.filter(k=>!a.knowledge.includes(k)):[];
  a.knowledge.push(...learned);
  if(success&&s.targets[q.targetId].context.culturalLesson)return applyCultureLesson(s,q);
- const samples=plan.samples&&Object.keys(plan.samples).length?applyRecipeBatch(s,q.actorId,{success:plan.samples,failure:plan.samples},success):null;
+ const spent=plan.batch?applyPracticeBatch(s,q.actorId,plan.batch,success):null;
+ const samples=spent?spent.materials:plan.samples&&Object.keys(plan.samples).length?applyRecipeBatch(s,q.actorId,{success:plan.samples,failure:plan.samples},success):null;
  const supplies=plan.supplies&&Object.keys(plan.supplies).length?applyRecipeBatch(s,q.actorId,{success:plan.supplies,failure:plan.supplies},success):null;
  const reward=success&&plan.reward?{...plan.reward}:null;
  if(reward){s.economy.balances[reward.payer]-=reward.coins;s.economy.balances[q.actorId]+=reward.coins;}
@@ -977,10 +984,16 @@ export function applyContext(s,q,plan,success){
  const item=plan.facility,building=item&&s.goods.items[item];
  const facility=building&&{name:building.name,...spendEquipmentWear(s,{item,wear:s.goods.recipes[building.creationRecord.design].creation.facility.durability.wear})};
  if(plan.routine&&!supplies&&!facility)return null;
- return {learned,...(facility?{facility}:{}),...(samples?{samples}:{}),...(supplies?{supplies}:{}),...(reward?{reward}:{}),...(skillAttainment?{skillAttainment}:{}),...(success&&s.targets[q.targetId].context.sharedSurvey===true?{survey:{actor:q.actorId,target:q.targetId}}:{})};
+ const practice=plan.practice?applyResearchPractice(s,q,plan.practice,success,resolution):null;
+ return {learned,...(practice?{practice}:{}),...(spent?.toolWear?{toolWear:spent.toolWear}:{}),...(facility?{facility}:{}),...(samples?{samples}:{}),...(supplies?{supplies}:{}),...(reward?{reward}:{}),...(skillAttainment?{skillAttainment}:{}),...(success&&s.targets[q.targetId].context.sharedSurvey===true?{survey:{actor:q.actorId,target:q.targetId}}:{})};
 }
 // Local known methods only: outcome facts remain private until resolved.
 export function researchOptions(s,actorId){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
- return targetEntries(s).filter(([,t])=>t.context?.research&&t.location===a.location&&(!own(t.context,'actorId')||t.context.actorId===actorId)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k))&&t.context.successFacts.some(k=>!a.knowledge.includes(k))).map(([targetId,t])=>{const c=t.context;return {targetId,intent:'attempt',description:c.description,seconds:c.seconds,cost:c.cost,tools:{...c.research.tools},samples:{...c.research.samples},...(c.research.language?{language:structuredClone(c.research.language),languageReady:languageReady(a,c.research.language)}:{})};});
+ return targetEntries(s).filter(([,t])=>t.context?.research&&t.location===a.location&&(!own(t.context,'actorId')||t.context.actorId===actorId)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k))&&t.context.successFacts.some(k=>!a.knowledge.includes(k))).map(([targetId,t])=>{
+  const c=t.context,p=c.research.practice;
+  const knownSkill=k=>{const x=s.economy.professions[p.profession].techniques?.[k];return !x||a.knowledge.includes(x.source);};
+  const training=p?{practice:{profession:p.profession,skills:p.skills.filter(knownSkill),challenge:p.challenge},
+   practiceReady:!prepareResearchPractice(s,actorId,p).reason}:{};
+  return {targetId,intent:'attempt',description:c.description,seconds:c.seconds,cost:c.cost,...training,tools:{...c.research.tools},samples:{...c.research.samples},...(c.research.language?{language:structuredClone(c.research.language),languageReady:languageReady(a,c.research.language)}:{})};});
 }

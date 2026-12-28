@@ -159,7 +159,10 @@ test('unattributed work is never recovered from an NPC merely sharing the locati
  const {state,result}=runGmBatch(s,batch(s,[step]));
  assert.equal(result.status,'committed',JSON.stringify(result.steps));
  assert.equal(result.steps[0].playerReceipt,undefined);
- assert.equal(state.actors.b.career.smith.cp,4);
+ const c=state.actors.b.career.smith;
+ assert.deepEqual(c.skills,['temper']);
+ assert.equal(c.reputation,1);
+ assert.equal(c.cp??0,0);
  assert.equal(result.grounding?.learning,undefined);
  assert.equal(read(state)?.learning,undefined);
  assert.equal(read(state,{learning:{profession:'smith'}}).learning.craft,undefined);
