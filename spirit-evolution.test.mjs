@@ -8,6 +8,8 @@ import {currentFixture,resolveCurrent,resolveEncounter,validate,view} from './en
 import {emptyWorld} from './world-registry.mjs';
 import {livelihoodGoals} from './npc-livelihood.mjs';
 import {prepareOrganisation,prepareAffiliation,recruitmentGoals,institutionalDutyGoals} from './organisations.mjs';
+import {contractContributionAllowed} from './institutional-contracts.mjs';
+import {prepareTravel} from './travel-law.mjs';
 import {houseSuccessionGoals} from './politics.mjs';
 import {prepareProfession,nativeLesson,mentorshipGoals,mentorships} from './professions.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -24,6 +26,32 @@ function fixture(goals=[],individual=lineage){let s=currentFixture('spirit-evolu
  const r=resolveCurrent(s,{requestId:'register',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));return r.state;
 }
 function request(s,targetId,requestId=targetId,actorId='lion'){return {requestId,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId,intent:'cultivate-covenant',targetId};}
+// A blocked duty does not freeze a free spirit. Check the actual alternative
+// against its native owner and prove it made no progress on the blocked task.
+function assertSpiritPractice(s,id,blocked){
+ const q={...request(s,'lion',id),intent:'npc-turn'};
+ const {state:n,result:r}=resolveCurrent(s,q,'world');
+ assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true);
+ const {intent,targetId}=r.npcAction;
+ assert.equal(intent,'cultivate-covenant');assert.notEqual(targetId,blocked);
+ const plan=prepareCovenant(s,{actorId:'lion',intent,targetId},n.targets[targetId]);
+ assert.equal(plan.reason,undefined);assert.equal(r.elapsed,plan.action.seconds);
+ assert.equal(n.time-s.time,r.elapsed);assert.equal(s.actors.lion.mana-n.actors.lion.mana,plan.action.cost);
+ if(!s.covenant.lion.cru){
+  assert.equal(r.covenant.kind,'resonate');assert.ok(plan.action.cost>0&&plan.gain>0);
+  assert.equal(r.covenant.cruDelta,plan.gain);
+ }else{
+  assert.equal(r.covenant.kind,'study');assert.ok(plan.cru>0&&r.covenant.studyDelta>0);
+  assert.equal(r.covenant.cruDelta,-plan.cru);
+ }
+ assert.equal(n.covenant.lion.cru,s.covenant.lion.cru+r.covenant.cruDelta);
+ assert.deepEqual(n.targets[blocked],s.targets[blocked]);
+ assert.deepEqual(n.actors.lion.agency.goals,s.actors.lion.agency.goals);
+ assert.deepEqual(n.actors.lion.career,s.actors.lion.career);
+ assert.deepEqual(n.actors.lion.knowledge,s.actors.lion.knowledge);
+ assert.equal(n.actors.lion.location,s.actors.lion.location);
+ return n;
+}
 test('independent branching spirit evolution resolves, charges and persists through existing engine',()=>{let s=fixture();const act=(target,id=target)=>{const r=resolveCurrent(s,request(s,target,id),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;};const reject=(target)=>assert.equal(resolveCurrent(s,request(s,target),'gm').result.status,'rejected');
  reject('evolve');act('perceive');act('resonate');reject('evolve');reject('proof2');reject('wrong');assert.equal(resolveCurrent(s,request(s,'proof','observer','a'),'player').result.status,'rejected');act('proof');const q=request(s,'evolve'),before=s.actors.lion.living.health.maxHp,reserve=s.covenant.lion.cru;const r=resolveCurrent(s,q,'gm');assert.equal(r.result.covenant.spiritEvolution.name,'Storm Lion');s=r.state;validate(s);assert.equal(s.actors.lion.living.health.maxHp,before+20);assert.equal(s.covenant.lion.cru,reserve-2);assert.equal(s.covenant.lion.spiritForm.form,'storm');assert.equal(resolveCurrent(s,q,'gm').state,s);assert.equal(evolvedProtection(s,'lion',{onSuccess:{damage:20,damageKind:'spiritual'}},true).plan.onSuccess.damage,15);assert.equal(view(s,'lion','world').covenant.spiritEvolution.reserveBonus,10);act('proof2');act('evolve2');assert.equal(s.covenant.lion.spiritForm.prior.form,'storm');assert.equal(view(s,'lion','world').covenant.spiritEvolution.reserveBonus,20);assert.equal(Object.keys(s.covenantPacts??{}).length,0);reject('proof');});
 test('cyclic or artifact-bound lineage definitions fail',()=>{const x=structuredClone(lineage);x.forms.storm.parent='tempest';assert.equal(validSpiritLineage({lineage:x}),false);assert.equal(validSpiritLineage({lineage,artifact:{}}),false);});
@@ -248,7 +276,13 @@ test('an independent spirit seeks disclosed guild employment, earns its own wage
  assert.equal(joined.result.status,'committed',JSON.stringify(joined.result));assert.equal(joined.result.npcAction.targetId,'join');assert.equal(joined.state.organisations.guild.members.lion.role,'member');assert.equal(joined.state.organisations.guild.members.lion.standing,0);assert.deepEqual(joined.state.economy.balances,s.economy.balances);assert.deepEqual(resolveCurrent(joined.state,q,'world').result,joined.result);s=joined.state;
  for(let i=0;i<2;i++){
   const workRequest={...request(s,'lion','earn-'+i),intent:'npc-turn'},out=resolveCurrent(s,workRequest,'world');
-  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'work');assert.equal(out.result.occupation.coinDelta,3);assert.equal(out.state.organisations.guild.members.lion.standing,(i+1)*2);assert.equal(out.state.actors.lion.career.archive.cp,i+1);assert.equal(out.state.economy.balances.lion,(i+1)*3);assert.equal(out.state.economy.balances.guild,20-(i+1)*3);assert.deepEqual(resolveCurrent(out.state,workRequest,'world').result,out.result);s=out.state;validate(s);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'work');assert.equal(out.result.occupation.coinDelta,3);assert.equal(out.state.organisations.guild.members.lion.standing,(i+1)*2);
+  const growth=out.result.occupation.mastery.interpretation;
+  assert.equal(growth.before,s.actors.lion.career.archive.mastery?.interpretation??10);
+  assert.ok(growth.experience.earned>0&&growth.after>growth.before);
+  assert.equal(out.state.actors.lion.career.archive.mastery.interpretation,growth.after);
+  assert.equal(out.state.actors.lion.career.archive.cp,0);
+  assert.equal(out.state.economy.balances.lion,(i+1)*3);assert.equal(out.state.economy.balances.guild,20-(i+1)*3);assert.deepEqual(resolveCurrent(out.state,workRequest,'world').result,out.result);s=out.state;validate(s);
  }
  assert.deepEqual(s.covenant.lion,before);assert.equal(Object.keys(s.covenantPacts??{}).length,0);assert.equal(turn(s,'satisfied').result.status,'rejected');
  s.actors.lion.agency.goals.push({id:'leave-archive',targetId:'leave',intent:'leave',motive:'growth',priority:90,repeat:false,done:false});
@@ -282,7 +316,11 @@ test('a free spirit can accept paid closed-guild employment and build its own fi
  const broke=structuredClone(s);broke.economy.balances.guild=5;assert.equal(turn(broke,'lion','unfunded').result.institution.status,'declined');
  const exhausted=structuredClone(s);exhausted.targets.work.profession.uses=0;assert.equal(turn(exhausted,'lion','exhausted').result.institution.status,'declined');
  const accept=turn(s,'lion','accept');assert.equal(accept.result.institution.status,'accepted',JSON.stringify(accept.result));s=accept.state;assert.equal(s.organisations.guild.recruitment[key].status,'accepted');assert.equal(s.economy.balances.lion,1);
- const wage=turn(s,'lion','earn');assert.equal(wage.result.npcAction.targetId,'work');s=wage.state;assert.equal(s.economy.balances.lion,6);assert.equal(s.economy.balances.guild,6);assert.equal(s.organisations.guild.members.lion.standing,2);assert.equal(s.actors.lion.career.artisan.cp,1);
+ const wage=turn(s,'lion','earn');assert.equal(wage.result.npcAction.targetId,'work');s=wage.state;assert.equal(s.economy.balances.lion,6);assert.equal(s.economy.balances.guild,6);assert.equal(s.organisations.guild.members.lion.standing,2);
+ assert.equal(s.actors.lion.career.artisan.cp,0);
+ const weaving=wage.result.occupation.mastery.weaving;
+ assert.ok(weaving.experience.earned>0&&weaving.after>weaving.before);
+ assert.equal(s.actors.lion.career.artisan.mastery.weaving,weaving.after);
  // With two copper protected, the initial wage buys exactly two lots.
  // One cloth is retained; after the first sale, its proceeds fund another.
  const seen=[];
@@ -317,18 +355,26 @@ test('independent qualified spirit fulfils an enrolled civil commission through 
  for(const k of ['perceive','resonate','proof','evolve']){const r=resolveCurrent(s,request(s,k),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;}
  assert.equal(prepareCovenant(s,{actorId:'lion',intent:'attempt'},s.targets['clear-road']).reason,'professional-capability');
  s.actors.lion.career={engineering:{cp:4,skills:['clearance'],qualifications:['roadkeeper'],reputation:0}};
- goal(s,'lion','attempt','clear-road');assert.equal(turn(s,'lion','nonmember').result.status,'rejected');
+ const blockedService=(state,id,reason)=>{
+  const t=state.targets['clear-road'];
+  assert.equal(contractContributionAllowed(state,t.affiliation,t.context.seconds,'lion','clear-road'),!!reason);
+  assert.equal(prepareCovenant(state,{actorId:'lion',intent:'attempt'},t).reason,reason);
+  const n=assertSpiritPractice(state,id,'clear-road');
+  assert.equal(n.organisations.guild.objectives.clearance.progress,0);
+  assert.deepEqual(n.organisations.guild.members.lion,state.organisations.guild.members.lion);
+ };
+ goal(s,'lion','attempt','clear-road');assert.equal(prepareAffiliation(s,s.targets['clear-road'],'lion').reason,'organisation-access');blockedService(s,'nonmember');
  step('lion','join','join','join-commission-guild');
- goal(s,'lion','attempt','clear-road');assert.equal(turn(s,'lion','before-contract').result.status,'rejected');
+ goal(s,'lion','attempt','clear-road');blockedService(s,'before-contract');
  s.actors.lion.agency.goals=[];
  step('issuer','open-institutional-contract','open','publish-commission');assert.equal(s.economy.balances.council,18);assert.equal(s.politics.contracts['road-commission'].escrow,12);
- goal(s,'lion','attempt','clear-road');assert.equal(turn(s,'lion','not-enrolled').result.status,'rejected');s.actors.lion.agency.goals=[];
+ goal(s,'lion','attempt','clear-road');blockedService(s,'not-enrolled');s.actors.lion.agency.goals=[];
  const control=kind=>Object.keys(s.targets).find(k=>s.targets[k].political?.contract==='road-commission'&&s.targets[k].political.kind===kind);
  step('keeper','enter-institutional-contract',control('enter-institutional-contract'),'enroll-commission');
- const blocked=structuredClone(s);blocked.actors.lion.knowledge=blocked.actors.lion.knowledge.filter(k=>k!=='fact-commission');assert.equal(turn(blocked,'lion','unknown-commission').result.status,'rejected');
- const unqualified=structuredClone(s);delete unqualified.actors.lion.career;assert.equal(turn(unqualified,'lion','unqualified').result.status,'rejected');
- const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(turn(dry,'lion','unfunded-resonance').result.status,'rejected');
- const late=structuredClone(s);late.time=late.politics.contracts['road-commission'].closesAt-4;assert.equal(turn(late,'lion','late-service').result.status,'rejected');
+ const blocked=structuredClone(s);blocked.actors.lion.knowledge=blocked.actors.lion.knowledge.filter(k=>k!=='fact-commission');blockedService(blocked,'unknown-commission');
+ const unqualified=structuredClone(s);delete unqualified.actors.lion.career;blockedService(unqualified,'unqualified','professional-capability');
+ const dry=structuredClone(s);dry.covenant.lion.cru=0;blockedService(dry,'unfunded-resonance','covenant-resonance');
+ const late=structuredClone(s);late.time=late.politics.contracts['road-commission'].closesAt-4;blockedService(late,'late-service');
  const q={...request(s,'lion','commission-clearance'),intent:'npc-turn'},before=s.covenant.lion.cru,out=resolveCurrent(s,q,'world');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'clear-road');assert.equal(out.result.success,true);assert.equal(out.result.covenant.cruDelta,-2);assert.equal(out.result.covenant.professionalService.profession,'engineering');assert.ok(out.result.covenant.professionalService.mastery.clearance.experience.earned>0);assert.equal(out.result.affiliation.complete,true);assert.equal(out.result.institutionalContract.kind,'finish');assert.deepEqual(resolveCurrent(out.state,q,'world').result,out.result);s=out.state;assert.equal(s.covenant.lion.cru,before-2);assert.equal(s.organisations.guild.members.lion.standing,3);assert.equal(s.actors.lion.career.engineering.cp,4);assert.equal(s.economy.balances.guild,0);assert.equal(s.actors.a.location,'yard');assert.equal(s.actors.lion.location,'yard');validate(s);
  const claim=control('claim-institutional-contract');step('keeper','claim-institutional-contract',claim,'claim-commission');assert.equal(s.economy.balances.guild,12);assert.equal(s.economy.balances.lion,0);assert.equal(s.economy.balances.council,18);assert.equal(s.politics.contracts['road-commission'].escrow,0);
@@ -355,10 +401,41 @@ test('earned spirit refinement supplies independently manufactured material thro
  choose(s,'craft','temper');assert.equal(turn(s,'unearned').result.status,'rejected');s.actors.lion.agency.goals=[];
  for(const k of ['perceive','resonate','proof','evolve']){const r=resolveCurrent(s,request(s,k),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;}
  assert.equal(view(s,'lion','world').covenant.spiritEvolution.refinements[0].ceiling,180);assert.ok(statusWindows(view(s,'lion','world')).windows.find(w=>w.kind==='spirit-evolution').rows.some(r=>r.label==='Resonant tempering'&&r.value.includes('180')));
- choose(s,'craft','temper');const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(turn(dry,'dry').result.status,'rejected');
- const excessive=structuredClone(s);excessive.goods.recipes.temper.creation.process.treatment.target=181;validate(excessive);assert.equal(turn(excessive,'ceiling').result.status,'rejected');
- const quick=structuredClone(s);quick.targets.temper.goods.seconds=4;assert.equal(turn(quick,'too-fast').result.status,'rejected');
- const noSkill=structuredClone(s);delete noSkill.actors.lion.career;assert.equal(turn(noSkill,'unqualified').result.status,'rejected');
+ // Check refusal of the actual craft independently of the NPC's freedom
+ // to spend the turn recovering or studying when that goal is blocked.
+ const blockedCraft=(state,id,reason)=>{
+  const attempt=resolveCurrent(state,{...request(state,'temper',id),intent:'craft'},'gm');
+  assert.equal(attempt.result.status,'rejected');assert.equal(attempt.result.reason,reason);assert.equal(attempt.state,state);
+  const alternative=assertSpiritPractice(state,id+'-turn','temper');
+  assert.deepEqual(alternative.goods,state.goods);
+  assert.equal(alternative.actors.lion.agency.goals[0].done,false);
+ };
+ choose(s,'craft','temper');const dry=structuredClone(s);dry.covenant.lion.cru=0;blockedCraft(dry,'dry','covenant-resonance');
+ const excessive=structuredClone(s);excessive.goods.recipes.temper.creation.process.treatment.target=181;validate(excessive);blockedCraft(excessive,'ceiling','creation-native-capability');
+ const quick=structuredClone(s);quick.targets.temper.goods.seconds=4;blockedCraft(quick,'too-fast','creation-native-capability');
+ const noSkill=structuredClone(s);delete noSkill.actors.lion.career;blockedCraft(noSkill,'unqualified','professional-capability');
+ {
+  const trial=structuredClone(s),skill='storm-hardening',source='fact-storm-hardening',d=trial.goods.recipes.temper.creation;
+  const smith=trial.economy.professions.smith,c=trial.actors.lion.career.smith,native={system:'covenant',subject:law,application:'spirit-refine'};
+  trial.world.facts[source]={kind:'fact',discovery:'resolved',entityId:'market',revision:trial.revision,text:'Time the final quench to the storm.'};
+  trial.actors.lion.knowledge.push(source);
+  smith.skills.push(skill);smith.techniques={[skill]:{name:'Storm hardening',source,foundations:{refining:30}}};
+  c.skills.push(skill);c.mastery[skill]=50;d.skills.push(skill);
+  d.methods=[{skill,property:'hardness',minimum:30,native}];
+  validate(trial);
+  const spent=structuredClone(trial);spent.covenant.lion.cru=0;
+  blockedCraft(spent,'dry-method','covenant-resonance');
+  const req={...request(trial,'lion','storm-tempering'),intent:'npc-turn'},made=resolveCurrent(trial,req,'world');
+  assert.equal(made.result.success,true,JSON.stringify(made.result));
+  const work=made.result.inventory.creation,[method]=work.methods;
+  assert.equal(made.result.covenant.cruDelta,-3);assert.equal(made.state.covenant.lion.cru,trial.covenant.lion.cru-3);
+  assert.deepEqual(method.native,native);assert.equal(work.methodReceipt,req.requestId);
+  assert.deepEqual(work.nativeWork,{receipt:req.requestId,application:'spirit-refine',law,form:'storm',cru:3});
+  assert.equal(method.after,method.before+Math.floor((160-method.before)/2));
+  assert.equal(method.after,made.state.goods.items[work.item].material.properties.hardness);
+  assert.equal(made.state.goods.stocks.lion.raw,undefined);
+  assert.deepEqual(resolveCurrent(made.state,req,'world').result,made.result);validate(made.state);
+ }
  const q={...request(s,'lion','refine-material'),intent:'npc-turn'},before=s.covenant.lion.cru,out=resolveCurrent(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.covenant.kind,'spirit-refine');assert.equal(out.result.covenant.cruDelta,-3);s=out.state;const creation=out.result.inventory.creation,lot=creation.item,stock=s.goods.stocks.lion[lot];assert.equal(s.covenant.lion.cru,before-3);assert.equal(s.goods.stocks.lion.raw,undefined);assert.ok(stock>=20&&stock<=100);assert.ok(s.goods.items[lot].material.properties.hardness>100&&s.goods.items[lot].material.properties.hardness<=160);assert.deepEqual(creation.nativeWork,{receipt:q.requestId,application:'spirit-refine',law,form:'storm',cru:3});assert.deepEqual(resolveCurrent(s,q,'world').result,out.result);validate(s);
  const forged=structuredClone(s);forged.goods.items[lot].creationRecord.nativeWork.form='tempest';assert.throws(()=>validate(forged),/crafted item provenance/);
  const commercial=register({recipes:{assemble:{inputs:{[lot]:20},outputs:{fitting:1},tools:{},failure:{},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:[lot]},contributors:{[lot]:{design:'temper',minimumQuality:1}}}}},targets:{sellLot:good('sell',{vendor:'market',item:lot,quantity:20,price:5}),buyLot:good('buy',{vendor:'market',item:lot,quantity:20,price:6}),assemble:good('craft',{recipe:'assemble',dc:1})}},'material-commerce');assert.equal(commercial.result.status,'committed',JSON.stringify(commercial.result));s=commercial.state;
@@ -391,13 +468,26 @@ test('free spirits seek voluntary lineage instruction and professional tuition w
  const unwilling=structuredClone(s);unwilling.actors.elder.agency.relationships.lion.trust=-50;const refused=turn(unwilling,'refuse-lineage');assert.equal(refused.result.social.outcome,'declined',JSON.stringify(refused.result));assert.equal(refused.state.covenant.lion.spiritTrials,undefined);assert.ok(!mentorshipGoals(refused.state,'lion').some(g=>g.intent==='interact'));
  const nativeBefore=structuredClone(s.covenant.elder),accepted=turn(s,'request-lineage');assert.equal(accepted.result.social.outcome,'accepted',JSON.stringify(accepted.result));s=accepted.state;assert.equal(s.covenant.lion.spiritTrials,undefined);assert.equal(s.covenant.lion.spiritForm,undefined);
  const agreement=accepted.result.social.mentorship.id;assert.equal(mentorships(s,'lion')[0].status,'active');
- const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(turn(dry,'dry-student').result.status,'rejected');
- const absent=structuredClone(s);absent.actors.elder.location='elsewhere';assert.equal(turn(absent,'absent-teacher').result.status,'rejected');
+ const blockedLesson=(state,id,reason)=>{
+  const direct=resolveCurrent(state,request(state,'proof',id),'gm');
+  assert.equal(direct.result.status,'rejected');assert.equal(direct.result.reason,reason);assert.equal(direct.state,state);
+  const alternative=assertSpiritPractice(state,id+'-turn','proof');
+  assert.equal(alternative.covenant.lion.spiritTrials,undefined);
+  assert.equal(mentorships(alternative,'lion')[0].status,'active');
+  assert.deepEqual(alternative.covenant.elder,state.covenant.elder);
+ };
+ const dry=structuredClone(s);dry.covenant.lion.cru=0;blockedLesson(dry,'dry-student','covenant-resonance');
+ const absent=structuredClone(s);absent.actors.elder.location='elsewhere';blockedLesson(absent,'absent-teacher','mentorship-unavailable');
  const q={...request(s,'lion','guided-proof'),intent:'npc-turn'},before=s.covenant.lion.cru,lesson=resolveCurrent(s,q,'world');assert.equal(lesson.result.status,'committed',JSON.stringify(lesson.result));assert.equal(lesson.result.success,true);assert.equal(lesson.result.trainingMentorship.id,agreement);assert.equal(lesson.result.trainingMentorship.proof,'stability');assert.equal(lesson.result.trainingMentorship.factor,3);s=lesson.state;assert.equal(s.covenant.lion.cru,before-2);assert.equal(s.covenant.lion.spiritTrials.storm.stability,q.requestId);assert.equal(s.covenant.lion.spiritForm,undefined);assert.equal(mentorships(s,'lion')[0].status,'completed');assert.deepEqual(s.covenant.elder,nativeBefore);assert.deepEqual(resolveCurrent(s,q,'world').result,lesson.result);validate(s);
  train('lion','evolve','student-evolves');assert.equal(s.covenant.lion.spiritForm.form,'storm');
  s.actors.lion.agency.goals=[{id:'learn-trade',targetId:'tuition',intent:'apprentice',motive:'growth',priority:60,repeat:false,done:false}];s.actors.lion.agency.livelihood={coinReserve:8,stock:{},opportunities:{}};assert.ok(!mentorshipGoals(s,'lion').some(g=>g.intent==='interact'));
  s.actors.lion.agency.livelihood.coinReserve=5;const agreed=turn(s,'request-trade');assert.equal(agreed.result.social.outcome,'accepted',JSON.stringify(agreed.result));s=agreed.state;assert.equal(s.economy.balances.lion,10);assert.equal(s.economy.balances.elder,0);
- const paid=turn(s,'paid-tuition');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.result.success,true);assert.equal(paid.result.occupation.mentorship,agreed.result.social.mentorship.id);assert.equal(paid.state.economy.balances.lion,7);assert.equal(paid.state.economy.balances.elder,3);assert.ok(paid.state.actors.lion.career.smith.skills.includes('tempering'));assert.equal(paid.state.actors.lion.career.smith.cp,2);assert.equal(Object.keys(paid.state.covenantPacts??{}).length,0);validate(paid.state);
+ const paid=turn(s,'paid-tuition');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.result.success,true);assert.equal(paid.result.occupation.mentorship,agreed.result.social.mentorship.id);assert.equal(paid.state.economy.balances.lion,7);assert.equal(paid.state.economy.balances.elder,3);assert.ok(paid.state.actors.lion.career.smith.skills.includes('tempering'));
+ assert.equal(paid.state.actors.lion.career.smith.cp,0);
+ const tempering=paid.result.occupation.mastery.tempering;
+ assert.ok(tempering.experience.earned>0&&tempering.after>tempering.before);
+ assert.equal(paid.state.actors.lion.career.smith.mastery.tempering,tempering.after);
+ assert.equal(Object.keys(paid.state.covenantPacts??{}).length,0);validate(paid.state);
 });
 
 test('independent spirit founders lead ordinary guilds and transfer responsibility through voluntary succession',()=>{
@@ -458,12 +548,18 @@ test('free spirit travelling companion scouts and reports earned local findings 
  const accepted=talk(s,'travel-agreement',invitation);assert.equal(accepted.result.social.party.kind,'accepted',JSON.stringify(accepted.result));s=accepted.state;assert.equal(accepted.result.social.party.beastBond,undefined);
  const move=resolveCurrent(s,{...request(s,'road','leader-departs','a'),intent:'move'},'player');assert.equal(move.result.status,'committed',JSON.stringify(move.result));s=move.state;assert.equal(s.actors.lion.location,'yard');
  const turn=(state,id)=>resolveCurrent(state,{...request(state,'lion',id),intent:'npc-turn'},'world');
- const unknown=structuredClone(s);unknown.actors.lion.knowledge=unknown.actors.lion.knowledge.filter(k=>k!=='fact-trail');assert.equal(turn(unknown,'unknown-trail').result.status,'rejected');
+ const unknown=structuredClone(s);unknown.actors.lion.knowledge=unknown.actors.lion.knowledge.filter(k=>k!=='fact-trail');
+ assert.equal(prepareTravel(unknown.actors.lion,unknown.targets.road,unknown).reason,'route-unknown');
+ assertSpiritPractice(unknown,'unknown-trail','road');
  const follow=turn(s,'spirit-follows');assert.equal(follow.result.status,'committed',JSON.stringify(follow.result));assert.equal(follow.result.npcAction.targetId,'road');s=follow.state;assert.equal(s.actors.lion.location,'archive');assert.equal(s.actors.a.location,'archive');
  const ask={purpose:'ask',topic:'fact-cue',utterance:'What did you find in the traces?'};
  const early=talk(s,'before-scout',ask);assert.equal(early.result.social.outcome,'declined');assert.ok(!early.state.actors.a.knowledge.includes('fact-finding'));
- const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(turn(dry,'dry-scout').result.status,'rejected');
- const privateCue=structuredClone(s);privateCue.actors.a.knowledge=privateCue.actors.a.knowledge.filter(k=>k!=='fact-cue');assert.equal(turn(privateCue,'private-cue').result.status,'rejected');
+ const dry=structuredClone(s);dry.covenant.lion.cru=0;
+ assert.equal(prepareCovenant(dry,{actorId:'lion',intent:'attempt'},dry.targets.scout).reason,'covenant-resonance');
+ assertSpiritPractice(dry,'dry-scout','scout');
+ const privateCue=structuredClone(s);privateCue.actors.a.knowledge=privateCue.actors.a.knowledge.filter(k=>k!=='fact-cue');
+ const withheldCue=assertSpiritPractice(privateCue,'private-cue','scout');
+ assert.deepEqual(withheldCue.actors.a.knowledge,privateCue.actors.a.knowledge);
  const q={...request(s,'lion','scout-action'),intent:'npc-turn'},cru=s.covenant.lion.cru,out=resolveCurrent(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'scout');assert.equal(out.result.covenant.kind,'spirit-sense');s=out.state;assert.equal(s.covenant.lion.cru,cru-2);assert.ok(s.actors.lion.knowledge.includes('fact-finding'));assert.ok(!s.actors.a.knowledge.includes('fact-finding'));assert.deepEqual(resolveCurrent(s,q,'world').result,out.result);
  const withheld=talk(s,'withheld-scout',{...ask,withhold:true});assert.equal(withheld.result.social.outcome,'declined');const distrust=structuredClone(s);distrust.actors.lion.agency.relationships.a.trust=-60;assert.equal(talk(distrust,'unwilling-report',ask).result.social.outcome,'declined');
  const reported=talk(s,'actual-report',ask);assert.equal(reported.result.social.outcome,'shared',JSON.stringify(reported.result));assert.ok(reported.state.actors.a.knowledge.includes('fact-finding'));assert.equal(reported.state.covenant.lion.cru,cru-2);validate(reported.state);

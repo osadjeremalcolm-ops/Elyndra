@@ -314,6 +314,30 @@ test('earned Martial focus supports paid composite workshop design without free 
  assert.equal(processResult.state.martial.a.vital,s.martial.a.vital-processItem.nativeWork.vital);
  assert.deepEqual(resolve(processResult.state,processRequest,'player'),processResult);
 
+ // Exercise the same earned native application with a practised workshop
+ // method. Its property improvement must not buy a second use or proof.
+ {
+  const trial=structuredClone(s),skill='martial-finishing',source='fact-'+skill;
+  const profession=trial.economy.professions.smith,maker=trial.actors.a,career=maker.career.smith;
+  trial.world.facts[source]={entityId:'quarry',kind:'fact',text:'Notes on precision finishing.',revision:0,discovery:'resolved'};
+  maker.knowledge.push(source);
+  profession.skills.push(skill);profession.techniques={[skill]:{name:'Precision finishing',source,foundations:{forging:20}}};
+  career.skills.push(skill);career.mastery[skill]=60;
+  const quote=inspect(trial,{...process,method:skill,property:'hardness'});
+  assert.equal(quote.ready,true,quote.reason);
+  const pay={...q(trial,quote.targetId,'craft'),inputs:quote.inputs};
+  const ordinary=processResult.result.inventory.creation;
+  const dry=structuredClone(trial);dry.martial.a.vital=0;
+  assert.equal(resolve(dry,pay,'player').result.status,'rejected');
+  const work=resolve(trial,pay,'player');assert.equal(work.result.success,true,work.result.reason);
+  const crafted=work.result.inventory.creation,m=crafted.methods[0];
+  assert.equal(m.native.system,'martial');assert.equal(m.mastery,60);
+  assert.equal(crafted.properties.hardness,m.after);assert.ok(m.after>=m.before);
+  assert.equal(crafted.nativeWork.vital,ordinary.nativeWork.vital);
+  assert.deepEqual(work.state.martial.a.vital,processResult.state.martial.a.vital);
+  assert.deepEqual(resolve(work.state,pay,'player').result,work.result);validate(work.state);
+ }
+
  const req={...q(s,offer.targetId,'craft'),inputs:offer.inputs},out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));
  const item=out.result.inventory.creation;assert.deepEqual(item.components,{stone:1,lens:1});assert.deepEqual(item.nativeWork,{receipt:req.requestId,application:'focus',technique:'focus',vital:-out.result.techniqueUse.vitalDelta});
  assert.equal(offer.nativeWork.vital,item.nativeWork.vital);assert.equal(out.state.martial.a.vital,s.martial.a.vital-item.nativeWork.vital);assert.equal(out.state.actors.a.mana,s.actors.a.mana-1);assert.equal(out.state.goods.stocks.a.stone,undefined);assert.equal(out.state.goods.stocks.a.lens,undefined);validate(out.state);
@@ -353,9 +377,20 @@ test('sustained certain conditioning pays all sessions and caps native progress 
 test('sustained conditioning can consolidate hundreds of funded exercises without crossing a disclosed deadline',()=>{
  const s=currentConditioningSetup(2);s.martialLaws[martialWorldLaw].benchmarks.flesh=1000;s.targets['train-flesh'].martial.cost=1;s.targets['train-flesh'].martial.seconds=600;s.actors.a.mana=600;validate(s);
  const request={...q(s,'train-flesh'),inputs:{sustainedSessions:500}},opts={maxSeconds:600*500,worldTurns:1};
- const batch=lockedGameplayOperation(s,request,'player',opts);assert.equal(batch.result.status,'committed',JSON.stringify(batch.result));assert.equal(batch.state.time-s.time,300000);assert.equal(batch.state.revision,s.revision+1);assert.equal(batch.state.martial.a.training.flesh,1000);assert.equal(batch.state.actors.a.mana,100);assert.equal(batch.state.targets['train-flesh'].progress,500);assert.equal(batch.state.history[request.requestId].result.sustained.sessions,500);assert.deepEqual(batch.state.martial.a.proofs,[]);validate(batch.state);
+ const batch=lockedGameplayOperation(s,request,'player',opts);assert.equal(batch.result.status,'committed',JSON.stringify(batch.result));
+ const receipt=batch.state.history[request.requestId].result;
+ // Each two-point exercise is 20 seconds of hard effort. The first
+ // 45 minutes retain both points. Every later band retains one per unit.
+ const fresh=45*60/20,earned=fresh*2+(500-fresh);
+ assert.equal(batch.state.time-s.time,300000);assert.equal(batch.state.revision,s.revision+1);
+ assert.equal(batch.state.martial.a.training.flesh,earned);assert.equal(receipt.cultivation.trainingDelta,earned);
+ assert.deepEqual(receipt.practiceRecovery,{before:100,after:30});assert.deepEqual(batch.state.actors.a.practiceLoad,{at:batch.state.time,load:8*7200});
+ assert.equal(batch.state.actors.a.mana,100);assert.equal(batch.state.targets['train-flesh'].progress,500);
+ assert.deepEqual(receipt.sustained,{requested:500,sessions:500,stop:'requested'});assert.deepEqual(batch.state.martial.a.proofs,[]);validate(batch.state);
  const registered=author(s,{entities:{notice:{kind:'archive',name:'Notice',summary:'Local work',links:[]}},facts:{'fact-notice':{kind:'fact',entityId:'notice',text:'Work opens shortly.',discovery:'narrative'}},targets:{job:{location:'yard',progress:0,opportunity:{intent:'practice',motive:'growth',priority:10,knowledge:'fact-notice',opensAt:s.time+1900,closesAt:s.time+4000,uses:1}}}});assert.equal(registered.result.status,'committed',registered.result.detail);const known=registered.state;known.actors.a.knowledge.push('fact-notice');validate(known);
  const stopped=lockedGameplayOperation(known,{...request,requestId:'sustained-deadline',expectedRevision:known.revision},'player',opts);assert.equal(stopped.result.activity.stop,'period-boundary');assert.equal(stopped.state.time-known.time,1800);assert.equal(stopped.state.martial.a.training.flesh,6);assert.equal(stopped.state.actors.a.mana,597);
+ assert.deepEqual(stopped.state.history['sustained-deadline'].result.sustained,{requested:500,sessions:3,stop:'period-boundary'});
+ assert.equal(stopped.state.targets['train-flesh'].progress,3);assert.deepEqual(stopped.state.martial.a.proofs,[]);validate(stopped.state);
 });
 
 
@@ -367,19 +402,47 @@ function recurringConditioningSetup(){
 }
 test('coarse gameplay permits an independently chosen recurring native exercise to become one funded sustained NPC session',()=>{
  const s=recurringConditioningSetup(),request=q(s,'wait-period-86400','wait'),opts={maxSeconds:90000,worldTurns:1};
- const coarse=lockedGameplayOperation(s,request,'player',opts);assert.equal(coarse.result.status,'committed',JSON.stringify(coarse.result));assert.equal(coarse.state.martial.b.training.flesh,24);assert.equal(coarse.state.actors.b.mana,88);assert.equal(coarse.state.actors.b.agency.routine.nextAt,s.time+86400+2400+3600);assert.equal(coarse.state.time,s.time+88800);assert.equal(coarse.state.revision,s.revision+2);assert.equal(coarse.state.targets['train-flesh'].progress,4);assert.deepEqual(coarse.state.martial.b.proofs,[]);assert.deepEqual(coarse.state.martial.a,s.martial.a);assert.equal(coarse.state.rng,s.rng);
- const npcReceipt=Object.values(coarse.state.history).find(x=>x.result.revision===coarse.state.revision).result;assert.equal(npcReceipt.sustained.sessions,4);assert.equal(npcReceipt.npcAction.targetId,'train-flesh');assert.equal(coarse.state.actors.b.agency.memory.length,1);validate(coarse.state);assert.deepEqual(lockedGameplayOperation(coarse.state,request,'player',opts),coarse);
- const short=lockedGameplayOperation(s,request,'player',{...opts,maxSeconds:87400});assert.equal(short.state.martial.b.training.flesh,6);assert.equal(short.state.time,s.time+87000);
- const normal=lockedGameplayOperation(s,q(s,'wait-60','wait'),'player',{worldTurns:1});assert.equal(normal.state.martial.b.training.flesh,6);assert.equal(normal.state.actors.b.mana,97);
- const single=structuredClone(s);single.actors.b.agency.goals[0].repeat=false;const one=lockedGameplayOperation(single,request,'player',opts);assert.equal(one.state.martial.b.training.flesh,6);assert.equal(one.state.actors.b.agency.goals[0].done,true);
+ // A daily routine allows one independent choice during this day. An
+ // hourly one would also allow later proof attempts and other exercises.
+ s.actors.b.agency.routine.interval=86400;
+ const coarse=lockedGameplayOperation(s,request,'player',opts);
+ assert.equal(coarse.result.status,'committed',JSON.stringify(coarse.result));
+ assert.equal(coarse.state.martial.b.training.flesh,24);assert.equal(coarse.state.actors.b.mana,88);
+ assert.equal(coarse.state.actors.b.agency.routine.nextAt,s.time+2400+86400);
+ // Calendar work shares the elapsed time. The clock settles at the exercise
+ // and again at day's end, with one NPC receipt between those two cuts.
+ assert.equal(coarse.state.time,s.time+86400);assert.equal(coarse.state.revision,s.revision+3);
+ assert.equal(coarse.state.targets['train-flesh'].progress,4);assert.deepEqual(coarse.state.martial.b.proofs,[]);
+ assert.deepEqual(coarse.state.martial.a,s.martial.a);assert.equal(coarse.state.rng,s.rng);
+ const npcReceipt=Object.values(coarse.state.history).find(x=>x.result.npcAction).result;
+ assert.deepEqual(npcReceipt.sustained,{requested:144,sessions:4,stop:'benchmark-ready'});
+ assert.deepEqual(npcReceipt.concurrent,{startedAt:s.time,completedAt:s.time+2400,worldElapsed:0});
+ assert.equal(npcReceipt.elapsed,2400);assert.equal(npcReceipt.npcAction.targetId,'train-flesh');
+ assert.equal(coarse.state.actors.b.agency.memory.length,1);validate(coarse.state);
+ assert.deepEqual(lockedGameplayOperation(coarse.state,request,'player',opts),coarse);
+ // Only the first exercise is funded at 1,000 seconds. Its successor
+ // can finish in the remaining 200 seconds on the next calendar passage.
+ const short=lockedGameplayOperation(s,q(s,'wait-1000','wait'),'player',{...opts,maxSeconds:1000});
+ assert.equal(short.state.martial.b.training.flesh,6);assert.equal(short.state.time,s.time+1000);
+ assert.equal(short.state.actors.b.mana,97);assert.equal(short.state.targets['train-flesh'].progress,1);
+ const resumed=lockedGameplayOperation(short.state,q(short.state,'wait-200','wait'),'player',{...opts,maxSeconds:200});
+ assert.equal(resumed.state.time,s.time+1200);assert.equal(resumed.state.martial.b.training.flesh,12);
+ assert.equal(resumed.state.actors.b.mana,94);assert.equal(resumed.state.targets['train-flesh'].progress,2);
+ const normal=lockedGameplayOperation(s,q(s,'wait-60','wait'),'player',{worldTurns:1});
+ assert.equal(normal.state.time,s.time+660);assert.equal(normal.state.martial.b.training.flesh,6);assert.equal(normal.state.actors.b.mana,97);
+ const single=structuredClone(s);single.actors.b.agency.goals[0].repeat=false;
+ const one=lockedGameplayOperation(single,request,'player',opts);assert.equal(one.state.martial.b.training.flesh,6);
+ assert.equal(one.state.actors.b.mana,97);assert.equal(one.state.actors.b.agency.goals[0].done,true);
 });
 
 test('a remote recurring exercise fits one actual routine inside elapsed calendar time',()=>{
  const s=recurringConditioningSetup(),request=q(s,'wait-period-86400','wait'),opts={maxSeconds:86400,worldTurns:1};
  s.actors.b.location=s.targets['train-flesh'].location='retreat';
+ // The remote actor becomes available for the final 40 minutes.
+ s.actors.b.agency.routine.nextAt=s.time+86400-2400;
  const run=n=>lockedGameplayOperation(n,request,'player',opts);
  const out=run(s),n=out.state,receipt=Object.values(n.history).find(x=>x.result.npcAction)?.result;
- assert.equal(out.result.status,'committed');assert.equal(n.time,s.time+86400);assert.equal(n.revision,s.revision+2);
+ assert.equal(out.result.status,'committed');assert.equal(n.time,s.time+86400);assert.equal(n.revision,s.revision+3);
  assert.equal(n.martial.b.training.flesh,24);assert.deepEqual(n.martial.b.proofs,[]);assert.equal(n.actors.b.mana,88);
  assert.equal(receipt.sustained.sessions,4);assert.equal(receipt.elapsed,2400);
  assert.deepEqual(receipt.concurrent,{startedAt:n.time-2400,completedAt:n.time,worldElapsed:0});
@@ -393,10 +456,14 @@ test('a remote recurring exercise fits one actual routine inside elapsed calenda
   const limited=structuredClone(s);change(limited.actors.b);
   const r=run(limited).state;
   assert.equal(r.time,n.time);assert.equal(r.martial.b.training.flesh,12);assert.equal(r.actors.b.mana,limited.actors.b.mana-6);
-  assert.equal(Object.values(r.history).find(x=>x.result.npcAction).result.concurrent.startedAt,n.time-1200);validate(r);
+  const shift=Object.values(r.history).find(x=>x.result.npcAction).result;
+  const startedAt=limited.actors.b.agency.routine.nextAt;
+  assert.equal(shift.sustained.sessions,2);assert.equal(shift.elapsed,1200);
+  assert.deepEqual(shift.concurrent,{startedAt,completedAt:startedAt+1200,worldElapsed:0});
+  assert.equal(r.targets['train-flesh'].progress,2);assert.deepEqual(r.martial.b.proofs,[]);validate(r);
  }
  const once=structuredClone(s);once.actors.b.agency.goals[0].repeat=false;
- assert.equal(run(once).state.martial.b.training.flesh,6);
+ const one=run(once).state;assert.equal(one.martial.b.training.flesh,6);assert.equal(one.actors.b.mana,97);
 });
 
 

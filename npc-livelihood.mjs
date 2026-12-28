@@ -13,8 +13,9 @@ import {prepareTreatyAccess} from './politics.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
 import {institutionalStockAt,localInstitutionalStorage,validPlannedSupply} from './institutional-freight.mjs';
 import {facilityOwner} from './facility-title.mjs';
-import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
-import {marketPrice,creationSupplyItem} from './goods.mjs';
+import {chooseNpcCreationMaterials,resolveCreationMaterials,creationProfessionalRequirements} from './material-creation.mjs';
+import {nativeCreationReady} from './creation-convergence.mjs';
+import {marketPrice,creationSupplyItem,prepareGoods} from './goods.mjs';
 import {craftedMedicine,selectMedicineDose} from './field-items.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
 import {professionalStudyNeeded,professionalGoalDependency,prepareProfession,meetsProfessionalRequirements,professionalPrerequisites} from './professions.mjs';
@@ -55,6 +56,17 @@ export function validateLivelihood(s,a){
 }
 export function validateInstitutionalLivelihood(s,owner,policy){
  if(policy!==undefined&&(!own(s.goods?.stocks,owner)||!validPolicy(s,owner,policy,true)))throw Error('invalid institutional livelihood');
+}
+// A workshop may disclose a design without conferring its methods. Never
+// infer a course of study from a hidden plan or an inaccessible native art.
+export function localCraftDesign(s,id,t){
+ const actor=s.actors[id],p=t?.goods;
+ if(p?.kind!=='craft'||!p.uses||t.location!==actor.location||t.secret||t.opportunity)return;
+ const r=s.goods.recipes[p.recipe],d=r.creation;
+ if(!d||d.manuscript?.stationery||r.manual&&!actor.knowledge.includes(r.manual)||
+    [p.requiresKnowledge,d.knowledge,d.manuscript?.requiresKnowledge,d.manuscript?.facts].some(keys=>keys?.some(k=>!actor.knowledge.includes(k)))||
+    !nativeCreationReady(s,id,d))return;
+ return d;
 }
 export function livelihoodGoals(s,a){
  const actor=s.actors[a],n=actor.agency;
@@ -177,6 +189,13 @@ function policyGoals(s,a,owner,p){
   if(x?.kind!=='craft'||!x.uses||p.premises?.[id]&&(Object.values(o.offices??{}).some(y=>y.location===t.location)||p.premises[id].office==='branch'&&!Object.values(o.offices??{}).some(y=>y.office==='headquarters')))continue;
   const design=s.goods.recipes[x.recipe];
   if(!Object.keys(design.outputs).some(k=>deficit(k,t)>0))continue;
+  // Training for an unmet personal order comes from known policy offers.
+  // Let the workshop check supplies and access before pursuing a lesson.
+  const d=!institutional&&localCraftDesign(s,a,t);
+  if(d&&['professional-capability','professional-recognition'].includes(prepareGoods(s,actor,t,{actorId:a,targetId:id,intent:'craft'}).reason)){
+   const need=creationProfessionalRequirements(s,d);
+   goals.push(need);requirements.push(professionalPrerequisites(s,need));
+  }
   const choice=chooseNpcCreationMaterials(s,design,stockOwner,a,{reserve:p.stock,supplies}),r=choice===null?design:resolveCreationMaterials(s,design,choice)?.recipe??design;
   plans[id]=r;
   for(const k of new Set([...Object.keys(r.inputs),...Object.keys(r.tools)])){

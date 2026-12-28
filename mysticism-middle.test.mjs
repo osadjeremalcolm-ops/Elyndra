@@ -60,6 +60,29 @@ test('earned personal manifestation and an independent mundane strike settle at 
   const drained=structuredClone(n);drained.mysticism.a.charge=0;const rejected=resolve(drained,req(drained,'forgeNative','craft'),'player');assert.equal(rejected.result.status,'rejected');assert.equal(rejected.state,drained);
   const q=req(n,'forgeNative','craft'),out=resolve(n,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.manaDelta,-2);assert.equal(out.state.goods.stocks.a.ore,1);assert.equal(out.state.mysticism.a.charge,n.mysticism.a.charge-1);assert.equal(out.state.mysticism.a.manifestation.remaining,n.mysticism.a.manifestation.remaining-1);assert.deepEqual(out.state.mysticism.a.proofs,n.mysticism.a.proofs);assert.deepEqual(out.state.divinities,n.divinities);
   const made=out.result.inventory.creation;assert.deepEqual(made.nativeWork,{receipt:q.requestId,application:'manifestation',site:'shrine',charge:1});validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);const forged=structuredClone(out.state);forged.goods.items[made.item].creationRecord.nativeWork.charge++;assert.throws(()=>validate(forged),/crafted item provenance/);
+ // Exercise the same earned native application with a practised workshop
+ // method. Its property improvement must not buy a second use or proof.
+ {
+  const trial=structuredClone(n),skill='mysticism-finishing',source='fact-'+skill;
+  const profession=trial.economy.professions.smith,maker=trial.actors.a,career=maker.career.smith;
+  trial.world.facts[source]={entityId:'forgeSource',kind:'fact',text:'Notes on precision finishing.',revision:0,discovery:'resolved'};
+  maker.knowledge.push(source);
+  profession.skills.push(skill);profession.techniques={[skill]:{name:'Precision finishing',source,foundations:{forging:20}}};
+  career.skills.push(skill);career.mastery[skill]=60;
+  const design=trial.goods.recipes.nativeForge.creation,{system,subject,application}=design.native[0];
+  design.skills.push(skill);design.methods=[{skill,property:'hardness',native:{system,subject,application}}];
+  const pay=q,ordinary=out.result.inventory.creation;
+  const dry=structuredClone(trial);dry.mysticism.a.charge=0;
+  assert.equal(resolve(dry,pay,'player').result.status,'rejected');
+  const work=resolve(trial,pay,'player');assert.equal(work.result.success,true,work.result.reason);
+  const crafted=work.result.inventory.creation,m=crafted.methods[0];
+  assert.equal(m.native.system,'mysticism');assert.equal(m.mastery,60);
+  assert.equal(crafted.properties.hardness,m.after);assert.ok(m.after>=m.before);
+  assert.deepEqual(crafted.nativeWork,ordinary.nativeWork);
+  assert.deepEqual(work.state.mysticism.a.charge,out.state.mysticism.a.charge);
+  assert.deepEqual(resolve(work.state,pay,'player').result,work.result);validate(work.state);
+ }
+
  }
  const opening=resolve(s,request(s,'probe'),'player');assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));
  // Direct applications require no authored sacred combat target. The

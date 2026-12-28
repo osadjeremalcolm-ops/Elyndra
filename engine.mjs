@@ -207,7 +207,9 @@ import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,a
 import {deliverArchive} from './manifestation-archive.mjs';
 import {institutionalMedicineOptions,clinicalSupplyOptions,validateGoods,prepareGoods,applyGoods,applyReading,goodsView} from './goods.mjs';
 import {validStorageInputs,contextualStorage,storageOptions,carriedTravel,evacuationLoad} from './storage-items.mjs';
-import {chooseNpcCreationMaterials,resolveCreationMaterials,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
+import {chooseNpcCreationMaterials,resolveCreationMaterials,creationProfessionalRequirements,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
+import {localCraftDesign} from './npc-livelihood.mjs';
+import {independentHuntCraft} from './hunt-crafting.mjs';
 import {weaponDelivery,reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
@@ -1734,8 +1736,12 @@ function validPhysicalNative(n){
 }
 function physicalNative(x){return x.native===undefined?[]:Array.isArray(x.native)?x.native:[x.native];}
 function validPhysicalDesign(x){
- if(!record(x)||!Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native','interchangeable','components','substitutions','mechanism'].includes(k)))return false;
- const single=['material','property','quantity','interchangeable'].some(k=>Object.hasOwn(x,k));
+ if(!record(x)||!Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native','interchangeable','components','substitutions','mechanism','method'].includes(k)))return false;
+ const method=Object.hasOwn(x,'method');
+ if(method&&(!validId(x.method)||!validId(x.property)))return false;
+ // A method can address an existing property without adding material.
+ // Any actual new component still requires its full specification.
+ const single=['material','quantity','interchangeable'].some(k=>Object.hasOwn(x,k))||!method&&Object.hasOwn(x,'property');
  if(Object.hasOwn(x,'components')){
   if(single||!Array.isArray(x.components)||!x.components.length||x.components.length>8||!x.components.every(validPhysicalComponent)||new Set(x.components.map(c=>c.property)).size!==x.components.length)return false;
  }else if(single&&!validPhysicalComponent({material:x.material,property:x.property,quantity:x.quantity,...(Object.hasOwn(x,'interchangeable')?{interchangeable:x.interchangeable}:{})}))return false;
@@ -1744,7 +1750,7 @@ function validPhysicalDesign(x){
  const substitutions=x.substitutions??[];
  if(Object.hasOwn(x,'substitutions')&&(!Array.isArray(substitutions)||!substitutions.length||substitutions.length>8||!substitutions.every(v=>record(v)&&Object.keys(v).length===2&&validId(v.slot)&&record(v.requirements)&&Object.keys(v.requirements).every(k=>['unit','category','form','minimumGrade','minimumPurity','minimumCondition','traits','properties'].includes(k))&&validId(v.requirements.unit)&&record(v.requirements.properties))||new Set(substitutions.map(v=>v.slot)).size!==substitutions.length))return false;
  if(Object.hasOwn(x,'mechanism')&&!validMechanism(x.mechanism))return false;
- if(!physicalComponents(x).length&&!native.length&&!substitutions.length&&!x.mechanism)return false;
+ if(!physicalComponents(x).length&&!native.length&&!substitutions.length&&!x.mechanism&&!method)return false;
  return (!Object.hasOwn(x,'parent')||typeof x.parent==='string'&&/^original-physical-[a-f0-9]{32}$/.test(x.parent))&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80;
 }
 function physicalMethod(d,kind){
@@ -1831,17 +1837,35 @@ function originalPhysicalPlan(s,a,x){
  }
  if(!validConvergence(s,recipe))return null;
  if(x.mechanism&&!assembleMechanism(s,recipe,kind,x.mechanism))return null;
+ if(x.method){
+  const {method:skill,property}=x,techniques=s.economy.professions[d.profession].techniques;
+  const bindings=d.methods??[];
+  // A source alone is study. Require a practised method of this trade
+  // with a foundation actually exercised by the demonstrated design.
+  if(!Object.hasOwn(techniques??{},skill)||!actor.career?.[d.profession]?.skills.includes(skill)||
+     !known(techniques[skill].source)||!Object.keys(techniques[skill].foundations).some(k=>d.skills.includes(k))||
+     !Object.hasOwn(recipe.creation.properties,property)||bindings.some(m=>m.skill===skill||m.property===property))return null;
+  // Bind to an application the craft already pays for. A prerequisite
+  // without an application and Godhood confer no personal technique.
+  const paid=[...native,...(d.native??[])].find(n=>n.application&&n.system!=='godhood'&&
+   !bindings.some(m=>m.native?.system===n.system));
+  const binding={skill,property};
+  if(paid)binding.native={system:paid.system,subject:paid.subject,application:paid.application};
+  if(!d.skills.includes(skill))recipe.creation.skills.push(skill);
+  (recipe.creation.methods??=[]).push(binding);
+ }
  const complexity=Math.max(1,physicalComponents(x).length+(x.substitutions?.length??0)+(x.mechanism?.stages.length??0),native.length);
  recipe.creation.challenge=Math.min(100,d.challenge+10*complexity);
  const seconds=Math.max(p.seconds,parent?.target.goods.seconds??0)*(1+complexity);if(!Number.isSafeInteger(seconds))return null;
  const nativeIdentity=native.map(n=>[n.system,n.subject,n.minimum,n.application,...(n.manifestation?['manifestation',n.manifestation]:[])]);
- const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>Object.hasOwn(c,'slot')?['slot',c.slot,c.property,c.quantity,c.requirements,...(c.contributor?['contributor',c.contributor.design,c.contributor.minimumQuality]:[])]:[c.material,c.property,c.quantity,!!c.interchangeable])]:[]),...(x.substitutions?['substitutions',x.substitutions.map(v=>[v.slot,v.requirements])]:[]),...(x.mechanism?['mechanism',x.mechanism.property,x.mechanism.stages]:[])]).slice(0,32);
+ const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>Object.hasOwn(c,'slot')?['slot',c.slot,c.property,c.quantity,c.requirements,...(c.contributor?['contributor',c.contributor.design,c.contributor.minimumQuality]:[])]:[c.material,c.property,c.quantity,!!c.interchangeable])]:[]),...(x.substitutions?['substitutions',x.substitutions.map(v=>[v.slot,v.requirements])]:[]),...(x.mechanism?['mechanism',x.mechanism.property,x.mechanism.stages]:[]),...(x.method?['professional-method',x.method]:[])]).slice(0,32);
  return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds,parent);
 }
 // Both established workshops and original designs report the same native
 // expenditures from the authoritative craft plan; this is inspection only.
 function workshopNativeQuote(s,recipe,p){
- const mechanism=recipe?.creation?.mechanism?{mechanism:mechanismView(s,recipe,p.goods.creation.selection)}:{};
+ const mechanism={...(recipe?.creation?.mechanism?{mechanism:mechanismView(s,recipe,p.goods.creation.selection)}:{}),
+  ...(p.goods?.creation?.methods?{methods:structuredClone(p.goods.creation.methods)}:{})};
  return recipe?.creation?.native?.some(n=>n.application)?{...mechanism,nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{}),...(p.covenant?{cru:p.covenant.cru,covenantStrain:p.covenant.strain}:{}),...(p.mysticism?{sacredCharge:p.mysticism.charge,manifestationUses:1}:{}),...(p.godhood?{deu:p.godhood.deu}:{})}}:mechanism;
 }
 export function inspectOriginalPhysical(s,actorId,principal,design,materials){
@@ -7514,20 +7538,35 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   }
  }
  choices.push(...cooperativeAuthorizationChoices(s,actorId));
- // A chosen career may require learning, a credential and its own
- // prerequisite lesson before the original paid work is possible. Use
+ // A chosen job or workshop design may require learning, a credential
+ // and its own prerequisite lesson before the work is possible. Use
  // the ordinary planner for each individual decision. No queued chain,
  // invented admission, automatic wage or awarded mastery.
- if(s.economy?.professions&&n.goals.some(g=>!g.done&&s.targets[g.targetId]?.profession)){
+ if(s.economy?.professions&&n.goals.some(g=>!g.done&&(s.targets[g.targetId]?.profession||g.intent==='craft'))){
   const disclosed=t=>t?.location===a.location&&t.profession?.uses&&!t.secret&&!t.opportunity&&!t.profession.requiresKnowledge?.some(k=>!known.has(k));
-  const proofs=new Set(n.goals.filter(g=>!g.done).flatMap(g=>s.targets[g.targetId]?.profession?.recognition?.demonstrations??[]));
+  const availableGoal=g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||known.has(g.requiresKnowledge))&&!g.inputs;
+  const ordinaryGoal=(g,t)=>disclosed(t)&&t.profession.kind===g.intent;
+  const work=new Map();
+  for(const g of n.goals){
+   if(!availableGoal(g))continue;
+   const t=s.targets[g.targetId];
+   if(g.intent==='craft'){
+    const d=localCraftDesign(s,actorId,t);if(!d)continue;
+    const need=creationProfessionalRequirements(s,d),goods=t.goods,credential=s.goods.recipes[goods.recipe].credential;
+    // Ordinary independent hunting crafts retain their practical route.
+    // A workshop licence for another trade never grants skills in this one.
+    if(credential?.profession===d.profession&&(goods.institution||!independentHuntCraft(s,actorId,goods.recipe)))
+     need.requiresQualifications=[...new Set([...need.requiresQualifications,credential.qualification])];
+    work.set(g,need);
+   }else if(ordinaryGoal(g,t))work.set(g,t.profession);
+  }
+  const proofs=new Set([...work.values()].flatMap(p=>p.recognition?.demonstrations??[]));
   const lessons=localTargets.filter(([id,t])=>{
    if(!disclosed(t))return false;
    if(proofs.has(id))return true;
    const p=t.profession;
    return ['apprentice','qualify'].includes(p.kind)||p.kind==='work'&&p.wage>p.fee&&Object.hasOwn(s.economy.professions[p.profession]?.techniques??{},p.skill);
   });
-  const eligibleGoal=g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||known.has(g.requiresKnowledge))&&!g.inputs&&['work','apprentice','qualify'].includes(g.intent)&&disclosed(s.targets[g.targetId])&&s.targets[g.targetId].profession.kind===g.intent;
   // In this bounded read-only pass, assess funding only when the actual
   // planner reports a resource shortfall. Never commit the preview.
   let capacity,funded;
@@ -7560,18 +7599,18 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   };
   // Existing autonomous work may also need funding, but only an explicit
   // personal goal motivates a new course of study.
-  if(localTargets.some(([,t])=>disclosed(t)&&professionalTerms(t.profession).cost>a.mana)){
+  if(localTargets.some(([,t])=>disclosed(t)&&professionalTerms(t.profession).cost>a.mana)||
+     [...work.keys()].some(g=>g.intent==='craft'&&s.targets[g.targetId].goods.cost>a.mana)){
    for(const g of rankedGoals(s,actorId)){
-    if(!eligibleGoal(g))continue;
+    if(!work.has(g)&&(!availableGoal(g)||!ordinaryGoal(g,s.targets[g.targetId])))continue;
     const result=assess(g.targetId,s.targets[g.targetId],g.intent);
     if(result.reason==='resource'&&recover(result.needed,g))break;
    }
   }
   if(lessons.length){
    const capabilityBlocked=x=>['professional-capability','professional-recognition'].includes(x.reason);
-   for(const goal of n.goals){
-    if(!eligibleGoal(goal))continue;
-    const target=s.targets[goal.targetId],p=professionalPrerequisites(s,target.profession);
+   for(const [goal,needs] of work){
+    const target=s.targets[goal.targetId],p=professionalPrerequisites(s,needs);
     if(!capabilityBlocked(assess(goal.targetId,target,goal.intent)))continue;
     const career=a.career?.[p.profession];
     // Direct prerequisites take precedence. One required examination can
@@ -10982,7 +11021,10 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
  const data={...reproduction?.inputs,...(materials===undefined?{}:{materials:structuredClone(materials)})},inputs=Object.keys(data).length?{inputs:data}:{};
  const q={actorId,targetId,intent:option.intent,...inputs};
  const plan=planAction(planning,q,principal);
- const design=r?{slots:Object.entries(r.inputs).map(([slot,quantity])=>({slot,quantity,...(r.creation?.alternatives?.[slot]?{requirements:structuredClone(r.creation.alternatives[slot])}:{name:g.items[slot]?.name})})),tools:Object.entries(r.tools).map(([item,quantity])=>({item,name:g.items[item].name,quantity})),...(r.creation?{profession:r.creation.profession,skills:[...r.creation.skills]}:{})}:undefined;
+ const design=r?{slots:Object.entries(r.inputs).map(([slot,quantity])=>({slot,quantity,...(r.creation?.alternatives?.[slot]?{requirements:structuredClone(r.creation.alternatives[slot])}:{name:g.items[slot]?.name})})),tools:Object.entries(r.tools).map(([item,quantity])=>({item,name:g.items[item].name,quantity})),...(r.creation?{profession:r.creation.profession,skills:r.creation.skills.filter(k=>{
+  const method=s.economy?.professions?.[r.creation.profession]?.techniques?.[k];
+  return !method||a.knowledge.includes(method.source);
+ })}:{})}:undefined;
  return {...header,...option,...inputs,...(design?{design,materials:inventory.filter(x=>x.material).map(({item,name,quantity,material})=>({item,name,quantity,material}))}:{}),ready:!plan.reason,...(plan.reason?{reason:plan.reason}:{seconds:plan.action.seconds,mana:plan.action.cost,...(r?.creation?designGrade(planning,actorId,p.recipe):{}),...workshopNativeQuote(planning,r,plan)})};
 }
 export function inspectOrganisationAction(s,actorId,principal,targetId,intent,inputs){

@@ -27,7 +27,7 @@ import {validDialogue} from './dialogue.mjs';
 import {eventView} from './world-events.mjs';
 import {activeCombatGuard,activeControl} from './combat.mjs';
 import {activeRecovery} from './combat-timing.mjs';
-import {contextualWindows,gameplayActionWindows as actionWindows} from './system-windows.mjs';
+import {contextualWindows,gameplayActionWindows as actionWindows,withWorkshopRecord,practisedMethodName} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
 function projection(s,actorId,principal,selection={},data=gameplaySceneData(s,actorId,principal)){
@@ -64,9 +64,9 @@ export const stateReaders=Object.freeze({
  },
  inspectProgression:nativeProgressionReport,
  inspectManifestation:(s,a,p,expression,discipline='arcane')=>inspectNativeManifestation(s,a,p,discipline,expression),
- inspectPhysicalDesign:physicalOptions,
+ inspectPhysicalDesign:(...args)=>withWorkshopRecord(physicalOptions(...args)),
  inspectManuscriptDesign:manuscriptOptions,
- inspectWorkshop:workshopOptions,
+ inspectWorkshop:(...args)=>withWorkshopRecord(workshopOptions(...args)),
  inspectCivic:inspectCivicOrders,
  inspectOrganisation:inspectOrganisationAction,
  inspectPatronage:inspectPatronageActions,
@@ -597,7 +597,7 @@ function activityTotals(receipts,actorId){
   const study=r.discovery?.practice;
   const p=r.occupation??(study?.actorId===actorId?study:undefined)??r.inventory;
   for(const [skill,x] of Object.entries(p?.mastery??{})){
-   const name=p.technique?.skill===skill?p.technique.name:skill;
+   const name=practisedMethodName(p,skill)??skill;
    const subject=p.profession?p.profession+' · '+name:name;
    add(subject+' mastery',x.after-x.before);
    add(subject+' SXP earned',x.experience?.earned);
