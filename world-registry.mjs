@@ -43,6 +43,7 @@ import {installRoutes} from './commercial-freight.mjs';
 import {installCirculation} from './economic-circulation.mjs';
 import {previewAppraisal} from './creation-grades.mjs';
 import {sceneMemory,gmGuide,narrationGrounding,subjectTerms} from './scene-memory.mjs';
+import {localFantasy} from './lived-world.mjs';
 import {culturalRecord,localTraditions,culturalVoices} from './cultural-life.mjs';
 import {combatDirection,combatPassages} from './combat-timing.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
@@ -422,7 +423,9 @@ function playContext(s,actorId,selection){
  for(const name of names)recent.delete(name);
  const overlap=(keys,words)=>keys.filter(w=>words.has(w)).length;
  const cast=new Map((grounding?.people??[]).map(p=>[p.id,'account']));
- const local=new Map(),references=new Set(rows.map(f=>f.entityId));
+ // An atmospheric reference cannot put the viewpoint at that venue.
+ const background=new Set(grounding?.world?.context.filter(x=>x.background).map(x=>x.fact));
+ const local=new Map(),references=new Set(rows.filter(f=>!background.has(f.id)).map(f=>f.entityId));
  const latestTerms=rows.filter(f=>grounding.earlierTerms?.includes(f.id));
  const recalled=subjectTerms(latestTerms.map(f=>f.text));
  const targets=new Set();
@@ -495,7 +498,9 @@ function playContext(s,actorId,selection){
  }
  const settlements=Object.values(s.civilianSettlements??{}).filter(v=>v.location===location)
   .map(({name,displaced,shortageDays,stability})=>({name,displaced,shortageDays,stability}));
+ const surroundings=localFantasy(s,actorId,new Set([...query,...recent]),local);
  return {location,setting:entities[location]?.summary,...(s.calendars?{date:localCalendarDate(s,location)}:{}),
+  ...(surroundings?{surroundings}:{}),
   ...(events.length?{events}:{}),...(settlements.length?{settlements}:{}),
   ...(latest?{lastObservation:{fact:latest.id,secondsAgo:s.time-latest.sceneAt}}:{}),
   grounding,places,people,
