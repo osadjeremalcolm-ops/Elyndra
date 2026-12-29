@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {livedWorld} from './lived-world.mjs';
 import {currentFixture} from './engine.mjs';
-import {emptyWorld} from './world-registry.mjs';
+import {emptyWorld,gmContext} from './world-registry.mjs';
 import {compactScene,runGmBatch} from './gm-turn.mjs';
 import {inspectSceneState} from './gameplay.mjs';
 
@@ -126,4 +126,81 @@ test('a GM batch and a fresh scene retain local evidence without altering player
  assert.doesNotMatch(JSON.stringify(grounding),/hidden|dragon/);
  assert.equal(inspectSceneState(loaded,'player','a',{}).grounding,undefined);
  assert.equal(JSON.stringify(loaded),before);
+});
+
+test('a short reply keeps the workshop in view and a new subject can take the lead',()=>{
+ const {s,note,entity,read}=ward();
+ entity('loom','site','ford');
+ note('wool','loom','A Runic spindle separates the wool by colour.');
+ note('display','ford','I watched a public demonstration of a dragon crossing the river.');
+ note('room','ford','Arcane musicians accompany the puppet theatre.');
+ note('metal','loom','The smith quoted two copper for a spare iron pin.');
+ note('now','loom','The apprentice offers a chair.',{sceneAt:24});
+ const recent=[s.world.facts.now],before=JSON.stringify(s);
+ const quiet=read('',[],recent);
+ assert.equal(quiet.context[0].fact,'wool');
+ assert.equal(quiet.context[0].background,'venue');
+ assert.deepEqual(read('Yeah good one!',[],recent),quiet);
+ const job=read('How much for the iron pin?',[],recent);
+ assert.deepEqual(job.context.map(x=>x.fact),['metal','wool']);
+ assert.equal(read('Go to the puppet theatre',[],recent).context[0].fact,'room');
+ assert.equal(JSON.stringify(s),before);
+ s.actors.a.location='port';
+ assert.equal(read('',[],recent),undefined);
+});
+
+test('a local supernatural practice survives a pause without turning history into attendance',()=>{
+ const {s,note,read}=ward();
+ note('bread','ford','Families leave a loaf by the ovens for the spirit who refuses to move.');
+ note('past','ford','A public demonstration of the sword spell was witnessed in the lane.');
+ note('self','self','I want my own dragon.');
+ note('other','far','A public rite at a portal.');
+ note('gossip','ford','A secret market sells magic.',{kind:'rumour'});
+ note('now','ford','The rain stops.',{sceneAt:50});
+ const context=read('Sure',[],[s.world.facts.now]).context;
+ assert.deepEqual(context,[{fact:'bread',origin:'local',facet:'daily life',background:'local'}]);
+});
+
+test('the private setting tracks local conditions, living ranges and the direction and state of a rift',()=>{
+ const s=currentFixture('local-setting');
+ s.world=emptyWorld('gm');
+ const place=s.actors.a.location,entities=s.world.entities;
+ function add(id,kind,name,at){
+  entities[id]={kind,name,summary:name,links:at?[{kind:'entity',id:at}]:[]};
+ }
+ add(place,'city','Grey Stair');
+ add('docks','city','Docks');
+ add('flame','academy','Arcane fire school',place);
+ add('distant','academy','Runic academy', 'docks');
+ add('horn','species','Glass stag');
+ add('sleep','species','Winter bear');
+ add('door','rift','Tide mouth');
+ s.worldScopes={valley:{kind:'region',parent:'shore',locations:[place]},shore:{kind:'world',parent:'sky'},
+  sky:{kind:'realm',realmProfile:{stratum:'mortal',category:'cloud',aether:'rich',fabric:'variable'}}};
+ s.world.facts['fact-era-history-valley']={entityId:'annals',text:'Age of Glass',kind:'fact',discovery:'narrative'};
+ s.world.facts['fact-era-history-valley-conditions']={entityId:'annals',text:'Abundant spiritual study',kind:'fact',discovery:'narrative'};
+ s.biospheres={valley:{populations:{horn:3,sleep:0}}};
+ s.wildSpecies={horn:{fact:'fact-stag',naturalAbility:{name:'Sun call'}},sleep:{fact:'fact-bear'}};
+ s.dimensionalAnchors={a:{location:place},b:{location:'docks'}};
+ s.dimensionalRifts={door:{fact:'fact-tide',from:'b',to:'a',opensAt:0,closesAt:30}};
+ const read=()=>gmContext(s,'gm','a',{play:{}}).play;
+ const before=JSON.stringify(s),{surroundings:v,grounding}=read();
+ assert.deepEqual(v.annals.map(x=>x.sourceKnown),[false,false]);
+ assert.equal(v.realm.fabric,'variable');
+ assert.deepEqual(v.habitat.map(x=>[x.name,x.ability,x.sourceKnown]),[['Glass stag','Sun call',false]]);
+ assert.deepEqual(v.local.map(x=>x.id),['door','flame']);
+ assert.equal(v.local[0].direction,'inbound');
+ assert.equal(v.local[0].schedule,'open');
+ assert.doesNotMatch(JSON.stringify(grounding??{}),/Glass|Tide|Arcane|stag/);
+ assert.throws(()=>gmContext(s,'player','a',{play:{}}),/unauthorized/);
+ v.realm.fabric='stable';
+ assert.equal(JSON.stringify(s),before);
+ s.time=30;
+ s.biospheres.valley.populations.horn=0;
+ assert.equal(read().surroundings.local.find(x=>x.id==='door').schedule,'closed');
+ assert.equal(read().surroundings.habitat,undefined);
+ s.actors.a.location='docks';
+ const moved=read().surroundings;
+ assert.equal(moved.local.find(x=>x.id==='door').direction,'outbound');
+ assert.doesNotMatch(JSON.stringify(moved),/Age of Glass|Arcane fire|Sun call/);
 });

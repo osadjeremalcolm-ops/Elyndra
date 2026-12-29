@@ -2,6 +2,10 @@
 
 Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered packages in [COMPLETION_ROADMAP.md](COMPLETION_ROADMAP.md) before development. The roadmap is the single current implementation sequence; its historical logs are evidence, not an alternative plan. The Campaign Bible and later explicit user-approved decisions govern Elyndra canon. User-approved decisions supersede older drafts; recovered Beastbound plans and the transfer master are setting-independent design references only, not canon, imported balance tables, or mandatory recovery protocols. Do not guess unrecovered requirements or claim candidate numerical values are approved.
 
+## Everyday high fantasy — 29 December 2026
+
+Apply [Everyday high fantasy](NARRATIVE_STANDARD.md#everyday-high-fantasy) when building the world and narrating every campaign, including returning ones. Make the extraordinary a frequent, visible part of ordinary life. Start with what people, creatures and powers actually do here. Give the setting physical scale and let it change what happens. Carry details forward through short exchanges without crowding the dialogue. Use the private local setting and the viewpoint's known accounts separately. Respect individual agency, rarity, native laws and the last established moment.
+
 ## Professions — 28 December 2026
 
 Follow [Professions and paid work](README.md#professions-and-paid-work). The user retired profession CP. Keep old values inert. Use actual skills, method knowledge, practice, equipment and relevant native abilities for players and NPCs. Require a licence where the job or institution calls for one. Give independent practitioners a practical route when the setting supports one. Extend an existing field through ordinary GM registration. Preserve personal forms of address, reputation and institutional distinctions separately. Apply no change to native competence or any campaign history.
