@@ -1,3 +1,4 @@
+import {wildResponse} from './flourishing-wild.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {planConstruction,settleConstruction} from './architecture.mjs';
 import {isPersonified} from './species.mjs';
@@ -407,6 +408,15 @@ function dispensarySupply(s,t){
  }
  return false;
 }
+// Check only stable source and lot terms when reading an earlier receipt.
+// Repricing a witnessed harvest against today's weather would lose evidence.
+export function floweringCrop(s,p){
+ const item=s.goods?.items[p.item],h=p.harvest;
+ return !!s.flourishing&&!!h&&p.quantity<10*h.individuals&&
+  ['plant','frontier-producer'].includes(s.wildSpecies?.[h.species]?.family)&&
+  ['material','food'].includes(item?.kind)&&(!item.material||item.material.rarity==='common')&&
+  !item.creationRecord&&!ordinaryIntegrity(s,p.item);
+}
 export function prepareGoods(s,a,t,q){
  const p=t.goods;if(!p||p.kind!==q.intent)return {reason:'unsupported'};
  const institution=p.institution,owner=institution?.id??q.actorId,stockOwner=institution?institutionalStockAt(s,owner,t.location):owner;
@@ -437,6 +447,14 @@ export function prepareGoods(s,a,t,q){
  if(p.tools&&Object.entries(p.tools).some(([k,n])=>count(g.stocks[stockOwner],k)<n||ordinaryIntegrity(s,k)?.remaining===0))return {reason:'materials-or-tools'};
  if(p.kind==='gather'&&g.items[p.item]?.kind==='food'&&ecologyDepleted(s,t.location))return {reason:'biosphere-depleted'};
  const m=g.stocks[stockOwner],action={cost:p.cost,seconds:p.seconds,dc:p.dc};
+ // Raw seams are easier to locate by their Aether trace. Price the search
+ // only. The stock owner still supplies every unit and the tool still wears.
+ const deposit=g.items[p.item];
+ if(s.flourishing&&p.kind==='gather'&&!p.harvest&&!p.carcass&&!p.theft&&p.vendor&&deposit?.kind==='material'&&
+    deposit.material&&!deposit.creationRecord&&(p.rift||s.world?.entities?.[p.vendor]?.kind==='wilderness')){
+  const {search}=wildResponse(s,t.location);
+  action.seconds-=Number(BigInt(action.seconds)*BigInt(search)/100n);
+ }
  const gatheringTools={};
  for(const [property,minimum] of Object.entries(p.toolCapabilities??{})){
   const tool=retainedToolCapability(s,stockOwner,property);
@@ -501,7 +519,20 @@ export function prepareGoods(s,a,t,q){
  if((p.harvest||p.carcass)&&ordinaryIntegrity(s,p.item)&&
     (p.quantity!==1||Object.values(g.stocks).some(stock=>own(stock,p.item))||reservedEquipment(s,p.item)))return {reason:'stock'};
  if(p.carcass){const c=p.carcass,death=s.lifecycles[c.actor]?.death,animal=s.actors[c.actor],strike=s.targets[death?.targetId],delta={[p.item]:1};if(!death||isPersonified(animal)||animal.location!==t.location||animal.wildlife.species!==c.species||strike?.combat?.fatal!==true)return {reason:'carcass-access'};const cooperative=strike.context?.actorId!==q.actorId?cooperativeHunt(s,q.actorId,c.actor):undefined;if(strike.context?.actorId!==q.actorId&&!cooperative)return {reason:'carcass-access'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,carcass:c.actor,...(cooperative?{cooperativeHunt:cooperative}:{})};}
- if(p.harvest){const region=regionAt(s,t.location),h=p.harvest,b=s.biospheres[region],delta={[p.item]:p.quantity};if(b.abstract?!untrackedPopulation(s,region,h.species):untrackedPopulation(s,region,h.species)<h.individuals)return {reason:'wild-population'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,harvest:{region,species:h.species,individuals:h.individuals}};}
+ if(p.harvest){
+  const region=regionAt(s,t.location),h=p.harvest,b=s.biospheres[region],delta={[p.item]:p.quantity};
+  const available=untrackedPopulation(s,region,h.species);
+  if(b.abstract?!available:available<h.individuals)return {reason:'wild-population'};
+  if(!fits(m,delta))return {reason:'stock'};
+  // One extra usable portion from a flourishing stand on every fifth
+  // successful collection. Do not count a failed attempt or an extra
+  // individual. A shortfall, last plant or protected reserve never pays.
+  const bloom=t.progress%5===4&&available-h.individuals>=(h.reserve??1)&&floweringCrop(s,p)&&
+   fits(m,{[p.item]:p.quantity+1})&&wildResponse(s,t.location).bloom&&!reservedEquipment(s,p.item);
+  if(bloom)delta[p.item]++;
+  return {action,success:delta,failure:{},...toolReport,
+   harvest:{region,species:h.species,individuals:h.individuals,...(bloom?{bloom:1}:{})}};
+ }
  const hunt=prepareHuntContract(s,q,t);if(hunt?.reason)return hunt;
  const trade=prepareTrade(s,owner,p,stockOwner);
  return trade.reason?trade:{action,...trade,...toolReport,...(hunt?{hunt}:{}),...(institution?{owner,stockOwner}:{}),...(openDepot?{openDepot}:{})};

@@ -97,6 +97,8 @@ function limitDetails(grounding,privateGM){
  narrow(grounding,'latestDialogue',1800,({revision,speaker,npc})=>({revision,speaker,npc}));
  narrow(privateGM,'people',3000,rows=>rows.map(({id})=>({id})));
  narrow(privateGM,'leads',900,rows=>rows.map(({targetId})=>({targetId})));
+ narrow(privateGM,'connections',1700,({roots,subjects})=>({roots:roots.map(x=>x.id),subjects:subjects.map(x=>x.id),partial:true}));
+ narrow(privateGM,'era',2200,({field,response})=>({field,response,partial:true}));
  narrow(privateGM,'places',900,rows=>rows.map(({id})=>({id})));
  narrow(privateGM,'local',600,rows=>rows.map(({id})=>({id})));
  narrow(privateGM,'habitat',600,rows=>rows.map(({id})=>({id})));
@@ -123,7 +125,7 @@ export function turnBrief(s,actorId,selection={}){
  if(obsolete)throw Error(obsolete);
  if(s.actors[actorId]?.agency)throw Error('unauthorized');
  if(!selection||typeof selection!=='object'||Array.isArray(selection))throw Error('invalid play selection');
- const {trainingTarget,...query}=selection;
+ const {trainingTarget,worldbuilding,...query}=selection;
  const {campaignId,rulesVersion,revision,time,play}=gmContext(s,'gm',actorId,{play:query});
  const {location,date,grounding,events,settlements,surroundings,places,leads,sources}=play;
  const evidenceView=evidence(s,actorId,grounding??{people:[],facts:[]},selection.topics);
@@ -131,6 +133,9 @@ export function turnBrief(s,actorId,selection={}){
  const people=play.people.filter(p=>cast.has(p.id)).map(({id,voice,portrayal,goals})=>({id,voice,portrayal,goals}));
  const {region,realm,habitat,local}=surroundings??{};
  const privateGM={people,events,settlements,region,realm,
+  ...(play.connections?{connections:play.connections}:{}),
+  ...(play.era?{era:play.era}:{}),
+  ...(play.developmentGuide?{developmentGuide:play.developmentGuide}:{}),
   ...(trainingTarget!==undefined?{training:trainingPreview(s,actorId,trainingTarget)}:{}),
   habitat:habitat?.map(({id,name,ability,sourceKnown})=>({id,name,ability,sourceKnown})),
   local:local?.map(({id,name,kind})=>({id,name,kind})),
@@ -138,5 +143,6 @@ export function turnBrief(s,actorId,selection={}){
   sources:sources.map(({fact,knownBy})=>({fact,knownBy})),
   limits:'Private leads only. Check attendance, current conditions and consent. Retrieve missing evidence via scene factIds and full play context before relying on it.'};
  limitDetails(evidenceView.grounding,privateGM);
+ if(worldbuilding!==undefined)privateGM.worldbuilding=gmContext(s,'gm',actorId,{worldbuilding}).worldbuilding;
  return {campaignId,rulesVersion,actorId,revision,time,location,date,conditions:conditions(s,actorId),...evidenceView,privateGM};
 }

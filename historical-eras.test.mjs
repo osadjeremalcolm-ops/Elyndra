@@ -4,6 +4,8 @@ import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalW
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
 import {personalManifestations} from './personal-manifestations.mjs';
+import {nativeCapacity} from './personal-reserves.mjs';
+import {resourceHistory,resourceProfile} from './resource-mastery.mjs';
 import {frontierEra} from './historical-societies.mjs';
 import {eraCivilisationPlans} from './historical-civilisations.mjs';
 import {calendarDate,localCalendarDate} from './immersion.mjs';
@@ -118,7 +120,10 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
   assert.equal(s.world.facts[contact].entityId,'person-'+id);
   assert.ok(!s.actors[peer].knowledge.includes('fact-'+id+'-biography'));assert.ok(!s.actors.a.knowledge.includes(contact));
   assert.equal(actor.location,s.actors[peer].location);
-  assert.equal(actor.agency.relationships[peer],undefined);
+  // Each specialist forms a private opinion. A guild introduction
+  // establishes neither dependence nor reciprocal friendship.
+  assert.equal(actor.agency.relationships[peer].dependence,0);
+  assert.equal(s.actors[peer].agency.relationships[id],undefined);
  }
  // Generated colleagues can use the same local native lesson owner.
  // Do not grant knowledge, change aptitude, or author a teacher proof.
@@ -135,7 +140,23 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  assert.ok(arts.some(x=>x.discipline==='martial'&&x.stage==='Emerging · Stabilised'));
  assert.ok(personalManifestations(s0,'seeded-frontier-1-school-faculty').length>0);
  const listener='seeded-native-soul',exercise=s0.targets[listener+'-read-echo'];
- assert.equal(s0.souls[listener].su,0);assert.equal(exercise.context.uses,1);
+ // Earlier preparation establishes a personal reserve and handling
+ // experience. It cannot spend the live exercise or reveal its result.
+ const {caution,diligence}=s0.actors[listener].agency.personality;
+ const margin=Math.min(100,65+Math.floor((caution+diligence)/5));
+ assert.equal(s0.souls[listener].su,Math.floor(nativeCapacity(s0,listener,'soul')*margin/100));
+ const past=resourceHistory(s0,listener,'soul'),skills=resourceProfile(s0,listener,'soul').skills;
+ const entry=Object.values(s0.history).find(h=>h.result.world?.historicalAttainment?.[listener])?.result.world.historicalAttainment[listener];
+ assert.equal(past.source,'authored');
+ assert.equal(past.fact,entry.fact);
+ assert.ok(s0.actors[listener].knowledge.includes(entry.fact));
+ assert.ok(entry.resourcePractice.soul.pressure>0);
+ for(const [key,hours] of Object.entries(entry.resourcePractice.soul)){
+  assert.equal(skills[key].historical,120*hours);
+  assert.equal(skills[key].practice,skills[key].historical);
+  assert.equal(skills[key].successes,0);
+ }
+ assert.equal(exercise.context.uses,1);
  assert.ok(!s0.actors[listener].knowledge.includes(exercise.context.successFacts[0]));
  const [pattern]=Object.entries(s0.runicPatterns).find(([,p])=>p.personal==='seeded-native-runic');
  assert.ok(s0.runic['seeded-native-runic'].patterns[pattern]>0);assert.equal(s0.runicArtifacts?.[pattern+'-site'],undefined);

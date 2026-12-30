@@ -1,7 +1,7 @@
 import {targetEntries} from './validation-targets.mjs';
 // Regional justice uses committed evidence, not narration or assumed guilt.
 import {activeControl} from './combat.mjs';
-import {prepareTrade,preparePersonalTrade,applyTrade} from './goods.mjs';
+import {prepareTrade,preparePersonalTrade,applyTrade,floweringCrop} from './goods.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x)),id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b;
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death;
 const officer=(s,a,o,permission)=>live(s,a)&&s.organisations[o]?.roles[s.organisations[o].members[a]?.role]?.permissions.includes(permission);
@@ -155,7 +155,12 @@ function offenseEvidence(s,target,result,actor,a){
  if(kind==='attempt'&&t.combat?.independent===true){const b=result.combat;return t.context.actorId===actor&&t.context.uses===0&&t.progress===1&&b?.kind==='battlefield'&&b.independent===true&&b.actorId===actor&&b.mode===t.combat.mode&&b.unit===t.combat.unit&&b.front===t.combat.front&&b.hit===true&&(b.mode==='breach'?int(-b.change,1,Number.MAX_SAFE_INTEGER):b.mode==='disrupt'&&int(b.disrupted,1,Number.MAX_SAFE_INTEGER));}
  if(kind==='attempt')return t.context.actorId===actor&&t.context.uses===0&&t.progress===1&&Array.isArray(result.discovery?.learned)&&result.discovery.learned.every(k=>t.context.successFacts.includes(k));
  if(kind==='gather'&&t.goods.theft){const g=t.goods,b=result.inventory?.theft;return g.theft.actor===actor&&g.uses===0&&t.progress===1&&result.inventory?.kind==='gather'&&result.inventory.items?.[g.item]===g.quantity&&result.inventory.coinDelta===0&&b?.source===g.vendor&&b.item===g.item&&b.quantity===g.quantity;}
- if(kind==='gather'){const g=t.goods,h=result.inventory?.harvest;return result.inventory?.kind===kind&&result.inventory.items?.[g.item]===g.quantity&&(g.harvest?h?.species===g.harvest.species&&h.individuals===g.harvest.individuals&&(!a.reserveOnly||h.conservation?.reserve===g.harvest.reserve&&h.conservation.remaining<g.harvest.reserve):g.uses===0&&t.progress===1);}
+ if(kind==='gather'){
+  const g=t.goods,h=result.inventory?.harvest;
+  // A lawful-size or forbidden harvest can include a documented extra
+  // portion. The count removed from the habitat still has to match exactly.
+  const extra=h?.bloom===1&&t.progress>=5&&floweringCrop(s,g)?1:0;
+  return result.inventory?.kind===kind&&result.inventory.items?.[g.item]===g.quantity+extra&&(g.harvest?h?.species===g.harvest.species&&h.individuals===g.harvest.individuals&&(!a.reserveOnly||h.conservation?.reserve===g.harvest.reserve&&h.conservation.remaining<g.harvest.reserve):g.uses===0&&t.progress===1);}
  return !!kind&&t.goods.uses===0&&result.inventory?.kind===kind;
 }
 export function registerJustice(s,inputs){

@@ -18,7 +18,7 @@ function pick(source,keys){
  for(const k of keys)if(scalar(source?.[k]))out[k]=source[k];
  return out;
 }
-function owner(entry){
+export function passageActor(entry){
  const r=entry.result;
  return entry.personalArt?.owner??entry.encounterAction?.actorId??r.npcAction?.actorId??entry.traveller??r.occupation?.actorId??
   r.discovery?.practice?.actorId??r.check?.actorId??r.departure?.actorId??r.social?.dialogue?.speaker??
@@ -104,10 +104,10 @@ export function passageReview(s,viewer,requestId,focus=[]){
   // notifications and machine cycles. Separate NPC actions remain distinct.
   if(r.waiting&&!player&&!r.npcAction){totals.passageCuts++;continue;}
   if(r.sustained&&!uint(r.sustained.sessions))return;
-  const actorId=player?viewer:owner(entry),person=people.get(actorId);
+  const actorId=player?viewer:passageActor(entry),person=people.get(actorId);
   if(player)totals.playerActions++;
   if(r.npcAction)totals.npcActions++;
-  if(player&&owner(entry)&&owner(entry)!==viewer)return;
+  if(player&&passageActor(entry)&&passageActor(entry)!==viewer)return;
   if(!actorId)totals.unattributed++;
   if(r.sustained)totals.sustainedActions++;
   count(totals,r);

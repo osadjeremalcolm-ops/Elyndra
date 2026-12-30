@@ -1,3 +1,4 @@
+import {earlierApplications} from './resource-biography.mjs';
 // WG-02: fresh-world historical authorship. Existing native, calendar,
 // goods and civilian owners receive ordinary definitions, not global buffs.
 import {shapeSpecialist} from './personal-pursuits.mjs';
@@ -751,6 +752,8 @@ export function specialistBiography(s,b,id,fact,system,study,profile,focus){
  const r={rng:salt>>>0},pick=xs=>xs[drawPopulation(r,xs.length)],p=actor.agency.personality;
  const exploration=(p.ambition+p.diligence)/200;
  const hours=study.remaining*exploration;
+ const applied=earlierApplications(system,native,actor,study.remaining-hours);
+ if(applied)plan.resourcePractice=applied;
  const tint=pick(['Copper','Ivory','Jade','Silver','Indigo','Crimson','Amber']);
  if(system==='martial'){
   const l=s.martialLaws['foundation-martial'];

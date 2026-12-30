@@ -19,6 +19,10 @@ export function collectRelationships(rows,id,h){
  const r=h.result,x=r.social;
  if(h.energyUse)group(rows.nativeByActor,h.energyUse.actorId,h);
  else if(h.encounterAction?.intent?.startsWith('cultivate-'))group(rows.nativeByActor,h.encounterAction.actorId,h);
+ else if(r.world){
+  for(const kind of biographyKinds)if(r.world[kind])for(const [actor,row] of Object.entries(r.world[kind]))
+   if(row?.resourcePractice||r.world.personalArts?.some(x=>x.owner===actor))group(rows.nativeByActor,actor,h);
+ }
  if(x)rows.social.push(h);
  if(x?.loan)rows.loans.push(h);
  if(r.occupation?.actorId||r.discovery?.practice)rows.demonstrations.push(h);
@@ -107,11 +111,13 @@ export function calendarPlaces(s){
 // Standalone planners still operate directly on their supplied history.
 // Retain actor provenance. Only the resource owner decides whether the
 // action was eligible, completed, sustained or provided any practice.
+const biographyKinds=['historicalAttainment','priorExpertise','priorPractice','npcDevelopment'];
 export function nativeHistory(s,actorId){
  const groups=rowsFor(s)?.nativeByActor;
  if(groups)return groups.get(actorId)??[];
  return Object.values(s.history??{}).filter(h=>h.energyUse?.actorId===actorId||h.encounterAction?.actorId===actorId&&
-  h.encounterAction.intent?.startsWith('cultivate-'));
+  h.encounterAction.intent?.startsWith('cultivate-')||h.result.world&&
+  (h.result.world.personalArts?.some(x=>x.owner===actorId)||biographyKinds.some(k=>h.result.world[k]?.[actorId]?.resourcePractice)));
 }
 export const socialHistory=s=>rowsFor(s)?.social??Object.values(s.history??{});
 // Household reserves need both issued and repaid loans in receipt order.

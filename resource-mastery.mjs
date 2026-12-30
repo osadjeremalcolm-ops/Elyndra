@@ -7,6 +7,7 @@ import {meridianRefinementBenchmark} from './martial-mc01.mjs';
 import {maxCoherence} from './soul-refinement.mjs';
 import {patternPracticeRequired} from './runic-refinement.mjs';
 import {energyPayment} from './energy-behaviour.mjs';
+import {pastPractice,releaseSkill} from './resource-biography.mjs';
 
 // In each discipline the five practices cover flow, precision, refinement,
 // concentration and coordination. Keys are scoped to their own discipline.
@@ -142,8 +143,6 @@ function lessonSeconds(system,kind,seconds,n=1){
 // One practical application trains the practitioner's own handling skill,
 // not all skills touched by the technique. The existing energy owner has
 // already excluded borrowed payments, prepaid effects and mixed orders.
-const releaseSkill={martial:'control',arcane:'weaving',soul:'pressure',runic:'activation',
- dimensional:'coordinates',transmutation:'cellular',covenant:'synchronisation',mysticism:'invocation'};
 function practicalLesson(a,q,r,use){
  const {actorId,system,paid,available}=use;
  if(a!==actorId||q&&q.actorId!==a||!Object.hasOwn(releaseSkill,system)||!r.success||r.elapsed<=0||
@@ -196,10 +195,18 @@ function collect(s,a,h,totals){
 const cursors=new WeakMap();
 function experience(s,a){
  const events=nativeHistory(s,a);
- const cursor=cursors.get(events)??{through:0,totals:new Map()};
- while(cursor.through<events.length)collect(s,a,events[cursor.through++],cursor.totals);
+ const cursor=cursors.get(events)??{through:0,totals:new Map(),accounts:[]};
+ while(cursor.through<events.length){
+  const h=events[cursor.through++];
+  if(h.result.world)cursor.accounts.push(h);
+  else collect(s,a,h,cursor.totals);
+ }
  if(events.length)cursors.set(events,cursor);
- return cursor.totals;
+ return cursor;
+}
+export const activeResource=(s,id,k)=>!!(Object.hasOwn(resourceSkills,k)&&active(k,owner(s,id,k))&&s[k+'Laws']?.[owner(s,id,k).law]);
+export function resourceHistory(s,id,system){
+ if(activeResource(s,id,system))return pastPractice(s,id,system,experience(s,id).accounts);
 }
 // A proven foundation can demonstrate competence without any remembered
 // lessons. Match each skill to specific retained work. No level/rank,
@@ -292,7 +299,7 @@ const drillLimit=resourceSteps[3]*60*scale;
 function credited({completed=0,drills=0}={}){
  return completed-3*Math.max(0,drills-drillLimit)/4;
 }
-function practice(key,label,e,floor=0){
+function practice(key,label,e,floor=0,history){
  const completed=credited(e),{failed=0,drills=0}=e??{};
  // One minute of incidental handling is half a deliberate lesson. Preserve
  // odd practice points without admitting a fractional setback or bonus.
@@ -300,10 +307,14 @@ function practice(key,label,e,floor=0){
  // A failed drill is evidence of a difficulty. Until the practitioner
  // demonstrates a successful correction, setbacks alone yield no points.
  const credit=successes?Math.min(setbacks,Math.floor(successes)+1):0;
- const {practice,bonus:practiceBonus}=progress({successes,setbacks:credit},resourceSteps);
+ // Earlier applications cannot convert live failures into extra lessons
+ // or consume the drill allowance. No extra success is added to the log.
+ const historical=history?.points[key]??0;
+ const {practice,bonus:practiceBonus}=progress({successes:successes+historical/2,setbacks:credit},resourceSteps);
  const bonus=Math.max(floor,practiceBonus),next=resourceSteps[bonus]??null;
  return {skill:key,label,practice,bonus,next,stage:skillStage(bonus),nextStage:skillStage(bonus+1)??null,
   routineRate:drills>=drillLimit?25:100,
+  ...(historical?{historical,...(history.estimated?.[key]?{estimated:true}:{})}:{}),
   ...(floor?{demonstrated:floor,demonstratedStage:skillStage(floor),practiceBonus,practiceStage:skillStage(practiceBonus)}:{}),
   successes,setbacks,towardPractice:(completed%(60*scale))/scale,practiceUnit:60};
 }
@@ -319,9 +330,9 @@ export function recordResourcePromotion(s,q,t,r,use){
  const {system,skill}=x,label=resourceSkills[system][skill];
  const m=owner(s,a,system),l=s[system+'Laws']?.[m.law];
  if(!l)return;
- const e=experience(s,a).get(x.key);
- const {bonus}=practice(skill,label,addLesson(e,x));
- if(bonus>practice(skill,label,e).bonus&&bonus>(demonstrated(system,m,retainedWork(s,system,m,l))[skill]??0))
+ const {totals,accounts}=experience(s,a),e=totals.get(x.key),history=pastPractice(s,a,system,accounts);
+ const {bonus}=practice(skill,label,addLesson(e,x),0,history);
+ if(bonus>practice(skill,label,e,0,history).bonus&&bonus>(demonstrated(system,m,retainedWork(s,system,m,l))[skill]??0))
   r.resourcePromotion={system,skill,bonus};
 }
 
@@ -332,13 +343,14 @@ export function resourcePracticeBoundary(s,actorId,system,kind,skill,seconds,den
  if(!key||!Number.isSafeInteger(seconds)||seconds<1||!options(system,kind)?.includes(key))return Infinity;
  const m=owner(s,actorId,system),l=s[system+'Laws']?.[m?.law];
  if(!l||!active(system,m)||!s.actors?.[actorId])return Infinity;
- const evidence=experience(s,actorId).get(system+'/'+key);
+ const {totals,accounts}=experience(s,actorId),evidence=totals.get(system+'/'+key);
  const floor=demonstrated(system,m,retainedWork(s,system,m,l))[key];
- const e=practice(key,resourceSkills[system][key],evidence,floor);
+ const e=practice(key,resourceSkills[system][key],evidence,floor,pastPractice(s,actorId,system,accounts));
  if(!e.next)return Infinity;
  // For C completed points and F available setbacks the total is
  // C + min(F, floor(C/2) + 1). Both limits must reach the next threshold.
- const required=Math.max(e.next-e.setbacks,Math.ceil((e.next-1)*2/3));
+ const remaining=e.next-(e.historical??0);
+ const required=Math.max(remaining-e.setbacks,Math.ceil((remaining-1)*2/3),1);
  const credit=required*60*scale-credited(evidence);
  // Invert the taper exactly, even when a single exercise straddles it.
  const left=Math.max(0,drillLimit-(evidence?.drills??0));
@@ -393,9 +405,10 @@ export function resourceProfile(s,actorId,system){
  if(!Object.hasOwn(resourceSkills,system)||!s.actors?.[actorId])return;
  const m=owner(s,actorId,system),l=s[system+'Laws']?.[m?.law];
  if(!l||!active(system,m))return;
- const evidence=experience(s,actorId),work=retainedWork(s,system,m,l),floors=demonstrated(system,m,work);
+ const {totals,accounts}=experience(s,actorId),work=retainedWork(s,system,m,l),floors=demonstrated(system,m,work);
+ const history=pastPractice(s,actorId,system,accounts);
  const skills=Object.fromEntries(Object.entries(resourceSkills[system]).map(([key,label])=>
-  [key,practice(key,label,evidence.get(system+'/'+key),floors[key])]));
+  [key,practice(key,label,totals.get(system+'/'+key),floors[key],history)]));
  const [flow,precision,refinement,concentration,coordination]=Object.values(skills).map(x=>x.bonus);
  const foundation=structure(s,actorId,system,m,l,work);
  const condition=Math.min(foundation.condition??100,architectureCondition(s,actorId,system));

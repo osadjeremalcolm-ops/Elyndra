@@ -1,3 +1,8 @@
+import {storyHints,worldbuildingContext} from './contextual-world.mjs';
+import {validateRanking} from './ranking-lists.mjs';
+import {validateIdentity} from './story-subjects.mjs';
+import {validPublicDate} from './public-life.mjs';
+import {eraContext,developmentEra} from './era-context.mjs';
 import {validateAetherWork} from './aether-works.mjs';
 import {architectureView} from './architecture.mjs';
 import {facilityOwner} from './facility-title.mjs';
@@ -5,6 +10,10 @@ import {spendEquipmentWear} from './crafted-equipment.mjs';
 import {effectiveFacilityProperty} from './material-creation.mjs';
 import {companyProfile} from './company-practice.mjs';
 import {practiceContexts} from './practice-context.mjs';
+import {resourceSkills,resourceHistory} from './resource-mastery.mjs';
+import {resourcePracticeBudget} from './resource-biography.mjs';
+import {resourceView} from './technique-requirements.mjs';
+import {localSource} from './world-source.mjs';
 import {privateDirection} from './personal-pursuits.mjs';
 import {registerCommunities} from './community-rolls.mjs';
 import {populationSurvey} from './population-survey.mjs';
@@ -168,10 +177,13 @@ export function validateRegistry(s){
  if(!only(w,['gm','entities','facts'])||!id(w.gm)||!rec(w.entities)||!rec(w.facts)||Object.values(s.actors).some(a=>a.controller===w.gm))throw Error('invalid GM world authority');
  for(const [k,e] of Object.entries(w.entities)){
   if(!id(k)||!only(e,['kind','name','summary','links','revision'])||!id(e.kind)||!text(e.name)||!text(e.summary)||!uint(e.revision)||e.revision>s.revision||!Array.isArray(e.links)||!e.links.every(l=>linkExists(s,l))||new Set(e.links.map(l=>JSON.stringify([l.kind,l.id]))).size!==e.links.length)throw Error('invalid world entity');
+  if(e.kind==='identity-record')validateIdentity(s,k,e);
  }
- const appraisals=new Set();
+ const appraisals=new Set(),rankings=new Set();
  for(const [k,f] of Object.entries(w.facts)){
-  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','sceneAt','method','finding','creationAppraisal','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(own(f,'ranking'))validateRanking(s,f,rankings);
+  if(own(f,'publicDate')&&!validPublicDate(s,f))throw Error('invalid public date');
+  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','sceneAt','publicDate','ranking','method','finding','creationAppraisal','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
   if(own(f,'sceneAt')&&(!only(f,['entityId','text','kind','discovery','revision','sceneAt'])||
      f.kind!=='fact'||f.discovery!=='narrative'||!uint(f.sceneAt)||f.sceneAt>s.time))
    throw Error('invalid scene observation');
@@ -353,7 +365,7 @@ export function registryView(s,principal,actorId){
 // this is neither a player scene nor a second world or generation system.
 // Compact, private GM reference to the native owners. No universal rank or
 // power score: enrolment, proof and potential remain distinct.
-function gmNativeAttainments(s,a,combat=false){
+function gmNativeAttainments(s,a,combat=false,selected){
  const result={};
  for(const [system,registry,project,field] of [
   ['martial','martial',martialView,'realm'],['arcane','arcane',arcaneView,'circle'],
@@ -362,6 +374,7 @@ function gmNativeAttainments(s,a,combat=false){
   ['covenant','covenant',covenantView,'grade'],['mysticism','mysticism',mysticismView,'consecration'],
   ['godhood','divineFirmaments',godhoodView,'rank']
  ]){
+  if(selected&&!selected.includes(system))continue;
   const state=s[registry]?.[a];if(!state)continue;
   const v=project(s,a)[system],attainment=v?.[field];
   const repertoire=[];
@@ -408,6 +421,58 @@ function privatePortrayal(s,actor){
   if(e?.kind==='person'&&e.links.some(l=>l.kind==='actor'&&l.id===actor))portrayal[part]=f.text;
  }
  if(Object.keys(portrayal).length)return portrayal;
+}
+
+// Only the trusted GM can read another practitioner's own evidence.
+// Keep private biographies distinct from what a pupil has learned.
+function developmentContext(s,viewer,request){
+ const fresh=request?.newCharacter===true;
+ if(!only(request,fresh?['newCharacter','discipline','location']:['actorId','discipline'])||
+    fresh&&own(request,'location')&&(!id(request.location)||!regionAt(s,request.location))||
+    !fresh&&(!id(request.actorId)||!own(s.actors,request.actorId))||
+    own(request,'discipline')&&(!id(request.discipline)||!own(resourceSkills,request.discipline)))
+  throw Error('invalid character development selection');
+ const systems=request.discipline?[request.discipline]:Object.keys(resourceSkills);
+ const practice='Use resourcePractice by discipline and skill in whole hours of effective applied work. Do not write ranks or count the same hours twice.';
+ if(fresh)return {newCharacter:true,connections:storyHints(s,request.location??s.actors[viewer].location,[],undefined,viewer),...developmentEra(s,viewer,request.discipline,request.location),disciplines:Object.fromEntries(systems.map(k=>[k,resourceSkills[k]])),
+  guide:'For a new practitioner establish the native path and actual access. Use historicalAttainment only for a supported biography. '+practice+' Distinguish regular work, specialised instruction and personal proof. For a beginner omit prior practice. Recheck the registered actor before play.'};
+ const subject=request.actorId,a=s.actors[subject],history=[];
+ let anchor;
+ for(const [from,{result:r}] of Object.entries(s.history)){
+  if(r.status!=='committed'||!r.world)continue;
+  for(const kind of ['historicalAttainment','historicalTraining','priorExpertise','priorPractice','npcDevelopment']){
+   const row=r.world[kind]?.[subject];
+   if(!row)continue;
+   if(kind==='npcDevelopment'&&(!anchor||r.revision>anchor.revision))
+    anchor={from,revision:r.revision,time:row.time,elapsed:s.time-row.time,fact:row.fact};
+   const paths=[...(Array.isArray(row.systems)?row.systems:Object.keys(row.systems??{})),...Object.keys(row.resourcePractice??{})];
+   if(paths.length&&!paths.some(k=>systems.includes(k)))continue;
+   const fact=row.fact,f=s.world.facts[fact],known=a.knowledge.includes(fact);
+   history.push({kind,revision:r.revision,fact,knownToSubject:known,knownToViewer:s.actors[viewer].knowledge.includes(fact),
+    ...(known&&f?.kind==='fact'&&f.discovery==='narrative'?{text:f.text}:{})});
+  }
+ }
+ const native=gmNativeAttainments(s,subject,false,systems);
+ const profiles=resourceView(s,subject).resourceMastery??[];
+ const resources=systems.filter(k=>request.discipline||native[k]).map(system=>{
+  const p=profiles.find(x=>x.system===system);
+  if(!p)return {system,active:false,enrolled:!!native[system]};
+  const practiceSource=resourceHistory(s,subject,system);
+  return {active:true,...p,...(practiceSource?{practiceSource}:{})};
+ });
+ const comparison=practiceContexts(s,[subject])[subject]?.filter(x=>systems.includes(x.path));
+ const portrayal=privatePortrayal(s,subject),direction=privateDirection(s,subject);
+ const npc=a.controller==='world'&&a.agency;
+ return {connections:storyHints(s,a.location,[],subject),actorId:subject,name:a.living?.name,location:a.location,deceased:deceased(s,subject),
+  ...localSource(s,a.location),...developmentEra(s,subject,request.discipline),native,resources,history:history.sort((x,y)=>x.revision-y.revision),
+  ...(npc&&s.embodiedAscension&&s.lifecycles?.[subject]&&!deceased(s,subject)&&!s.reincarnations?.[subject]?
+   {remainingPriorHours:resourcePracticeBudget(s,subject)}:{}),
+  ...(anchor?{anchor}:{}),...(comparison?.length?{practiceContext:comparison}:{}),
+  ...(portrayal?{portrayal}:{}),...(direction?{direction}:{}),
+  ...(a.career?{career:a.career}:{}),
+  ...(npc?{personality:npc.personality,goals:npc.goals.filter(g=>!g.done&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge)))}:{}),
+  guide:npc?'Keep private evidence separate from witnessed facts. '+practice+' Use priorExpertise for an omitted discipline and priorPractice once for omitted study on an established path. Remaining hours are a shared ceiling across disciplines. Documented earlier study replaces a provisional estimate. For off-screen work use npcDevelopment with a valid anchor and at most one sixth of unaccounted time. Check motives, access, costs and permission before actual use.':
+   'Use this practitioner’s earned record. Keep choices with the player and resolve training through actual offers.'};
 }
 
 // Trusted GM read only. Look through the existing local graph in both
@@ -500,11 +565,14 @@ function playContext(s,actorId,selection){
  const settlements=Object.values(s.civilianSettlements??{}).filter(v=>v.location===location)
   .map(({name,displaced,shortageDays,stability})=>({name,displaced,shortageDays,stability}));
  const surroundings=localFantasy(s,actorId,new Set([...query,...recent]),local);
+ const era=eraContext(s,actorId,{query:explicit});
+ const connections=storyHints(s,location,explicit,undefined,actorId);
  return {location,setting:entities[location]?.summary,...(s.calendars?{date:localCalendarDate(s,location)}:{}),
-  ...(surroundings?{surroundings}:{}),
+  ...(connections?{connections}:{}),...(surroundings?{surroundings}:{}),...(era?{era}:{}),
   ...(events.length?{events}:{}),...(settlements.length?{settlements}:{}),
   ...(latest?{lastObservation:{fact:latest.id,secondsAgo:s.time-latest.sceneAt}}:{}),
   grounding,places,people,
+  ...(grounding?.learning?{developmentGuide:'Read gm-context with development.actorId for each teacher or pupil, or development.newCharacter true before introducing one. Keep their records separate.'}:{}),
   sources:notes.sort(rank).slice(0,4).map(({key,f})=>({fact:key,entityId:f.entityId,text:f.text,
    knownBy:[actorId,...cast.keys()].filter(id=>s.actors[id].knowledge.includes(key))})),
   leads:leads.sort(rank).slice(0,5).map(({key,text,missing})=>({targetId:key,...(text?{description:text}:{}),missing})),
@@ -513,6 +581,21 @@ function playContext(s,actorId,selection){
 
 export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
+ if(only(selection,['worldbuilding'])&&own(selection,'worldbuilding')){
+  const worldbuilding=worldbuildingContext(s,actorId,selection.worldbuilding,gmNativeAttainments);
+  return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,worldbuilding});
+ }
+ if(only(selection,['era'])&&own(selection,'era')){
+  const x=selection.era;
+  if(!only(x,['query','limit'])||own(x,'query')&&(typeof x.query!=='string'||x.query.length>600)||
+     own(x,'limit')&&(!Number.isSafeInteger(x.limit)||x.limit<1||x.limit>40))throw Error('invalid era selection');
+  const era=eraContext(s,actorId,{query:x.query,limit:x.limit??8,full:true});
+  return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,era:era??null});
+ }
+ if(only(selection,['development'])&&own(selection,'development')){
+  const development=developmentContext(s,actorId,selection.development);
+  return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,development});
+ }
  if(own(selection,'play')){
   if(!only(selection,['play'])||!only(selection.play,['exchange','topics','actorIds','learning']))throw Error('invalid play selection');
   return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,

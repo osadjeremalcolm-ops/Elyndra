@@ -291,3 +291,20 @@ test('partial refinement does not count as a finished channel or a fully mastere
  assert.equal(soul.skills.pressure.practice,0);
  assert.equal(soul.quality.stability,80);
 });
+
+test('earlier handling moves the live pricing boundary for every skill, never the routine taper',()=>{
+ for(const [k,[,,kinds]] of Object.entries(paths))for(const skill of Object.keys(resourceSkills[k])){
+  const s=fixture(),id=kinds.find(t=>focusOptions(s.targets[k+'-'+t]).includes(skill));
+  s.openingResourcePractice={fact:'life',resourcePractice:{[k]:{[skill]:511}}};
+  const count=resourcePracticeBoundary(s,'a',k,id,skill,60);
+  assert.ok(Number.isSafeInteger(count)&&count>=2&&count<=120,k+' '+skill);
+  const status=()=>resourceProfile(s,'a',k).skills[skill];
+  const through=event(k,id,skill,60*(count-1));
+  through.result.sustained={sessions:count-1,requested:count};
+  s.history.until=through;
+  assert.equal(status().stage,'Virtuoso');
+  assert.equal(resourcePracticeBoundary(s,'a',k,id,skill,60),1);
+  s.history.last=event(k,id,skill);
+  assert.equal(status().stage,'Master');assert.equal(status().routineRate,100);
+ }
+});

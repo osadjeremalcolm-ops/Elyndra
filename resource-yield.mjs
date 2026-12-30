@@ -1,5 +1,7 @@
 // A site supplies the opportunity to gather energy. The native law still
 // decides access, the form of fuel, the stored maximum, strain and payment.
+import {goldenDate} from './golden-age.mjs';
+import {regionAt} from './world-scope.mjs';
 import {resourceProfile,resourceLesson,resourcePracticeBoundary} from './resource-mastery.mjs';
 import {energyState} from './energy-behaviour.mjs';
 import {sourceAt,localSource} from './world-source.mjs';
@@ -111,7 +113,8 @@ export function recoveryBounds(s,q,p,unit,startedAt){
  const system=q.intent.slice(10),work=p.t[system];
  if(!work||!resourceLesson(system,work.kind))return [];
  const source=localSource(s,s.actors[q.actorId].location).worldSource;
- const tomorrow=86400-startedAt%86400;
+ const untilCivil=s.flourishing&&goldenDate(s,regionAt(s,s.actors[q.actorId].location),startedAt)?.midnight;
+ const tomorrow=Math.min(86400-startedAt%86400,untilCivil??86400);
  const bounds=source?[['local-source',Math.max(1,Math.floor((tomorrow-1)/unit))]]:[];
  // All paid work settles against the world day, even for older laws
  // whose conversion rates do not depend on a practitioner's stage.

@@ -1,3 +1,5 @@
+import {ascentTrial} from './beast-heritage.mjs';
+import {wildResponse} from './flourishing-wild.mjs';
 // A beast's attained morph and subsequent capabilities are independent of
 // the typical threat of its species and of its social recognition.
 import {createHash} from 'node:crypto';
@@ -225,7 +227,8 @@ export function denCareTarget(s,q,t){
  if(!offer||offer.actor!==s.actors[q.actorId]||offer.targetId!==q.targetId||
    offer.revision!==s.revision||q.intent!=='rest'||!atHome(s,offer.actor))return t;
  const c=t.healthCare;
- return {...t,healthCare:{...c,manaRecovery:{amount:denAmount,ceiling:denManaCapacity(s,q.actorId)}}};
+ const amount=denAmount+wildResponse(s,offer.actor.location).den;
+ return {...t,healthCare:{...c,manaRecovery:{amount,ceiling:denManaCapacity(s,q.actorId)}}};
 }
 function targetFor(s,o){
  const {actorId:id,description,seconds,stamina,kind}=o;
@@ -235,9 +238,9 @@ function targetFor(s,o){
   denOffers.set(t,{actor:s.actors[id],targetId:o.targetId,revision:s.revision});
   return t;
  }
- if(kind==='prove'||kind==='attune')return {...t,nativeChallenge:{kind:'demonstrate',law:'guided-practice-v1',
+ if(kind==='prove'||kind==='attune')return ascentTrial(id,{...t,nativeChallenge:{kind:'demonstrate',law:'guided-practice-v1',
   discipline:'beast-'+o.band,capability:o.route,minimumCP:0,seconds,cost:o.cost,dc:o.dc},
-  physical:{requires:['exertion']}};
+  physical:{requires:['exertion']}});
  return {...t,physical:{effort:'none',...(stamina?{requires:['exertion']}:{})},
   context:{actorId:id,description,seconds,cost:0,uses:1,requiresKnowledge:[],successFacts:[]}};
 }
