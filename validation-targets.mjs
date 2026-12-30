@@ -21,11 +21,12 @@ export function validationView(state){
 // references before each synchronous read, discarding groups on a change
 // in membership. History, permission and actor indexes always start empty.
 export function calendarTargetView(){
- let registry,entries,places,fields,locations,local,preview,shapes;
+ let registry,entries,places,fields,locations,local,preview,shapes,positions;
  const present=(t,k)=>t[k]!=null;
  function rebuild(targets,keys){
   registry=targets;
   entries=keys.map(key=>[key,targets[key]]);
+  positions=new Map(keys.map((key,i)=>[key,i]));
   locations=entries.map(([,t])=>t.location);
   shapes=entries.map(([,t])=>Object.keys(t).filter(k=>present(t,k)));
   places=new Map();fields=new Map();local=new Map();
@@ -36,28 +37,56 @@ export function calendarTargetView(){
   }
   preview=undefined;
  }
- function refresh(targets){
-  const keys=Object.keys(targets);
-  if(registry!==targets||keys.length!==entries.length)return rebuild(targets,keys);
-  for(let i=0;i<keys.length;i++){
-   const key=keys[i],row=entries[i],t=targets[key];
-   if(row[0]!==key||locations[i]!==t.location)return rebuild(targets,keys);
+ // After a private cut with a known write set, inspect only the rows
+ // the settlement could replace. A changed registry, new key or structural
+ // edit always restores the authoritative enumeration order.
+ function refresh(targets,writes){
+  if(registry!==targets)return rebuild(targets,Object.keys(targets));
+  const keys=writes??Object.keys(targets);
+  if(!writes&&keys.length!==entries.length)return rebuild(targets,keys);
+  let offset=0;
+  for(const key of keys){
+   const i=writes?positions.get(key):offset++,row=entries[i],t=targets[key];
+   if(!row||!t||row[0]!==key||locations[i]!==t.location)return rebuild(targets,Object.keys(targets));
    // Recheck classification even after an in-place change. No stale
    // menu entry may survive a moved, removed or repurposed action.
    const shape=shapes[i],names=Object.keys(t);
-   if(names.length!==shape.length)return rebuild(targets,keys);
-   for(let j=0;j<names.length;j++)if(names[j]!==shape[j]||!present(t,names[j]))return rebuild(targets,keys);
+   if(names.length!==shape.length)return rebuild(targets,Object.keys(targets));
+   for(let j=0;j<names.length;j++)if(names[j]!==shape[j]||!present(t,names[j]))return rebuild(targets,Object.keys(targets));
    if(row[1]===t)continue;
    row[1]=t;
    if(preview)preview[key]=t;
   }
  }
- return state=>{
-  refresh(state.targets);
+ return (state,writes)=>{
+  refresh(state.targets,writes);
   const read={...state};
   Object.defineProperty(read,lists,{value:{entries,places,fields,local,preview:()=>preview??={...registry}}});
   return read;
  };
+}
+
+// A background effect (a new encounter, testament or job) can write
+// another key during an otherwise ordinary settlement. Observe dictionary
+// writes on the private draft only. The selected row was already copied
+// before settlement. Nested changes to its terms remain visible by identity.
+// No proxy enters planning, the journal or a returned campaign.
+export function observeTargetWrites(draft,targetId,writes){
+ const raw=draft.targets;
+ if(Object.hasOwn(raw,targetId))writes.add(targetId);
+ const watched=new Proxy(raw,{
+  defineProperty(targets,key,descriptor){
+   writes.add(key);
+   return Reflect.defineProperty(targets,key,descriptor);
+  },
+  deleteProperty(targets,key){
+   // Even reinserting the same key may change the order.
+   writes.add(null);
+   return Reflect.deleteProperty(targets,key);
+  }
+ });
+ draft.targets=watched;
+ return ()=>{if(draft.targets===watched)draft.targets=raw;};
 }
 
 // Use a spare dictionary for a temporary target. Removing it even on
@@ -110,6 +139,18 @@ export function targetsAt(s,location,field){
  const fields=local.get(location);
  if(!fields.has(field))fields.set(field,entries.filter(([,t])=>t[field]!=null));
  return fields.get(field);
+}
+
+// Mixed disciplines can compete for a single choice. Filter once in
+// registry order, including a multi-purpose offer only once.
+export function targetsOfKindsAt(s,location,...kinds){
+ const entries=targetsAt(s,location),local=s[lists]?.local;
+ const matches=([,t])=>kinds.some(k=>t[k]!=null);
+ if(!entries.length||!local)return entries.filter(matches);
+ if(!local.has(location))local.set(location,new Map());
+ const fields=local.get(location),key=JSON.stringify(kinds);
+ if(!fields.has(key))fields.set(key,entries.filter(matches));
+ return fields.get(key);
 }
 
 // Only campaigns with evidence addressed by revision need this lookup.

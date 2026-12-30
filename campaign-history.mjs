@@ -38,25 +38,40 @@ export function collectRelationships(rows,id,h){
 // Use journal identity so plans with a contextual target see the same
 // completed work. No decisions, availability or remaining uses are cached.
 const calendarRows=new WeakMap();
-function collectCalendar(rows,id,h){
+function group(map,id,h){
+ if(id===undefined)return;
+ let list=map.get(id);
+ if(!list)map.set(id,list=[]);
+ list.push(h);
+}
+function collectCalendar(rows,id,h,targets){
  collectRelationships(rows,id,h);
- if(hasSkillReceipt(h))rows.checks.push(h);
+ const r=h.result;
+ group(rows.demonstrationsByActor,(r.occupation??r.discovery?.practice)?.actorId,h);
+ if(!hasSkillReceipt(h))return;
+ rows.checks.push(h);
+ // A check can name a student, a resisting actor or a historical pupil.
+ // Keep one reference per participant. The practice owner still determines
+ // which side learned, whether the roll counted and the value of failure.
+ const ids=new Set([r.check?.actorId,h.resistance?.actorId,r.combat?.fighting?.actorId]);
+ if(h.priorPractice)ids.add(targets?.[h.priorPractice.targetId]?.context?.actorId);
+ for(const actor of ids)group(rows.checksByActor,actor,h);
 }
 export function withCalendarHistory(start,run){
  const previous=new Map();
- function attach(history){
+ function attach({history,targets}){
   if(!previous.has(history))previous.set(history,calendarRows.get(history));
-  const rows={...relationshipRows(),checks:[]};
-  for(const id of Object.keys(history))collectCalendar(rows,id,history[id]);
+  const rows={...relationshipRows(),checks:[],checksByActor:new Map(),demonstrationsByActor:new Map()};
+  for(const id of Object.keys(history))collectCalendar(rows,id,history[id],targets);
   calendarRows.set(history,rows);
  }
  function appendReceipt(state,id){
   const journal=state.history;
-  if(!previous.has(journal))attach(journal);
-  else collectCalendar(calendarRows.get(journal),id,journal[id]);
+  if(!previous.has(journal))attach(state);
+  else collectCalendar(calendarRows.get(journal),id,journal[id],state.targets);
  }
  try{
-  attach(start.history);
+  attach(start);
   return run(appendReceipt);
  }finally{
   for(const [history,prior] of previous){
@@ -72,13 +87,23 @@ export const socialHistory=s=>rowsFor(s)?.social??Object.values(s.history??{});
 // Rescue permissions need only completed treatment and departure receipts.
 export const rescueHistory=s=>rowsFor(s)?.rescue??Object.values(s.history??{});
 export const partyHistory=s=>rowsFor(s)?.parties??Object.entries(s.history??{});
-export const demonstrationHistory=s=>rowsFor(s)?.demonstrations??Object.values(s.history??{});
+export function demonstrationHistory(s,actor){
+ const rows=rowsFor(s);
+ if(actor!==undefined&&rows?.demonstrationsByActor)return rows.demonstrationsByActor.get(actor)??[];
+ return rows?.demonstrations??Object.values(s.history??{});
+}
 export const mentorshipHistory=s=>rowsFor(s)?.mentorships??Object.values(s.history??{});
 export const commitmentHistory=s=>rowsFor(s)?.commitments??Object.values(s.history??{});
 export const artHistory=s=>s[index]?.arts??Object.values(s.history??{});
 export const hasSkillReceipt=h=>Object.hasOwn(h.result,'check')||Object.hasOwn(h,'resistance')||
  Object.hasOwn(h,'priorPractice')||Object.hasOwn(h.result.combat??{},'fighting');
 export const checkHistory=s=>rowsFor(s)?.checks??Object.values(s.history??{}).filter(hasSkillReceipt);
+// Only an append-only calendar may use an incremental practice cursor.
+// Standalone queries and validators must still handle reordered journals.
+export function calendarChecks(s,actor){
+ const groups=rowsFor(s)?.checksByActor;
+ if(groups)return groups.get(actor)??[];
+}
 
 // A customer who ordered a piece, a teacher, an expedition partner and a
 // trainee in the same guild are not the practitioner named on this receipt.
@@ -227,9 +252,15 @@ export function withParsedHistory(s,run){
 // political decision or business transaction still requires its own
 // comparison state for district changes, succession and the economy.
 const fixedBooks=new Set(['checkProfiles','culturalHomelands','dynasticChronicles','legacyRecords',
- 'kinship','families','academySponsorships','martialTechniques','arcaneSpells','runicPatterns']);
-const quietBooks=new Set(['organisations','civilianSettlements','lifecycles','spirits',
- 'worldScopes','runicSites','politicalGeography','arenaMatches','circleContests','calendars']);
+ 'kinship','families','academySponsorships','martialTechniques','arcaneSpells','runicPatterns',
+ 'supremeInheritances','inheritanceDraws','mortalSubtypes','birthRegions','divinePantheons']);
+// Day boundaries, cross-district journeys and political decisions still
+// use complete prior records. These books are unchanged by a local shift,
+// personal practice or same-day pause. Affiliation can affect an employer.
+const localBooks=new Set(['civilianSettlements','lifecycles','spirits','worldScopes',
+ 'runicSites','politicalGeography','arenaMatches','circleContests','calendars',
+ 'biospheres','courtGovernment','politics','diplomacy','territorialDefence',
+ 'dimensionalAnchors','mysticismSites','personas','justiceActions','patronageShrines']);
 const personalBooks=new Set(['martial','souls','arcane','runic','dimensional','transmutation',
  'covenant','mysticism','divineFirmaments']);
 export function actionDraft(s,id,continuation){
@@ -255,14 +286,24 @@ export function actionDraft(s,id,continuation){
   // for the health owner's comparison, even when a job uses a native art.
   const contextual=!partner&&t?.context&&Object.keys(t).every(k=>['location','progress','context','physical'].includes(k));
   const quiet=continuation.simple||contextual;
-  const solo=quiet||!partner&&(t?.profession||t?.enterprise||t?.goods);
+  const shift=!partner&&!!t?.profession;
+  const solo=quiet||shift||!partner&&(t?.enterprise||t?.goods);
   for(const key of Object.keys(dynamic)){
    const book=dynamic[key];
    // Quiet cuts still settle loan arrears, and the purse ledger must
    // see the exact old balances. Savings and equity trades can only
    // change on the full path. A change of day also takes that path.
    if(quiet&&key==='economy'&&book?.balances)reuse[key]={...book,balances:{...book.balances}};
-   else if(quiet&&key==='goods'&&book){
+   else if(shift&&key==='economy'&&book?.circulation?.enterprises?.mobility?.people){
+    // Payroll and production can settle debt and accrue dividends. Preserve
+    // the old firm books and balances, but no job can move restricted
+    // savings. The purse owner will apply each earned change once.
+    const {circulation}=book,{enterprises}=circulation;
+    const next=structuredClone({...book,circulation:{...circulation,
+     enterprises:{...enterprises,mobility:{...enterprises.mobility,people:undefined}}}});
+    next.circulation.enterprises.mobility.people=enterprises.mobility.people;
+    reuse[key]=next;
+   }else if(quiet&&key==='goods'&&book){
     // Old stocks, wear and equipment can all matter when a hold expires.
     // The underlying item and recipe definitions are unchanged.
     // A stock is a flat map of item IDs to quantities. Copy each
@@ -270,7 +311,8 @@ export function actionDraft(s,id,continuation){
     const {items,recipes}=book,stocks={...book.stocks};
     for(const owner of Object.keys(stocks))stocks[owner]={...stocks[owner]};
     reuse[key]=Object.assign(structuredClone({...book,items:undefined,recipes:undefined,stocks:undefined}),{items,recipes,stocks});
-   }else if(solo&&fixedBooks.has(key)||quiet&&quietBooks.has(key))reuse[key]=book;
+   }else if(solo&&fixedBooks.has(key)||(quiet||shift)&&localBooks.has(key)||
+            quiet&&key==='organisations')reuse[key]=book;
    else if(solo&&personalBooks.has(key)){
     reuse[key]=book?.[actorId]?{...book,[actorId]:structuredClone(book[actorId])}:book;
    }else continue;

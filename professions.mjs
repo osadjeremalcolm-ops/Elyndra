@@ -428,7 +428,7 @@ export function missingDemonstrations(s,a,profession,targets,current){
  const missing=new Set(targets);
  if(current)missing.delete(current);
  if(!missing.size)return missing;
- for(const h of demonstrationHistory(s)){
+ for(const h of demonstrationHistory(s,a)){
   const r=h.result,x=r.occupation??r.discovery?.practice;
   if(r.status==='committed'&&r.success===true&&x?.actorId===a&&x.profession===profession){
    missing.delete(x.targetId);

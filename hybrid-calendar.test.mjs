@@ -186,3 +186,21 @@ test('a distant employee pays for the route and has to arrive before working',()
  assert.equal(stranded.actors.scribe0.location,'home');
  checkShifts(stranded,[0]);
 });
+
+test('a busy month keeps each worker’s starting time, pay and history in a large registry',()=>{
+ const starts=Array.from({length:24},(_,i)=>i*300+7);
+ const s=workshop({starts});
+ for(let i=0;i<5000;i++)s.targets['far'+i]={...s.targets.work0,location:'far',profession:{...s.targets.work0.profession,uses:0}};
+ validate(s);
+ const {state}=skip(s,30*day);
+ assert.equal(state.time,30*day);
+ checkShifts(state,starts.map(()=>30));
+ checkShifts(s,starts.map(()=>0));
+ const shifts=Object.values(state.history).map(h=>h.result).filter(r=>r.occupation);
+ assert.equal(shifts.length,720);
+ for(const [i,start] of starts.entries()){
+  const work=shifts.filter(r=>r.occupation.actorId==='scribe'+i);
+  assert.deepEqual(work.map(r=>r.concurrent.startedAt),Array.from({length:30},(_,n)=>start+n*day));
+  assert.ok(work.every(r=>r.concurrent.completedAt===r.concurrent.startedAt+hour&&r.occupation.coinDelta===1));
+ }
+});

@@ -6,7 +6,7 @@ import {fightingStyleView,nextStylePractice,stylePreference} from './fighting-st
 import {heldPracticeWeapon,contextualFitting} from './crafted-equipment.mjs';
 import {weaponSkill} from './weapon-training.mjs';
 import {trainingEvidence} from './skill-practice.mjs';
-import {checkHistory} from './campaign-history.mjs';
+import {checkHistory,calendarChecks} from './campaign-history.mjs';
 import {activeRecovery} from './combat-timing.mjs';
 import {activeControl,activeSurrender,surrenderOffers} from './combat.mjs';
 import {combatAwareness} from './npc-combat.mjs';
@@ -38,7 +38,7 @@ const readiness=(s,id)=>{
 // role, reachable transitions, location and use of each previous step.
 function continuations(s,id){
  const latest=new Map();
- for(const {result:r} of checkHistory(s)){
+ for(const {result:r} of calendarChecks(s,id)??checkHistory(s)){
   const c=r.check,m=c?.method;
   if(c?.actorId===id&&m?.kind==='fighting'&&r.revision>(latest.get(m.fact)?.revision??-1))
    latest.set(m.fact,{revision:r.revision,after:m.next.length?c.targetId:null});
@@ -104,7 +104,7 @@ function candidate(s,id,x,item,hash){
  // An unrelated world event cannot change the identity of an unfinished
  // exercise. A new check by this pupil always starts a fresh attempt.
  let prior=0;
- for(const {result:r} of checkHistory(s))if(r.check?.actorId===id)prior=Math.max(prior,r.revision);
+ for(const {result:r} of calendarChecks(s,id)??checkHistory(s))if(r.check?.actorId===id)prior=Math.max(prior,r.revision);
  const targetId=practiceId+hash([prior,target,needsWeapon(skill)?item:null]).slice(0,32);
  if(Object.hasOwn(s.targets,targetId))return null;
  return {targetId,target,skill,...(x.tradition?{tradition:x.tradition}:{}),...(needsWeapon(skill)?{item}:{}),...(x.move?{move:x.move}:{})};

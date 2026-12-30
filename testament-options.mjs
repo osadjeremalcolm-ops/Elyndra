@@ -26,7 +26,22 @@ const known=(s,a,b)=>disclosedPeople(s,a).has(b)&&disclosedPeople(s,b).has(a)||k
 
 export function installTestaments(s,focus){
  if(!enabled(s)||!s.world)return [];
- const places=focus&&new Set([...focus].map(id=>s.actors[id]?.location));
+ // A contact must be mutually disclosed or explicitly related. A
+ // focused installation can locate the possible counterparties before
+ // checking eligibility. Retain actor order for both directions.
+ const names=new Map(),candidates=focus&&new Set(focus);
+ if(focus){
+  for(const id of focus){
+   const known=disclosedPeople(s,id);
+   names.set(id,known);
+   for(const other of known.keys())if(s.actors[id]?.location===s.actors[other]?.location)candidates.add(other);
+  }
+  for(const [child,k] of Object.entries(s.kinship??{}))for(const parent of k.parents){
+   if(focus.has(child))candidates.add(parent);
+   if(focus.has(parent))candidates.add(child);
+  }
+  if(candidates.size<2)return [];
+ }
  const added=[];
  // A disclosure rarely creates a new pair. A matching generated option
  // proves this exact pair and location already has an offer. Search for
@@ -46,7 +61,7 @@ export function installTestaments(s,focus){
  }
  // Enumerate learned names and explicitly shared parentage only.
  const people=new Map();
- for(const id of Object.keys(s.actors))if((!places||places.has(s.actors[id].location))&&eligible(s,id))people.set(id,disclosedPeople(s,id));
+ for(const id of Object.keys(s.actors))if((!candidates||candidates.has(id))&&eligible(s,id))people.set(id,names.get(id)??disclosedPeople(s,id));
  function offer(owner,beneficiary){
   if(focus&&!focus.has(owner)&&!focus.has(beneficiary))return;
   if(owner===beneficiary||!people.has(owner)||!people.has(beneficiary))return;
@@ -60,7 +75,7 @@ export function installTestaments(s,focus){
  }
  for(const [owner,names] of people)for(const b of names.keys())if(people.get(b)?.has(owner))offer(owner,b);
  for(const [child,k] of Object.entries(s.kinship??{}))for(const parent of k.parents){
-  if(!sharedParentage(s,child,parent))continue;
+  if(focus&&!focus.has(child)&&!focus.has(parent)||!sharedParentage(s,child,parent))continue;
   offer(child,parent);offer(parent,child);
  }
  return added;
@@ -73,6 +88,7 @@ export function updateTestamentContacts(s,n){
  const changed=new Set();
  for(const [id,a] of Object.entries(n.actors)){
   const prior=s.actors[id];
+  if(a===prior)continue;
   if(!prior||prior.location!==a.location||prior.knowledge.length!==a.knowledge.length)changed.add(id);
  }
  if(changed.size)installTestaments(n,changed);

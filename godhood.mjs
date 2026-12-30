@@ -1,4 +1,4 @@
-import {targetValues} from './validation-targets.mjs';
+import {targetsAt,targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
 import {protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {refinedDivineCapacity,refinedDraw,refinedAuthorityCost,validGodhoodRefinement,validFirmamentBatch,prepareFirmamentBatch,divineRefinementView,firmamentOpeningInvestment,godhoodAscension,firmamentBatchLimit} from './godhood-refinement.mjs';
@@ -30,7 +30,24 @@ const earlyPositions=()=>earlyCache??=({
  'axis-domain':[2,500,['axis-identity']], 'facet-1':[2,1000,['axis-domain']], 'channel-3':[2,600,['facet-1']], 'node-3':[2,800,['channel-3']],
  'axis-anchoring':[3,2000,['axis-domain']], 'channel-4':[3,2500,['axis-anchoring']], 'node-4':[3,3000,['channel-4']], 'interface-1':[3,5000,['node-3','node-4']], 'anchor-1':[3,10000,['interface-1']]
 });
-const required=(n)=>Object.keys(earlyPositions()).filter(k=>earlyPositions()[k][0]<=n);
+// Only the fixed catalogue belongs here. An actor's opened positions,
+// dependencies, domain, reserves and batch size are read on every choice.
+// Keep the catalogue order for both individual steps and grouped offers.
+let positionIndex;
+function positionsByRank(){
+ if(!positionIndex){
+  const entries=Object.entries(earlyPositions());
+  const apex=Object.entries(apexPositions);
+  const ordinary=entries.filter(([key])=>!own(apexPositions,key));
+  positionIndex=Array.from({length:divineRanks.length+1},(_,r)=>({
+   required:entries.filter(([,v])=>v[0]<=r).map(([k])=>k),
+   ordinary:ordinary.filter(([,v])=>v[0]<=r),
+   apex:apexGroups.map(group=>[group,apex.filter(([key,v])=>v[0]===r&&key.startsWith(group+'-')).map(([key])=>key)])
+  }));
+ }
+ return positionIndex;
+}
+const required=n=>n<0?[]:positionsByRank()[n].required;
 // Divine essence is still finite, and the reference DEU capacity remains
 // canonical. Alignment refines the current Firmament's ability to support
 // the next structure/authority, rather than making capacity itself a proof.
@@ -245,7 +262,7 @@ export function firmamentTrainingOptions(s,actorId){
  // return to a particular temple or training catalogue. Existing local
  // authored actions retain priority, including any special restrictions.
  const offer=p=>{
-  if(s.targets!=null&&targetValues(s,'godhood').some(t=>t.location===a.location&&t.godhood?.law===m.law&&t.godhood.kind===p.kind&&t.godhood.subject===p.subject))return;
+  if(s.targets!=null&&targetsAt(s,a.location,'godhood').some(([,t])=>t.godhood.law===m.law&&t.godhood.kind===p.kind&&t.godhood.subject===p.subject))return;
   consider(p);
  };
  if(l.alignmentRequirements&&!alignmentReady(l,m))offer({kind:'refine-firmament',amount:6,seconds:300});
@@ -255,18 +272,21 @@ export function firmamentTrainingOptions(s,actorId){
   if(d.location===a.location&&d.law===m.law&&known(s,actorId,d.fact))offer({kind:'petition-domain',subject});
  }
  if(r===3&&m.domain&&domain(s,m.domain)?.location===a.location&&known(s,actorId,domain(s,m.domain).fact))offer({kind:'anchor-existence',subject:m.domain});
- for(const [key,v] of Object.entries(earlyPositions()))if(v[0]===r&&r<l.maxRank&&!open.has(key)&&v[2].every(k=>open.has(k))&&!own(apexPositions,key))consider({kind:'open-position',subject:key});
+ const positions=positionsByRank()[r],groups={};
+ if(r<l.maxRank)for(const [key,v] of positions.ordinary){
+  if(open.has(key)||!v[2].every(k=>open.has(k)))continue;
+  if(v[0]===r)consider({kind:'open-position',subject:key});
+  if(l.groupedAptitude&&r>0)(groups[catalogue[key].group]??=[]).push(key);
+ }
  if(l.groupedAptitude&&r>0&&r<l.maxRank){
-  const groups={};
-  for(const [key,v] of Object.entries(earlyPositions()))if(v[0]<=r&&!open.has(key)&&!own(apexPositions,key)&&v[2].every(k=>open.has(k)))(groups[catalogue[key].group]??=[]).push(key);
   for(const positions of Object.values(groups))for(let n=Math.min(firmamentBatchLimit(s,actorId,l,m,divineConstructionLimit(s,actorId,l,m)),positions.length);n>=2;n--){
    const before=result.length;consider({kind:'open-firmament-batch',positions:positions.slice(0,n),seconds:Math.max(30,2*n)});
    if(result.length>before)break;
   }
  }
  if(l.apex&&r>=12&&r<16){
-  for(const group of apexGroups){
-   const pending=Object.entries(apexPositions).filter(([key,v])=>key.startsWith(group+'-')&&v[0]===r&&!open.has(key));
+  for(const [group,keys] of positions.apex){
+   const pending=keys.filter(key=>!open.has(key));
    // Only one useful batch per group; choose the largest affordable valid
    // prefix, with native dependencies checked by prepareGodhood.
    for(let count=Math.min(pending.length,l.apex.batchMax);count>0;count--){

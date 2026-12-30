@@ -71,17 +71,24 @@ function assess(s,id,r){
 // Compare the two settled states once. Include counterparties and dawn aid,
 // even on a wait, and leave untouched bystanders out of the history scan.
 export function settleMobility(s,n,q,result){
- const m=policy(n);if(!m||!policy(s))return;
+ const m=policy(n),prior=policy(s);if(!m||!prior)return;
  const before=s.economy.balances,after=n.economy.balances;
  const dawn=Math.floor(s.time/day)!==Math.floor(n.time/day);
  for(const id of Object.keys(n.actors)){
+  // Independent cuts usually leave bystanders in the same place and
+  // purse. Check actual balances, including any automatic loan payment,
+  // before touching the rest of an established account. Recheck every
+  // household on a change of day, and always enrol newly eligible actors.
+  const r=m.people[id],acting=q.actorId===id;
+  if(!dawn&&!acting&&r?.saved!==undefined&&before[id]===after[id]&&
+     (prior.people===m.people||r.saved===prior.people[id]?.saved)&&
+     s.actors[id]?.location===n.actors[id].location)continue;
   if(!own(after,id))continue;
   if(!own(m.people,id)){initializePurseHistory(n,id);if(m.people[id])ensurePurse(n,n.actors[id].location);continue;}
   if(s.actors[id]?.location!==n.actors[id].location)ensurePurse(n,n.actors[id].location);
-  const r=m.people[id],old=account(s,id);
+  const old=prior.people[id];
   if(!old)continue;
-  const acting=q.actorId===id,change=before[id]!==after[id]||r.saved!==old.saved;
-  if(!change&&!dawn&&!acting&&s.actors[id]?.location===n.actors[id].location)continue;
+  const change=before[id]!==after[id]||r.saved!==old.saved;
   if(change){
    const total=BigInt(after[id])+BigInt(r.saved);
    const delta=total-(BigInt(before[id])+BigInt(old.saved));

@@ -1,10 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validationView,calendarTargetView,targetsAt,targetEntries,targetValues,withPreviewTarget} from './validation-targets.mjs';
+import {validationView,calendarTargetView,observeTargetWrites,targetsOfKindsAt,targetsAt,targetEntries,targetValues,withPreviewTarget} from './validation-targets.mjs';
+import {experience,trainingEvidence,recordPractice} from './skill-practice.mjs';
+import {missingDemonstrations} from './professions.mjs';
 import {familyDependents} from './families.mjs';
 import {activeControl} from './combat.mjs';
 import {regionAt} from './world-scope.mjs';
-import {actionDraft,withCalendarHistory,socialHistory,checkHistory,partyHistory} from './campaign-history.mjs';
+import {actionDraft,withCalendarHistory,calendarChecks,demonstrationHistory,socialHistory,checkHistory,partyHistory} from './campaign-history.mjs';
 import {currentFixture,resolveCurrent,decodeCurrent,validate} from './engine.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -191,4 +193,93 @@ test('quiet settlements preserve prior stocks, wear, gear, money and practice an
  const dawn=actionDraft(s,'passage-3',{actorId:'a',targetId:'wait-60',simple:false});
  dawn.civilianSettlements.mill.resident++;
  assert.deepEqual(s,before);
+});
+test('shift settlement keeps payroll, firm obligations, career evidence and stock independent',()=>{
+ const mobility={people:{a:{saved:2}},work:{experience:{a:1},posts:{}}};
+ const s={history:{},actors:{a:{}},targets:{mill:{profession:{}}},
+  goods:{stocks:{mill:{grain:6}}},organisations:{mill:{members:[]}},
+  economy:{balances:{a:4,mill:8},circulation:{enterprises:{mobility,firms:{mill:{interest:'0'}}}}}};
+ const before=structuredClone(s);
+ const n=actionDraft(s,'shift-2',{actorId:'a',targetId:'mill'});
+ const registry=n.economy.circulation.enterprises;
+ n.goods.stocks.mill.grain--;n.organisations.mill.members.push('a');
+ n.economy.balances.a++;n.economy.balances.mill--;
+ registry.mobility.work.experience.a++;registry.firms.mill.interest='1';
+ assert.deepEqual(s,before);
+});
+
+test('private cuts repair copied offers and indirect registrations without visiting unrelated rows',()=>{
+ const read=calendarTargetView(),site='quay';
+ let visits=0;
+ const offer=uses=>({location:site,goods:{uses}});
+ const s={targets:{a:offer(2),b:{...offer(1),social:{}},c:{location:site,social:{}}}};
+ Object.defineProperty(s.targets.c,'other',{get(){visits++;return 3;},enumerable:true});
+ const group=v=>targetsOfKindsAt(v,site,'goods','social').map(([id])=>id);
+ const first=read(s);
+ assert.deepEqual(group(first),['a','b','c']);
+ withPreviewTarget(first,'tmp',offer(1),()=>{});
+ const cut=(id,change)=>{
+  const writes=new Set();
+  s.targets[id]=structuredClone(s.targets[id]);
+  const finish=observeTargetWrites(s,id,writes);
+  try{change(s.targets);}finally{finish();}
+  return read(s,writes);
+ };
+ visits=0;
+ const v=cut('a',t=>t.a.goods.uses--);
+ assert.equal(targetsAt(v,site,'goods')[0][1],s.targets.a);
+ assert.equal(targetValues(v,'goods')[0].goods.uses,1);
+ assert.equal(visits,0);
+ withPreviewTarget(v,'tmp',offer(1),preview=>assert.equal(preview.targets.a,s.targets.a));
+ assert.deepEqual(group(cut('b',t=>{t.b.location='hill';t.new=offer(2);t[3]=offer(1);})),['3','a','c','new']);
+ assert.deepEqual(group(cut('a',t=>{delete t.a;t.a=offer(0);})),['3','c','new','a']);
+ assert.deepEqual(group(cut('a',t=>{delete t.a.goods;t.a.context={};t.b=offer(5);})),['3','b','c','new']);
+ assert.deepEqual(structuredClone(s),JSON.parse(JSON.stringify(s)));
+});
+
+test('personal practice sees only completed work, both sides, past lessons and detached drafts',()=>{
+ const check=(actorId,skill,outcome='win')=>({actorId,skill,outcome});
+ const receipt=(actor,skill,outcome)=>({result:{roll:10,dc:11,total:13,elapsed:60,success:true,check:check(actor,skill,outcome)}});
+ const s={actors:{a:{},b:{},c:{}},targets:{old:{context:{actorId:'b'}}},history:{
+  one:{...receipt('a','blade','loss'),resistance:check('b','guard')},
+  two:{priorPractice:{targetId:'old',skill:'footwork',personalDc:15},result:{roll:9,total:12,dc:8,elapsed:60}},
+  three:{result:{combat:{fighting:check('a','balance')},elapsed:2,roll:12,total:14,dc:12,success:true}},
+  four:{result:{combat:{fighting:check('a','balance')},elapsed:2,roll:12,total:28,dc:10,success:true}},
+  five:{result:{roll:null,elapsed:30,check:check('a','blade')}}
+ }};
+ for(let i=0;i<200;i++)s.history['other-'+i]=receipt('c','archery');
+ const raw=structuredClone(s);
+ withCalendarHistory(s,append=>{
+  const compare=state=>{
+   const direct=structuredClone(state);
+   for(const id of Object.keys(state.actors))assert.deepEqual(experience(state,id),experience(direct,id));
+  };
+  compare(s);
+  assert.equal(calendarChecks(s,'b').length,2);
+  assert.equal(trainingEvidence(s,'a','balance').count,2);
+  assert.equal(trainingEvidence(s,'b','footwork').count,1);
+  assert.equal(trainingEvidence(s,'b','guard').count,2);
+  const d=structuredClone(s);
+  d.history[2]=receipt('a','balance');append(d,'2');
+  compare(d);
+  const practice=experience(d,'a');practice[0].successes=100;
+  compare(d);
+  const next=receipt('a','blade');
+  recordPractice(d,next.result.check,true);
+  assert.equal(trainingEvidence(d,'a','blade').count,1);
+  d.history['routine-3']=next;append(d,'routine-3');
+  assert.equal(trainingEvidence(d,'a','blade').count,3);
+  assert.equal(trainingEvidence(s,'a','blade').count,1);
+  assert.equal(next.result.check.learning.practice,3);
+  d.history.job={result:{status:'committed',success:true,occupation:{actorId:'b',profession:'smith',targetId:'forge'}}};
+  append(d,'job');
+  d.history.discovery={result:{status:'committed',success:true,discovery:{practice:{actorId:'a',profession:'smith',targetId:'study'}}}};
+  append(d,'discovery');
+  assert.deepEqual(demonstrationHistory(d,'a'),[d.history.discovery]);
+  assert.equal(demonstrationHistory(d).length,2);
+  assert.deepEqual([...missingDemonstrations(d,'a','smith',['forge','study'])],['forge']);
+  compare(d);
+ });
+ assert.deepEqual(s,raw);
+ assert.equal(calendarChecks(s,'a'),undefined);
 });
