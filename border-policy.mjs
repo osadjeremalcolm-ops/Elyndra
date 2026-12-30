@@ -21,7 +21,7 @@ function operative(s,loc,authority=jurisdictionAt(s,loc)){
 }
 function hasCrossing(s,from,to){
  const p=s.politicalGeography.provinces;
- return targetValues(s).some(t=>publicBorderRoad(s,t)&&p[from].locations.includes(t.location)&&
+ return targetValues(s,'travel').some(t=>publicBorderRoad(s,t)&&p[from].locations.includes(t.location)&&
   p[to].locations.includes(t.travel.to)&&operative(s,t.location)&&operative(s,t.travel.to));
 }
 
@@ -47,7 +47,7 @@ export function inspectionSeconds(s,fromLocation,toLocation){
  const a=jurisdictionAt(s,fromLocation),b=jurisdictionAt(s,toLocation);
  if(!operative(s,fromLocation,a)||!operative(s,toLocation,b)||!operative(s,b.seat)||
     b.sovereign!==order.by||a.sovereign===b.sovereign||protectedPassage(s,a.sovereign,b.sovereign))return 0;
- for(const t of targetValues(s)){
+ for(const t of targetValues(s,'travel')){
   if(t.location===fromLocation&&t.travel?.to===toLocation&&publicBorderRoad(s,t))return delay;
  }
  return 0;

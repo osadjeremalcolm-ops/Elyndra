@@ -1,5 +1,5 @@
 import {theatreGoals,theatreStrategyAllowed} from './theatre-orders.mjs';
-import {targetEntries,targetsAt} from './validation-targets.mjs';
+import {targetsAt} from './validation-targets.mjs';
 import {militaryBudgetGoals} from './economic-funding.mjs';
 import {opposingSides,militaryHostile,isCurrentFront,warGroup,militaryParticipant,militaryTreaty} from './military-territory.mjs';
 import {fieldEffects} from './military-native.mjs';
@@ -95,7 +95,7 @@ function voluntaryAidGoals(s,a){
  const reluctance=Math.floor(p.caution/2)+Math.floor(p.ambition/4)+Math.floor(50*(h.maxHp-h.hp)/h.maxHp);
  if(!h.hp||p.compassion<Math.max(25,reluctance))return [];
  const goals=[];
- for(const [targetId,t] of targetEntries(s,'combat')){
+ for(const [targetId,t] of targetsAt(s,actor.location,'combat')){
   const c=t.combat;
   if(c?.kind!=='battlefield'||!c.independent||!['protect','empower'].includes(c.mode)||c.mode==='empower'&&s.militaryCampaigns?.[c.campaign]?.status==='ended'||!c.consent||t.secret||t.location!==actor.location||t.context.uses!==1||!known(s,a,t)||c.consent.until-s.time<t.context.seconds||actor.agency.goals.some(g=>g.targetId===targetId&&g.intent==='attempt'&&!g.done))continue;
   goals.push({id:targetId,source:'voluntary-aid',targetId,intent:'attempt',motive:'aid',priority:15,repeat:false,done:false});

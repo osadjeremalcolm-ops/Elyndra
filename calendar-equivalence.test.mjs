@@ -8,7 +8,7 @@ import {familyDependents} from './families.mjs';
 import {activeControl,reconcileControl,surrenderOffers} from './combat.mjs';
 import {completionQueue} from './world-routines.mjs';
 import {regionAt} from './world-scope.mjs';
-import {actionDraft,withCalendarHistory,calendarChecks,demonstrationHistory,socialHistory,checkHistory,partyHistory} from './campaign-history.mjs';
+import {actionDraft,finishDraft,withCalendarHistory,calendarChecks,demonstrationHistory,socialHistory,checkHistory,partyHistory} from './campaign-history.mjs';
 import {currentFixture,resolveCurrent,decodeCurrent,validate} from './engine.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -635,4 +635,49 @@ test('household loan reads honour repayments, failures and expiry inside a priva
   assert.deepEqual(debts(),[]);
  });
  assert.deepEqual(debts(),[]);
+});
+
+test('private ledgers detach indirect payments and affected stock while preserving order and aliases',()=>{
+ const shared={grain:8};
+ const s={history:{},time:120,actors:{a:{},b:{},mill:{}},targets:{job:{profession:{employer:'mill'}}},
+  economy:{balances:{a:3,b:4,mill:5},circulation:{enterprises:{mobility:{people:{a:{},b:{},mill:{}}}}}},
+  goods:{stocks:{a:{loaf:1},b:shared,mill:shared,station:{oil:4}},items:{},recipes:{}}};
+ const before=structuredClone(s);
+ const draft=changes=>actionDraft(s,'pay',{actorId:'a',targetId:'study',deferred:true,simple:true,...changes});
+ const untouched=draft({}),seen=observeAccounts(s,untouched,'a',()=>{});
+ assert.equal(untouched.economy.balances.a,3);
+ assert.deepEqual(seen(),['a']);
+ finishDraft(untouched);
+ assert.equal(untouched.economy.balances,s.economy.balances);
+ assert.equal(untouched.goods.stocks,s.goods.stocks);
+ const n=draft({}),finish=observeAccounts(s,n,'a',()=>{});
+ n.economy.balances.mill-=2;
+ n.economy.balances.b+=2;
+ delete n.economy.balances.a;
+ n.economy.balances.a=0;
+ assert.deepEqual(Object.entries(n.economy.balances),[['b',6],['mill',3],['a',0]]);
+ assert.deepEqual(finish(),['a','b','mill']);
+ const stocks=n.goods.stocks;
+ stocks.mill.grain-=2;
+ assert.equal(stocks.b.grain,6);
+ assert.equal(stocks.mill,stocks.b);
+ stocks.new={bread:1};
+ delete stocks.a;
+ assert.equal('a' in stocks,false);
+ assert.deepEqual(Object.keys(stocks),['b','mill','station','new']);
+ finishDraft(n);
+ assert.equal(n.goods.stocks.mill,n.goods.stocks.b);
+ assert.equal(n.goods.stocks.mill.grain,6);
+ assert.equal(n.goods.stocks.new.bread,1);
+ assert.deepEqual(structuredClone(n),n);
+ assert.deepEqual(Object.entries(n.economy.balances),[['b',6],['mill',3],['a',0]]);
+ assert.deepEqual(s,before);
+ const paid=draft({targetId:'job',simple:false});
+ paid.goods.stocks.mill.grain--;
+ finishDraft(paid);
+ assert.equal(paid.goods.stocks.b,paid.goods.stocks.mill);
+ assert.equal(paid.goods.stocks.b.grain,7);
+ assert.equal(paid.goods.stocks.station,s.goods.stocks.station);
+ assert.deepEqual(structuredClone(paid),paid);
+ assert.deepEqual(s,before);
 });

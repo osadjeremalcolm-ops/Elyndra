@@ -1,6 +1,6 @@
 import {handleableBeast} from './beast-speech.mjs';
 import {socialHistory} from './campaign-history.mjs';
-import {targetEntries,targetValues,readGroups} from './validation-targets.mjs';
+import {targetEntries,targetValues,readGroups,calendarSubplan} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
 import {racialAdultYears} from './species.mjs';
 import {heritageDefinition} from './beast-heritage.mjs';
@@ -234,14 +234,26 @@ export function familyVacancyOrder(s,org,eligible){
 }
 // Voluntary household and friendship bonds are established by the existing
 // committed interaction receipts. They do not alter genealogy or house law.
-function bondRecords(s){return socialHistory(s).flatMap(h=>h.result.success===true&&h.result.social?.bond?[h.result.social.bond]:[]);}
+// The private calendar only appends to its ordered social journal.
+// Keep references to family receipts until an append or detachment.
+// Ordinary reads still derive everything from their supplied journal.
+const familyIndex=Symbol('family notices');
+function familyHistory(s){
+ const rows=socialHistory(s);
+ if(!readGroups(s))return rows;
+ return calendarSubplan(s,familyIndex,'relationships',[rows,rows.length],()=>rows.filter(h=>{
+  const x=h.result.social;
+  return x?.bond||x?.marriage||x?.familyPlan||x?.support?.dependent;
+ }));
+}
+function bondRecords(s){return familyHistory(s).flatMap(h=>h.result.success===true&&h.result.social?.bond?[h.result.social.bond]:[]);}
 const pairMatches=(x,a,b)=>x.parties.includes(a)&&x.parties.includes(b);
-const parentRecords=s=>socialHistory(s).flatMap(h=>h.result.success===true&&h.result.social?.familyPlan?[h.result.social.familyPlan]:[]);
+const parentRecords=s=>familyHistory(s).flatMap(h=>h.result.success===true&&h.result.social?.familyPlan?[h.result.social.familyPlan]:[]);
 export function personalBonds(s,a){
  // Index only for this query. Preserve journal ordering and the first
  // recorded marriage; never persist a second authoritative relationship state.
  const records=[],closed=new Set(),separated=new Set(),marriages=new Map();
- for(const h of socialHistory(s)){
+ for(const h of familyHistory(s)){
   if(h.result.success!==true)continue;
   const x=h.result.social?.bond,m=h.result.social?.marriage;
   if(m&&!marriages.has(m.household))marriages.set(m.household,m);
@@ -405,14 +417,32 @@ export function prepareOwnBondExit(s,q,t){
  if(p.npcDecision!==true&&(rel.trust??0)-(rel.resentment??0)>=-20)return {reason:'bond-willingness'};
  return {npcId:a,decisionActor:l.partner,outcome:'withdrawn',bond:{kind:'separated',id:l.id,parties:[...l.parties],revision:s.revision+1},dialogue:{speaker:a,npc:l.partner,utterance:p.utterance,purpose:p.purpose},window:0,action:{cost:0,seconds:t.social.seconds,dc:0}};
 }
+// Group ordinary introductions by speaker for one calendar. New or
+// reassigned social targets invalidate the group through the usual
+// target write set. Never cache disclosure or the person's next choice.
+function greeting(s,a){
+ const groups=readGroups(s);
+ if(!groups)return targetEntries(s,'social').find(([,t])=>t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity)?.[0];
+ if(!groups.has(familyIndex))groups.set(familyIndex,calendarSubplan(s,familyIndex,'speakers',[],()=>{
+  const speakers=new Map();
+  for(const [id,t] of targetEntries(s,'social')){
+   if(t.social.kind!=='greet')continue;
+   const npc=t.social.npc;
+   if(!speakers.has(npc))speakers.set(npc,[]);
+   speakers.get(npc).push(id);
+  }
+  return speakers;
+ },'social'));
+ return groups.get(familyIndex).get(a)?.find(id=>!s.targets[id].secret&&!s.targets[id].opportunity);
+}
 export function familyBondGoals(s,a){
  const n=s.actors[a]?.agency;if(!n)return [];
- const targetId=targetEntries(s,'social').find(([,t])=>t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity)?.[0];
+ const targetId=greeting(s,a);
  if(!targetId)return [];
  // A willing parent may establish a small initial provision once per child.
  // Further gifts remain voluntary; no repeated compulsory upkeep tax.
  const support=n.personality.compassion+n.personality.diligence>=130?familyDependents(s,a).flatMap(l=>{
-  if(socialHistory(s).some(h=>h.result.social?.support?.dependent&&h.result.social.support.from===a&&h.result.social.support.to===l.child))return [];
+  if(familyHistory(s).some(h=>h.result.social?.support?.dependent&&h.result.social.support.from===a&&h.result.social.support.to===l.child))return [];
   const amount=Math.min(5,Math.floor(((s.economy?.balances?.[a]??0)-(n.livelihood?.coinReserve??0))/4));
   if(childSupport(s,a,l.child,amount).reason)return [];
   return [{id:'provide-'+l.child,source:'social-obligation',intent:'interact',targetId,inputs:{purpose:'support-child',child:l.child,amount,utterance:'I am setting aside some provision for my child.'},motive:'aid',priority:88,repeat:false,done:false}];

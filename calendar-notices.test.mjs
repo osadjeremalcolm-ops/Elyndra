@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {familyBondGoals} from './families.mjs';
+import {calendarTargetView} from './validation-targets.mjs';
 import {withCalendarHistory} from './campaign-history.mjs';
 import {regionAt} from './world-scope.mjs';
 import {jurisdictionAt} from './political-geography.mjs';
@@ -125,5 +127,27 @@ test('a calendar sees new districts, territorial occupation and physical damage 
   s.militaryFronts.front.owner='guild';
   assert.equal(paused(),0);
   assert.equal(s.estateCharters.grants.estate.paused,0);
+ });
+});
+
+test('family candidates follow new receipts, changing feelings and the first still available greeting',()=>{
+ const read=calendarTargetView(),greet=npc=>({location:'mill',social:{kind:'greet',npc}});
+ const agency={relationships:{b:{resentment:40}},personality:{compassion:15,diligence:50}};
+ const s={actors:{a:{agency},b:{}},time:10,history:{},targets:{first:greet('a'),second:greet('a')}};
+ const bond=kind=>({result:{success:true,social:{bond:{id:'home',parties:['a','b'],kind}}}});
+ withCalendarHistory(s,append=>{
+  const check=(expected,...changed)=>{
+   const goals=familyBondGoals(read(s,new Set(changed)),'a');
+   assert.deepEqual(goals,familyBondGoals(s,'a'));
+   assert.deepEqual(goals.map(g=>g.targetId),expected);
+  };
+  check([]);
+  s.history.link=bond('confirmed');append(s,'link');check(['first']);
+  agency.relationships.b.trust=50;check([]);
+  delete agency.relationships.b.trust;
+  s.targets.first.secret=true;check(['second'],'first');
+  s.targets.second.social.npc='b';check([],'second');
+  s.targets.third=greet('a');check(['third'],'third');
+  s.history.end=bond('separated');append(s,'end');check([]);
  });
 });

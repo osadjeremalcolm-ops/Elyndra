@@ -54,24 +54,44 @@ export function calendarSubplan(s,actor,purpose,dependencies,prepare,field){
  return value;
 }
 
+// Local catalogues depend on the ordered postings at one site, the
+// named field and the target shape. Keep row references so a new progress
+// count is read from the current target. Do not put permissions, a person's
+// choices, affordability or the result of an exercise in these lists.
+export function calendarCatalogue(s,site,field,purpose,build){
+ const sites=s[lists]?.plans?.sites;
+ if(!sites)return build();
+ let fields=sites.get(site);
+ if(!fields)sites.set(site,fields=new Map());
+ let menus=fields.get(field);
+ if(!menus)fields.set(field,menus=new Map());
+ if(!menus.has(purpose))menus.set(purpose,build());
+ return menus.get(purpose);
+}
+
 // A calendar can change progress, terms and remaining uses in place.
 // It can also register a new action or replace an existing definition.
 // Reuse only the ordered groups of action kinds and places. Refresh the
 // references before each synchronous read, discarding groups on a change
 // in membership. History, permission and actor indexes always start empty.
 export function calendarTargetView(){
- const plans={byActor:new Map(),editions:new Map()};
+ const plans={byActor:new Map(),editions:new Map(),sites:new Map()};
  // A copied target may have gained progress without changing its
  // lesson. If the old row was edited in place there is no comparison
  // available, so always invalidate that discipline.
  const invalidate=(t,prior)=>{
-  for(const field of plans.editions.keys())if(t[field]!=null&&
-    (!prior||t[field]===prior[field]||JSON.stringify(t[field])!==JSON.stringify(prior[field])))plans.editions.delete(field);
+  const site=plans.sites.get(t.location);
+  for(const field of Object.keys(t)){
+   if(!plans.editions.has(field)&&!site?.has(field))continue;
+   if(prior&&t[field]!==prior[field]&&JSON.stringify(t[field])===JSON.stringify(prior[field]))continue;
+   plans.editions.delete(field);
+   site?.delete(field);
+  }
  };
  let registry,entries,places,fields,locations,local,preview,shapes,positions;
  const present=(t,k)=>t[k]!=null;
  function rebuild(targets,keys){
-  plans.editions.clear();
+  plans.editions.clear();plans.sites.clear();
   registry=targets;
   entries=keys.map(key=>[key,targets[key]]);
   positions=new Map(keys.map((key,i)=>[key,i]));
@@ -104,7 +124,7 @@ export function calendarTargetView(){
  function refresh(targets,writes){
   if(registry!==targets||writes?.has(null))return rebuild(targets,Object.keys(targets));
   // Without a write set, even a nested definition could have changed.
-  if(!writes)plans.editions.clear();
+  if(!writes){plans.editions.clear();plans.sites.clear();}
   const keys=writes??Object.keys(targets);
   if(!writes&&keys.length!==entries.length)return rebuild(targets,keys);
   let offset=0;

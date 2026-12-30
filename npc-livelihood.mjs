@@ -98,13 +98,19 @@ export function livelihoodGoals(s,a){
  const actor=s.actors[a],n=actor.agency;
  if(!actor.living.health.hp||annihilatedLocation(s,actor.location))return [];
  const out=n.livelihood?policyGoals(s,a,a,n.livelihood):[];
- for(const [owner,o] of Object.entries(s.organisations??{})){
-  if(o.livelihood&&o.members[a])out.push(...policyGoals(s,a,owner,o.livelihood));
+ // The same live memberships determine both institutional work and
+ // district tenders. Keep registration order and rebuild at each choice.
+ const memberships=[];
+ for(const owner in s.organisations){
+  const o=s.organisations[owner];
+  if(!o.members?.[a]||!Object.hasOwn(s.organisations,owner))continue;
+  memberships.push(owner);
+  if(o.livelihood)out.push(...policyGoals(s,a,owner,o.livelihood));
  }
  if(s.economy?.circulation?.version===1){
   out.push(...householdProvisionGoals(s,a),...enterpriseGoals(s,a));
   if(s.economy.circulation.enterprises?.mobility){
-   out.push(...savingsGoals(s,a),...supportGoals(s,a),...civicGoals(s,a));
+   out.push(...savingsGoals(s,a),...supportGoals(s,a),...civicGoals(s,a,memberships));
    for(const g of careerGoals(s,a))if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);
   }
   for(const g of [...routeGoals(s,a),...additionalCargo(s,a),...procurementGoals(s,a)])if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);

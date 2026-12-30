@@ -125,6 +125,27 @@ for(const [label,seconds,opensAt,shift,completed,total] of [
  });
 }
 
+test('an internal clock step honours an opening tied with the next wage and preserves each receipt',()=>{
+ const initial=market(workshop({starts:[0,600],shift:600}),1200,true),before=structuredClone(initial);
+ const {state,result,request,options}=skip(initial,1800);
+ assert.equal(result.activity.stop,'period-boundary');
+ assert.equal(state.time,1200);
+ checkShifts(state,[1,1]);
+ const records=Object.values(state.history).map(h=>h.result);
+ assert.deepEqual(records.map(r=>[r.revision,r.waiting?'clock':r.npcAction.targetId,r.elapsed]),
+  [[1,'clock',600],[2,'work0',600],[3,'clock',600],[4,'work1',600]]);
+ const step=records[2];
+ assert.deepEqual(step.waiting,{seconds:600,period:{requested:600,boundary:true}});
+ assert.equal(step.manaDelta,0);
+ assert.equal(step.roll,null);
+ assert.equal(step.resolution,'certain');
+ assert.equal(state.rng,initial.rng);
+ assert.equal(state.targets.event.opportunity.uses,1);
+ const replay=lockedGameplayOperation(state,request,'player',options);
+ assert.deepEqual(replay.state,state);
+ assert.deepEqual(initial,before);
+});
+
 test('replaying a bounded calendar skip never issues duplicate wages or changes time',()=>{
  const {state,result,request,options}=skip(workshop(),3*day);
  const snapshot=structuredClone(state);

@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {readGroups} from './validation-targets.mjs';
+import {calendarSubplan,readGroups} from './validation-targets.mjs';
 // Private assistance between people in the same place. A request communicates an amount,
 // never the requester's purse, obligations, reserves or reasons for asking.
 import {sharedParentage,personalBonds} from './families.mjs';
@@ -58,7 +58,12 @@ export function localDesk(s,id){
  let keys=groups?.get('purseKeys');
  if(groups&&!keys)groups.set('purseKeys',keys=new Map());
  let key=keys?.get(a.location);
- if(!key){key=purseKey(a.location);keys?.set(a.location,key);}
+ if(!key){
+  // The private desk ID is derived entirely from the place. A move
+  // selects a different key and the actual desk can still disappear.
+  key=calendarSubplan(s,a.location,'purse-key',[],()=>purseKey(a.location));
+  keys?.set(a.location,key);
+ }
  if(s.targets[key]?.enterprise?.personal)return key;
 }
 export function present(s,id){

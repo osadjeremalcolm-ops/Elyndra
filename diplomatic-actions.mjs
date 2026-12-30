@@ -257,11 +257,16 @@ export function diplomaticChoices(s,id,auto=false){
   }
  }
  if(auto&&choices.length)return choices.slice(0,1);
- const borders=sign?neighbours(s,org):undefined,offers=[];
+ // No draft can be considered during this office's voluntary pause.
+ // An introduction remains possible, but only through an actual extract.
+ const drafting=sign&&(!auto||!negotiating&&!recent);
+ const introducing=!auto||traits.sociability+traits.diligence>=120;
+ if(!drafting&&!introducing)return [];
+ const borders=drafting?neighbours(s,org):undefined,offers=[];
  for(const other of Object.keys(s.diplomacy.capitals)){
   if(other===org||h.parley&&other!==h.parley)continue;
-  if(!auto||traits.sociability+traits.diligence>=120)add({kind:'introduce-court',other});
-  if(!sign||auto&&(negotiating||recent)||!acquainted(s,h,other,borders)||actorIsMember(s,id,other))continue;
+  if(introducing&&extract(s,id,other))add({kind:'introduce-court',other});
+  if(!drafting||!acquainted(s,h,other,borders)||actorIsMember(s,id,other))continue;
   if(auto){
    const best=preferred(s,h,other);
    if(best&&best.score>=15&&channel(best.term==='truce'?parleyView(s,org,other):s,org,other))offers.push({other,...best});
