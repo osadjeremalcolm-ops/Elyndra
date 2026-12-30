@@ -1,4 +1,4 @@
-import {targetsAt,targetValues} from './validation-targets.mjs';
+import {calendarSubplan,targetsAt,targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
 import {protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {refinedDivineCapacity,refinedDraw,refinedAuthorityCost,validGodhoodRefinement,validFirmamentBatch,prepareFirmamentBatch,divineRefinementView,firmamentOpeningInvestment,godhoodAscension,firmamentBatchLimit} from './godhood-refinement.mjs';
@@ -251,7 +251,7 @@ export function godhoodView(s,a){const m=mFor(s,a),l=lawFor(s,a),incoming=Object
 export function firmamentTrainingOptions(s,actorId){
  const m=mFor(s,actorId),a=s.actors[actorId],l=lawFor(s,actorId);
  if(!m||!l||!live(s,actorId))return [];
- const r=rank(m),result=[],open=new Set(m.open);
+ const r=rank(m),result=[];
  const consider=(p)=>{
   const target={location:a.location,progress:0,godhood:{law:m.law,seconds:30,dc:1,...p}};
   validateGodhoodTarget(s,target);
@@ -272,29 +272,37 @@ export function firmamentTrainingOptions(s,actorId){
   if(d.location===a.location&&d.law===m.law&&known(s,actorId,d.fact))offer({kind:'petition-domain',subject});
  }
  if(r===3&&m.domain&&domain(s,m.domain)?.location===a.location&&known(s,actorId,domain(s,m.domain).fact))offer({kind:'anchor-existence',subject:m.domain});
- const positions=positionsByRank()[r],groups={};
- if(r<l.maxRank)for(const [key,v] of positions.ordinary){
-  if(open.has(key)||!v[2].every(k=>open.has(k)))continue;
-  if(v[0]===r)consider({kind:'open-position',subject:key});
-  if(l.groupedAptitude&&r>0)(groups[catalogue[key].group]??=[]).push(key);
- }
- if(l.groupedAptitude&&r>0&&r<l.maxRank){
-  for(const positions of Object.values(groups))for(let n=Math.min(firmamentBatchLimit(s,actorId,l,m,divineConstructionLimit(s,actorId,l,m)),positions.length);n>=2;n--){
+ // Rank and open positions determine structural prerequisites. Money,
+ // active authorities, known domains and affordable batch sizes are live.
+ const path=calendarSubplan(s,actorId,'firmament',[l,r,l.maxRank,l.groupedAptitude,...m.open],()=>{
+  const open=new Set(m.open),positions=positionsByRank()[r],groups={},single=[];
+  if(r<l.maxRank)for(const [key,v] of positions.ordinary){
+   if(open.has(key)||!v[2].every(k=>open.has(k)))continue;
+   if(v[0]===r)single.push(key);
+   if(l.groupedAptitude&&r>0)(groups[catalogue[key].group]??=[]).push(key);
+  }
+  const apex=positions.apex.map(([group,keys])=>[group,keys.filter(key=>!open.has(key)).length]);
+  const sovereignty=r===15&&!open.has('sovereignty')&&apexPositions.sovereignty[2].every(k=>open.has(k));
+  return {single,groups:Object.values(groups),apex,sovereignty};
+ });
+ for(const subject of path.single)consider({kind:'open-position',subject});
+ if(path.groups.length){
+  const limit=firmamentBatchLimit(s,actorId,l,m,divineConstructionLimit(s,actorId,l,m));
+  for(const positions of path.groups)for(let n=Math.min(limit,positions.length);n>=2;n--){
    const before=result.length;consider({kind:'open-firmament-batch',positions:positions.slice(0,n),seconds:Math.max(30,2*n)});
    if(result.length>before)break;
   }
  }
  if(l.apex&&r>=12&&r<16){
-  for(const [group,keys] of positions.apex){
-   const pending=keys.filter(key=>!open.has(key));
+  for(const [group,pending] of path.apex){
    // Only one useful batch per group; choose the largest affordable valid
    // prefix, with native dependencies checked by prepareGodhood.
-   for(let count=Math.min(pending.length,l.apex.batchMax);count>0;count--){
+   for(let count=Math.min(pending,l.apex.batchMax);count>0;count--){
     const before=result.length;consider({kind:'open-constellation',subject:group,amount:count,seconds:Math.max(30,2*count)});
     if(result.length>before)break;
    }
   }
-  if(r===15&&!open.has('sovereignty')&&apexPositions.sovereignty[2].every(k=>open.has(k)))consider({kind:'open-position',subject:'sovereignty'});
+  if(path.sovereignty)consider({kind:'open-position',subject:'sovereignty'});
  }
  for(const [key,z] of Object.entries(s.divineEssenceSources??{}))if(z.law===m.law&&z.location===a.location&&known(s,actorId,z.fact)&&z.remaining>0)consider({kind:'draw-essence',subject:key,amount:l.sourceDrawMax});
  return result;

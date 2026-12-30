@@ -1,4 +1,4 @@
-import {targetEntries} from './validation-targets.mjs';
+import {targetEntries,calendarSubplan} from './validation-targets.mjs';
 import {validNaturalRequirement} from './species.mjs';
 import {willingIllicitService} from './illicit-service.mjs';
 import {prepareGateTravel} from './dimensional-infrastructure.mjs';
@@ -49,19 +49,28 @@ export {prepareTravel};
 export function routeToward(s,a,destination,{provisionPreview=false}={}){
  if(a.location===destination)return [];
  const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a),durations=new Map();
- const routes=targetEntries(s).filter(([,t])=>{
+ const routes=targetEntries(s,'travel').filter(([,t])=>{
   if(!t.travel||provisionPreview&&t.secret||t.treatyAccess&&(!actorId||prepareTreatyAccess(s,t,actorId)?.reason)||t.beastUtility&&t.beastUtility.actor!==actorId||t.wildlifeInstinct&&t.wildlifeInstinct.actor!==actorId||t.travel.cost>a.mana||t.dimensionalGateAccess&&(!actorId||a.location!==t.location||prepareGateTravel(s,actorId,t)?.reason))return false;
   const p=prepareManifestedTravel(a,t,s,{provisionPreview});if(p.reason)return false;
   durations.set(t,p.action.seconds);return true;
  });
  const duration=t=>durations.get(t);
- const dist=new Map([[destination,0]]);
- for(let i=0;i<routes.length;i++){
-  let changed=false;
-  for(const [,t] of routes){const d=dist.get(t.travel.to);if(d===undefined||d>Number.MAX_SAFE_INTEGER-duration(t))continue;const v=d+duration(t);if(v<(dist.get(t.location)??Infinity)){dist.set(t.location,v);changed=true;}}
-  if(!changed)break;
- }
- return routes.filter(([,t])=>t.location===a.location&&dist.has(t.travel.to)&&dist.get(t.travel.to)<dist.get(a.location)).sort(([i,x],[j,y])=>duration(x)+dist.get(x.travel.to)-(duration(y)+dist.get(y.travel.to))||(i<j?-1:i>j?1:0)).map(([id])=>id);
+ // Permissions, current weather, tolls and provisions are checked by
+ // the travel owner above. Only the ordered usable edges and their true
+ // durations can affect the route ranking. Keep no mutable offer objects.
+ const rank=()=>{
+  const dist=new Map([[destination,0]]);
+  for(let i=0;i<routes.length;i++){
+   let changed=false;
+   for(const [,t] of routes){const d=dist.get(t.travel.to);if(d===undefined||d>Number.MAX_SAFE_INTEGER-duration(t))continue;const v=d+duration(t);if(v<(dist.get(t.location)??Infinity)){dist.set(t.location,v);changed=true;}}
+   if(!changed)break;
+  }
+  return routes.filter(([,t])=>t.location===a.location&&dist.has(t.travel.to)&&dist.get(t.travel.to)<dist.get(a.location)).sort(([i,x],[j,y])=>duration(x)+dist.get(x.travel.to)-(duration(y)+dist.get(y.travel.to))||(i<j?-1:i>j?1:0)).map(([id])=>id);
+ };
+ if(!actorId||!routes.length)return rank();
+ const dependencies=[a.location,destination,provisionPreview];
+ for(const [id,t] of routes)dependencies.push(id,t.location,t.travel.to,duration(t));
+ return calendarSubplan(s,actorId,'journey',dependencies,rank).slice();
 }
 export function achieved(result){return result.success&&(!result.social||['welcomed','shared','accepted'].includes(result.social.outcome));}
 export function due(a,time){return !a.agency.routine||a.agency.routine.nextAt<=time;}

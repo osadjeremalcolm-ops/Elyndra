@@ -1,3 +1,4 @@
+import {decisionPool,serveDecisions} from './calendar-evaluation.mjs';
 import {registerArchitecture,architectureView,validateArchitecture} from './architecture.mjs';
 import {companyProfile,registerCompanyPractice,shrineApproach} from './company-practice.mjs';
 import {recordPriorInscriptions,runicHandOff} from './company-runic.mjs';
@@ -45,7 +46,7 @@ import {validateDevelopment} from './settlement-development.mjs';
 import {validateProjects} from './settlement-projects.mjs';
 import {validateGeography} from './political-geography.mjs';
 import {validateBorderPolicy} from './border-policy.mjs';
-import {settleMobility,initializePurseHistory} from './economic-mobility.mjs';
+import {settleMobility,initializePurseHistory,observeAccounts} from './economic-mobility.mjs';
 import {careerLabel} from './career-mobility.mjs';
 import {disclosedName} from './character-presentation.mjs';
 import {updateTestamentContacts} from './testament-options.mjs';
@@ -56,7 +57,7 @@ import {fundedPersonalPreparation} from './npc-fold.mjs';
 import {styleChoices,stylePreference,collectStyleHistory,validateStyleHistory,styleReference,validStyleTarget,fightingStyleView} from './fighting-styles.mjs';
 import {contested} from './skill-practice.mjs';
 import {historyView,withCalendarHistory,hasSkillReceipt,collectRelationships,actionDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
-import {medicalResponder,attendingClinics,localClinics,validationView,calendarTargetView,observeTargetWrites,withPreviewTarget,targetsAt,targetsOfKindsAt,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
+import {medicalResponder,attendingClinics,localClinics,validationView,calendarTargetView,calendarSubplan,observeTargetWrites,withPreviewTarget,targetsAt,targetsOfKindsAt,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,drawIndex,interpretationOnly,needsSkill,ordinarySkillView,physicalTask,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
@@ -693,17 +694,27 @@ const personalNativeStudy=[
 function nativeGrammarSubjects(s,a,key){
  const m=s[trainingOwners[key]]?.[a],l=s[key+'Laws']?.[m?.law],arcane=key==='arcane';
  if(!l?.masteryGrowth||(arcane?m.circle<0:m.order<0))return [];
- const grammar=arcane?l.principles:l.glyphs,rank=arcane?m.circle:m.order,known=new Set(s.actors[a].knowledge),out=new Set();
- const next=arcane?arcaneCirclePrinciple(l,rank+1):runicOrderStudy(l,rank+1);
- if(next&&grammar[next]?.minimum<=rank&&(m.study[next]??0)<grammar[next].study)out.add(next);
- for(const [id,p] of Object.entries(s[manualPractice[key].definitions]??{})){
-  if(p.law!==m.law||!p.manual||!known.has(p.manual)||p.personal&&p.personal!==a||p.adapted)continue;
-  if(arcane?m.spells[id]?.proven:Object.hasOwn(m.patterns,id))continue;
-  const parts=arcane?p.components:p.glyphs;
-  if(parts.some(k=>grammar[k].minimum>rank))continue;
-  for(const k of parts)if((m.study[k]??0)<grammar[k].study)out.add(k);
- }
- return [...out];
+ const grammar=arcane?l.principles:l.glyphs,rank=arcane?m.circle:m.order;
+ const definitions=s[manualPractice[key].definitions];
+ // The next study changes with disclosed manuals, attained grammar,
+ // practice and proof. A new mana balance only changes affordability.
+ const prepare=()=>{
+  const known=new Set(s.actors[a].knowledge),out=new Set();
+  const next=arcane?arcaneCirclePrinciple(l,rank+1):runicOrderStudy(l,rank+1);
+  if(next&&grammar[next]?.minimum<=rank&&(m.study[next]??0)<grammar[next].study)out.add(next);
+  for(const [id,p] of Object.entries(definitions??{})){
+   if(p.law!==m.law||!p.manual||!known.has(p.manual)||p.personal&&p.personal!==a||p.adapted)continue;
+   if(arcane?m.spells[id]?.proven:Object.hasOwn(m.patterns,id))continue;
+   const parts=arcane?p.components:p.glyphs;
+   if(parts.some(k=>grammar[k].minimum>rank))continue;
+   for(const k of parts)if((m.study[k]??0)<grammar[k].study)out.add(k);
+  }
+  return [...out];
+ };
+ if(!calendarPlanning.has(s))return prepare();
+ const proven=arcane?Object.keys(m.spells).filter(id=>m.spells[id]?.proven):Object.keys(m.patterns);
+ return calendarSubplan(s,a,'grammar-'+key,
+  [l,definitions,Object.keys(definitions??{}).length,rank,JSON.stringify(m.study),...proven,null,...s.actors[a].knowledge],prepare);
 }
 // Current Soul laws require three distinct internal competencies. Only
 // offer the one needed for the next transformation, not arbitrary study.
@@ -712,12 +723,13 @@ function pendingSoulStudy(l,m){
  const r=m.proofs.length,k=r<18?soulStudyForStage(l,r+1):null;
  return k&&m[k]<soulStudyRequired(l,m,k)?k:null;
 }
+const practiceId=(key,target)=>'native-training-'+hash([key,target]).slice(0,32);
 function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  const actor=s.actors[actorId],result={};
  if(!actor?.living?.health.hp)return result;
  const combatReady=actor.agency?.combatTactics||recentAssault(s,actorId)&&personalDefender(s,actorId);
  const add=(key,target)=>{
-  const id='native-training-'+hash([key,target]).slice(0,32);
+  const id=practiceId(key,target);
   if(!Object.hasOwn(s.targets,id))result[id]={key,target};
  };
  // Established infrastructure is operated through its actual native
@@ -1287,7 +1299,13 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    const subject=sacred[field]?.site,d=s.mysticismSites?.[subject];
    if(d?.location===actor.location&&d.patron===sacred.patron&&actor.knowledge.includes(d.fact))established('mysticism',kind,{site:subject},3);
   }
-  if(s.mysticismLaws?.[sacred?.law]?.liturgyRequirements)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&(!sacred.patron||d.patron===sacred.patron)&&d.location===actor.location&&actor.knowledge.includes(d.fact)){
+  // Site eligibility changes with a new patron, disclosure, relocation
+  // or a new site book. Permission, reserve and rite purpose remain live.
+  const sacredSites=sacred?calendarSubplan(s,actorId,'sacred-sites',
+   [s.mysticismSites,Object.keys(s.mysticismSites??{}).length,sacred.law,sacred.patron,actor.location,...actor.knowledge],()=>
+    Object.entries(s.mysticismSites??{}).filter(([,d])=>d.law===sacred.law&&(!sacred.patron||d.patron===sacred.patron)&&
+     d.location===actor.location&&actor.knowledge.includes(d.fact))):[];
+  if(s.mysticismLaws?.[sacred?.law]?.liturgyRequirements)for(const [site] of sacredSites){
    const law=s.mysticismLaws[sacred.law];
    if(law.liturgyRequirements[0]<3600){offer('mysticism','study-liturgy',{site,amount:6},300);continue;}
    if(targetsAt(s,actor.location,'mysticism').some(([id,t])=>!id.startsWith('native-training-')&&plainTraining(t,'mysticism')&&t.mysticism.law===sacred.law&&t.mysticism.kind==='study-liturgy'&&t.mysticism.site===site))continue;
@@ -1296,8 +1314,8 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    // personal exercise pays the same per-unit interval and native cost.
    add('mysticism',{location:actor.location,progress:0,mysticism:{law:sacred.law,kind:'study-liturgy',site,amount,seconds:50*amount,dc:8}});
   }
-  if(sacred?.proofs.length>=2)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&d.patron===sacred.patron&&d.location===actor.location&&actor.knowledge.includes(d.fact))offer('mysticism','prepare-rite',{site,amount:2},10);
-  if(sacred?.proofs.length===1)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&d.patron===sacred.patron&&d.location===actor.location&&actor.knowledge.includes(d.fact))established('mysticism','consecrate',{site},8);
+  if(sacred?.proofs.length>=2)for(const [site,d] of sacredSites)if(d.patron===sacred.patron)offer('mysticism','prepare-rite',{site,amount:2},10);
+  if(sacred?.proofs.length===1)for(const [site,d] of sacredSites)if(d.patron===sacred.patron)established('mysticism','consecrate',{site},8);
   if(sacred&&req?.status==='approved'&&site?.law===sacred.law&&site.location===actor.location&&actor.knowledge.includes(site.fact)){
    if(!sacred.proofs.length&&req.purpose==='communion')established('mysticism','commune',{site:req.site},8);
    if(sacred.patron===site.patron&&req.purpose==='benediction')established('mysticism','benediction',{site:req.site},8);
@@ -1320,24 +1338,35 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  for(const [key,{recovery,kinds}] of Object.entries(internalTraining)){
   const m=s[trainingOwners[key]]?.[actorId];if(!m)continue;
   if(m.law!=='foundation-'+key)continue;
-  const local=targetsAt(s,actor.location,key).filter(([,t])=>plainTraining(t,key)&&t[key].law===m.law).map(([,t])=>t);
-  if(!local.some(t=>t[key].kind===recovery))continue;
-  const portable=new Set(kinds);
-  const known=new Set(local.map(t=>JSON.stringify(t[key])));
-  for(const t of targetValues(s,key)){
-   if(!plainTraining(t,key)||t[key].law!==m.law||!portable.has(t[key].kind)||known.has(JSON.stringify(t[key])))continue;
-   // Conventional anatomy only. Inherited routes retain their own disclosure.
-   const p=t[key];
-   if(key==='martial'&&(!/^(meridian|gate)-[a-z]+-[0-9]+$/.test(p.subject)||s.martialLaws[m.law].pathways[p.subject]?.trait))continue;
-   if(key==='soul'&&!/^(facet|channel|node|anchor|veil)-[0-9]+$/.test(p.subject))continue;
-   if(key==='arcane'&&(!/^(channel|node|junction|affinity|formation)-[0-9]+$/.test(p.subject)||m.open.includes(p.subject)))continue;
-   if(['dimensional','transmutation','covenant'].includes(key)){
-    const d=s[key+'Laws'][m.law].positions[p.subject];
-    if(!d||m.open.includes(p.subject)||d.minimum>m.proofs.length||!d.requires.every(k=>m.open.includes(k))||['sanctuary-seed','sovereignty'].includes(p.subject))continue;
+  // Design the actor's portable curriculum once per capability change.
+  // Local Martial and Soul templates are the same for everyone. Their
+  // native owners still check every individual's anatomy and funds.
+  const personal=key!=='martial'&&key!=='soul';
+  const exercises=calendarSubplan(s,personal?actorId:actor.location,'anatomy-'+key,
+   [s[key+'Laws'][m.law],actor.location,...(personal?[m.proofs?.length,...m.open]:[])],()=>{
+   const local=targetsAt(s,actor.location,key).filter(([,t])=>plainTraining(t,key)&&t[key].law===m.law).map(([,t])=>t);
+   if(!local.some(t=>t[key].kind===recovery))return [];
+   const exercises=[];
+   const portable=new Set(kinds);
+   const known=new Set(local.map(t=>JSON.stringify(t[key])));
+   for(const t of targetValues(s,key)){
+    if(!plainTraining(t,key)||t[key].law!==m.law||!portable.has(t[key].kind)||known.has(JSON.stringify(t[key])))continue;
+    // Conventional anatomy only. Inherited routes retain their own disclosure.
+    const p=t[key];
+    if(key==='martial'&&(!/^(meridian|gate)-[a-z]+-[0-9]+$/.test(p.subject)||s.martialLaws[m.law].pathways[p.subject]?.trait))continue;
+    if(key==='soul'&&!/^(facet|channel|node|anchor|veil)-[0-9]+$/.test(p.subject))continue;
+    if(key==='arcane'&&(!/^(channel|node|junction|affinity|formation)-[0-9]+$/.test(p.subject)||m.open.includes(p.subject)))continue;
+    if(['dimensional','transmutation','covenant'].includes(key)){
+     const d=s[key+'Laws'][m.law].positions[p.subject];
+     if(!d||m.open.includes(p.subject)||d.minimum>m.proofs.length||!d.requires.every(k=>m.open.includes(k))||['sanctuary-seed','sovereignty'].includes(p.subject))continue;
+    }
+    const target={location:actor.location,progress:0,[key]:p};
+    exercises.push([practiceId(key,target),p]);known.add(JSON.stringify(p));
    }
-   const target={location:actor.location,progress:0,[key]:structuredClone(p)};
-   add(key,target);known.add(JSON.stringify(p));
-  }
+   return exercises;
+  },key);
+  for(const [id,p] of exercises)if(!Object.hasOwn(s.targets,id))
+   result[id]={key,target:{location:actor.location,progress:0,[key]:structuredClone(p)}};
  }
  // Ordinary personal theory can travel with an initiated practitioner.
  // The native law owns eligibility; no secret lesson, named spirit,
@@ -1365,13 +1394,23 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  // Never copy those restrictions or benefits to a personal exercise.
  for(const [key,{kinds}] of Object.entries(manualPractice)){
   const m=s[trainingOwners[key]]?.[actorId];if(!m)continue;
-  const signature=p=>JSON.stringify([p.kind,p.subject]);
-  const local=new Set(targetsAt(s,actor.location,key).filter(([,t])=>t[key].law===m.law&&kinds.includes(t[key].kind)&&plainTraining(t,key)).map(([,t])=>signature(t[key])));
-  for(const t of targetValues(s,key)){
-   if(!knownManualPractice(s,actorId,key,t)||local.has(signature(t[key])))continue;
-   add(key,{location:actor.location,progress:0,[key]:structuredClone(t[key])});
-   local.add(signature(t[key]));
-  }
+  // A newly disclosed manual changes the curriculum even if the pupil
+  // has not travelled. Restricted instruction never joins these plans.
+  const definitions=s[manualPractice[key].definitions];
+  const exercises=calendarSubplan(s,actorId,'manual-'+key,
+   [definitions,Object.keys(definitions??{}).length,m.law,actor.location,s.embodiedAscension,...actor.knowledge],()=>{
+   const exercises=[];
+   const signature=p=>JSON.stringify([p.kind,p.subject]);
+   const local=new Set(targetsAt(s,actor.location,key).filter(([,t])=>t[key].law===m.law&&kinds.includes(t[key].kind)&&plainTraining(t,key)).map(([,t])=>signature(t[key])));
+   for(const t of targetValues(s,key)){
+    if(!knownManualPractice(s,actorId,key,t)||local.has(signature(t[key])))continue;
+    exercises.push([practiceId(key,{location:actor.location,progress:0,[key]:t[key]}),t[key]]);
+    local.add(signature(t[key]));
+   }
+   return exercises;
+  },key);
+  for(const [id,p] of exercises)if(!Object.hasOwn(s.targets,id))
+   result[id]={key,target:{location:actor.location,progress:0,[key]:structuredClone(p)}};
  }
  // Personally comprehending a known manual or the next attained native
  // grammar is portable. Keep ordinary local exercises and separate
@@ -5366,6 +5405,12 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    simple:waiting?Math.floor(s.time/86400)===Math.floor((s.time+action.seconds)/86400):
     q.intent.startsWith('cultivate-')&&plainTraining(t,q.intent.slice(10))}:undefined);
  const finishTargets=calendar?.writes&&observeTargetWrites(n,q.targetId,calendar.writes);
+ // A narrow cut copies one actor and the working balances. Keep every
+ // participant on the ordinary path for joint actions and new days.
+ const finishAccounts=calendar?.continuing&&!social&&!care&&
+  Math.floor(s.time/86400)===Math.floor((s.time+(parallelStart===undefined?action.seconds:0))/86400)?
+  observeAccounts(s,n,q.actorId,calendar.appendReceipt):undefined;
+ let affected;
  // A voluntary surrender is revocable by the actor's next consequential
  // non-surrender action, not an irrevocable promise or automatic consent.
  if(!direction&&combat?.mode!=='surrender'&&!socialIntent&&q.intent!=='rest')delete n.actors[q.actorId].combatSurrender;
@@ -5688,7 +5733,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(!historical){
   const batch=settleCirculation(s,n,q,t,success,inventory,occupation);
   if(batch&&result.occupation)result.occupation.produced=batch;
-  updateTestamentContacts(s,n);
+  affected=finishAccounts?.();
+  updateTestamentContacts(s,n,affected);
  }
  if(n.estateCharters&&(institution||political?.kind==='accept-succession'))installEstateSuccession(n);
  publishHouseVacancies(n,s.revision);
@@ -5735,7 +5781,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  clearSeedHolds(n,result.possessedAction);
  // The receipt is complete enough for this cut's own household queries.
  calendar?.appendReceipt?.(n,q.requestId);
- if(!historical)settleMobility(s,n,q,result);
+ if(!historical)settleMobility(s,n,q,result,affected);
  if(n.geopolitics)recordAnnals(s,n,q,result);
  finishTargets?.();
  return {state:n,result,...(requiresEncounter?{requiresEncounter:true}:{}),...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
@@ -10321,10 +10367,49 @@ function previewExercise(s,actorId,targetId,t,intent,principal){
  if(!calendarPlanning.has(s))return planAction({...s,targets:{...s.targets,[targetId]:t}},q,principal);
  return withPreviewTarget(s,targetId,t,preview=>planAction(preview,q,principal));
 }
-function runCalendar(start,request,principal,action,completeBy){
- return withCalendarHistory(start,appendReceipt=>advanceCalendar(start,request,principal,action,completeBy,appendReceipt));
+// Selection reads only this instant. False leaves an actor with the
+// encounter scheduler. Null is an idle worker eligible for later notices.
+function calendarChoice(s,id,focus){
+ const a=s.actors[id];
+ const chosen=selectNpc(s,calendarRequest(s,id),'world',undefined,undefined,undefined,undefined,a.agency.routine.pending);
+ if(a.wildlife?chosen?.beast?.option.kind!=='den-rest':a.agency.combatTactics&&!chosen?.goal.readiness)return false;
+ if(!chosen)return null;
+ return calendarWork(s,chosen,s.actors[focus])?chosen:false;
 }
-function advanceCalendar(start,request,principal,action,completeBy,appendReceipt){
+function calendarProposal(s,id,focus){
+ const choice=calendarChoice(s,id,focus);
+ if(!choice)return choice;
+ const {goal,q,traveling,contextualTarget,planned}=choice;
+ // Special encounter metadata and den choices stay with the live owner.
+ if(s.actors[id].wildlife||Object.getOwnPropertySymbols(goal).length)return;
+ return {goal,q,traveling,contextualTarget,signature:calendarQuote(s,goal,q,planned)};
+}
+function readChoice(s,id,focus,wave){
+ if(wave?.local.has(id))return wave.local.get(id);
+ const proposal=wave?.remote.get(id);
+ if(proposal===undefined)return calendarChoice(s,id,focus);
+ if(!proposal)return proposal;
+ const {goal,q,traveling,contextualTarget,signature}=proposal;
+ const quote=state=>planAction(state,q,'world');
+ const planned=contextualTarget&&!s.targets[q.targetId]?withPreviewTarget(s,q.targetId,contextualTarget,quote):quote(s);
+ const choice={goal,q,traveling,contextualTarget,planned};
+ // Rebind to the live actor and target. Never trust a foreign prepared
+ // object, and resolve a changed price or a special plan locally.
+ if(planned.reason||!calendarWork(s,choice,s.actors[focus])||calendarQuote(s,goal,q,planned)!==signature)
+  return calendarChoice(s,id,focus);
+ return choice;
+}
+function calendarEligible(s,id){
+ const a=s.actors[id];
+ return due(a,s.time)&&!absentBody(a)&&!a.possession&&!activeControl(s,id)&&!activeRecovery(s,id);
+}
+function runCalendar(start,request,principal,action,completeBy){
+ const pool=decisionPool();
+ try{
+  return withCalendarHistory(start,appendReceipt=>advanceCalendar(start,request,principal,action,completeBy,appendReceipt,pool));
+ }finally{pool.close();}
+}
+function advanceCalendar(start,request,principal,action,completeBy,appendReceipt,pool){
  const readTargets=calendarTargetView(),completions=completionQueue();
  let writes;
  function decisionView(s){
@@ -10354,27 +10439,33 @@ function advanceCalendar(start,request,principal,action,completeBy,appendReceipt
  }
  while(s.time<end){
   let next=end;
-  let view;
+  let view,wave;
+  if(pool.worthwhile(ready.size)){
+   const ids=[];
+   for(const [id,at] of ready)if(at<=s.time&&!reserved.has(id)&&calendarEligible(s,id))ids.push(id);
+   if(pool.worthwhile(ids.length)){
+    view=decisionView(s);calendarPlanning.add(view);
+    wave=pool.evaluate(s,ids,request.actorId,id=>calendarChoice(view,id,request.actorId));
+   }
+  }
+  // A preceding reservation can still remove a later participant.
+  // Nothing from a discarded preview is applied to the campaign.
   for(const [id,at] of ready){
    if(at>s.time){next=Math.min(next,at);continue;}
    ready.delete(id);
    if(reserved.has(id))continue;
    idle.delete(id);
    const a=s.actors[id],routine=a.agency.routine;
-   if(!due(a,s.time)||absentBody(a)||a.possession||activeControl(s,id)||activeRecovery(s,id))continue;
+   if(!calendarEligible(s,id))continue;
    if(!view){view=decisionView(s);calendarPlanning.add(view);}
-   const chosen=selectNpc(view,calendarRequest(s,id),'world',undefined,undefined,undefined,undefined,routine.pending);
-   // Between encounters even a combat-trained practitioner can tend
-   // their own depleted reserves. All other tactical choices stay on
-   // the encounter scheduler, including any observed threat or pursuit.
-   if(a.wildlife?chosen?.beast?.option.kind!=='den-rest':a.agency.combatTactics&&!chosen?.goal.readiness)continue;
+   const chosen=readChoice(view,id,request.actorId,wave);
+   if(chosen===false)continue;
    if(!chosen){
     idle.add(id);
     const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextEmploymentBoundary(view,id,end),nextPracticeRecovery(a,s.time),nextEstateBoundary(view,id),nextCourtBoundary(view,id),nextDiplomaticBoundary(view,id),nextDefenceBoundary(view,id),nextWarBoundary(view,id),nextSettlementBoundary(view,id),nextAnnalsBoundary(view,id)));
     if(reconsider<end){ready.set(id,reconsider);next=Math.min(next,reconsider);}
     managed.add(id);continue;
    }
-   if(!calendarWork(view,chosen,s.actors[request.actorId]))continue;
    const {q,goal,planned}=chosen,denRest=!!a.wildlife,signature=calendarQuote(s,goal,q,planned,denRest),pending=routine.pending;
    const from=pending?.through===s.time&&pending.signature===signature?pending.startedAt:s.time;
    const carried=s.time-from;
@@ -11542,3 +11633,11 @@ function resolveIncomingDamage(n,actorId,t,physical,success,options={}){
  if(health&&shielding?.absorbed)health.qiAbsorbed=shielding.absorbed;
  return {health,formationEffect,divineProtection};
 }
+
+// Construct the same short-lived journal and target views in the worker.
+// Selection cannot enter resolveAction or schedule another worker.
+serveDecisions((state,focus,run)=>withCalendarHistory(state,()=>{
+ const view=calendarTargetView()(state);
+ calendarPlanning.add(view);
+ run(id=>calendarProposal(view,id,focus));
+}));

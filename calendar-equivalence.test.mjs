@@ -366,3 +366,71 @@ test('new actions append to cached local and global choices without reordering a
   assert.equal(p.targets.maybe,undefined);
  });
 });
+import {advanceMilitary} from './military-logistics.mjs';
+import {advanceNaturalEcology,untrackedPopulation} from './world-scope.mjs';
+import {advancePressure} from './ecological-pressure.mjs';
+import {observeAccounts,settleMobility} from './economic-mobility.mjs';
+test('batch shortage arithmetic matches daily desertions, illness, deaths and partial rations',()=>{
+ function daily(u,days){
+  for(let i=0;i<days;i++)for(const r of [u,u.custody]){
+   const need=Math.ceil((r.active+r.wounded)/10),paid=Math.min(need,r.supplies);
+   r.supplies-=paid;if(paid===need)continue;
+   const active=Math.ceil(r.active/100),lost=Math.ceil(r.wounded/50);
+   r.active-=active;r.wounded-=lost;u.dead+=lost;
+   if(r===u){u.deserted+=active;u.morale=Math.max(0,u.morale-10);}
+   else {r.shortfallDays++;r.losses+=lost;r.wounded+=active;}
+  }
+  u.revision=2;
+ }
+ for(const [active,wounded] of [[1,0],[0,1],[50,10],[99,49],[100,50],[101,51],[5000,0],[777,872],[900000,100000]])
+ for(const days of [1,2,5,30,93,5000])
+ for(const supplies of [0,3,100,20000]){
+  const unit={active,wounded,supplies,morale:97,dead:0,deserted:0,revision:1,custody:{active,wounded,supplies,losses:0,shortfallDays:0}};
+  const prior={time:0,militaryUnits:{g:unit}},next=structuredClone(prior);
+  next.time=days*86400;next.revision=2;
+  advanceMilitary(prior,next);
+  daily(unit,days);
+  assert.deepEqual(next.militaryUnits.g,unit);
+ }
+});
+
+test('independent habitat cycles keep shared corridors in order and protect embodied wildlife',()=>{
+ const habitat=(hares,wolves,migration=[])=>({capacity:120,populations:{hares,wolves},
+  diet:{wolves:{prey:'hares',daily:3}},reproduction:{hares:3,wolves:1},
+  pressure:{cohorts:{wolves:3},starveAfter:4,loss:1,migration}});
+ const route=to=>({species:'wolves',to,rate:2,after:1,reserve:1});
+ const s={time:0,actors:{cub:{wildlife:{region:'den',species:'wolves'}},doe:{wildlife:{region:'meadow',species:'hares'}}},
+  biospheres:{den:habitat(1,12,[route('meadow')]),forest:habitat(4,8,[route('meadow')]),
+   meadow:habitat(40,2,[route('den')]),island:habitat(80,6),cliff:habitat(2,5)}};
+ const expected=structuredClone(s);
+ for(let i=0;i<163;i++)advancePressure(expected,1,untrackedPopulation);
+ s.time=163*86400;advanceNaturalEcology(s,0);
+ assert.equal(JSON.stringify(s.biospheres),JSON.stringify(expected.biospheres));
+ assert.ok(s.biospheres.den.populations.wolves>=1);
+ assert.ok(s.biospheres.meadow.populations.hares>=1);
+});
+
+test('narrow settlements include indirect transfers, new accounts and dawn reassessment',()=>{
+ const living={origin:'divine',health:{hp:10}},person=()=>({living,location:'mill'});
+ const entry=()=>({saved:0,peak:'7',received:'0',spent:'0',recoveries:0});
+ const state={actors:{a:person(),b:person(),c:person(),d:person()},time:100,history:{},targets:{},
+  economy:{balances:{a:7,b:7,c:7,d:7},circulation:{version:1,enterprises:{mobility:{people:{a:entry(),b:entry(),c:entry()}}}}}};
+ const copy=s=>({...s,actors:{...s.actors,a:structuredClone(s.actors.a)},economy:{...s.economy,balances:{...s.economy.balances}}});
+ const scope=()=>{},q={actorId:'a',intent:'wait'},r={success:true};
+ let slow=structuredClone(state),fast=state;
+ for(let i=0;i<4;i++){
+  const f=copy(fast),d=copy(slow);
+  const finish=observeAccounts(fast,f,'a',scope);
+  for(const n of [f,d]){
+   if(i===0){n.economy.balances.b-=2;n.economy.balances.c+=2;}
+   if(i===1){n.actors.e=person();n.economy.balances.e=6;}
+   if(i===2)n.economy.balances.e+=1;
+   if(i===3){n.time=86400;n.economy.circulation.enterprises.mobility.people.b.lowSince=50;}
+  }
+  const touched=finish();
+  if(i===1)assert.equal(touched,undefined);
+  settleMobility(slow,d,q,r);settleMobility(fast,f,q,r,touched);
+  assert.deepEqual(f,d);assert.deepEqual(structuredClone(f),f);
+  fast=f;slow=d;
+ }
+});

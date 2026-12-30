@@ -83,11 +83,11 @@ export function installTestaments(s,focus){
 
 // Opportunities follow actors when a meeting or genuine disclosure makes
 // a new pair possible. A new choice does not indicate a selected heir.
-export function updateTestamentContacts(s,n){
+export function updateTestamentContacts(s,n,affected){
  if(!enabled(n))return;
  const changed=new Set();
- for(const [id,a] of Object.entries(n.actors)){
-  const prior=s.actors[id];
+ for(const id of affected??Object.keys(n.actors)){
+  const a=n.actors[id],prior=s.actors[id];
   if(a===prior)continue;
   if(!prior||prior.location!==a.location||prior.knowledge.length!==a.knowledge.length)changed.add(id);
  }

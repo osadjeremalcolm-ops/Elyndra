@@ -225,13 +225,21 @@ function advanceOrdinaryHabitat(b,reserved,limit,days){
 // before the action's own effects. Extinct populations never respawn.
 export function advanceNaturalEcology(s,from,regions){
  const days=Math.floor(s.time/86400)-Math.floor(from/86400);if(days<=0)return;
- advancePressure(s,days,untrackedPopulation,regions,habitatSupportCapacity);
- const ordinary=Object.keys(s.biospheres??{}).filter(region=>{
-  const b=s.biospheres[region];
-  return (!regions||regions.has(region))&&!b.pressure&&!b.abstract&&(b.diet||b.reproduction)&&!worldAnnihilated(s,region);
- });
- if(!ordinary.length)return;
- const reserved=reservedWildlife(s,ordinary);
+ const pressure=[],ordinary=[];
+ for(const [region,b] of Object.entries(s.biospheres??{})){
+  if(regions&&!regions.has(region))continue;
+  if(b.pressure)pressure.push(region);
+  else if(!b.abstract&&(b.diet||b.reproduction)&&!worldAnnihilated(s,region))ordinary.push(region);
+ }
+ if(!pressure.length&&!ordinary.length)return;
+ // No actor enters or leaves a habitat inside this ecological step.
+ // Census embodied individuals once, but read free numbers anew after
+ // every feeding, loss, birth or migration in the aggregate population.
+ const reserved=reservedWildlife(s,[...pressure,...ordinary]);
+ if(pressure.length){
+  const free=(state,k,species)=>Math.max(0,(state.biospheres[k].populations[species]??0)-(reserved.get(k)[species]??0));
+  advancePressure(s,days,free,regions,habitatSupportCapacity);
+ }
  for(const region of ordinary){
   const b=s.biospheres[region];
   advanceOrdinaryHabitat(b,reserved.get(region),Math.min(b.capacity,habitatSupportCapacity(s,region)),days);

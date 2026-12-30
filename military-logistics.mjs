@@ -1,7 +1,7 @@
 import {prepareTravel} from './travel-law.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {advanceCivilians} from './civilian-economy.mjs';
-import {advanceCustody,returnToReserve,activeSurrender} from './military-settlement.mjs';
+import {advanceCustody,rationShortfall,returnToReserve,activeSurrender} from './military-settlement.mjs';
 const DAY=86400,MAX=1000000,STOCK=1000000000;
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x&&typeof x==='object'&&!Array.isArray(x),only=(x,ks)=>rec(x)&&Object.keys(x).every(k=>ks.includes(k));
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -33,19 +33,18 @@ function releaseAt(s,k,u){
 }
 function feed(u,remaining){
  if(!remaining||!dailyNeed(u))return;
- let need=dailyNeed(u);
+ const need=dailyNeed(u);
  const fed=Math.min(remaining,Math.floor(u.supplies/need));
  u.supplies-=fed*need;remaining-=fed;
+ if(!remaining)return;
+ // The first short ration consumes the remainder, so every subsequent
+ // day is underfed until the next delivery or a change of service.
+ u.supplies=0;
  while(remaining>0&&(u.active||u.wounded)){
-  need=dailyNeed(u);const paid=Math.min(need,u.supplies);u.supplies-=paid;
-  if(paid<need){
-   u.morale=Math.max(0,u.morale-10);
-   // Underfed formations lose personnel through desertion and untreated wounds,
-   // preserving the same finite roster. This is not named-actor damage.
-   const gone=Math.min(u.active,Math.max(1,Math.ceil(u.active/100))),lost=Math.min(u.wounded,Math.max(1,Math.ceil(u.wounded/50)));
-   u.active-=gone;u.deserted+=gone;u.wounded-=lost;u.dead+=lost;
-  }
-  remaining--;
+  const batch=rationShortfall(u,remaining,false);
+  u.morale=Math.max(0,u.morale-10*batch.days);
+  u.deserted+=batch.active;u.dead+=batch.lost;
+  remaining-=batch.days;
  }
 }
 export function advanceMilitary(s,n){

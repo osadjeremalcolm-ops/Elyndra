@@ -15,15 +15,47 @@ export function validationView(state){
  return Object.create(Object.getPrototypeOf(state),descriptors);
 }
 
+// Cache a pure part of one actor's decision, never the selected action.
+// Dependencies are scalars or immutable law/definition books. The caller
+// supplies current values of mutable properties, including array elements.
+// One record per actor and purpose keeps old plans out of the next wait.
+export function calendarSubplan(s,actor,purpose,dependencies,prepare,field){
+ const scope=s[lists]?.plans;
+ if(!scope)return prepare();
+ const {byActor,editions}=scope;
+ let edition;
+ if(field){
+  if(!editions.has(field))editions.set(field,{});
+  edition=editions.get(field);
+ }
+ let plans=byActor.get(actor);
+ if(!plans)byActor.set(actor,plans=new Map());
+ const prior=plans.get(purpose);
+ if(prior&&prior.edition===edition&&prior.dependencies.length===dependencies.length&&
+    dependencies.every((value,i)=>Object.is(value,prior.dependencies[i])))return prior.value;
+ const value=prepare();
+ plans.set(purpose,{dependencies,edition,value});
+ return value;
+}
+
 // A calendar can change progress, terms and remaining uses in place.
 // It can also register a new action or replace an existing definition.
 // Reuse only the ordered groups of action kinds and places. Refresh the
 // references before each synchronous read, discarding groups on a change
 // in membership. History, permission and actor indexes always start empty.
 export function calendarTargetView(){
+ const plans={byActor:new Map(),editions:new Map()};
+ // A copied target may have gained progress without changing its
+ // lesson. If the old row was edited in place there is no comparison
+ // available, so always invalidate that discipline.
+ const invalidate=(t,prior)=>{
+  for(const field of plans.editions.keys())if(t[field]!=null&&
+    (!prior||t[field]===prior[field]||JSON.stringify(t[field])!==JSON.stringify(prior[field])))plans.editions.delete(field);
+ };
  let registry,entries,places,fields,locations,local,preview,shapes,positions;
  const present=(t,k)=>t[k]!=null;
  function rebuild(targets,keys){
+  plans.editions.clear();
   registry=targets;
   entries=keys.map(key=>[key,targets[key]]);
   positions=new Map(keys.map((key,i)=>[key,i]));
@@ -40,6 +72,7 @@ export function calendarTargetView(){
  // A newly generated action with a non-numeric ID goes last. A new
  // numeric key, deletion or reclassification still needs a full rebuild.
  function append(key,t){
+  invalidate(t);
   const row=[key,t],site=t.location;
   positions.set(key,entries.length);
   entries.push(row);locations.push(site);
@@ -54,6 +87,8 @@ export function calendarTargetView(){
  // the settlement could replace, in original registration order.
  function refresh(targets,writes){
   if(registry!==targets||writes?.has(null))return rebuild(targets,Object.keys(targets));
+  // Without a write set, even a nested definition could have changed.
+  if(!writes)plans.editions.clear();
   const keys=writes??Object.keys(targets);
   if(!writes&&keys.length!==entries.length)return rebuild(targets,keys);
   let offset=0;
@@ -68,6 +103,7 @@ export function calendarTargetView(){
    const shape=shapes[i],names=Object.keys(t);
    if(names.length!==shape.length)return rebuild(targets,Object.keys(targets));
    for(let j=0;j<names.length;j++)if(names[j]!==shape[j]||!present(t,names[j]))return rebuild(targets,Object.keys(targets));
+   if(writes)invalidate(t,row[1]);
    if(row[1]===t)continue;
    row[1]=t;
    if(preview)preview[key]=t;
@@ -76,7 +112,7 @@ export function calendarTargetView(){
  return (state,writes)=>{
   refresh(state.targets,writes);
   const read={...state};
-  Object.defineProperty(read,lists,{value:{entries,places,fields,local,preview:()=>preview??={...registry}}});
+  Object.defineProperty(read,lists,{value:{plans,entries,places,fields,local,preview:()=>preview??={...registry}}});
   return read;
  };
 }

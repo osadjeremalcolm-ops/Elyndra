@@ -71,6 +71,30 @@ export function advancePressure(s,days,available,selection,support=(s,k)=>s.bios
  // Partial advancement is only safe for isolated newly formed habitats.
  if(selection&&regions.some(([,b])=>b.pressure.migration.length))throw Error('partial ecology requires isolated habitat');
  if(!regions.length||days<=0)return;
+ if(days===1||regions.length===1)return run(s,regions,days,available,support);
+ // A migration can affect both the destination's room and the source's
+ // food demand. Keep every connected corridor in one synchronous daily
+ // step. Independent groups can repeat on entirely different periods.
+ const links=new Map(regions.map(([k])=>[k,[]]));
+ for(const [k,b] of regions)for(const {to} of b.pressure.migration){
+  links.get(k).push(to);links.get(to).push(k);
+ }
+ const groups=new Map();
+ for(const entry of regions){
+  const k=entry[0];
+  if(!groups.has(k)){
+   const queue=[k],members=[];groups.set(k,members);
+   for(const source of queue)for(const other of links.get(source)){
+    if(groups.has(other))continue;
+    queue.push(other);groups.set(other,members);
+   }
+  }
+  // Append in the original sorted order, preserving contested arrivals.
+  groups.get(k).push(entry);
+ }
+ for(const group of new Set(groups.values()))run(s,group,days,available,support);
+}
+function run(s,regions,days,available,support){
  // The opt-in model is a finite deterministic state machine. Skip repeated
  // states exactly, rather than multiplying a transient first-day shortage.
  const seen=new Map();
