@@ -434,3 +434,116 @@ test('narrow settlements include indirect transfers, new accounts and dawn reass
   fast=f;slow=d;
  }
 });
+
+import {finishGoal} from './npc-agency.mjs';
+
+test('private drills retain old observations but isolate the last annotation, active goal, routine and new memory',()=>{
+ const memory=Array.from({length:1000},(_,i)=>({revision:i+1,actorId:'b',outcome:'success',defence:{damage:i}}));
+ const goals=[{id:'other',done:false},{id:'study',done:false,cooldown:12}];
+ const s={time:4000,revision:1000,targets:{art:{}},history:{},actors:{a:{agency:{memory,goals,routine:{interval:3,nextAt:4000}}}}};
+ const original=structuredClone(s);
+ const opening=actionDraft(s,'opening');
+ opening.actors.a.agency.memory[0].outcome='changed';
+ assert.deepEqual(s,original);
+ const n=actionDraft(s,'routine-1001',{actorId:'a',targetId:'art',simple:true,goalId:'study'});
+ const agency=n.actors.a.agency;
+ assert.equal(agency.memory[0],memory[0]);
+ assert.notEqual(agency.memory,memory);
+ assert.notEqual(agency.goals,goals);
+ assert.equal(agency.goals[0],goals[0]);
+ assert.notEqual(agency.goals[1],goals[1]);
+ agency.memory.at(-1).defence.damage=0;
+ n.time+=60;n.revision++;
+ finishGoal(n,'a',goals[1],'art','cultivate-godhood',{success:true});
+ assert.equal(agency.memory.length,1001);
+ assert.equal(agency.memory.at(-1).revision,1001);
+ assert.equal(agency.goals[1].nextAt,4072);
+ assert.equal(agency.goals[1].done,true);
+ assert.equal(agency.routine.nextAt,4063);
+ const next=actionDraft(n,'routine-1002',{actorId:'a',targetId:'art',simple:false});
+ next.actors.a.agency.goals[0].done=true;
+ assert.equal(agency.goals[0].done,false);
+ assert.deepEqual(s,original);
+});
+
+test('passage reuses only untouched stocks and isolates every potential stock-changing boundary',()=>{
+ const fixture=()=>({time:300,actors:{a:{}},history:{},targets:{},
+  goods:{items:{},recipes:{},equipment:{a:{feet:'boots'}},wear:{boots:{remaining:8}},stocks:{a:{bread:2},mill:{grain:10}}},
+  runicArtifacts:{kiln:{machinery:{nextAt:361}}},
+  dimensionalAnchors:{gate:{emergence:{opensAt:375,key:'new'}}}});
+ const cut=(s,changes={})=>actionDraft(s,'passage-7',{actorId:'a',targetId:'wait-60',simple:true,
+  stockCheckAt:360,manifestationIds:[],...changes});
+ const s=fixture(),original=structuredClone(s),n=cut(s);
+ assert.equal(n.goods.stocks,s.goods.stocks);
+ n.goods.wear.boots.remaining--;delete n.goods.equipment.a.feet;
+ assert.deepEqual(s,original);
+ function isolated(s,changes){
+  const d=cut(s,changes);
+  d.goods.stocks.mill.grain--;d.goods.stocks.a.bread--;
+  assert.equal(s.goods.stocks.mill.grain,10);
+  assert.equal(s.goods.stocks.a.bread,2);
+ }
+ isolated(s,{stockCheckAt:361});
+ isolated(s,{stockCheckAt:undefined});
+ isolated(s,{manifestationIds:undefined});
+ isolated(s,{simple:false});
+ delete s.runicArtifacts;
+ isolated(s,{stockCheckAt:375});
+ s.dimensionalRifts={'natural-new-out':{}};
+ assert.equal(cut(s,{stockCheckAt:375}).goods.stocks,s.goods.stocks);
+ isolated(s,{stockCheckAt:86400});
+ for(const manifestation of [{store:'bread'},{archive:{kind:'contribute'}}]){
+  s.targets.hold={progress:1,context:{manifestation}};
+  isolated(s,{manifestationIds:['hold']});
+ }
+});
+
+import {runGmBatch,reconcileGmBatch,compactScene} from './gm-turn.mjs';
+
+test('hybrid study prices every unit and interval, preserves the shared source and leaves selected people in detail',()=>{
+ const s=spring(),seconds=5400;
+ const {campaignId,rulesVersion,revision:expectedRevision}=s;
+ const run=(focus,initial=s)=>{
+  const batch={campaignId,actorId:'a',expectedRevision,steps:[{principal:'player',passage:{focus},
+   action:{campaignId,rulesVersion,actorId:'a',requestId:'season',intent:'wait',targetId:'wait-period-'+seconds},
+   options:{maxSeconds:seconds,worldTurns:1}}]};
+  const {state,result}=runGmBatch(initial,batch);
+  assert.equal(result.status,'committed');
+  const confirmed=reconcileGmBatch(decodeCurrent(JSON.stringify(state),campaignId),batch,'gm');
+  assert.deepEqual(result.steps[0].passage,confirmed.steps[0].passage);
+  const actions=Object.values(state.history).filter(h=>h.result.npcAction);
+  return {actions,state,review:confirmed.steps[0].passage};
+ };
+ const snap=JSON.stringify(s);
+ const detailed=run(['caller','dawn','dusk']),hybrid=run([]);
+ const original=wait(s,seconds);
+ assert.deepEqual(detailed.state.actors,original.actors);
+ assert.deepEqual(detailed.state.divineFirmaments,original.divineFirmaments);
+ assert.deepEqual(detailed.actions, Object.values(original.history).filter(h=>h.result.npcAction));
+ assert.equal(hybrid.state.time,seconds);
+ assert.equal(hybrid.state.targets.meeting.progress,1);
+ assert.equal(hybrid.state.targets.inspect.progress,1);
+ assert.equal(hybrid.state.rng,detailed.state.rng);
+ assert.deepEqual(hybrid.state.divineEssenceSources,detailed.state.divineEssenceSources);
+ assert.equal(hybrid.state.divineEssenceSources.well.remaining,0);
+ const blocks=hybrid.actions.filter(x=>x.result.sustained?.intervals);
+ assert.ok(blocks.length>0);
+ for(const {result:r} of blocks){
+  assert.equal(r.godhood.kind,'refine-firmament');
+  assert.equal(r.sustained.intervals,(r.sustained.sessions-1)*30);
+  assert.equal(r.concurrent.completedAt-r.concurrent.startedAt,r.elapsed);
+  assert.equal(r.elapsed,r.sustained.sessions*120+r.sustained.intervals);
+  assert.equal(r.resolution,'certain');
+ }
+ assert.equal(hybrid.review.totals.npcActions,hybrid.actions.length);
+ for(const id of ['dawn','dusk']){
+  const completed=hybrid.actions.filter(h=>h.encounterAction?.actorId===id).map(h=>h.result.godhood).filter(Boolean);
+  const spent=completed.reduce((n,g)=>n+g.deuSpent,0);
+  const gained=completed.reduce((n,g)=>n+(g.alignmentGain??0),0);
+  assert.equal(hybrid.state.divineFirmaments[id].alignment[0],gained);
+  assert.ok(spent>0);
+ }
+ const spent=hybrid.actions.reduce((n,h)=>n+(h.result.godhood?.deuSpent??0),0);
+ assert.equal(spent+hybrid.state.divineFirmaments.dawn.deu+hybrid.state.divineFirmaments.dusk.deu,52);
+ assert.equal(JSON.stringify(s),snap);
+});

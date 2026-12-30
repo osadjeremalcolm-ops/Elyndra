@@ -2,6 +2,12 @@
 
 Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered packages in [COMPLETION_ROADMAP.md](COMPLETION_ROADMAP.md) before development. The roadmap is the single current implementation sequence; its historical logs are evidence, not an alternative plan. The Campaign Bible and later explicit user-approved decisions govern Elyndra canon. User-approved decisions supersede older drafts; recovered Beastbound plans and the transfer master are setting-independent design references only, not canon, imported balance tables, or mandatory recovery protocols. Do not guess unrecovered requirements or claim candidate numerical values are approved.
 
+## Contextual time skips — 30 December 2026
+
+For a player-authorised long skip use [GM passage](README.md#gm-passage) and [Narrating a time skip](NARRATIVE_STANDARD.md#narrating-a-time-skip). Apply it to returning campaigns as well as new ones. For a bounded quiet wait longer than an hour, normally use the trusted GM batch with an explicit `step.passage`. Keep a detailed wait available for individual accounting. Use existing mixed activities for work and training the player actually requested. A wait never stands in for player practice. Never add time to a request.
+
+Read the current baseline for the people and activities that matter. The GM sets attention and can stop for a scheduled or observed development. The engine selects each person's work, resolves it once and supplies the actual record. Fill ordinary connective detail from the baseline and that record. Check all new consequences with their existing owners. Keep the GM's private review out of narration. An earlier danger, deadline or material choice still ends the skip. Retain the confirmed time and any remaining budget. No campaign conversion.
+
 ## Everyday high fantasy — 29 December 2026
 
 Apply [Everyday high fantasy](NARRATIVE_STANDARD.md#everyday-high-fantasy) when building the world and narrating every campaign, including returning ones. Make the extraordinary a frequent, visible part of ordinary life. Start with what people, creatures and powers actually do here. Give the setting physical scale and let it change what happens. Carry details forward through short exchanges without crowding the dialogue. Use the private local setting and the viewpoint's known accounts separately. Respect individual agency, rarity, native laws and the last established moment.
