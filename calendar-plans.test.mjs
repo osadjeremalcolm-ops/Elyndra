@@ -2,7 +2,7 @@ import {decisionPool} from './calendar-evaluation.mjs';
 import {routeToward} from './world-routines.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {calendarTargetView,calendarSubplan,targetsAt} from './validation-targets.mjs';
+import {calendarTargetView,calendarSubplan,calendarCatalogue,targetsAt} from './validation-targets.mjs';
 import {canOpenDivinePosition,registerGodhood,candidateGodhoodLaw,firmamentTrainingOptions,applyGodhood,prepareGodhood} from './godhood.mjs';
 
 test('each calendar reuses only unchanged, relevant inputs to a plan',()=>{
@@ -201,4 +201,42 @@ test('a competing spell invention keeps its rank, ID tie break and ordinary vali
  assert.equal(view(),'lesson');
  assert.deepEqual(Object.keys(s.arcaneSpells),['heat']);
  assert.equal(s.time,0);
+});
+
+test('local practice catalogues share only ordered postings and always read the current lesson',()=>{
+ const s={targets:{}},read=calendarTargetView();
+ const paths=['martial','soul','arcane','runic','dimensional','transmutation','covenant','mysticism','godhood'];
+ const row=(key,location,kind='a')=>({location,progress:0,[key]:{kind,law:'learning'}});
+ for(const key of paths){
+  s.targets[key]=row(key,'tower');
+  s.targets[key+'away']=row(key,'inn');
+ }
+ const menu=(view,key,location='tower')=>calendarCatalogue(view,location,key,'learning',()=>
+  targetsAt(view,location,key).filter(([,t])=>t[key].kind==='a'&&!t.affiliation));
+ const start=read(s),first=paths.map(k=>menu(start,k));
+ for(const name of paths){
+  s.targets[name+'away'][name].kind='b';
+  const view=read(s,new Set([name+'away']));
+  assert.equal(menu(view,name,'inn').length,0);
+  assert.equal(menu(view,name),first[paths.indexOf(name)]);
+ }
+ s.targets.martial=structuredClone(s.targets.martial);
+ s.targets.martial.progress++;
+ const cut=read(s,new Set(['martial']));
+ assert.equal(menu(cut,'martial'),first[0]);
+ assert.equal(menu(cut,'martial')[0][1],s.targets.martial);
+ assert.equal(menu(cut,'martial')[0][1].progress,1);
+ s.targets.martial.martial.kind='b';
+ const next=read(s,new Set(['martial']));
+ assert.equal(menu(next,'martial').length,0);
+ assert.equal(menu(next,'soul'),first[1]);
+ s.targets.last=row('soul','tower');
+ assert.deepEqual(menu(read(s,new Set(['last'])),'soul').map(([k])=>k),['soul','last']);
+ s.targets.soul.affiliation={id:'school'};
+ assert.deepEqual(menu(read(s,new Set(['soul'])),'soul').map(([k])=>k),['last']);
+ s.targets.last.soul.kind='b';
+ assert.equal(menu(read(s),'soul').length,0);
+ s.targets.last.soul.kind='a';
+ assert.equal(menu(s,'soul').length,1);
+ assert.equal(menu(calendarTargetView()(s),'soul').length,1);
 });

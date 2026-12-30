@@ -364,6 +364,54 @@ function unchangedStocks(s,{stockCheckAt:end,manifestationIds}){
  return true;
 }
 
+// A private calendar draft lives until the action has settled. A purse
+// contains only integer balances. Leave the large directory alone until a
+// payment, including an indirect one, actually changes it. A stock lookup
+// exposes a mutable row, so detach that row before handing it to an owner.
+// The map and every released row remain plain data outside this scope.
+const borrowedLedgers=new WeakMap();
+function ledgerDraft(source,stock=false){
+ let current=source;
+ const write=()=>current===source?(current={...source}):current;
+ const copies=stock?new Map():undefined;
+ function read(key){
+  const value=current[key];
+  if(!stock||!value||typeof value!=='object'||!Object.hasOwn(source,key)||value!==source[key])return value;
+  if(!copies.has(value))copies.set(value,{...value});
+  return copies.get(value);
+ }
+ const ledger=new Proxy(source,{
+  get:(_,key)=>read(key),
+  has:(_,key)=>Reflect.has(current,key),
+  ownKeys:()=>Reflect.ownKeys(current),
+  getOwnPropertyDescriptor(_,key){
+   const d=Reflect.getOwnPropertyDescriptor(current,key);
+   if(stock&&d)d.value=read(key);
+   return d;
+  },
+  defineProperty:(_,key,descriptor)=>Reflect.defineProperty(write(),key,descriptor),
+  deleteProperty:(_,key)=>Reflect.deleteProperty(write(),key)
+ });
+ borrowedLedgers.set(ledger,()=>{
+  // Repair aliases even if just one of two shared rows was visited. Keep
+  // deletions, replacements and newly registered accounts in actual order.
+  if(copies?.size){
+   write();
+   for(const id of Object.keys(current)){
+    const row=copies.get(current[id]);
+    if(row)current[id]=row;
+   }
+  }
+  return current;
+ });
+ return ledger;
+}
+export function finishDraft(n){
+ const money=borrowedLedgers.get(n.economy?.balances),goods=borrowedLedgers.get(n.goods?.stocks);
+ if(money)n.economy.balances=money();
+ if(goods)n.goods.stocks=goods();
+}
+
 export function actionDraft(s,id,continuation){
  const working=transactions.get(s.history);
  // After the first wait owns a fully detached draft, the remaining cuts
@@ -407,7 +455,7 @@ export function actionDraft(s,id,continuation){
    // Quiet cuts still settle loan arrears, and the purse ledger must
    // see the exact old balances. Savings and equity trades can only
    // change on the full path. A change of day also takes that path.
-   if(quiet&&key==='economy'&&book?.balances)n[key]={...book,balances:{...book.balances}};
+   if(quiet&&key==='economy'&&book?.balances)n[key]={...book,balances:continuation.deferred?ledgerDraft(book.balances):{...book.balances}};
    else if(shift&&key==='economy'&&book?.circulation?.enterprises?.mobility?.people){
     // Payroll and production can settle debt and accrue dividends. Preserve
     // the old firm books and balances, but no job can move restricted
@@ -431,6 +479,8 @@ export function actionDraft(s,id,continuation){
     const {items,recipes,stocks}=book;
     if(continuation.simple&&stocks&&(pause||unchangedStocks(s,continuation))){
      n[key]=Object.assign(copyRecords({...book,items:undefined,recipes:undefined,stocks:undefined}),{items,recipes,stocks});
+    }else if(continuation.deferred&&stocks){
+     n[key]=Object.assign(copyRecords({...book,items:undefined,recipes:undefined,stocks:undefined}),{items,recipes,stocks:ledgerDraft(stocks,true)});
     }else if(stocks){
      // A stock is a flat dictionary of integer item counts. Keep every
      // owner's quantities detached, including suppliers and counterparties.

@@ -75,14 +75,14 @@ function courtPriority(x){
  if(x.kind==='offer-mandate')return 79;
  return 82;
 }
-export function civicGoals(s,id){
+export function civicGoals(s,id,memberships){
  const a=s.actors[id];
  if(a?.controller!=='world'||!a.agency)return [];
  const k=here(s,id),choices=[...borderGoals(s,id),...projectGoals(s,id),...estateGoals(s,id),...courtGoals(s,id),...diplomaticGoals(s,id),...defenceGoals(s,id),...warGoals(s,id),...annalsChoices(s,id,true),...settlementChoices(s,id,true)];
  if(!k&&!choices.length)return [];
  const targetId=localDesk(s,id),out=[];
  if(k)choices.push(...tradeGoals(s,id,k));
- if(k&&civil(s,k))choices.push(...fiscalGoals(s,id,k),...influenceGoals(s,id,k),...worksGoals(s,id,k));
+ if(k&&civil(s,k))choices.push(...fiscalGoals(s,id,k),...influenceGoals(s,id,k,memberships),...worksGoals(s,id,k));
  for(const inputs of choices){
   const q={actorId:id,targetId,intent:'enterprise',inputs};
   if(!validPolicyInputs(q)||preparePolicy(s,q,s.targets[targetId]).reason)continue;

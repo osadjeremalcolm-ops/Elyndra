@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {livelihoodGoals} from './npc-livelihood.mjs';
+import {calendarTargetView} from './validation-targets.mjs';
 import {currentFixture,resolveCurrent,validate} from './engine.mjs';
 import {decodeCurrent} from './cloud-adapter.mjs';
 import {localDesk} from './family-support.mjs';
@@ -140,4 +142,24 @@ test('without confidence tracking an independent audit can still expose a payout
  assert.equal(ledger(checked).scandals,1);assert.equal(checked.civilianSettlements.district.governance,undefined);
  checked.time+=7*86400;validate(checked);
  assert.ok(influenceChoices(checked,'a','district').some(x=>x.kind==='offer-provisions'));
+});
+
+test('a civic bid shares the current affiliation list but never an old permission, need or stock count',()=>{
+ const s=setup(),read=calendarTargetView();
+ autonomous(s,'a');
+ const offer=()=>{
+  const selected=livelihoodGoals(read(s,new Set()),'a').find(x=>x.inputs?.kind==='offer-provisions')?.inputs;
+  assert.deepEqual(selected,influenceGoals(s,'a','district').find(x=>x.kind==='offer-provisions'));
+  return selected;
+ };
+ assert.equal(offer().org,undefined);
+ delete s.goods.stocks.a.grain;
+ assert.equal(offer().org,'guild');
+ s.organisations.guild.members.a.role='member';
+ assert.equal(offer(),undefined);
+ s.organisations.guild.members.a.role='leader';
+ s.goods.stocks.guild.grain=2;
+ assert.equal(offer().quantity,2);
+ s.goods.stocks.district.grain=95;
+ assert.equal(offer(),undefined);
 });

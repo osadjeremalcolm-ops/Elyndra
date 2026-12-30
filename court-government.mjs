@@ -59,8 +59,8 @@ export function courtAt(s,id){
  return {location,province,org:p.administration??p.sovereign,atSeat:location===p.seat,p,c:seats[province]};
 }
 export function officer(s,id,h){
- if(!h?.atSeat||!adult(s,id)||!present(s,id)||!localDesk(s,id)||!usable(s,h.location))return false;
- return permissions(s,h.org,id).includes('appoint');
+ if(!h?.atSeat||!permissions(s,h.org,id).includes('appoint'))return false;
+ return adult(s,id)&&present(s,id)&&!!localDesk(s,id)&&usable(s,h.location);
 }
 export function adult(s,id){
  const a=s.actors[id],l=s.lifecycles?.[id];
@@ -90,7 +90,7 @@ export function tally(s,h,d){
 export function dispatchDelay(s,h){
  if(h.atSeat)return {out:0,back:0};
  let out=Infinity,back=Infinity;
- for(const t of targetValues(s)){
+ for(const t of targetValues(s,'travel')){
   const r=t.travel;
   if(!r||!publicBorderRoad(s,t)||r.journey||t.affiliation||r.cost||r.requires?.some(k=>k!=='walk'))continue;
   if(t.location===h.location&&r.to===h.p.seat)out=Math.min(out,r.seconds);

@@ -172,7 +172,7 @@ export function influenceView(s,id,k){
  for(const [,b] of entries(r.payments))if(b.paidAt+2*week>s.time)view.deliveries++;
  return view;
 }
-export function influenceChoices(s,id,k){
+export function influenceChoices(s,id,k,{memberships,bid=true,fund=true}={}){
  const r=register(s,k);if(!r||!localActor(s,id,k))return [];
  const c=s.civilianSettlements[k],choices=[],targetId=localDesk(s,id),officer=authorised(s,id,k);
  function add(kind,x){
@@ -190,14 +190,19 @@ export function influenceChoices(s,id,k){
   }
  }
  for(const [proposal] of entries(r.payments))add('audit-provisions',{proposal:Number(proposal)});
- for(const org of [undefined,...Object.keys(s.organisations).filter(o=>eligible(s,id,k,o))]){
-  const quantity=Math.min(4,room(s,k,c),available(s,id,c,org));
-  if(quantity&&!officer)add('offer-provisions',{quantity,price:2*quantity,kickback:0,...(org?{org}:{})});
-  if(org)add('sponsor-district',{org});
+ // Reuse only the membership list from this very choice. Occupation,
+ // treasury permission, available stock and reserves remain live.
+ if(fund||bid&&!officer)for(const org of [undefined,...(memberships??Object.keys(s.organisations))]){
+  if(org&&(!treasury(s,id,org)||org===authority(s,k)))continue;
+  if(bid&&!officer){
+   const quantity=Math.min(4,room(s,k,c),available(s,id,c,org));
+   if(quantity)add('offer-provisions',{quantity,price:2*quantity,kickback:0,...(org?{org}:{})});
+  }
+  if(org&&fund)add('sponsor-district',{org});
  }
  return choices;
 }
-export function influenceGoals(s,id,k){
+export function influenceGoals(s,id,k,memberships){
  const a=s.actors[id],r=register(s,k);
  if(!r||a?.controller!=='world'||!a.agency||!populationAdult(s,id)||!localActor(s,id,k))return [];
  // Procurement can rebuild a fortnight's buffer. Emergency sponsorship
@@ -207,9 +212,9 @@ export function influenceGoals(s,id,k){
  // With no outstanding procurement or audit, the only motives left
  // are a new bid or emergency aid. Do not inspect every institution's
  // authority and reserve if neither choice could enter the ranking.
- if(!(need&&p.diligence>=35)&&!(stock<3*daily&&p.compassion>=65&&s.economy.balances[k]<c.fiscal.reserveCoins+8)&&
-    !Object.keys(r.bids??{}).length&&!Object.keys(r.payments??{}).length)return [];
- const choices=influenceChoices(s,id,k),find=kind=>choices.find(x=>x.kind===kind);
+ const bid=need&&p.diligence>=35,fund=stock<3*daily&&p.compassion>=65&&s.economy.balances[k]<c.fiscal.reserveCoins+8;
+ if(!bid&&!fund&&!Object.keys(r.bids??{}).length&&!Object.keys(r.payments??{}).length)return [];
+ const choices=influenceChoices(s,id,k,{memberships,bid,fund}),find=kind=>choices.find(x=>x.kind===kind);
  const delivery=find('supply-provisions');
  if(delivery)return [delivery];
  // Officials compare the submitted unit prices. Public sponsorship can
@@ -234,13 +239,13 @@ export function influenceGoals(s,id,k){
  const audit=find('audit-provisions');
  if(audit&&p.diligence>=65&&p.caution>=40)return [audit];
  const offer=find('offer-provisions');
- if(offer&&need&&p.diligence>=35){
+ if(offer&&bid){
   // An ambitious supplier can risk part of their own proceeds, never
   // redirect their organisation's payment to meet personal expenses.
   return [tempted&&!offer.org?{...offer,kickback:1}:offer];
  }
  const funding=find('sponsor-district');
- if(funding&&stock<3*daily&&p.compassion>=65&&s.economy.balances[k]<c.fiscal.reserveCoins+8)return [funding];
+ if(funding&&fund)return [funding];
  return [];
 }
 export function validateInfluence(s){

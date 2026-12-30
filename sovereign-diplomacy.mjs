@@ -58,7 +58,7 @@ export function extract(s,id,org){
 export function neighbours(s,org){
  const set=new Set(),g=s.politicalGeography.provinces;
  const locations=new Set(Object.values(g).filter(p=>p.sovereign===org).flatMap(p=>p.locations));
- for(const t of targetValues(s)){
+ for(const t of targetValues(s,'travel')){
   if(!locations.has(t.location)||!publicBorderRoad(s,t)||t.affiliation||t.travel.journey)continue;
   const other=g[provinceAt(s,t.travel.to)]?.sovereign;
   if(other&&other!==org&&own(s.diplomacy.capitals,other))set.add(other);

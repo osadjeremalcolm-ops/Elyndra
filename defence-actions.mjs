@@ -260,7 +260,7 @@ export function defenceGoals(s,id){
  if(a?.controller!=='world'||!t)return [];
  const h=defencePost(s,id);
  if(!h)return [];
- if(!h.officer&&!h.treasurer)return serviceChoices(s,id,true).slice(0,1);
+ if(!h.officer&&!h.treasurer)return h.open?serviceChoices(s,id,true):[];
  const {c,d,org,unit:u}=h,risk=condition(s,h),funds=militaryFunds(s,org);
  const respond=risk.war||risk.escalated||risk.warning||risk.concern&&t.caution+t.diligence>=80;
  const prepare=t.caution+t.diligence>=145&&c.stability>=60&&c.infrastructure>=60;

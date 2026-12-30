@@ -61,7 +61,7 @@ export function borderNeighbours(s,province){
  const g=s.politicalGeography;
  if(!g||!own(g.provinces,province))return [];
  const dest=g.provinces[province],result=new Set();
- for(const t of targetValues(s)){
+ for(const t of targetValues(s,'travel')){
   if(!publicBorderRoad(s,t)||!dest.locations.includes(t.travel.to))continue;
   const from=provinceAt(s,t.location);
   if(from&&from!==province&&g.provinces[from].sovereign!==dest.sovereign)result.add(from);
