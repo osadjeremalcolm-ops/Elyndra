@@ -4144,6 +4144,31 @@ export function resolve(s,q,principal){return resolveAction(s,q,principal,false)
 export function resolveCurrent(s,q,principal){
  return currentAction(s,q,principal,false);
 }
+// A contiguous run of explicit authoring requests stays inside this call.
+// The first input and each successful output pass full validation. No caller
+// can edit an intermediate state between its validation and the next action.
+// Keep failures and the exact committed prefix just as separate calls would.
+export function resolveAuthoring(s,actions,principal){
+ if(!Array.isArray(actions)||!actions.length||actions.length>16||
+    !Array.from(actions).every(q=>record(q)&&['gm-register','gm-reveal','gm-populate','gm-expand'].includes(q.intent)))
+  throw Error('invalid authoring sequence');
+ const results=[];
+ let state=s;
+ const obsolete=currentRulesReason(s);
+ if(obsolete)return {state,results:[{status:'rejected',reason:obsolete}]};
+ validate(s);
+ for(const q of actions){
+  const reject=reason=>({state,result:{status:'rejected',reason}});
+  const out=!validId(q.requestId)?reject('request'):Object.hasOwn(state.history,q.requestId)?reject('request-collision'):
+   resolveGM(state,q,principal,reject,false,true,state!==s);
+  const invalid=currentRulesReason(out.state);
+  const result=invalid?{status:'rejected',reason:invalid}:out.result;
+  results.push(result);
+  if(result.status!=='committed')break;
+  state=out.state;
+ }
+ return {state,results};
+}
 function currentAction(s,q,principal,validated){
  const obsolete=currentRulesReason(s);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete}};
  const out=resolveAction(s,q,principal,false,undefined,validated,undefined,undefined,undefined,false,true);
@@ -6548,7 +6573,7 @@ function deferredPlayerInheritance(before,state,inputs){
   firstPlayerInheritance(before,state,key,id);
  }
 }
-function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
+function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,continuing=false){
  const reflection=q.intent==='persona-reflect';
  if(reflection?(!authorized(s,principal,q.actorId)||s.actors[q.actorId].agency):!gmAuthorized(s,principal))return reject('unauthorized');
  if(Object.keys(q).some(k=>!['requestId','campaignId','expectedRevision','rulesVersion','intent','inputs',...(reflection?['actorId']:[])].includes(k))||!uint(q.expectedRevision)||!record(q.inputs))return reject('request');
@@ -6574,7 +6599,8 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
   return world;
  };
  try{
-  let n=unpublished?s:actionDraft(s,q.requestId);n.revision++;
+  const witness=continuing&&q.intent==='gm-reveal'?Object.getOwnPropertyDescriptor(q.inputs,'actorId')?.value:undefined;
+  let n=unpublished?s:actionDraft(s,q.requestId,undefined,witness);n.revision++;
   let world;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);

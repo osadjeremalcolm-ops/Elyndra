@@ -8,10 +8,11 @@ import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {withParsedHistory} from './campaign-history.mjs';
 import {renderChatPanel} from './gameplay-renderer.mjs';
 // Trusted local GM batching. Existing engine remains the only resolver/save owner.
-import {readFileSync, realpathSync, lstatSync} from 'node:fs';
-import {join} from 'node:path';
+import {readFileSync,realpathSync,lstatSync,mkdirSync,copyFileSync,writeFileSync,constants} from 'node:fs';
+import {join,basename} from 'node:path';
+import {turnBrief} from './turn-brief.mjs';
 import {pathToFileURL} from 'node:url';
-import {passageOutlook,waitDuration,lockedTransaction,withTransactionLock, resolveCurrent as resolve,resolveEncounter, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
+import {passageOutlook,waitDuration,lockedTransaction,withTransactionLock, resolveAuthoring,resolveEncounter, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
 import {inspectSceneState,gmPlayerStep,reconcileGmSteps,localContextualChange,localInstitutionChanges,personalMilestoneChanged} from './gameplay.mjs';
 import {inspectGmContext} from './bridge.mjs';
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
@@ -189,6 +190,35 @@ function passagePlan(s,step,viewer){
  return {focus:[...focus].sort(),...(reviewAfter===undefined?{}:{reviewAfter}),
   ...(reviewOn.length?{reviewOn:[...reviewOn].sort()}:{})};
 }
+// A compact spelling of an explicit batch. Both execution and exact
+// readback expand it identically. No text parsing, implied consent, new
+// request IDs or implicit override of the world's normal turn budget.
+function expandCommands(batch){
+ if(!object(batch)||!Object.hasOwn(batch,'commands')&&!Object.hasOwn(batch,'account'))return batch;
+ const {campaignId,rulesVersion,actorId,expectedRevision,commands=[],account,...extra}=batch;
+ if(Object.keys(extra).length||!Array.isArray(commands)||commands.length>16||!id(rulesVersion))
+  throw Error('invalid compact batch');
+ const scope={campaignId,rulesVersion};
+ const steps=commands.map(command=>{
+  if(!object(command))throw Error('invalid compact command');
+  const {principal,options,passage,practiceWith,...a}=command;
+  if(['campaignId','expectedRevision','rulesVersion'].some(k=>Object.hasOwn(a,k)))throw Error('conflicting command scope');
+  const player=!gmAuthoring.has(a.intent)&&!Object.hasOwn(a,'actorId');
+  return {principal,action:{...scope,...(player?{actorId}:{}),...a},
+   ...(options!==undefined?{options}:{}),...(practiceWith!==undefined?{practiceWith}:{}),...(passage!==undefined?{passage}:{})};
+ });
+ if(account!==undefined){
+  if(!object(account))throw Error('invalid scene account');
+  const {requestId,factId,entityId,text,witnesses,...other}=account;
+  if(Object.keys(other).length||!id(factId)||!id(entityId)||typeof text!=='string'||!text.trim()||
+     !object(witnesses)||!Object.keys(witnesses).length||Object.keys(witnesses).some(k=>!id(k)))
+   throw Error('invalid scene account');
+  const add=(requestId,intent,inputs)=>steps.push({principal:'gm',action:{...scope,requestId,intent,inputs}});
+  add(requestId,'gm-register',{facts:{[factId]:{entityId,kind:'fact',discovery:'narrative',scene:true,text}}});
+  for(const [viewer,key] of Object.entries(witnesses))add(key,'gm-reveal',{actorId:viewer,facts:[factId]});
+ }
+ return {campaignId,actorId,expectedRevision,steps};
+}
 function batchIds(s,batch){
  if(!object(batch)||batch.campaignId!==s.campaignId||!id(batch.actorId)||!s.actors[batch.actorId]||s.actors[batch.actorId].agency||!Number.isSafeInteger(batch.expectedRevision)||!Array.isArray(batch.steps)||batch.steps.length<1||batch.steps.length>16)throw Error('invalid GM batch');
  // Validate all explicit commands before starting. No hidden choices, generated
@@ -229,24 +259,49 @@ function stepReport(q,author,npcDecision,r,entry,actorId,history){
 }
 export function runGmBatch(s,batch){
  const obsolete=currentRulesReason(s);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete,...scope(s)}};
+ batch=expandCommands(batch);
  const single=object(batch)&&Object.hasOwn(batch,'attempt');
  if(single)batch=expandAttempt(s,batch);
  const ids=batchIds(s,batch);
  if(s.revision!==batch.expectedRevision||[...ids].some(k=>Object.hasOwn(s.history,k)))return {state:s,result:{status:'rejected',reason:'revision-or-replay',...scope(s)}};
  let n=s,stop='complete';const steps=[];const known=new Set(s.actors[batch.actorId].knowledge);
- for(const step of batch.steps){
+ let checked=false;
+ for(let i=0;i<batch.steps.length;i++){
+  const step=batch.steps[i];
   const q={...step.action,expectedRevision:n.revision};
   if(Object.hasOwn(n.history,q.requestId)){steps.push({requestId:q.requestId,status:'rejected',reason:'request-collision'});stop='rejected';break;}
-  const author=gmAuthoring.has(q.intent),npcDecision=directNpc(n,q,step.principal);
+  // Only consecutive zero-time authorship can share a validation boundary.
+  // No player/NPC action crosses a stop. A rejected suffix never runs.
+  if(gmAuthoring.has(q.intent)){
+   const actions=[];
+   for(let j=i;j<batch.steps.length&&gmAuthoring.has(batch.steps[j].action.intent);j++){
+    actions.push({...batch.steps[j].action,expectedRevision:n.revision+actions.length});
+   }
+   i+=actions.length-1;
+   const {state,results}=resolveAuthoring(n,actions,'gm');
+   n=state;checked=true;
+   for(const [j,r] of results.entries()){
+    const command=actions[j];
+    if(r.status!=='committed'){
+     steps.push({requestId:command.requestId,status:r.status,reason:r.reason,
+      ...(r.reason==='world-definition'&&r.detail?{detail:r.detail}:{})});
+     stop='rejected';break;
+    }
+    steps.push(stepReport(command,true,false,r,n.history[command.requestId]));
+   }
+   if(stop==='rejected')break;
+   continue;
+  }
+  const npcDecision=directNpc(n,q,step.principal);
   const before=n;
   if(npcDecision&&n.actors[q.actorId].location!==n.actors[batch.actorId].location){steps.push({requestId:q.requestId,status:'rejected',reason:'npc-scene-access'});stop='rejected';break;}
   // A GM-directed NPC still exposes its preparation to independent
   // reactions. Authoring keeps its current-law-only registration path.
-  const out=author?resolve(n,q,'gm'):npcDecision?resolveEncounter(n,q,'gm'):withPassage(n,q,passagePlan(n,step,batch.actorId),()=>gmPlayerStep(n,q,step.principal,step.options,step.practiceWith));
+  const out=npcDecision?resolveEncounter(n,q,'gm'):withPassage(n,q,passagePlan(n,step,batch.actorId),()=>gmPlayerStep(n,q,step.principal,step.options,step.practiceWith));
   const retired=currentRulesReason(out.state);if(retired){steps.push({requestId:q.requestId,status:'rejected',reason:retired});stop='rejected';break;}
-  if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason,...(author&&out.result.reason==='world-definition'&&out.result.detail?{detail:out.result.detail}:{})});stop='rejected';break;}
-  n=out.state;const r=out.result,entry=n.history[q.requestId],receipt=entry.result;
-  const report=stepReport(q,author,npcDecision,r,entry,batch.actorId,n.history);
+  if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason});stop='rejected';break;}
+  n=out.state;checked=false;const r=out.result,entry=n.history[q.requestId],receipt=entry.result;
+  const report=stepReport(q,false,npcDecision,r,entry,batch.actorId,n.history);
   if(entry.passage)report.passage=passageReview(n,batch.actorId,q.requestId,entry.passage.focus);
   steps.push(report);
   // Stop before another command when player danger or a significant activity
@@ -262,7 +317,7 @@ export function runGmBatch(s,batch){
   const judicial=receipt.gameplayJustice?.length||npcDecision&&personalJusticeChanges(before,n,batch.actorId,receipt.justice).length;
   const consequence=receipt.manifestationReturns?.length||receipt.manifestationBacklash||receipt.manifestationFractures?.length||
    entry.manifestationReturns?.length||entry.manifestationBacklash||entry.manifestationFractures;
-  if(!author&&(entry.resistance?.actorId===batch.actorId||npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||institution||judicial||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||r.continuation||r.activity&&r.activity.stop!=='step-limit'||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries)))){stop='interruption';break;}
+  if(entry.resistance?.actorId===batch.actorId||npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||institution||judicial||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||r.continuation||r.activity&&r.activity.stop!=='step-limit'||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))){stop='interruption';break;}
  }
  // An ordinary batch keeps committed prefixes. For a single compact task,
  // discard provisional authoring only when the attempt never committed.
@@ -275,7 +330,7 @@ export function runGmBatch(s,batch){
  }
  // Intermediate states pass through the next action's validation. The
  // final committed player step may have no following command.
- if(n!==s)validate(n);
+ if(n!==s&&!checked)validate(n);
  const actor=n.actors[batch.actorId];
  const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));
  // Bind work to the confirmed player steps, including the realised part
@@ -293,6 +348,7 @@ export function runGmBatch(s,batch){
 export function reconcileGmBatch(s,batch,principal){
  const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  if(!gmAuthorized(s,principal))throw Error('unauthorized GM batch');
+ batch=expandCommands(batch);
  const single=object(batch)&&Object.hasOwn(batch,'attempt');
  if(single)batch=expandAttempt(s,batch);
  batchIds(s,batch);
@@ -364,15 +420,76 @@ export function gmPanel(s,{actorId,selection={},presentation={},batch}){
    'transmutation','covenant','mysticism','godhood','injuries','justice-condition','combat-condition']}):undefined;
  return renderChatPanel(result,{...presentation,current});
 }
+// A bounded first look for the trusted chat operator. Keep the complete
+// result available privately. Never crop a warning, a receipt or a preview.
+function turnReport(result){
+ const {gmGuide,grounding,steps,...head}=result;
+ if(!steps)return head;
+ const view=steps.map(step=>{
+  const registered=step.world?.registered;
+  if(!registered)return step;
+  const entries=Object.entries(registered).filter(([,v])=>!Array.isArray(v)||v.length);
+  return {...step,world:{...step.world,registered:Object.fromEntries(entries)}};
+ });
+ const report={...head,steps:view};
+ if(JSON.stringify(report).length<=12000)return report;
+ const {facts,...meta}=head;
+ return {...meta,review:'Read the full affected steps and facts in result.json before narration.',
+  factCount:facts?.length,steps:view.map(({requestId,status,receiptRevision,success,reason,activity,social,continuation})=>({
+   requestId,status,receiptRevision,success,reason,activityStop:activity?.stop,outcome:social?.outcome,continuation
+  }))};
+}
+function lockedBatch(path,batch,staging=false){
+ return lockedTransaction(path,batch,'gm',undefined,(s,q)=>{
+  if(staging&&!gmAuthorized(s,'gm'))throw Error('unauthorized GM turn');
+  return withParsedHistory(s,()=>runGmBatch(s,q));
+ });
+}
+
+// Library staging is local only. The caller publishes the original filename
+// with an optimistic version check. Never edit the source, retry a batch,
+// replace a prior stage or use a private report as a save.
+export function stageTurn(source,campaignId,directory,batch){
+ if(!id(campaignId)||batch?.campaignId!==campaignId||!id(batch.actorId)||!Number.isSafeInteger(batch.expectedRevision))
+  throw Error('invalid turn scope');
+ if(!lstatSync(source).isFile()||!source.endsWith('.json')||['request.json','result.json'].includes(basename(source)))
+  throw Error('invalid turn source');
+ const file=join(directory,basename(source));
+ mkdirSync(directory,{mode:0o700});
+ const remember=(name,data)=>writeFileSync(join(directory,name),JSON.stringify(data),{flag:'wx',mode:0o600});
+ remember('request.json',batch);
+ // Local save publication is an atomic rename. Copy one complete snapshot
+ // and run the same protected transaction against this isolated candidate.
+ copyFileSync(source,file,constants.COPYFILE_EXCL);
+ const result=withTransactionLock(file,()=>lockedBatch(file,batch,true));
+ remember('result.json',result);
+ const preview=result.status==='committed'?
+  renderChatPanel(result,{panel:'receipt',afterReceiptRevision:batch.expectedRevision}):'';
+ return {report:turnReport(result),preview};
+}
+function printTurn(report,preview){
+ console.log(JSON.stringify(report));
+ if(preview)process.stdout.write(preview);
+}
 // Reuse the existing kernel guard and lockedTransaction publication. A batch
 // publishes once, and the same journal contains every ordinary action receipt.
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
- const [root,campaignId,mode]=process.argv.slice(2);
+ const [root,campaignId,mode,directory]=process.argv.slice(2);
  if(!id(campaignId))throw Error('invalid campaign');
- const path=join(realpathSync(root),campaignId+'.json');if(!lstatSync(path).isFile())throw Error('invalid campaign file');
- if(mode==='batch'||mode==='locked'){
+ const supplied=lstatSync(root).isFile();
+ const path=supplied?root:join(realpathSync(root),campaignId+'.json');
+ if(!lstatSync(path).isFile()||supplied&&['batch','locked'].includes(mode))throw Error('invalid campaign file');
+ if(mode==='turn'){
+  const {report,preview}=stageTurn(path,campaignId,directory,JSON.parse(readFileSync(0,'utf8')));
+  printTurn(report,preview);
+ }else if(mode==='brief'){
+  const {actorId,selection,presentation}=JSON.parse(readFileSync(0,'utf8'));
+  const s=decode(readFileSync(path,'utf8'),campaignId);
+  if(presentation!==undefined&&presentation?.panel!=='scene')throw Error('invalid opening panel');
+  printTurn(turnBrief(s,actorId,selection),presentation?gmPanel(s,{actorId,presentation}):'');
+ }else if(mode==='batch'||mode==='locked'){
   const batch=JSON.parse(readFileSync(0,'utf8'));
-  const run=()=>lockedTransaction(path,batch,'gm',undefined,(s,q)=>withParsedHistory(s,()=>runGmBatch(s,q)));
+  const run=()=>lockedBatch(path,batch);
   console.log(JSON.stringify(mode==='batch'?withTransactionLock(path,run):run()));
  }else if(mode==='reconcile'){
   const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(reconcileGmBatch(decode(readFileSync(path,'utf8'),campaignId),batch,'gm')));

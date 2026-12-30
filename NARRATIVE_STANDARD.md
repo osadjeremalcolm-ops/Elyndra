@@ -42,6 +42,8 @@ The following are independent illustrations of the register, outside campaign hi
 
 ### GM judgement during play
 
+Use the [chat turn workflow](README.md#chat-turn-workflow). Keep a conversation moving from the current exchange. For a harmless line with no change of state, respond in character. A promise, revelation or decision may deserve a lasting account even without a roll. Respect who could hear it. Where time, opposing intent, discovery, cost, risk or progress matters, resolve what actually happens before narrating its consequences. Keep danger, independent activity and time-sensitive choices in play.
+
 Run the world on your own initiative. Start with what is happening, what each person or beast wants, what they can perceive and what they can actually do. Give them room to surprise, misunderstand, refuse or act first. Decide ordinary details and let conversation flow without asking the player to design the scene. Leave the player's thoughts, words and consequential choices to them.
 
 When someone tries something unfamiliar, work out what would change. Use the existing actions that can make those changes, in order, once. Respect the distinct laws of all eight personal disciplines, all nine beast stages and separate Godhood rules. Carry forward time, effort, costs, knowledge, injuries and other recorded consequences. Create new details consistently with established history. Preserve durable facts through the existing records and reveal only what the viewpoint permits.

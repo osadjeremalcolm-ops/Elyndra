@@ -8,6 +8,7 @@ import {transactLocal} from './transaction-worker.mjs';
 import {stateReaders as readState,inspectSceneState,reconcileGameplayState,dialogueRequest} from './gameplay.mjs';
 import {inspectGmContextState} from './bridge.mjs';
 import {gmContext,gmAuthorized} from './world-registry.mjs';
+import {turnBrief} from './turn-brief.mjs';
 import {compactScene,reconcileGmBatch} from './gm-turn.mjs';
 // Both the local CLI and the authenticated transport use this same dispatch.
 export async function dispatchGateway(root,principal,q,{actorScope}={}){
@@ -80,10 +81,11 @@ const obsolete=currentRulesReason(s);if(obsolete)return {status:'rejected',reaso
 if(q.intent==='gm-batch-reconcile'){
  if(principal!=='gm'||actorScope!==undefined||q.batch?.actorId!==q.actorId||q.batch?.campaignId!==q.campaignId)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
  return reconcileGmBatch(s,q.batch,principal);
-}else if(q.intent==='gm-scene'){
+}else if(q.intent==='gm-scene'||q.intent==='gm-brief'){
  // Use the same compact, actor-scoped scene as the trusted local GM CLI.
  // The GM credential does not turn this into a private world-state dump.
  if(actorScope!==undefined||!gmAuthorized(s,principal)||typeof q.actorId!=='string'||!Object.hasOwn(s.actors,q.actorId)||s.actors[q.actorId].agency)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+ if(q.intent==='gm-brief'){validate(s);return turnBrief(s,q.actorId,q.selection);}
  return compactScene(s,q.actorId,q.selection);
 }
 // The selected reader validates this same state. Private GM context has

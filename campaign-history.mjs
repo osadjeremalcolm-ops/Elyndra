@@ -412,8 +412,20 @@ export function finishDraft(n){
  if(goods)n.goods.stocks=goods();
 }
 
-export function actionDraft(s,id,continuation){
+export function actionDraft(s,id,continuation,witness){
  const working=transactions.get(s.history);
+ // After an ordinary authoring step in a private JSON transaction, a
+ // revelation appends to the witness's knowledge and can post testament
+ // offers. Detach both destinations and the receipt map even on failure.
+ // An in-memory caller can supply aliased records, so it keeps the full
+ // clone below. Never reuse a private draft after the transaction closes.
+ if(working?.scope.base&&typeof witness==='string'&&Object.hasOwn(s.actors,witness)){
+  const {scope,added}=working;
+  const actors={...s.actors,[witness]:structuredClone(s.actors[witness])};
+  const history={...s.history};
+  transactions.set(history,{scope,added:[...added,id]});
+  return {...s,actors,history,targets:{...s.targets}};
+ }
  // After the first wait owns a fully detached draft, the remaining cuts
  // are private to a single synchronous calendar. Retain that draft's
  // journal and registries. No caller can hold an intermediate state.
