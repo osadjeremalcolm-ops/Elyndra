@@ -2,7 +2,7 @@
 // neither creates a personal title nor grants a claim on a civilian till.
 import {nobleHouse} from './families.mjs';
 import {present,localDesk} from './family-support.mjs';
-import {regionAt,terrainCondition,annihilatedLocation} from './world-scope.mjs';
+import {regionAt,terrainCondition,worldAnnihilated} from './world-scope.mjs';
 import {jurisdictionAt} from './political-geography.mjs';
 
 const day=86400,grace=14*day;
@@ -16,7 +16,9 @@ const fields=[...clauses,'since','paused','paid','served','remitted','petition',
 const terms=x=>key(x.liege)&&integer(x.amount,1,1000000)&&integer(x.termDays,30,730)&&integer(x.firstDays,1,x.termDays);
 const governs=p=>p.administration??p.sovereign;
 function operative(s,p){
- return !jurisdictionAt(s,p.seat)?.occupied&&!annihilatedLocation(s,p.seat)&&terrainCondition(s,regionAt(s,p.seat))>0;
+ if(jurisdictionAt(s,p.seat)?.occupied)return false;
+ const region=regionAt(s,p.seat);
+ return !worldAnnihilated(s,region)&&terrainCondition(s,region)>0;
 }
 function holding(s,k){
  const p=s.politicalGeography?.provinces;

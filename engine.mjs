@@ -129,7 +129,7 @@ import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure,combatDelivery} from './combat-options.mjs';
-import {peacefulReadiness,readinessSessions} from './peaceful-readiness.mjs';
+import {peacefulUpkeep,peacefulReadiness,readinessSessions} from './peaceful-readiness.mjs';
 import {combatShortfall,remainingReleases,recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,observedProtectivePreparation,fundingCeiling,isCombatFundingFailure,isCombatConditionFailure,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {canRaisePactOffer,priceCombatDischarge} from './combat-discharge.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
@@ -243,11 +243,11 @@ export function waitDuration(q){
  const seconds=Number(m[2]);return m[1]?(seconds>3600&&seconds<=30*86400?seconds:null):seconds<=3600?seconds:null;
 }
 function localOpportunityBoundary(s,a,end){
- const actor=s.actors[a],known=new Set(actor.knowledge);
+ const actor=s.actors[a];
  let first=Infinity;
- for(const t of targetValues(s,'opportunity')){
+ for(const [,t] of targetsAt(s,actor.location,'opportunity')){
   const o=t.opportunity;
-  if(!o?.uses||t.secret||t.location!==actor.location||!known.has(o.knowledge))continue;
+  if(!o?.uses||t.secret||!actor.knowledge.includes(o.knowledge))continue;
   if(o.opensAt>s.time&&o.opensAt<=end)first=Math.min(first,o.opensAt);
   if(o.closesAt>s.time&&o.closesAt<=end)first=Math.min(first,o.closesAt);
  }
@@ -274,7 +274,8 @@ function quietPeriod(s,a,seconds,{encounter=false}={}){
  consider(nextWarBoundary(s,a));
  consider(nextSettlementBoundary(s,a));
  consider(localOpportunityBoundary(s,a,end));
- for(const e of eventView(s,a).worldEvents??[])if(e.location===actor.location&&e.status==='open')consider(e.closesAt);
+ // The local event forecast already includes known open deadlines,
+ // including a rift closing early. No presentation data is needed here.
  consider(localEventBoundary(s,a,end));
  for(const o of socialObligations(s,a))if(o.status==='outstanding')consider(o.due+1);
  for(const b of personalBonds(s,a))if(b.status==='proposed')consider(b.until+1);
@@ -309,8 +310,11 @@ function exposedInterval(s,a,end,inclusive=false){
  let present;
  const companions=()=>present??=new Set(!actor.agency&&canWitnessParty(s,a)?partyAgreements(s,a)
   .filter(p=>p.leader===a&&s.actors[p.companion].location===actor.location).map(p=>p.companion):[]);
- for(const [id,n] of Object.entries(s.actors)){
-  if(id===a||!n.agency||n.possession||!n.living?.health.hp||n.location!==actor.location||!populationAdult(s,id))continue;
+ // Avoid building an array of every actor and their record for each
+ // contact check. Still reconsider every local threat on the current cut.
+ for(const id of Object.keys(s.actors)){
+  const n=s.actors[id];
+  if(n.location!==actor.location||id===a||!n.agency||n.possession||!n.living?.health.hp||!populationAdult(s,id))continue;
   if(n.agency.combatTactics||recentAssault(s,id)&&personalDefender(s,id)){
    const threats=combatAwareness(s,id).threats;
    if(threats.has(a)||threats.size&&[...companions()].some(b=>threats.has(b)))return true;
@@ -723,6 +727,30 @@ function pendingSoulStudy(l,m){
  if(!l?.refinementRequirements||!m)return null;
  const r=m.proofs.length,k=r<18?soulStudyForStage(l,r+1):null;
  return k&&m[k]<soulStudyRequired(l,m,k)?k:null;
+}
+// Only an unchanged ordered set of conventional lessons may supply
+// a portable template. Filter the whole field once for the calendar.
+// Law, location, disclosure and bodily prerequisites still belong to the
+// individual. Replacements or reclassification expire the field edition.
+function portableLessons(s,key,kinds,category){
+ return calendarSubplan(s,key,category,[],()=>{
+  const seen=new Set(),rows=[];
+  for(const t of targetValues(s,key)){
+   const p=t[key];
+   if(!kinds.includes(p.kind)||!plainTraining(t,key))continue;
+   // Identical instructions can be posted at several sites. Keep the
+   // first occurrence and retain order between differently priced rows.
+   const signature=JSON.stringify(p);
+   if(seen.has(signature))continue;
+   seen.add(signature);rows.push({t,signature});
+  }
+  return rows;
+ },key);
+}
+// Calendar offers must be private even when two pupils share a template.
+function exerciseCopy(p){
+ for(const k of Object.keys(p))if(p[k]!==null&&typeof p[k]==='object')return structuredClone(p);
+ return {...p};
 }
 const practiceId=(key,target)=>'native-training-'+hash([key,target]).slice(0,32);
 function contextualTraining(s,actorId,includeUnfundedRecovery=false,skipFirmament=false){
@@ -1348,10 +1376,9 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false,skipFirmamen
    const local=targetsAt(s,actor.location,key).filter(([,t])=>plainTraining(t,key)&&t[key].law===m.law).map(([,t])=>t);
    if(!local.some(t=>t[key].kind===recovery))return [];
    const exercises=[];
-   const portable=new Set(kinds);
    const known=new Set(local.map(t=>JSON.stringify(t[key])));
-   for(const t of targetValues(s,key)){
-    if(!plainTraining(t,key)||t[key].law!==m.law||!portable.has(t[key].kind)||known.has(JSON.stringify(t[key])))continue;
+   for(const {t,signature} of portableLessons(s,key,kinds,'anatomy-templates')){
+    if(t[key].law!==m.law||known.has(signature))continue;
     // Conventional anatomy only. Inherited routes retain their own disclosure.
     const p=t[key];
     if(key==='martial'&&(!/^(meridian|gate)-[a-z]+-[0-9]+$/.test(p.subject)||s.martialLaws[m.law].pathways[p.subject]?.trait))continue;
@@ -1362,12 +1389,12 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false,skipFirmamen
      if(!d||m.open.includes(p.subject)||d.minimum>m.proofs.length||!d.requires.every(k=>m.open.includes(k))||['sanctuary-seed','sovereignty'].includes(p.subject))continue;
     }
     const target={location:actor.location,progress:0,[key]:p};
-    exercises.push([practiceId(key,target),p]);known.add(JSON.stringify(p));
+    exercises.push([practiceId(key,target),p]);
    }
    return exercises;
   },key);
   for(const [id,p] of exercises)if(!Object.hasOwn(s.targets,id))
-   result[id]={key,target:{location:actor.location,progress:0,[key]:structuredClone(p)}};
+   result[id]={key,target:{location:actor.location,progress:0,[key]:exerciseCopy(p)}};
  }
  // Ordinary personal theory can travel with an initiated practitioner.
  // The native law owns eligibility; no secret lesson, named spirit,
@@ -1403,7 +1430,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false,skipFirmamen
    const exercises=[];
    const signature=p=>JSON.stringify([p.kind,p.subject]);
    const local=new Set(targetsAt(s,actor.location,key).filter(([,t])=>t[key].law===m.law&&kinds.includes(t[key].kind)&&plainTraining(t,key)).map(([,t])=>signature(t[key])));
-   for(const t of targetValues(s,key)){
+   for(const {t} of portableLessons(s,key,kinds,'manual-templates')){
     if(!knownManualPractice(s,actorId,key,t)||local.has(signature(t[key])))continue;
     exercises.push([practiceId(key,{location:actor.location,progress:0,[key]:t[key]}),t[key]]);
     local.add(signature(t[key]));
@@ -1411,7 +1438,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false,skipFirmamen
    return exercises;
   },key);
   for(const [id,p] of exercises)if(!Object.hasOwn(s.targets,id))
-   result[id]={key,target:{location:actor.location,progress:0,[key]:structuredClone(p)}};
+   result[id]={key,target:{location:actor.location,progress:0,[key]:exerciseCopy(p)}};
  }
  // Personally comprehending a known manual or the next attained native
  // grammar is portable. Keep ordinary local exercises and separate
@@ -5259,7 +5286,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
     if(candidate){creationState=candidate.state;nativeEnrollment=candidate.receipt;}
    }
   }
-  const planning=creationState??(contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:s);
+  const planning=creationState??(contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:waiting&&calendar?.read?calendar.read:s);
   planned=q.inputs?.techniqueApplication?planTechniqueApplication(s,q,principal):nativeApplicationPlanner(q)?nativeApplicationPlanner(q)(s,q,principal):planAction(planning,q,principal);if(planned.reason)return reject(planned.reason);
  }
  if(encounter){
@@ -5399,22 +5426,31 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const studyStart=parallelStart??s.time;
  if(!planned.practice&&!historical&&!interrupted)planned=singleStudy(s,q,planned,studyStart);
  const {a,t,action,care,physical,native,social,travel,enterprise,enterpriseIntent,profession,goods,goodsIntent,organisation,organisationIntent,politics,politicsIntent,estate,estateIntent,ascension,ascensionIntent,martial,martialAction,martialFeat,martialTrial,soul,soulAction,soulAccess,soulInsight,arcane,arcaneAction,arcaneUse,arcaneExperiment,runic,runicAction,runicUse,runicTrial,dimensional,dimensionalAction,transmutation,transmutationAction,covenant,covenantAction,mysticism,mysticismAction,godhood,godhoodAction,patronage,patronageAction,patronageEffect,technique,affiliation,context,contextIntent,professionIntent,challengeIntent,careIntent,socialIntent,moveIntent,modifier,certain,utility,grand,support,dimensionalWard,gateTravel,biologicalProtection,combat,warfare,screen,interception,arena,sponsorship,circlePrize,exertion}=planned;
+ // An ordinary calendar rest is already complete on the shared clock.
+ // It may affect the sleeper's condition and standing goals. No second
+ // patient, treatment, consumable or encounter can use this narrow path.
+ const resting=calendar?.continuing&&parallelStart!==undefined&&q.intent==='rest'&&
+  care?.ordinaryRest&&care.patientId===q.actorId&&!social&&t?.healthCare?.kind==='rest'&&
+  Object.keys(t).every(k=>['location','progress','healthCare'].includes(k));
+ const drill=calendar?.continuing&&q.intent.startsWith('cultivate-')&&q.intent.slice(10);
+ const privateDrill=drill&&plainTraining(t,drill);
+ const noMaterials=privateDrill&&parallelStart!==undefined&&!planned.cultivationAid&&
+  (isNativePreparation(drill,t[drill].kind)||drill==='godhood'&&godhood?.kind==='draw-essence')&&
+  !runic?.consume?.length&&!transmutation?.consume;
  const n=historical?planningDraft(s):actionDraft(creationState??s,q.requestId,
-  calendar?.continuing?{actorId:q.actorId,targetId:q.targetId,partner:social?.npcId??care?.patientId,
+  calendar?.continuing?{actorId:q.actorId,targetId:q.targetId,partner:resting?undefined:social?.npcId??care?.patientId,
    goalId:goal?.id,manifestationIds:calendar.manifestationIds,
-   // Waits and unaided draws or refinements have no material cost.
-   // Check all independent sources of stock changes at the cut itself.
-   stockCheckAt:waiting?s.time+action.seconds:
-    parallelStart!==undefined&&q.intent==='cultivate-godhood'&&!planned.cultivationAid&&
-     ['draw-essence','refine-firmament'].includes(godhood?.kind)?s.time:undefined,
+   // Ordinary rest and unaided personal study leave inventories alone.
+   // Keep wear, equipment and all independent sources of stock changes.
+   stockCheckAt:waiting?s.time+action.seconds:resting||noMaterials?s.time:undefined,
    // Only ordinary solo drills and quiet time can take the narrow path.
    // Rebuild the full comparison state on a new day or cross-owner work.
    simple:waiting?Math.floor(s.time/86400)===Math.floor((s.time+action.seconds)/86400):
-    q.intent.startsWith('cultivate-')&&plainTraining(t,q.intent.slice(10))}:undefined);
+    resting||privateDrill}:undefined);
  const finishTargets=calendar?.writes&&observeTargetWrites(n,q.targetId,calendar.writes);
  // A narrow cut copies one actor and the working balances. Keep every
  // participant on the ordinary path for joint actions and new days.
- const finishAccounts=calendar?.continuing&&!social&&!care&&
+ const finishAccounts=calendar?.continuing&&!social&&(!care||resting)&&
   Math.floor(s.time/86400)===Math.floor((s.time+(parallelStart===undefined?action.seconds:0))/86400)?
   observeAccounts(s,n,q.actorId,calendar.appendReceipt):undefined;
  let affected;
@@ -7391,7 +7427,7 @@ function npcWorkshopInvention(s,a,principal){
  if(!stock||!actor.career||!s.world)return null;
  const known=k=>actor.knowledge.includes(k),recipes=s.goods.recipes,items=s.goods.items;
  const proofs=new Set(Object.values(items).filter(i=>i.creationRecord?.maker===a).map(i=>i.creationRecord.design));
- const local=targetEntries(s,'goods').filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.goods.order&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
+ const local=targetsAt(s,actor.location,'goods').filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.goods.order&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
  const materialSelection=r=>{
   const selection=chooseNpcCreationMaterials(s,r,a,a,{reserve}),selected=selection&&resolveCreationMaterials(s,r,selection);
   return selected&&Object.entries(selected.recipe.inputs).every(([k,n])=>(stock[k]??0)-n>=(reserve[k]??0))?selection:null;
@@ -7619,7 +7655,8 @@ function missingInternalStructure(s,actorId,key,targetId,t){
  }
  return false;
 }
-function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTargets){
+const designGoal={id:'',source:'native-development',targetId:'',intent:'attempt',motive:'growth',priority:25,repeat:false,done:false};
+function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTargets,deferDesign){
  const a=s.actors[actorId],n=a.agency,choices=[],targets={},shares={},applications={};
  if(!a.living?.health.hp)return {choices,targets,shares};
  // Reuse the calendar's ordered, local groups for single-discipline
@@ -7691,7 +7728,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   }
   for(const [goal,p] of work)work.set(goal,professionalPrerequisites(s,p,actorId));
   const proofs=new Set([...work.values()].flatMap(p=>p.recognition?.demonstrations??[]));
-  const lessons=localOfType('profession').filter(([id,t])=>{
+  const lessons=!work.size?[]:localOfType('profession').filter(([id,t])=>{
    if(!disclosed(t))return false;
    if(proofs.has(id))return true;
    const p=t.profession;
@@ -7732,6 +7769,9 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   // Let the same planner price it before choosing a recovery action.
   const short=(p,cost=p.cost,recipe)=>{
    if(cost>a.mana)return true;
+   // A specialisation route always requires this person's own career.
+   // Without one, only the quoted base price can exceed their reserve.
+   if(!a.career?.[p.profession])return false;
    const key=workSpecialisation(s,p);
    return key&&cost+(professionalApproach(s,actorId,p.profession,key,recipe)?.extraCost??0)>a.mana;
   };
@@ -7742,7 +7782,14 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
    const need=localCraftRequirements(s,actorId,t);
    if(need&&short(need,t.goods.cost,t.goods.recipe))policyCraft.add(id);
   }
-  if(policyCraft.size||localOfType('profession').some(([,t])=>disclosed(t)&&short(professionalTerms(t.profession)))||
+  // Public lesson and exam terms depend on the profession definition,
+  // shared at this site until changed. Recheck disclosure, remaining
+  // seats, personal routes and available mana for each individual.
+  const shortOffer=()=>exercises?calendarSubplan(s,a.location,'job-prices',[],
+   ()=>localOfType('profession').map(([id,t])=>[id,professionalTerms(t.profession)]),'profession')
+    .some(([id,p])=>disclosed(s.targets[id])&&short(p)):
+   localOfType('profession').some(([,t])=>disclosed(t)&&short(professionalTerms(t.profession)));
+  if(policyCraft.size||shortOffer()||
      [...work].some(([g,p])=>g.intent==='craft'&&short(p,s.targets[g.targetId].goods.cost,s.targets[g.targetId].goods.recipe))){
    for(const g of rankedGoals(s,actorId)){
     const policy=g.source==='livelihood'&&g.intent==='craft'&&policyCraft.has(g.targetId);
@@ -8024,13 +8071,22 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  if(s.embodiedAscension&&!a.wildlife&&personal&&!activeControl(s,actorId)&&!activeRecovery(s,actorId)&&
     !n.goals.some(g=>!g.done&&(g.nextAt??0)<=s.time&&(s.targets[g.targetId]?.combat||g.priority>=80&&['survival','duty'].includes(g.motive)))&&
     (n.combatTactics||!n.memory.length||!combatAwareness(s,actorId).threats.size)){
-  const offers=[...localTargets,...Object.entries(portable).map(([id,x])=>[id,x.target])];
+  // Recovery always needs the actor's own law. Keep the registry's
+  // interleaving for hybrids and consider ordinary rest at every site.
+  const paths=personalOwners.filter(([,owner])=>s[owner]?.[actorId]).map(([key])=>key);
+  const offers=[];
+  const offer=(id,t)=>{
+   if(authored.has(id))return;
+   if(t.healthCare?.manaRecovery?Object.keys(t).every(k=>['location','progress','healthCare'].includes(k)):
+     paths.some(key=>peacefulUpkeep(t[key]?.kind)&&plainTraining(t,key)))offers.push([id,t]);
+  };
+  for(const [id,t] of targetsOfKindsAt(s,a.location,'healthCare',...paths))offer(id,t);
+  for(const [id,x] of Object.entries(portable))offer(id,x.target);
   // A completely dry Runic core may have no currently payable route.
   // Its real maintenance quote can still motivate ordinary mana rest.
   if(!a.mana&&s.runic?.[actorId])for(const t of portableChargeCandidates(s,actorId,true))
-   offers.push(['native-training-'+hash(['runic',t]).slice(0,32),t]);
-  const candidates=offers.filter(([id,t])=>!authored.has(id)&&(t.healthCare?.manaRecovery?Object.keys(t).every(k=>['location','progress','healthCare'].includes(k)):personalOwners.some(([key])=>plainTraining(t,key))));
-  const option=peacefulReadiness(s,actorId,candidates,(id,t,intent)=>previewExercise(s,actorId,id,t,intent,principal));
+   offer('native-training-'+hash(['runic',t]).slice(0,32),t);
+  const option=peacefulReadiness(s,actorId,offers,(id,t,intent)=>previewExercise(s,actorId,id,t,intent,principal));
   if(option){
    const {id,t,intent,priority}=option;
    if(!s.targets[id])targets[id]=t;
@@ -8545,8 +8601,25 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   const growth=['devour-essence','transmit-circuit','study-constellation','read-formula','study-codex','flow-study','align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','parallel-contemplation','engrave-memory','open-inherited-anatomy','discern-sanctum','discern-jurisdiction'].includes(kind);
   add(key,t,undefined,growth?'growth':'survival',growth?35:55);
  }
- const arcaneInvention=npcOriginalFormula(s,actorId),runicInvention=arcaneInvention?null:npcOriginalRunic(s,actorId),martialInvention=arcaneInvention||runicInvention?null:npcOriginalMartial(s,actorId),invention=arcaneInvention??runicInvention??martialInvention??npcOriginalSoul(s,actorId,principal)??npcOriginalSpatial(s,actorId,principal)??npcOriginalGenesis(s,actorId,principal)??npcOriginalMystic(s,actorId,principal)??npcOriginalCovenant(s,actorId,principal)??npcOriginalDivine(s,actorId,principal)??npcWorkshopInvention(s,actorId,principal);
- if(invention)choices.push({id:invention.targetId,source:'native-development',targetId:invention.targetId,intent:arcaneInvention?'cultivate-arcane':runicInvention?'cultivate-runic':martialInvention?'cultivate-martial':invention.inputs?'craft':'attempt',motive:'growth',priority:25,repeat:false,done:false});
+ // A new personal design cannot be an existing goal, a request for
+ // tuition or an aid offer. Only defer it when there is no alternative
+ // school, workshop invention or conditional recovery it can displace.
+ // Its absent target carries the ordinary unaided growth score. The
+ // full planner still proposes, registers and validates any contender.
+ const independent=deferDesign&&(s.arcane?.[actorId]||s.martial?.[actorId])&&
+  !Object.values(trainingOwners).some(k=>k!=='martial'&&k!=='arcane'&&s[k]?.[actorId]);
+ const workshop=independent?npcWorkshopInvention(s,actorId,principal):null;
+ const design=()=>{
+  const arcane=npcOriginalFormula(s,actorId),runic=arcane?null:npcOriginalRunic(s,actorId),martial=arcane||runic?null:npcOriginalMartial(s,actorId);
+  const invention=arcane??runic??martial??(independent?workshop:
+   npcOriginalSoul(s,actorId,principal)??npcOriginalSpatial(s,actorId,principal)??npcOriginalGenesis(s,actorId,principal)??npcOriginalMystic(s,actorId,principal)??npcOriginalCovenant(s,actorId,principal)??npcOriginalDivine(s,actorId,principal)??npcWorkshopInvention(s,actorId,principal));
+  if(!invention)return;
+  const intent=arcane?'cultivate-arcane':runic?'cultivate-runic':martial?'cultivate-martial':invention.inputs?'craft':'attempt';
+  return {invention,goal:{...designGoal,id:invention.targetId,targetId:invention.targetId,intent}};
+ };
+ if(independent&&!workshop)return {choices,targets,shares,applications,exercises,design};
+ const proposal=design(),invention=proposal?.invention;
+ if(proposal)choices.push(proposal.goal);
  if(!invention&&s.souls?.[actorId]&&localOfType('context').some(([,t])=>ordinarySoulObservation(t)&&t.context.actorId===actorId&&t.location===a.location&&t.progress>0&&t.context.uses===0)&&s.souls[actorId].proofs.length>=3){
   for(const [id,t] of localOfType('soul'))if(plainTraining(t,'soul')&&t.soul.law===s.souls[actorId].law&&t.soul.kind==='meditate')add('soul',t,id,'growth',20);
  }
@@ -9333,7 +9406,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  // initiate peaceful study during recovery, pursuit or a live combat goal.
  // Both native study and physical learning use the same local offers.
  const localStudy=ordinaryDecision&&!strategic?targetsAt(s,a.location):undefined;
- const growth=localStudy?npcDevelopmentChoices(s,q.actorId,principal,applicationMethods,localStudy):{choices:[],targets:{}};
+ const deferDesign=localStudy&&calendarPlanning.has(s)&&!tactical&&!a.wildlife&&!recentTeamContact(s,id);
+ const growth=localStudy?npcDevelopmentChoices(s,q.actorId,principal,applicationMethods,localStudy,deferDesign):{choices:[],targets:{}};
  if(openCombat&&!pending&&!contactAwareness)
   growth.choices.push(...positionResponses(s,id,awareness,responseOpponents(s,id,awareness)));
  // Learning a physical skill does not require an aggressive combat policy.
@@ -9623,13 +9697,29 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   if(target)growth.targets[goal.targetId]=target;
   growth.choices.push(goal);
  }
- const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId,freightPressure(s,q.actorId)),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal,growth.targets?.[goal.targetId])+commitmentPriority(goal)+(wildPreferences?.get(goal.targetId)??0)})).sort((x,y)=>y.score-x.score||
-  (x.goal[clinicalRank]??Number.MAX_SAFE_INTEGER)-(y.goal[clinicalRank]??Number.MAX_SAFE_INTEGER)||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
+ const rank=goal=>({goal,score:goalScore(s,q.actorId,goal,growth.targets?.[goal.targetId])+commitmentPriority(goal)+(wildPreferences?.get(goal.targetId)??0)});
+ const order=(x,y)=>y.score-x.score||
+  (x.goal[clinicalRank]??Number.MAX_SAFE_INTEGER)-(y.goal[clinicalRank]??Number.MAX_SAFE_INTEGER)||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0);
+ const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId,freightPressure(s,q.actorId)),...growth.choices].map(rank).sort(order);
  // The live survival turn takes the first feasible ranked choice.
  // A GM inspection can continue down that same list to quote local
  // alternatives, without changing its winner or planning remote work.
  let firstLocal;
- for(const {goal,score} of goals){
+ // At the first tie or lower score, run the full invention planner.
+ // Insert the result in its normal ID order before trying another goal.
+ const designScore=growth.design?rank(designGoal).score:undefined;
+ for(let i=0;i<goals.length||growth.design;i++){
+  if(growth.design&&(i===goals.length||goals[i].score<=designScore)){
+   const proposal=growth.design();
+   if(proposal){
+    growth.invention=proposal.invention;
+    goals.push(rank(proposal.goal));
+    goals.sort(order);
+   }
+   growth.design=undefined;
+   if(i===goals.length)break;
+  }
+  const {goal,score}=goals[i];
   // During this lesson omit only the automatic suggestion to ask for
   // that very lesson. No score bonus over duties or competing motives.
   if(activeLesson&&goal.source==='social-obligation'&&goal.inputs?.purpose==='request-mentorship'&&goal.inputs.target===activeLesson)continue;
@@ -10683,7 +10773,10 @@ function advanceCalendar(start,request,principal,action,completeBy,appendReceipt
    const work=fresh?.q??{...q,targetId:slot.targetId,intent:slot.intent,...(slot.inputs?{inputs:slot.inputs}:{})};
    const contextualTarget=s.targets[work.targetId]?undefined:fresh?.contextualTarget??slot.contextualTarget;
    const quote=state=>planAction(state,work,'world',undefined,undefined,false,undefined,slot.from);
-   const p=fresh?.planned??(contextualTarget?withPreviewTarget(decisionView(s),work.targetId,contextualTarget,quote):quote(s));
+   // The fresh job quote can use the current instant's ordered roster.
+   // A new view rebinds changed targets before each tied completion.
+   const p=fresh?.planned??(contextualTarget?withPreviewTarget(decisionView(s),work.targetId,contextualTarget,quote):
+    quote(slot.plan.profession?decisionView(s):s));
    if(p.reason||calendarQuote(s,fresh?.goal??slot.goal,work,p,slot.denRest)!==slot.signature){
     // A rival took the last place, or the terms changed. Let the worker
     // reconsider at this instant without charging a failed preview.

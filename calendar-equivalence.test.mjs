@@ -547,3 +547,73 @@ test('hybrid study prices every unit and interval, preserves the shared source a
  assert.equal(spent+hybrid.state.divineFirmaments.dawn.deu+hybrid.state.divineFirmaments.dusk.deu,52);
  assert.equal(JSON.stringify(s),snap);
 });
+
+test('work-hour forecasts reuse the market but reconsider expiring holds and clinic support',async()=>{
+ const {clockPreview,attendingClinics,localClinics,medicalResponder}=await import('./validation-targets.mjs');
+ const person=name=>({location:'yard',knowledge:[],living:ordinaryHuman(name),combatCoordinates:{x:0,y:0}});
+ const s={time:4,actors:{one:person('One'),two:person('Two')},
+  targets:{job:{location:'yard',profession:{wage:3}},care:{location:'yard',
+    healthCare:{clinic:{healer:'two'},medicine:{institution:'guild'}}}},
+  organisations:{guild:{members:{one:{}},logistics:{supply:{},shipments:{}}}}};
+ s.actors.two.combatHold={holder:'one',until:5};
+ const read=calendarTargetView(),v=read(s);
+ assert.equal(activeControl(v,'one').victim,'two');
+ assert.deepEqual(localClinics(v,'yard'),[['care',s.targets.care]]);
+ assert.equal(medicalResponder(v,'one'),true);
+ const next=clockPreview(v,5);
+ assert.equal(activeControl(next,'one'),null);
+ assert.equal(next.targets,s.targets);
+ assert.equal(targetEntries(v,'profession'),targetEntries(next,'profession'));
+ assert.equal(v.time,4);
+ s.targets.care.healthCare.clinic.healer='one';
+ delete s.organisations.guild.members.one;
+ const changed=read(s,new Set(['care']));
+ assert.deepEqual(attendingClinics(changed,'one'),[['care',s.targets.care]]);
+ assert.deepEqual(attendingClinics(changed,'two'),[]);
+ assert.equal(medicalResponder(changed,'one'),false);
+});
+
+test('settlement scans see live terms, replacements and removals before the observer closes',()=>{
+ const s={targets:{a:{profession:{uses:1}},b:{goods:{uses:1}}}},raw=s.targets;
+ const writes=new Set(),finish=observeTargetWrites(s,'a',writes);
+ try{
+  s.targets.a.profession.uses--;
+  s.targets.b={profession:{uses:4}};
+  s.targets[7]={goods:{uses:1}};
+  assert.deepEqual(targetEntries(s,'profession'),[['a',s.targets.a],['b',s.targets.b]]);
+  assert.deepEqual(targetValues(s),Object.values(s.targets));
+  delete s.targets.b;
+  assert.deepEqual(targetEntries(s),Object.entries(s.targets));
+  assert.deepEqual(targetValues(s,'profession'),[s.targets.a]);
+ }finally{finish();}
+ assert.equal(s.targets,raw);
+ assert.deepEqual([...writes],['a','b','7',null]);
+});
+
+test('same-day waits keep machinery, rifts and events private, and a shift detaches both institutions',()=>{
+ const s={time:200,history:{},actors:{a:{}},targets:{job:{profession:{employer:'mill'},affiliation:{id:'guild'}}},
+  organisations:{mill:{members:[]},guild:{members:{a:{standing:1}}},other:{}},
+  economy:{balances:{a:1,mill:9},circulation:{enterprises:{mobility:{people:{},work:{posts:{},experience:{a:1}}}}}},
+  divineEssenceSources:{spring:{remaining:2}},runicArtifacts:{forge:{charge:4}},
+  dimensionalRifts:{portal:{uses:1}},worldEvents:{storm:{status:'open'}}};
+ const before=structuredClone(s);
+ const idle=actionDraft(s,'pause',{simple:true,actorId:'a',targetId:'wait-60',stockCheckAt:260,manifestationIds:[]});
+ assert.equal(idle.divineEssenceSources,s.divineEssenceSources);
+ idle.runicArtifacts.forge.charge--;
+ idle.dimensionalRifts.portal.uses--;
+ idle.worldEvents.storm.status='closed';
+ // Even a same-day deadline must leave the earlier records detached.
+ s.runicArtifacts.forge.machinery={nextAt:240};
+ const cycle=actionDraft(s,'cycle',{simple:true,actorId:'a',targetId:'wait-60',stockCheckAt:260,manifestationIds:[]});
+ cycle.divineEssenceSources.spring.remaining--;
+ delete s.runicArtifacts.forge.machinery;
+ const dawn=actionDraft(s,'day',{simple:false,actorId:'a',targetId:'wait-86400',stockCheckAt:86600});
+ dawn.divineEssenceSources.spring.remaining--;
+ const n=actionDraft(s,'shift',{actorId:'a',targetId:'job'});
+ n.organisations.mill.members.push('a');
+ n.organisations.guild.members.a.standing++;
+ n.economy.circulation.enterprises.mobility.work.experience.a++;
+ n.economy.circulation.enterprises.mobility.work.posts.opening={};
+ n.economy.balances.a++;
+ assert.deepEqual(s,before);
+});

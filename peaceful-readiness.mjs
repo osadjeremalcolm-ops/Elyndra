@@ -12,6 +12,7 @@ const positive=x=>Number.isSafeInteger(x)&&x>0;
 // The figures below are preferences, never a grant, combat estimate or cap.
 // Return one suggestion so a hybrid cannot crowd out other motives.
 const upkeepKinds=new Set(['circulate','stabilize','meditate','charge-core','recover','nourish','generate-charge','regulate','resonate','prepare-rite']);
+export const peacefulUpkeep=kind=>upkeepKinds.has(kind);
 const attained=(key,m)=>key==='arcane'?m.circle>=0:key==='martial'?m.awake:key==='runic'?m.order>0:m.proofs.length>0;
 const percent=(x,max)=>positive(max)?Math.max(0,Math.min(100,Math.floor(100*x/max))):100;
 function conditionPercent(s,a,d,m,l){

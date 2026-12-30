@@ -333,3 +333,23 @@ test('GM passage direction refuses forced outcomes, bad roles, clocks and hidden
  assert.throws(()=>compactScene(s,'a',{passage:{seconds:day,focus:['a']}}),/invalid/);
  assert.deepEqual(s,old);
 });
+
+test('a sleeper keeps the completed recovery and every intervening shift when a wait is split',()=>{
+ const s=workshop({starts:[0,0],shift:600});
+ s.targets.bed={location:'shop',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ Object.assign(s.actors.scribe0.agency.goals[0],{intent:'rest',targetId:'bed'});
+ validate(s);
+ const before=JSON.stringify(s);
+ const whole=skip(s,1800).state,mid=skip(s,900).state;
+ assert.equal(mid.actors.scribe0.mana,30);
+ assert.equal(mid.economy.balances.scribe1,1);
+ const split=skip(mid,900).state;
+ for(const after of [whole,split]){
+  assert.equal(after.actors.scribe0.mana,55);
+  assert.equal(after.economy.balances.scribe1,1);
+  assert.equal(after.economy.balances.guild,999);
+  assert.equal(after.targets.bed.progress,1);
+  assert.equal(after.actors.scribe0.agency.memory.filter(m=>m.intent==='rest').length,1);
+ }
+ assert.equal(JSON.stringify(s),before);
+});

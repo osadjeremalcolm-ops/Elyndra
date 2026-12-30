@@ -269,6 +269,13 @@ const localBooks=new Set(['civilianSettlements','lifecycles','spirits','worldSco
  'runicSites','politicalGeography','arenaMatches','circleContests','calendars',
  'biospheres','courtGovernment','politics','diplomacy','territorialDefence',
  'dimensionalAnchors','mysticismSites','personas','justiceActions','patronageShrines']);
+// Within a single day, a passive wait cannot author a patronage,
+// succession, pact, territory change or rite. Machinery, events and
+// rift formation still have their own working copies.
+const passiveBooks=new Set(['divinities','divineEssenceSources','divineDomains','patronages',
+ 'creatureTerritories','patronageAchievements','patronageInvestments','mysticismTemples',
+ 'mysticismRequests','patronageFaith','covenantPacts','estateCharters','conquest',
+ 'beastAscents','biologicalForms','patronageAwards']);
 const personalBooks=new Set(['martial','souls','arcane','runic','dimensional','transmutation',
  'covenant','mysticism','divineFirmaments']);
 // The private calendar already owns a detached, validated data graph.
@@ -372,6 +379,8 @@ export function actionDraft(s,id,continuation){
   const lesson=!partner&&t?.affiliation&&Object.keys(t).every(k=>
    ['location','progress','affiliation','martial','soul','arcane','dimensional','runic','transmutation','covenant','mysticism','godhood'].includes(k));
   const quiet=continuation.simple||contextual||lesson;
+  const pause=continuation.simple&&targetId.startsWith('wait-')&&continuation.stockCheckAt>s.time&&
+   unchangedStocks(s,continuation);
   const shift=!partner&&!!t?.profession;
   const solo=quiet||shift||!partner&&(t?.enterprise||t?.goods);
   for(const key of Object.keys(dynamic)){
@@ -385,20 +394,33 @@ export function actionDraft(s,id,continuation){
     // the old firm books and balances, but no job can move restricted
     // savings. The purse owner will apply each earned change once.
     const {circulation}=book,{enterprises}=circulation;
-    const next=copyRecords({...book,circulation:{...circulation,
-     enterprises:{...enterprises,mobility:{...enterprises.mobility,people:undefined}}}});
-    next.circulation.enterprises.mobility.people=enterprises.mobility.people;
-    reuse[key]=next;
+    // Vacancies change the offer on the target and experience on the
+    // worker. The source and grade definitions of the posts stay fixed.
+    // Detach the dictionaries in case a new frontier adds definitions.
+    const definitions=new Map([[enterprises.mobility.people,enterprises.mobility.people]]);
+    for(const entry of [book.professions,enterprises.mobility.work?.posts,
+     enterprises.production,circulation.orders]){
+     if(entry)definitions.set(entry,{...entry});
+    }
+    reuse[key]=copyRecords(book,definitions);
    }else if((quiet||shift)&&key==='goods'&&book){
     // Old stocks, wear and equipment can all matter when a hold expires.
     // The underlying item and recipe definitions are unchanged.
     // When goods can move, copy all owners' quantities in one operation.
     // Even an idle passage keeps its own wear and equipment records.
     const {items,recipes,stocks}=book;
-    if(continuation.simple&&stocks&&unchangedStocks(s,continuation)){
+    if(continuation.simple&&stocks&&(pause||unchangedStocks(s,continuation))){
      reuse[key]=Object.assign(copyRecords({...book,items:undefined,recipes:undefined,stocks:undefined}),{items,recipes,stocks});
     }else reuse[key]=Object.assign(structuredClone({...book,items:undefined,recipes:undefined}),{items,recipes});
-   }else if(solo&&fixedBooks.has(key)||(quiet||shift)&&localBooks.has(key)||
+   }else if(key==='organisations'&&book&&shift&&t.profession.employer){
+    // Preserve both sides of the contract, even if the institution
+    // conferring standing is different from the one paying the wage.
+    const employer=t.profession.employer,office=t.affiliation?.id;
+    const next={...book};
+    if(Object.hasOwn(book,employer))next[employer]=copyRecords(book[employer]);
+    if(office&&office!==employer&&Object.hasOwn(book,office))next[office]=copyRecords(book[office]);
+    reuse[key]=next;
+   }else if(pause&&passiveBooks.has(key)||solo&&fixedBooks.has(key)||(quiet||shift)&&localBooks.has(key)||
             quiet&&!lesson&&key==='organisations')reuse[key]=book;
    else if(solo&&personalBooks.has(key)){
     reuse[key]=book?.[actorId]?{...book,[actorId]:copyRecords(book[actorId])}:book;

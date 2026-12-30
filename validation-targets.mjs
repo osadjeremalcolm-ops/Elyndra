@@ -3,6 +3,22 @@
 // attached to the campaign, shared with a subsequent check or copied into
 // derived states. Standalone validators still read the supplied registry.
 const lists=Symbol('validation targets');
+// During settlement the private proxy observes writes only. Iterating
+// its live backing dictionary avoids a proxy trap for each posted action.
+// Keep this association only until the observer is removed.
+const observed=new WeakMap();
+const registryOf=s=>observed.get(s.targets)??s.targets;
+
+// A work-hours forecast moves only the clock. Share ordered target rows,
+// but never a prior instant's permissions, actor groups or plans.
+export function clockPreview(s,time){
+ const state={...s,time},view=s[lists];
+ if(view){
+  const {entries,places,fields,local}=view;
+  Object.defineProperty(state,lists,{value:{entries,places,fields,local}});
+ }
+ return state;
+}
 
 // Secondary lookups belong to this read only. A new instant or a
 // speculative state must never inherit another view's permissions.
@@ -136,8 +152,9 @@ export function observeTargetWrites(draft,targetId,writes){
    return Reflect.deleteProperty(targets,key);
   }
  });
+ observed.set(watched,raw);
  draft.targets=watched;
- return ()=>{if(draft.targets===watched)draft.targets=raw;};
+ return ()=>{observed.delete(watched);if(draft.targets===watched)draft.targets=raw;};
 }
 
 // Use a spare dictionary for a temporary target. Removing it even on
@@ -154,15 +171,15 @@ export function withPreviewTarget(s,id,target,run){
 // The live target still supplies all costs, knowledge and availability.
 function byField(s,field){
  const view=s[lists];
- if(!view)return Object.entries(s.targets).filter(([,t])=>t[field]!=null);
+ if(!view)return Object.entries(registryOf(s)).filter(([,t])=>t[field]!=null);
  const groups=view.fields??=new Map();
  if(!groups.has(field))groups.set(field,{entries:view.entries.filter(([,t])=>t[field]!=null)});
  return groups.get(field).entries;
 }
-export const targetEntries=(s,field)=>field===undefined?s[lists]?.entries??Object.entries(s.targets):byField(s,field);
+export const targetEntries=(s,field)=>field===undefined?s[lists]?.entries??Object.entries(registryOf(s)):byField(s,field);
 export function targetValues(s,field){
- if(field===undefined)return s[lists]?(s[lists].values??=s[lists].entries.map(([,t])=>t)):Object.values(s.targets);
- if(!s[lists])return Object.values(s.targets).filter(t=>t[field]!=null);
+ if(field===undefined)return s[lists]?(s[lists].values??=s[lists].entries.map(([,t])=>t)):Object.values(registryOf(s));
+ if(!s[lists])return Object.values(registryOf(s)).filter(t=>t[field]!=null);
  const entries=byField(s,field);
  const values=s[lists].valuesByField??=new Map();
  if(!values.has(field))values.set(field,entries.map(([,t])=>t));
@@ -228,7 +245,7 @@ function clinicIndex(s){
  const view=s[lists];
  if(view?.clinics)return view.clinics;
  const local=new Map(),attending=new Map(),institutions=new Set();
- for(const entry of targetEntries(s)){
+ for(const entry of targetEntries(s,'healthCare')){
   const t=entry[1],c=t.healthCare;
   if(!c?.clinic)continue;
   const id=c.clinic.healer;

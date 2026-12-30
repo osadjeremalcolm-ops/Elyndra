@@ -1,4 +1,4 @@
-import {targetsAt} from './validation-targets.mjs';
+import {clockPreview,targetsAt} from './validation-targets.mjs';
 import {opportunityAvailable} from './world-routines.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {civicGoals} from './economic-decisions.mjs';
@@ -398,7 +398,7 @@ export function nextEmploymentBoundary(s,id,end){
  if(clock&&(clock.hour<7||clock.hour>=19))
   at+=((clock.hour<7?7:31)-clock.hour)*3600-clock.minute*60-clock.second;
  if(at<=s.time||at>=end)return Infinity;
- const preview={...s,time:at};
+ const preview=clockPreview(s,at);
  return careerGoals(preview,id).length||workshopGoals(preview,id).length||subsistenceGoals(preview,id,s).length?at:Infinity;
 }
 

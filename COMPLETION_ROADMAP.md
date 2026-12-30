@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**30 December 2026 — [Calendar decisions](README.md#gm-passage).** Short forecasts reuse the ordered offers available at the same instant. A workshop, clinic or political district still checks live eligibility. Ordinary self-rest and material-free study copy fewer records. A competing personal invention can wait until it could influence the next choice. Shared resources, deadlines, evidence, random draws and tied actions keep their existing resolution order.
+
 **30 December 2026 — [Contextual GM passage](README.md#gm-passage).** A trusted GM can read current action examples, mark people for close attention and review the consequences of an authorised skip. The existing calendar batches eligible private practice across the native disciplines and Godhood. It keeps individual decisions for shared, contested and uncertain work. The GM can supply connective detail and register new developments at the actual moment, with the existing knowledge and action rules.
 
 **30 December 2026 — [Calendar performance](README.md#current-operational-contract--h01h02-consolidation).** Long waits schedule work by finish time, evaluate large groups of simultaneous choices in parallel and reuse parts of plans while their inputs stay unchanged. Independent habitat cycles, ration losses and purse changes avoid repeated work. The main engine preserves individual outcomes, reservations, interruptions, tied jobs and unfinished time. Existing campaigns need no conversion.
