@@ -193,6 +193,33 @@ test('movement prerequisites reject cycles, inaccessible entrances and editorial
  assert.match(draft.entry.text,/demonstrate Steady landing/);
 });
 
+test('a named stage and its numeric floor describe one design and preserve the same personal proof',()=>{
+ const s=yard();
+ s.actors.a.attribute=40;
+ s.checkProfiles={a:{specialties:['balance']}};
+ const first=demonstrate(s,'step').state;
+ const {author,...proposal}=structuredClone(first.world.facts[fact].method);
+ proposal.moves[0].foundations.mandatory.skills.balance='Initiate';
+ assert.equal(draftMethod(first,author,proposal,()=> '0123'.repeat(8)),null);
+ proposal.parent=fact;
+ proposal.moves[1].foundations.recommended.skills.wrestling='Adept';
+ const draft=draftMethod(first,author,proposal,()=> '1234'.repeat(8));
+ assert.match(draft.entry.text,/balance 1 \(Initiate\)/);
+ assert.equal(proposal.moves[0].foundations.mandatory.skills.balance,'Initiate');
+ assert.equal(draft.entry.method.moves[0].foundations.mandatory.skills.balance,1);
+ const revised=structuredClone(first.world.facts[fact]);
+ revised.revision=first.revision;
+ revised.method={author,...proposal};
+ first.world.facts['fact-expanded']=revised;
+ first.actors.a.knowledge.push('fact-expanded');
+ validate(first);
+ const [,edition]=fightingStyleView(first,'a').fightingStyles;
+ assert.equal(edition.moves[0].stage,'Proven');
+ assert.equal(edition.moves[1].stage,'Unproven');
+ assert.equal(edition.moves[1].foundation.requiresMoves[0].proven,true);
+ assert.equal(edition.moves[1].foundation.rows[0].minimumStage,'Adept');
+});
+
 test('all eight paths keep their own membership, resource vocabulary and quality on a fighting lesson',()=>{
  assert.deepEqual(Object.keys(fightingSources).sort(),Object.keys(resourceSkills).sort());
  for(const system of Object.keys(fightingSources)){

@@ -1,3 +1,4 @@
+import {martialIntake} from './resource-yield.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
@@ -203,7 +204,12 @@ export function prepareMartial(s,q,t){
  case 'prove':if(m.proofs.includes(p.subject)||m.training[p.subject]<tissueProofRequired(l,p.subject))return {reason:'martial-capability'};if(s.actors[a].living.health.maxHp>Number.MAX_SAFE_INTEGER-l.healthGains[p.subject])return {reason:'overflow'};break;
  case 'awaken-vital':if(m.awake||m.proofs.length!==tissues.length||nextConditioning(l,m))return {reason:'martial-capability'};break;
  case 'open-pathway':{const r=l.pathways[p.subject];if(!m.awake||m.open.includes(p.subject)||!architecturePathAllowed(m,r)||!r.requires.every(k=>m.open.includes(k))||r.trait&&trait(s,a,r.trait)?.expression!=='expressed')return {reason:'martial-capability'};break;}
- case 'circulate':gain=Math.min(martialCapacity(s,a)-m.vital,(p.effort*(learning+b.learning)+circulationBonus(l,m))*supremeMartialFlow(s,a,l,m).factor*Math.floor(Math.sqrt(martialAscensionMultiplier(s,m))));if(!m.awake||!gain)return {reason:'martial-capability'};break;
+ case 'circulate':{
+  const capacity=martialCapacity(s,a),raw=(p.effort*(learning+b.learning)+circulationBonus(l,m))*supremeMartialFlow(s,a,l,m).factor*Math.floor(Math.sqrt(martialAscensionMultiplier(s,m)));
+  gain=Math.min(capacity-m.vital,martialIntake(s,a,l,m,raw,p.effort,capacity));
+  if(!m.awake||!gain)return {reason:'martial-capability'};
+  break;
+ }
  case 'reinforce':if(!m.awake||!m.open.length)return {reason:'martial-capability'};break;
  case 'awaken-trait':if(!m.awake||trait(s,a,p.subject)?.expression!=='dormant'||!l.traits[p.subject].requires.every(k=>m.proofs.includes(k)))return {reason:'martial-capability'};break;
  case 'assess':if(m.assessed)return {reason:'already-assessed'};break;

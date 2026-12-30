@@ -12,6 +12,8 @@ For consequential play, prefer `node gm-turn.mjs SAVE.json CAMPAIGN turn NEW_DIR
 
 For all eight personal disciplines, use [Technique foundations and resource practice](README.md#technique-foundations-and-resource-practice) before designing, teaching or performing a method. Let a teacher or a failed attempt reveal what the student actually lacks. Reserve mandatory floors for genuine prerequisites. Read earned practice, present quality, native access and available focuses from the authorised record. Apply the same rules to NPCs. Use the approved discipline record for detail and keep ordinary narration free of training lists.
 
+Read [Aether in a living place](README.md#aether-in-a-living-place) for cultivation, long residence or local improvements. Use named proficiency in character. Distinguish current density from potential and a practitioner's own quality. Show what someone can notice. Keep private causes and unseen residents private. Use a local paid working for a change to the land. Preserve real time, costs, native proof and consent.
+
 ## Contextual time skips — 30 December 2026
 
 For a player-authorised long skip use [GM passage](README.md#gm-passage) and [Narrating a time skip](NARRATIVE_STANDARD.md#narrating-a-time-skip). Apply it to returning campaigns as well as new ones. For a bounded quiet wait longer than an hour, normally use the trusted GM batch with an explicit `step.passage`. Keep a detailed wait available for individual accounting. Use existing mixed activities for work and training the player actually requested. A wait never stands in for player practice. Never add time to a request.

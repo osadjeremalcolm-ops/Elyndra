@@ -1,4 +1,6 @@
 import {resourceSkills} from './resource-mastery.mjs';
+import {skillStage} from './skill-practice.mjs';
+import {movementStage} from './fighting-styles.mjs';
 import {beastStages} from './beast-ranks.mjs';
 import {monetaryRows} from './currency.mjs';
 import {stageReached} from './personal-manifestations.mjs';
@@ -332,10 +334,11 @@ function specialisedRecords(v,academies,structures,grouped){
  const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
  add('fighting-styles','Fighting styles',(v.fightingStyles??[]).flatMap(m=>m.moves.map(x=>
-  row(m.name,[x.name,label(x.form),x.proven?['Proven','Practised','Skilled','Expert','Mastered'][x.rank]:'Unproven',
+  row(m.name,[x.name,label(x.form),x.stage??movementStage(x.rank,x.proven),
    ...(x.foundation?.missing??[]).map(r=>'Needs '+(r.kind==='moves'?x.foundation.requiresMoves.find(y=>y.move===r.key).name:
+    r.minimumStage?label(r.key)+' · '+r.minimumStage:
     label(r.key)+' '+r.current+'/'+r.minimum+(r.kind==='quality'?'%':'')))].join(' · ')))));
- add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,list(c.skills?.filter(k=>!c.techniques?.some(t=>t.skill===k)))),...professionalSkills(c,true)])]);
+ add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',skillStage(e.bonus)+' · '+signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,list(c.skills?.filter(k=>!c.techniques?.some(t=>t.skill===k)))),...professionalSkills(c,true)])]);
  add('skill-legacy','Exceptional skill and cultural legacy',[...(v.skillAttainments??[]).map(x=>row(label(x.skill),'Beyond conventional mastery')),...(v.skillEpithets??[]).map(x=>row(x.title,label(x.skill)+' · '+x.community))]);
  add('reputation','Known reputation',[...(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...distinctionRows(c)]),...(v.audienceReputation??[]).flatMap(x=>[row(x.subject+' · '+x.audienceName,label(x.attitude)+' ('+x.kind+')'),row('Reported standing',x.text)])]);
  add('academy','Academy record',[...academies.flatMap(x=>[row(x.name,x.title),row('Standing',x.standing)]),...(v.academicAssessments??[]).flatMap(x=>[row(label(x.edition)+(x.track?' · '+label(x.track):''),x.success?'Passed':'Unsuccessful'),row('Assessed score',x.score)]),...(v.studentCircles??[]).flatMap(x=>[row(x.name,label(x.role)??'Disclosed circle'),row('Membership',x.members+' / '+x.capacity)])]);
@@ -571,7 +574,7 @@ function disciplineDetails(all,v,{noble,expanded=true,patternsOnly}){
    row('Purity',q.purity+'%'),row('Density',q.density+'%'),row('Stability',q.stability+'%'),row('Affinity',q.affinity+'%'),
    row('Potency',q.potency+'%'),row('Throughput',q.throughput+'%'),row('Recovery',q.recovery+'%')]),
    section('Specialised practice',Object.values(x.skills).map(k=>
-    row(k.label,'Tier '+k.bonus+(k.next?' · '+k.practice+' / '+k.next:' · complete')))));
+    row(k.label,(k.stage??skillStage(k.bonus))+(k.next?' · '+k.practice+' / '+k.next:' · complete')))));
  }
  for(const [path,records] of members){
   const root=records[0];
@@ -797,7 +800,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
    ...(j.courts??[]).map(name=>row('Known court',name))];
   for(const note of territory??[])rows.push(row('Local conditions',note));
   all.push(panel('geography','Local jurisdiction',rows));
- }
+ }else if(v.worldSource&&selected.includes('geography'))all.push(panel('geography','Local environment',[],[],{sections:[sourceSection(v.worldSource)]}));
  if(base){
   const rows=base.rows.filter(x=>!['Mana','Coins','Injuries','Attained lifespan expectancy'].includes(x.label));
   if(!personal&&!selected.includes('career')&&!hidden?.includes('career'))for(const c of v.career??[])rows.push(row('Profession',c.title));
@@ -902,8 +905,19 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   windows.push(shown);
   if(personal&&!(civic&&explicit))book.push(shown);
  }
+ // Disclose the local environment once, inside a selected record. Only
+ // use the public measurements, never the underlying occupants or sources.
+ if(v.worldSource&&!hidden?.includes('geography')){
+  const geo=windows.find(w=>w.kind==='geography');
+  const target=geo??windows.find(w=>Object.hasOwn(resourceSkills,w.kind));
+  if(target&&(!geo||jurisdiction))(target.sections??=[]).push(sourceSection(v.worldSource));
+ }
  const character=book.find(x=>x.kind==='character');
  return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:monetaryRows(windows,v.currencyUnit),...(character?{personalRecord:{title:character.title,sections:personalRecordSections(book)}}:{})};
+}
+function sourceSection(x){
+ return section('Local '+x.name,[row('Density',x.density+'% · '+x.trend),
+  row('Potential',x.potential+'%'),row('Equilibrium',x.equilibrium+'%')]);
 }
 function skillWindow(x,r){
  const terms=Object.entries(x.parts).map(([k,n])=>label(k==='attribute'?x.attribute:k==='insight'?'prior-experience':k)+' '+signed(n)).join(' · ');
@@ -913,7 +927,7 @@ function skillWindow(x,r){
   ...(x.method?[row(x.method.name,x.method.step),row('Role',label(x.method.role)),row('Round',x.method.round),row('Method',label(x.method.status))]:[]),
   row(label(x.skill),roll),row('Modifier',terms),row('Outcome',x.outcome+(x.band===x.outcome?'':' · '+x.band)),
   ...(x.staminaDelta?[row('Stamina',signed(x.staminaDelta))]:[]),
-  ...(learned?[row('Practice',signed(learned.gained)+(learned.bonus>(x.parts.practice??0)?' · bonus now '+signed(learned.bonus):''))]:[])
+  ...(learned?[row('Practice',signed(learned.gained)+(learned.bonus>(x.parts.practice??0)?' · bonus now '+signed(learned.bonus)+' ('+skillStage(learned.bonus)+')':''))]:[])
  ],[],learned&&num(learned.practice)?{practice:{skill:label(x.skill),current:learned.practice,...(num(learned.next)?{next:learned.next}:{})}}:{});
 }
 // A contested recovery, hold or escape has no hit flag. Report each
@@ -940,7 +954,7 @@ function fightingRows(c){
  const v=c.imbuement;
  if(v)rows.push(row(label(v.application)+' · '+label(v.carrier),v.physical+' physical + '+v.native+' '+label(v.channel).toLowerCase()+' before defence'));
  rows.push(...styleRows(c));
- if(x.learning)rows.push(row(label(x.skill)+' practice',signed(x.learning.gained)+' · '+x.learning.practice+(x.learning.next?' / '+x.learning.next:'')));
+ if(x.learning)rows.push(row(label(x.skill)+' practice',signed(x.learning.gained)+' · '+skillStage(x.learning.bonus)+' · '+x.learning.practice+(x.learning.next?' / '+x.learning.next:'')));
  return rows;
 }
 function exchangeWindow(r,mechanicalTiming){
@@ -966,7 +980,23 @@ export function gameplayActionWindows(r){return actionWindows(r,{mechanicalTimin
 export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
- if(r.resourceFocus)rows.push(row('Practice focus',resourceSkills[r.resourceFocus.system]?.[r.resourceFocus.skill]));
+ if(!r.npcAction){
+  const x=r.resourcePromotion??r.resourceFocus;
+  if(x){
+   const name=resourceSkills[x.system]?.[x.skill];
+   if(r.resourcePromotion)rows.push(row('New proficiency',name+' · '+skillStage(x.bonus)));
+   else rows.push(row('Practice focus',name));
+  }
+ }
+ if(r.aetherWork&&!r.npcAction){
+  const x=r.aetherWork,name={array:'Aether array',plant:'Aether planting',weave:'Aether weaving'}[x.kind];
+  const change=(before,after)=>before===after?after+'%':before+'% → '+after+'%';
+  if(r.success){
+   rows.push(row(name,change(x.densityBefore,x.density)+' · '+x.trend));
+   if(x.potentialBefore!==x.potential)rows.push(row('Local potential',change(x.potentialBefore,x.potential)));
+  }else rows.push(row(name,'Unsuccessful'));
+  if(x.wear)rows.push(row('Array durability',x.wear.broken?'Broken':x.wear.remaining+' / '+x.wear.maximum));
+ }
  if(r.foundation?.modifier)rows.push(row('Technique foundations',signed(r.foundation.modifier)));
  if(r.civic&&r.success){
   const x=r.civic;

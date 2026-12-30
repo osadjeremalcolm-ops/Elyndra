@@ -42,7 +42,16 @@ test('learning, proof and active use follow the same named formula, with indepen
 });
 
 test('deliberate study trades ordinary credit for one skill, raises purity and opens real study without free mana',()=>{
- const s=gm(student(),rules({learn:{mandatory:{quality:{purity:66},resources:{purification:1}}}})).state;
+ const apprentice=student();
+ apprentice.arcaneLaws.ac.principles.flame.study=290;
+ const s=gm(apprentice,rules({learn:{mandatory:{quality:{purity:66},resources:{purification:'Initiate'}}}})).state;
+ function completeFlame(state,focus){
+  const inputs={sustainedSessions:28,...(focus?{resourceFocus:'purification'}:{})};
+  const batch=resolveWithinTime(state,{...q(state,'study-flame'),inputs},'player',state.time+28*60,true);
+  assert.equal(batch.result.elapsed,28*60);
+  assert.equal(batch.result.manaDelta,-28);
+  return batch.state;
+ }
  const sheet=nativeProgressionReport(s,'a','player');
  assert(sheet.options.find(x=>x.targetId==='study-flame').resourceFocus.includes('purification'));
  assert.throws(()=>nativeProgressionReport(s,'a','outsider'));
@@ -50,16 +59,27 @@ test('deliberate study trades ordinary credit for one skill, raises purity and o
  const a=request(s,'study-flame','purification'),one=resolve(s,a,'player');
  assert.equal(one.result.manaDelta,-1);
  assert.equal(one.result.elapsed,60);
+ assert.equal(one.result.resourcePromotion,undefined);
  assert.equal(resolve(one.state,a,'player').state,one.state);
  assert.equal(profile(one.state).skills.purification.practice,2);
  assert.equal(profile(one.state).skills.weaving.practice,0);
- const second=resolve(one.state,request(one.state,'study-lance','purification'),'player');
+ const next=completeFlame(one.state,true);
+ assert.equal(profile(next).skills.purification.practice,58);
+ assert.equal(profile(next).skills.purification.stage,'Novice');
+ const action=request(next,'study-lance','purification');
+ const second=resolve(next,action,'player');
+ assert.deepEqual(second.result.resourcePromotion,{system:'arcane',skill:'purification',bonus:1});
+ assert.deepEqual(resolve(second.state,action,'player').result.resourcePromotion,second.result.resourcePromotion);
+ const panels=actionWindows(second.result).windows.flatMap(p=>p.rows);
+ assert.deepEqual(panels.filter(x=>x.label==='New proficiency'||x.label==='Practice focus'),
+  [{label:'New proficiency',value:'Mana purification · Initiate'}]);
  const learned=JSON.parse(JSON.stringify(second.state));validate(learned);
  assert.equal(profile(learned).quality.purity,66);
  assert.equal(profile(learned).skills.purification.bonus,1);
+ assert.equal(profile(learned).skills.purification.stage,'Initiate');
  assert.equal(resolve(learned,q(learned,'weave-1'),'player').result.status,'committed');
- const ordinary=step(step(s,'study-flame'),'study-lance');
- assert.equal(profile(ordinary).skills.weaving.practice,2);
+ const ordinary=step(completeFlame(step(s,'study-flame'),false),'study-lance');
+ assert.equal(profile(ordinary).skills.weaving.practice,30);
  assert.equal(ordinary.actors.a.mana,learned.actors.a.mana);
  assert.equal(resolve(ordinary,q(ordinary,'weave-1'),'player').result.reason,'technique-foundation');
  const v=view(learned,'a','player');

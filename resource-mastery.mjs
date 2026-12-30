@@ -1,7 +1,7 @@
 // Resource handling belongs to the practitioner. Native owners still hold
 // every reserve, vessel, substrate, proof, pact and permission.
 import {nativeHistory} from './campaign-history.mjs';
-import {progress,timedAction} from './skill-practice.mjs';
+import {progress,skillStage,timedAction} from './skill-practice.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {meridianRefinementBenchmark} from './martial-mc01.mjs';
 import {maxCoherence} from './soul-refinement.mjs';
@@ -93,6 +93,7 @@ export function validFocus(t){
 const receipt={martial:'cultivation',arcane:'arcaneCultivation',soul:'soulCultivation',runic:'runicCultivation',
  dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism'};
 const owner=(s,a,k)=>s[k==='soul'?'souls':k]?.[a];
+const active=(k,m)=>m&&(k==='martial'?m.awake:k==='arcane'?m.circle>=0:k==='runic'?m.order>=0:m.proofs?.length);
 function produced(system,r,x){
  switch(x.kind){
   case 'reinforce':return x.vitalDelta<0;
@@ -112,16 +113,21 @@ function produced(system,r,x){
  }
 }
 
+// Store successful handling in 1/200-second units until the final division.
+// An old receipt without an ambient reading keeps its original neutral rate.
+// Conditions at the current location never reprice earlier training.
+const scale=200;
+const rate=density=>Number.isSafeInteger(density)?Math.max(160,Math.min(250,100+density)):scale;
+
 // Practice is derived from the same attributed, closed journal that powers
 // ordinary skills. Count completed work only, never the requested skip.
 // Short drills pool before rounding. A protracted action remains one lesson.
-function collect(s,a,h,totals){
- const q=h.encounterAction,r=h.result;
+function earnedLesson(s,a,q,r,t){
  if(q?.actorId!==a||r?.status!=='committed'||typeof r.success!=='boolean'||!timedAction(r)||
     r.nativeExchange?.interrupted||r.combat?.interrupted)return;
  const system=q.intent.slice(10);
  if(!Object.hasOwn(receipt,system))return;
- const t=s.targets?.[q.targetId],p=t?.[system],x=r[receipt[system]];
+ const p=t?.[system],x=r[receipt[system]];
  if(!p||!x||!p.law||p.law!==owner(s,a,system)?.law||x.kind!==p.kind||x.success!==r.success||
     x.subject!==undefined&&p.subject!==undefined&&x.subject!==p.subject)return;
  const f=r.resourceFocus;
@@ -130,10 +136,18 @@ function collect(s,a,h,totals){
  if(!skill||!(r.success?produced(system,r,x):Number.isInteger(r.roll)&&r.roll>=1&&r.roll<=20))return;
  const n=r.sustained===undefined?1:r.sustained?.sessions;
  if(!Number.isSafeInteger(n)||n<1||r.sustained&&(!r.success||!Number.isSafeInteger(r.sustained.requested)||n>r.sustained.requested))return;
- const key=system+'/'+skill;
- const e=totals.get(key)??{completed:0,failed:0};
- e[r.success?'completed':'failed']+=Math.min(r.elapsed,60*n)*(f?2:1);
- totals.set(key,e);
+ const gaps=r.sustained?.intervals??0;
+ if(!Number.isSafeInteger(gaps)||gaps<0||gaps>=r.elapsed)return;
+ const paid=Math.min(r.elapsed-gaps,60*n)*(f?2:1);
+ return {system,skill,key:system+'/'+skill,completed:r.success?paid*rate(r.aetherDensity):0,failed:r.success?0:paid};
+}
+function addLesson(e,x){
+ return {completed:(e?.completed??0)+x.completed,failed:(e?.failed??0)+x.failed};
+}
+function collect(s,a,h,totals){
+ const q=h.encounterAction;
+ const x=earnedLesson(s,a,q,h.result,s.targets?.[q?.targetId]);
+ if(x)totals.set(x.key,addLesson(totals.get(x.key),x));
 }
 
 // Only calendar/read-local arrays retain their cursor. A standalone read,
@@ -146,13 +160,45 @@ function experience(s,a){
  if(events.length)cursors.set(events,cursor);
  return cursor.totals;
 }
+// Native work can repeat many times in a quiet window. Keep every credited
+// point but use a deeper practice curve than a contested everyday check.
+const resourceSteps=Object.freeze([60,240,960,3840,15360]);
 function practice(key,label,e){
  const {completed=0,failed=0}=e??{};
  // One minute of incidental handling is half a deliberate lesson. Preserve
  // odd practice points without admitting a fractional setback or bonus.
- const successes=Math.floor(completed/60)/2,setbacks=Math.floor(failed/120);
- const {practice,bonus,next}=progress({successes,setbacks:Math.min(setbacks,Math.floor(successes)+1)});
- return {skill:key,label,practice,bonus,next,successes,setbacks,towardPractice:completed%60,practiceUnit:60};
+ const successes=Math.floor(completed/(60*scale))/2,setbacks=Math.floor(failed/120);
+ const {practice,bonus,next}=progress({successes,setbacks:Math.min(setbacks,Math.floor(successes)+1)},resourceSteps);
+ return {skill:key,label,practice,bonus,next,stage:skillStage(bonus),nextStage:skillStage(bonus+1)??null,
+  successes,setbacks,towardPractice:(completed%(60*scale))/scale,practiceUnit:60};
+}
+
+// Project a single settled lesson against the actor's indexed journal.
+// Only append the nameable milestone to their receipt. The receipt never
+// supplies a bonus, and the journal cursor does not advance until commit.
+export function recordResourcePromotion(s,q,t,r){
+ const a=q.actorId;
+ if(r.npcAction||!s.actors[a]||s.actors[a].controller==='world')return;
+ const x=earnedLesson(s,a,q,r,t);
+ if(!x||!active(x.system,owner(s,a,x.system)))return;
+ const {system,skill}=x,label=resourceSkills[system][skill];
+ const e=experience(s,a).get(x.key);
+ const {bonus}=practice(skill,label,addLesson(e,x));
+ if(bonus>practice(skill,label,e).bonus)r.resourcePromotion={system,skill,bonus};
+}
+
+// A sustained quote must stop before pricing any session at a stale stage.
+// Each further success can also release previously capped setback credit.
+export function resourcePracticeBoundary(s,actorId,system,kind,skill,seconds,density=100){
+ const key=skill??resourceLesson(system,kind);
+ if(!key||!Number.isSafeInteger(seconds)||seconds<1||!options(system,kind)?.includes(key))return Infinity;
+ const e=resourceProfile(s,actorId,system)?.skills[key];
+ if(!e?.next)return Infinity;
+ // For C completed points and F available setbacks the total is
+ // C + min(F, floor(C/2) + 1). Both limits must reach the next threshold.
+ const required=Math.max(e.next-e.setbacks,Math.ceil((e.next-1)*2/3));
+ const credit=(required*60-e.successes*120)*scale-Math.round(e.towardPractice*scale);
+ return Math.ceil(credit/(Math.min(seconds,60)*(skill?2:1)*rate(density)));
 }
 
 // Structural contributions come from the established native architecture,
@@ -207,15 +253,15 @@ function structure(s,a,k,m,l){
 export function resourceProfile(s,actorId,system){
  if(!Object.hasOwn(resourceSkills,system)||!s.actors?.[actorId])return;
  const m=owner(s,actorId,system),l=s[system+'Laws']?.[m?.law];
- if(!l||!m||!(system==='martial'?m.awake:system==='arcane'?m.circle>=0:system==='runic'?m.order>=0:m.proofs?.length))return;
+ if(!l||!active(system,m))return;
  const evidence=experience(s,actorId);
  const skills=Object.fromEntries(Object.entries(resourceSkills[system]).map(([key,label])=>
   [key,practice(key,label,evidence.get(system+'/'+key))]));
  const [flow,precision,refinement,concentration,coordination]=Object.values(skills).map(x=>x.bonus);
  const foundation=structure(s,actorId,system,m,l);
  const condition=Math.min(foundation.condition??100,architectureCondition(s,actorId,system));
- // Percent indices are inputs to requirements. They do not multiply the
- // native capacity, income or spell effects. Skills cannot mask a collapse.
+ // Native owners price the effect of each index on a paid action.
+ // Handling never creates a reserve or erases structural collapse.
  const quality={
   purity:60+foundation.purity+6*refinement,
   density:100+foundation.density+20*concentration,

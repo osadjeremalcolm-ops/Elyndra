@@ -1,6 +1,6 @@
 // Requirements read the existing journals. They never award practice, native
 // access, consent or a second roll. A declared floor is separate from a DC.
-import {trainingEvidence} from './skill-practice.mjs';
+import {skillStage,skillTier,trainingEvidence} from './skill-practice.mjs';
 import {resourceProfile,resourceSkills,validFocus} from './resource-mastery.mjs';
 import {nativeFoundations} from './native-foundations.mjs';
 
@@ -17,7 +17,8 @@ export function validRequirements(r,system){
   if(!roles.includes(role)||!filled(groups))return false;
   for(const [kind,needs] of Object.entries(groups)){
    if(!['skills','resources','quality'].includes(kind)||!filled(needs)||kind!=='skills'&&!system)return false;
-   for(const [key,min] of Object.entries(needs)){
+   for(const [key,value] of Object.entries(needs)){
+    const min=kind==='quality'?value:skillTier(value);
     const k=kind+':'+key;
     if(!id(key)||kind==='skills'&&!/^[a-z][a-z0-9-]{0,79}$/.test(key)||seen.has(k)||!Number.isSafeInteger(min)||min<1||
       (kind==='quality'?!Object.hasOwn(qualityLimits,key)||min>qualityLimits[key]:min>5)||
@@ -29,12 +30,24 @@ export function validRequirements(r,system){
  return true;
 }
 
+// The name and number of the same skill stage must describe one design.
+// Operate on validated definitions and preserve original manuscript text.
+export function numericRequirements(r){
+ if(!r)return r;
+ const out=structuredClone(r);
+ for(const groups of Object.values(out))for(const kind of ['skills','resources']){
+  for(const key of Object.keys(groups[kind]??{}))groups[kind][key]=skillTier(groups[kind][key]);
+ }
+ return out;
+}
+
 export function evaluateRequirements(s,actorId,requirements,system,primary){
  const rows=[],missing=[];
  let profile,looked=false,adjustment=0;
  for(const role of roles)for(const [kind,needs] of Object.entries(requirements[role]??{})){
   if(kind!=='skills'&&!looked){profile=resourceProfile(s,actorId,system);looked=true;}
-  for(const [key,minimum] of Object.entries(needs)){
+  for(const [key,value] of Object.entries(needs)){
+   const minimum=kind==='quality'?value:skillTier(value);
    let current;
    if(kind==='skills'){
     const e=trainingEvidence(s,actorId,key);
@@ -42,6 +55,10 @@ export function evaluateRequirements(s,actorId,requirements,system,primary){
    }else current=kind==='quality'?profile?.quality[key]:profile?.skills[key]?.bonus;
    const met=current!==undefined&&current>=minimum;
    const row={kind,key,current:current??0,minimum,met,role};
+   if(kind!=='quality'){
+    row.minimumStage=skillStage(minimum);
+    if(current!==undefined)row.currentStage=skillStage(current);
+   }
    rows.push(row);
    if(role==='mandatory'){if(!met)missing.push(row);continue;}
    if(current===undefined)continue;

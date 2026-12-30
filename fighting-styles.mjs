@@ -8,7 +8,7 @@ import {progress,contested,timedAction} from './skill-practice.mjs';
 import {weaponSkill} from './weapon-training.mjs';
 import {activeRecovery} from './combat-timing.mjs';
 import {heldPracticeWeapon} from './crafted-equipment.mjs';
-import {evaluateRequirements} from './technique-requirements.mjs';
+import {evaluateRequirements,numericRequirements} from './technique-requirements.mjs';
 
 const own=(o,k)=>o!=null&&Object.hasOwn(o,k);
 const valid=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!own(Object.prototype,k);
@@ -42,7 +42,7 @@ function unchanged(m,p,x){
   seen.add(id);
   const now=moveOf(m,id),old=moveOf(p,id);
   if(!old||!now||['skill','form','intensity','system','opposition','seconds'].some(k=>old[k]!==now[k])||
-     !isDeepStrictEqual(now.foundations,old.foundations)||
+     !isDeepStrictEqual(numericRequirements(now.foundations),numericRequirements(old.foundations))||
      !isDeepStrictEqual(now.requiresMoves?.toSorted(),old.requiresMoves?.toSorted()))return false;
   if(now.requiresMoves)remaining.push(...now.requiresMoves);
  }
@@ -94,13 +94,15 @@ export function movementReader(s,a,fact,book){
  };
 }
 const styleThresholds=[[10,1],[25,3],[60,6],[150,10]];
+const movementStages=['Proven','Practised','Skilled','Expert','Mastered'];
+export const movementStage=(rank,proven)=>proven?movementStages[rank]:'Unproven';
 export const nextStylePractice=rank=>styleThresholds[rank]?.[0];
 function degree(e){
  const p=progress(e);
  // Higher control requires evidence under pressure. Rehearsal alone
  // can prove the movement but cannot establish battlefield mastery.
  const rank=styleThresholds.filter(([n,k])=>p.practice>=n&&e.contacts>=k).length;
- return {proven:e.proven,practice:p.practice,contacts:e.contacts,rank};
+ return {proven:e.proven,practice:p.practice,contacts:e.contacts,rank,stage:movementStage(rank,e.proven)};
 }
 function evidence(s,h){
  const r=h.result,c=r.combat,d=r.check?.method;

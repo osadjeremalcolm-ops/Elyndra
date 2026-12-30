@@ -1,6 +1,7 @@
 import {workGrade} from './creation-grades.mjs';
 import {newPhysicalSkills} from './weapon-training.mjs';
-import {validRequirements} from './technique-requirements.mjs';
+import {numericRequirements,validRequirements} from './technique-requirements.mjs';
+import {skillStage} from './skill-practice.mjs';
 import {movementReader,fightingSources} from './fighting-styles.mjs';
 // A method lives on a known world entry. Its plays are actual, individual
 // skill checks. There is no parallel clock, random stream or XP counter.
@@ -35,7 +36,7 @@ function structure(m){
   if(!roles.has(x.role))roles.set(x.role,roles.size);
   return [roles.get(x.role),x.skill,x.opposition,x.seconds,...outcomes.map(k=>list(x[k])),
    ...(m.kind==='fighting'?[x.form,x.intensity,x.system]:[]),
-   ...(x.foundations||x.requiresMoves?[x.foundations??null,list(x.requiresMoves)]:[])];
+   ...(x.foundations||x.requiresMoves?[numericRequirements(x.foundations)??null,list(x.requiresMoves)]:[])];
  })];
 }
 // Proof can carry between sessions. A pupil must still be able to reach
@@ -94,6 +95,7 @@ export function draftMethod(s,author,proposal,hash){
  if(!only(proposal,['name','kind','starts','limit','moves','parent']))return null;
  const method={...structuredClone(proposal),author};
  try{validateMethod(s,{kind:'fact',revision:s.revision,method});}catch{return null;}
+ for(const x of method.moves)if(x.foundations)x.foundations=numericRequirements(x.foundations);
  const shape=structure(method),id='fact-method-'+hash([author,shape]).slice(0,32);
  const existing=s.world.facts[id];
  if(existing)return s.actors[author].knowledge.includes(id)&&isDeepStrictEqual(existing.method,method)?{id}:null;
@@ -102,7 +104,7 @@ export function draftMethod(s,author,proposal,hash){
   ...(method.kind==='fighting'?[x.form,'intensity '+x.intensity,x.system]:[]),
   ...(x.requiresMoves?['demonstrate '+x.requiresMoves.map(k=>method.moves.find(v=>v.id===k).name).join(', ')]:[]),
   ...Object.entries(x.foundations??{}).flatMap(([role,groups])=>Object.entries(groups).map(([kind,levels])=>
-   role+' '+kind+' '+Object.entries(levels).map(([skill,n])=>skill+' '+n+(kind==='quality'?'%':'')).join(', '))),
+   role+' '+kind+' '+Object.entries(levels).map(([skill,n])=>skill+' '+n+(kind==='quality'?'%':' ('+skillStage(n)+')')).join(', '))),
   ...outcomes.filter(k=>x[k]?.length).map(k=>k+' → '+x[k].join(', '))].filter(Boolean).join(' · '))].join('\n');
  return {id,entry:{text,kind:'fact',discovery:'narrative',method}};
 }

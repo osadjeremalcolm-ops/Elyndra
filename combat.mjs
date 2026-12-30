@@ -24,7 +24,7 @@ import {tempoProfile,activeRecovery,validateRecovery,prepareTempo,exposedDefence
 import {groupDefinition,validateGroupState,prepareGroup,prepareGroupStrike,consumeGroup,coverAbsorption,groupView,clearGroupMovement} from './combat-team.mjs';
 import {validBattlefield,prepareBattlefield} from './military-native.mjs';
 import {recurringCombat,validCombatRoutine,completedCombat} from './combat-routine.mjs';
-import {deliveryPrecision,nativeEvasion,refinedNative,matchedNativeTracking,currentDeliveryLaw} from './native-combat-delivery.mjs';
+import {deliveryPrecision,nativeEvasion,refinedNative,matchedNativeTracking,currentDeliveryLaw,reinforceDelivery} from './native-combat-delivery.mjs';
 import {authorityContest} from './combat-authority.mjs';
 import {tacticalBreach,supportedPressure} from './combat-survival.mjs';
 import {domainContest,combinedAuthorityPressure} from './combat-domains.mjs';
@@ -841,6 +841,10 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
   if(!limited&&!other&&!disengage&&!(link&&link.mode!=='riposte'&&recovering.cause==='exertion'))return {reason:'combat-recovering'};
  }
  let reinforcement=prepareReinforcement(s,a,t,plans);if(reinforcement?.reason)return reinforcement;
+ if(reinforcement&&(c.kind!=='reinforce'||t.martialUse)){
+  reinforcement=reinforceDelivery(s,a,t,plans,reinforcement);
+  if(reinforcement.reason)return reinforcement;
+ }
  if(c.kind==='reinforce'){
   const window=reinforcementWindow(t);
   if(!reinforcement||s.time>Number.MAX_SAFE_INTEGER-seconds-window)return bad;
@@ -849,7 +853,13 @@ function prepareDelivery(s,q,t,seconds,plans,link){const c=t.combat;if(!c)return
   // previous one. Unused old energy is not refunded or transferred.
   const prior=c.replace&&activeReinforcement(s,a)?s.actors[a].combatReinforcement:null;
   const replaced=prior?{system:prior.effect.system,targetId:prior.targetId,until:prior.until}:null;
-  if(!t.martialUse){const plan=prepareSustainedForeign(s,a,t,plans,reinforcement,seconds);return !plan.reason&&replaced?{...plan,replaced}:plan;}
+  if(!t.martialUse){
+   const plan=prepareSustainedForeign(s,a,t,plans,reinforcement,seconds);
+   if(plan.reason)return plan;
+   plan.reinforcement=reinforceDelivery(s,a,t,plans,plan.reinforcement);
+   if(plan.reinforcement.reason)return plan.reinforcement;
+   return replaced?{...plan,replaced}:plan;
+  }
   const cost=reinforcement.vitalCost*SUSTAIN_COST*(reinforcement.allocation?.output??1)*(window/SUSTAIN_WINDOW);
   if(!int(cost,1))return {reason:'overflow'};
   if(s.martial[a].vital<cost)return {reason:'vital-force'};

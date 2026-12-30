@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resourceProfile,resourceSkills,resourceLesson,focusOptions,validFocus} from './resource-mastery.mjs';
+import {resourceProfile,resourceSkills,resourceLesson,resourcePracticeBoundary,focusOptions,validFocus,recordResourcePromotion} from './resource-mastery.mjs';
 import {withCalendarHistory} from './campaign-history.mjs';
 
 // Settled native receipts exercise the journal projection independently of
@@ -38,6 +38,39 @@ function event(system,kind,skill,elapsed=60){
    ...(skill?{resourceFocus:{system,skill}}:{}),[field]:{kind,success:true,...gains[kind]}}};
 }
 const martial=s=>resourceProfile(s,'a','martial');
+test('a player promotion uses the indexed paid lesson exactly once, never an NPC agenda or saved milestone',()=>{
+ for(const [system,[,,[kind]]] of Object.entries(paths)){
+  const s=fixture(),skill=resourceLesson(system,kind);
+  const project=({encounterAction:q,result:r})=>recordResourcePromotion(s,q,s.targets[q.targetId],r);
+  const first=event(system,kind,undefined,47*60);
+  first.result.sustained={sessions:47,requested:47};
+  first.result.aetherDensity=150;
+  first.result.resourcePromotion={system,skill,bonus:5};
+  let scans=0;
+  s.history=new Proxy({first},{ownKeys(t){scans++;return Reflect.ownKeys(t);}});
+  const h=event(system,kind);
+  h.result.aetherDensity=150;
+  s.actors.a.controller='world';
+  project(h);
+  assert.equal(h.result.resourcePromotion,undefined);
+  assert.equal(scans,0);
+  s.actors.a.controller='player';
+  withCalendarHistory(s,append=>{
+   const row=()=>resourceProfile(s,'a',system).skills[skill];
+   assert.equal(row().practice,58);
+   project(h);
+   assert.deepEqual(h.result.resourcePromotion,{system,skill,bonus:1});
+   assert.equal(row().practice,58);
+   s.history.paid=h;append(s,'paid');
+   assert.equal(row().practice,60);
+   assert.equal(row().stage,'Initiate');
+   const next=event(system,kind);
+   project(next);
+   assert.equal(next.result.resourcePromotion,undefined);
+   assert.equal(scans,1);
+  });
+ }
+});
 test('each path can earn all five practices without borrowing from another skill or actor',()=>{
  assert.deepEqual(Object.keys(resourceSkills).sort(),Object.keys(paths).sort());
  for(const [system,[,,kinds]] of Object.entries(paths)){
@@ -48,11 +81,16 @@ test('each path can earn all five practices without borrowing from another skill
    assert.ok(kind,system+' '+skill);
    const h=event(system,kind,skill);
    assert.ok(validFocus({...s.targets[h.encounterAction.targetId],resourceFocus:h.result.resourceFocus}));
-   s.history=Object.fromEntries(Array.from({length:75},(_,i)=>[i,structuredClone(h)]));
+   h.result.sustained={requested:7680,sessions:7680,stop:'requested'};
+   h.result.elapsed=7680*60;
+   s.history={batch:h};
    const p=resourceProfile(s,'a',system);
-   assert.equal(p.skills[skill].practice,150);
+   assert.equal(p.skills[skill].practice,15360);
    assert.equal(p.skills[skill].bonus,5);
+   assert.equal(p.skills[skill].stage,'Master');
    assert.equal(p.skills[skill].next,null);
+   assert.equal(p.skills[skill].nextStage,null);
+   assert.equal(resourcePracticeBoundary(s,'a',system,kind,skill,60),Infinity);
    assert.equal(Object.values(p.skills).filter(e=>e.practice).length,1);
    assert.ok(Object.keys(p.quality).some(k=>p.quality[k]>initial.quality[k]));
    assert.deepEqual(resourceProfile(s,'b',system),initial);
@@ -85,14 +123,90 @@ test('one paid focus redirects the default lesson and short cuts cannot multiply
 });
 
 test('sustained work counts only completed sessions and reaches the same thresholds as separate actions',()=>{
- const s=fixture(),single=fixture(),h=event('martial','circulate',undefined,600);
- h.result.sustained={requested:10000,sessions:10,stop:'reserve-full'};
+ const s=fixture(),single=fixture(),h=event('martial','circulate',undefined,14400);
+ h.result.sustained={requested:10000,sessions:240,stop:'reserve-full'};
  s.history.batch=h;
- for(let i=0;i<10;i++)single.history[i]=event('martial','circulate');
+ for(let i=0;i<240;i++)single.history[i]=event('martial','circulate');
  assert.deepEqual(martial(single),martial(s));
  assert.equal(martial(s).skills.circulation.bonus,2);
+ assert.equal(martial(s).skills.circulation.stage,'Apprentice');
  h.result.sustained.sessions=0;
  assert.equal(martial(s).skills.circulation.practice,0);
+});
+
+test('pauses between NPC exercises do not count as handling time',()=>{
+ const s=fixture();
+ const h=event('martial','circulate',undefined,330);
+ h.result.sustained={sessions:4,requested:4,intervals:210};
+ s.history.paid=h;
+ assert.equal(martial(s).skills.circulation.practice,2);
+ h.result.sustained.intervals=-1;
+ assert.equal(martial(s).skills.circulation.practice,0);
+});
+
+test('ninety seconds of paid channel work leaves a novice, with all practice still credited',()=>{
+ const s=fixture();
+ for(let i=0;i<3;i++)s.history[i]=event('martial','circulate','compression',30);
+ const e=martial(s).skills.compression;
+ assert.equal(e.practice,3);
+ assert.equal(e.bonus,0);
+ assert.equal(e.stage,'Novice');
+ assert.equal(e.next,60);
+ assert.equal(e.nextStage,'Initiate');
+ assert.equal(martial(s).quality.density,100);
+ assert.equal(resourcePracticeBoundary(s,'a','martial','circulate','compression',30),57);
+});
+
+test('only paid successes use the local density at settlement, with exact pooling and a bounded influence',()=>{
+ const exercise=(density,seconds=60)=>{
+  const h=event('martial','circulate','compression',seconds);
+  if(density!==undefined)h.result.aetherDensity=density;
+  return h;
+ };
+ for(const [density,points,sessions] of [[20,8,38],[60,8,38],[undefined,10,30],[100,10,30],[150,12,24],[200,12,24]]){
+  const s=fixture();
+  assert.equal(resourcePracticeBoundary(s,'a','martial','circulate','compression',60,density),sessions);
+  for(let i=0;i<5;i++)s.history[i]=exercise(density);
+  assert.equal(martial(s).skills.compression.practice,points);
+  const x=exercise(density,60*5);
+  x.result.sustained={requested:100,sessions:5};
+  const single={...s,history:{x}};
+  assert.deepEqual(martial(s),martial(single));
+ }
+ const s=fixture(),split=fixture();
+ for(const [i,density] of [61,135,149,77,67].entries()){
+  s.history[i]=exercise(density);
+  for(let n=0;n<60;n++)split.history[i*60+n]=exercise(density,1);
+ }
+ assert.deepEqual(martial(s),martial(split));
+ assert.equal(martial(s).skills.compression.practice,9);
+ assert.equal(martial(s).skills.compression.towardPractice,53.4);
+ const until=resourcePracticeBoundary(s,'a','martial','circulate','compression',27,137);
+ for(let i=0;i<until;i++){
+  assert.equal(martial(s).skills.compression.bonus,0);
+  s.history['work-'+i]=exercise(137,27);
+ }
+ assert.equal(martial(s).skills.compression.bonus,1);
+ assert.equal(martial(s).quality.density,120);
+});
+
+test('the next proficiency boundary includes only setbacks released by further success',()=>{
+ const s=fixture();
+ for(let i=0;i<100;i++){
+  const h=event('martial','circulate','control');
+  h.result.aetherDensity=200;
+  h.result.cultivation.success=h.result.success=false;
+  h.result.cultivation.vitalDelta=0;
+  s.history[i]=h;
+ }
+ assert.equal(martial(s).skills.control.setbacks,100);
+ assert.equal(martial(s).skills.control.practice,1);
+ assert.equal(resourcePracticeBoundary(s,'a','martial','circulate','control',60),20);
+ for(let i=0;i<20;i++){
+  assert.equal(martial(s).skills.control.bonus,0);
+  s.history['work-'+i]=event('martial','circulate','control');
+ }
+ assert.equal(martial(s).skills.control.bonus,1);
 });
 
 test('no credit from previews, refusals, missing attribution, empty recovery, interruption or a different owner',()=>{

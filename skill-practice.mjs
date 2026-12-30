@@ -19,12 +19,17 @@ export function contested(r){
  return needed>1&&needed<=20;
 }
 
+// A teacher can name the stage without disclosing the student's ledger.
+// These are practice stages, not professional credentials or native realms.
+const stages=Object.freeze(['Novice','Initiate','Apprentice','Adept','Expert','Master']);
+export const skillStage=tier=>Number.isInteger(tier)?stages[tier]:undefined;
+export const skillTier=value=>typeof value==='string'?stages.indexOf(value):value;
 const steps=[3,10,25,60,150];
-const bonus=n=>steps.filter(min=>n>=min).length;
 
-function progress(e){
+function progress(e,thresholds=steps){
  const practice=e.successes*2+Math.min(e.setbacks,e.successes+1);
- return {...e,practice,bonus:bonus(practice),next:steps.find(n=>practice<n)??null};
+ const bonus=thresholds.filter(min=>practice>=min).length;
+ return {...e,practice,bonus,next:thresholds[bonus]??null};
 }
 function earlierLesson(s,h){
  const {targetId,skill,personalDc}=h.priorPractice;
@@ -56,7 +61,7 @@ function experience(s,actor){
   cursor.through=checks.length;
   tallies.set(checks,cursor);
  }
- return [...bySkill.values()].map(progress);
+ return [...bySkill.values()].map(e=>progress(e));
 }
 function advancement(old,won){
  const next=progress({successes:old.successes+Number(won),setbacks:old.setbacks+Number(!won)});

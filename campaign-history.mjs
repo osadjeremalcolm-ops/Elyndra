@@ -90,6 +90,11 @@ export function withCalendarHistory(start,run){
  }
 }
 const rowsFor=s=>s[index]??calendarRows.get(s.history);
+// Outside a scheduled passage a single action can also cross dawn. Share
+// one read of the journal for all resident profiles at that boundary.
+export function withPractitionerHistory(s,run){
+ return !s.history||rowsFor(s)?.nativeByActor?run():withCalendarHistory(s,run);
+}
 export const calendarControl=s=>calendarRows.get(s.history)?.control;
 // The map belongs to the current private journal, never the save. Only
 // catalogue addresses may be shared between instants. Conditions stay live.

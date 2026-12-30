@@ -1,5 +1,7 @@
 // Combat conversion for explicitly refined native laws. No additional resource
 // owner, generic cultivation rank or unearned inheritance is introduced here.
+import {resourceProfile} from './resource-mastery.mjs';
+import {personalRelease} from './combat-ancestry.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
@@ -202,6 +204,42 @@ export function currentDeliveryLaw(s,a,t,system,plans={}){
  if(s.embodiedAscension!==true)return false;
  const [m,laws]=pair(s,system,a,t,plans),l=laws?.[m?.law];
  return !!(system==='martial'?l?.mc01?.refinementDepthPercent:system==='arcane'||system==='runic'?l?.masteryGrowth:system==='soul'?l?.refinementRequirements&&l.perception>=7200:system==='dimensional'?l?.studyRequirements?.orientation>=43200:system==='transmutation'?l?.studyRequirements?.vital>=57600:system==='covenant'?l?.studyRequirements?.communication>=28800:system==='mysticism'?l?.liturgyRequirements?.[0]>=3600:system==='godhood'?l?.alignmentRequirements?.[0]>=4800:false);
+}
+
+// Per thousand of the personal, paid part only. Existing anatomy already
+// prices refined channels, vessels and cores. Count the practitioner's
+// extra handling here, without multiplying that structure a second time.
+// Stability attenuates the added margin, never the underlying delivery.
+const ordinary=Object.freeze({output:0,saving:0});
+export function releaseQuality(s,a,t,system,plans){
+ if(!currentDeliveryLaw(s,a,t,system,plans)||!personalRelease(s,a,t,plans,system))return ordinary;
+ if(system==='mysticism'&&!plans.mysticism.charge||system==='transmutation'&&plans.transmutation.consume)return ordinary;
+ if(system==='runic'&&s.runic[a].law!==s.runicPatterns[s.runicSites[t.runicUse.site].pattern].law)return ordinary;
+ const profile=resourceProfile(s,a,system);
+ if(!profile)return ordinary;
+ const {quality:q,foundation:f}=profile,flow=q.throughput-100;
+ // Affinity matters when energy must fit a body, carrier or partner.
+ const aligned=t.combat.reinforcement||t.combat.imbue||system==='covenant'||system==='mysticism';
+ const delivery=3*(q.potency-100)+(q.density-f.density-100)/2+(aligned?q.affinity-50:0);
+ const output=Math.floor(Math.min(60+3*flow,delivery)*q.stability/100);
+ const saving=Math.floor(4*(q.purity-f.purity-60+flow)*q.stability/100);
+ return {output,saving};
+}
+// Establish the quality of a paid enhancement once. Never rescale its
+// prepaid contacts or increase a spatial step's reach or a grant's life.
+// Runic braces already took this path through their paid counter.
+export function reinforceDelivery(s,a,t,plans,effect){
+ if(effect.system==='runic'||effect.prepaid)return effect;
+ const {output}=releaseQuality(s,a,t,effect.system,plans);
+ if(!output)return effect;
+ const result={...effect};
+ for(const key of ['addedResistance','addedForce','addedSpeed','addedAcceleration','addedReflexes']){
+  if(!effect[key])continue;
+  const value=BigInt(effect[key])*BigInt(1000+output)/1000n;
+  if(value>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
+  result[key]=Number(value);
+ }
+ return result;
 }
 
 // Native output already accounts for several kinds of wear and strain.
