@@ -126,15 +126,17 @@ const rate=density=>Number.isSafeInteger(density)?Math.max(160,Math.min(250,100+
 // skills, and a completed proof tests the whole method in a single act.
 // A proof is an individual native action and can never be batched.
 const routine=new Set(['circulate','meditate','charge-core','enterprise-charge','recover','generate-charge','prepare-rite','regulate','stabilize']);
+const basic=(system,kind)=>routine.has(kind)||system==='covenant'&&kind==='resonate';
+const theory=kind=>kind==='study'||kind.startsWith('study-')&&kind!=='study-technique';
+const repeatable=(system,kind)=>basic(system,kind)||theory(kind);
 const proofWork=new Set(['prove-technique','prove-network','prove-aura','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex',
  'prove-spell','advance-circle','integrate-circuit','forge-personal-law','unify-law','fortify','core','palace','refine','multiplicity','prove-sovereignty',
  'advance-order','link-realm','form-inner-world','establish-dominion','integrate-systems','imprint-heredity','reconstruct-species','unify-primordial',
  'seal-pact','prove-spirit-form','evolve-spirit','integrate-spirit','form-vessel','seal-theophany']);
 function lessonSeconds(system,kind,seconds,n=1){
- if(routine.has(kind)||system==='covenant'&&kind==='resonate')return Math.min(seconds,60*n);
+ if(basic(system,kind))return Math.min(seconds,60*n);
  if(proofWork.has(kind))return 3*Math.max(120,Math.min(seconds,300));
- const study=kind==='study'||kind.startsWith('study-')&&kind!=='study-technique';
- return Math.min(seconds,300*n)*(study?1:2);
+ return Math.min(seconds,300*n)*(theory(kind)?1:2);
 }
 
 // One practical application trains the practitioner's own handling skill,
@@ -177,10 +179,11 @@ function earnedLesson(s,a,q,r,t,use){
  const gaps=r.sustained?.intervals??0;
  if(!Number.isSafeInteger(gaps)||gaps<0||gaps>=r.elapsed||r.elapsed-gaps<n||n>1&&proofWork.has(p.kind))return;
  const paid=(r.success?lessonSeconds(system,p.kind,r.elapsed-gaps,n):Math.min(r.elapsed,60))*(f?2:1);
- return {system,skill,key:system+'/'+skill,completed:r.success?paid*rate(r.aetherDensity):0,failed:r.success?0:paid};
+ const completed=r.success?paid*rate(r.aetherDensity):0;
+ return {system,skill,key:system+'/'+skill,completed,drills:repeatable(system,p.kind)?completed:0,failed:r.success?0:paid};
 }
 function addLesson(e,x){
- return {completed:(e?.completed??0)+x.completed,failed:(e?.failed??0)+x.failed};
+ return {completed:(e?.completed??0)+x.completed,drills:(e?.drills??0)+(x.drills??0),failed:(e?.failed??0)+x.failed};
 }
 function collect(s,a,h,totals){
  const q=h.encounterAction;
@@ -278,11 +281,19 @@ function demonstrated(system,m,work){
  }
 }
 
-// Half an hour for the first step at neutral density in a focused drill.
-// Later steps reward longer, harder practice without requiring a realm.
-const resourceSteps=Object.freeze([60,180,540,1440,4320]);
+// A focused introductory lesson stays accessible. Each successive step
+// needs four times the accumulated practice. Neither age nor realm can
+// promote a practitioner. The demonstrated floor stops at Adept.
+export const resourceSteps=Object.freeze([60,240,960,3840,15360,61440,245760,983040,3932160,15728640]);
+const drillLimit=resourceSteps[3]*60*scale;
+// The first Expert threshold of theory and routine work earns full
+// credit. Thereafter four drill units equal one applied unit. Sum before
+// rounding so order, grouping and pauses cannot change the award.
+function credited({completed=0,drills=0}={}){
+ return completed-3*Math.max(0,drills-drillLimit)/4;
+}
 function practice(key,label,e,floor=0){
- const {completed=0,failed=0}=e??{};
+ const completed=credited(e),{failed=0,drills=0}=e??{};
  // One minute of incidental handling is half a deliberate lesson. Preserve
  // odd practice points without admitting a fractional setback or bonus.
  const successes=Math.floor(completed/(60*scale))/2,setbacks=Math.floor(failed/120);
@@ -292,6 +303,7 @@ function practice(key,label,e,floor=0){
  const {practice,bonus:practiceBonus}=progress({successes,setbacks:credit},resourceSteps);
  const bonus=Math.max(floor,practiceBonus),next=resourceSteps[bonus]??null;
  return {skill:key,label,practice,bonus,next,stage:skillStage(bonus),nextStage:skillStage(bonus+1)??null,
+  routineRate:drills>=drillLimit?25:100,
   ...(floor?{demonstrated:floor,demonstratedStage:skillStage(floor),practiceBonus,practiceStage:skillStage(practiceBonus)}:{}),
   successes,setbacks,towardPractice:(completed%(60*scale))/scale,practiceUnit:60};
 }
@@ -318,13 +330,20 @@ export function recordResourcePromotion(s,q,t,r,use){
 export function resourcePracticeBoundary(s,actorId,system,kind,skill,seconds,density=100){
  const key=skill??resourceLesson(system,kind);
  if(!key||!Number.isSafeInteger(seconds)||seconds<1||!options(system,kind)?.includes(key))return Infinity;
- const e=resourceProfile(s,actorId,system)?.skills[key];
- if(!e?.next)return Infinity;
+ const m=owner(s,actorId,system),l=s[system+'Laws']?.[m?.law];
+ if(!l||!active(system,m)||!s.actors?.[actorId])return Infinity;
+ const evidence=experience(s,actorId).get(system+'/'+key);
+ const floor=demonstrated(system,m,retainedWork(s,system,m,l))[key];
+ const e=practice(key,resourceSkills[system][key],evidence,floor);
+ if(!e.next)return Infinity;
  // For C completed points and F available setbacks the total is
  // C + min(F, floor(C/2) + 1). Both limits must reach the next threshold.
  const required=Math.max(e.next-e.setbacks,Math.ceil((e.next-1)*2/3));
- const credit=(required*60-e.successes*120)*scale-Math.round(e.towardPractice*scale);
- return Math.ceil(credit/(lessonSeconds(system,kind,seconds)*(skill?2:1)*rate(density)));
+ const credit=required*60*scale-credited(evidence);
+ // Invert the taper exactly, even when a single exercise straddles it.
+ const left=Math.max(0,drillLimit-(evidence?.drills??0));
+ const units=repeatable(system,kind)?credit+3*Math.max(0,credit-left):credit;
+ return Math.ceil(units/(lessonSeconds(system,kind,seconds)*(skill?2:1)*rate(density)));
 }
 
 // Structural contributions come from the established native architecture,
@@ -380,18 +399,18 @@ export function resourceProfile(s,actorId,system){
  const [flow,precision,refinement,concentration,coordination]=Object.values(skills).map(x=>x.bonus);
  const foundation=structure(s,actorId,system,m,l,work);
  const condition=Math.min(foundation.condition??100,architectureCondition(s,actorId,system));
- // Native owners price the effect of each index on a paid action.
- // Handling never creates a reserve or erases structural collapse.
+ // Spread the previous quality ranges across all ten earned steps.
+ // Extending the ladder never multiplies discharge, storage or savings.
  const quality={
-  purity:60+foundation.purity+6*refinement,
-  density:100+foundation.density+20*concentration,
-  potency:100+2*(precision+concentration),
+  purity:60+foundation.purity+3*refinement,
+  density:100+foundation.density+10*concentration,
+  potency:100+precision+concentration,
   // Precision can contain up to half of a disturbance. It cannot repair
   // a damaged structure or turn a compromised channel into a perfect one.
-  stability:condition+Math.min(Math.floor(condition*precision/50),Math.floor((100-condition)*precision/10)),
-  throughput:100+4*flow,
-  recovery:100+2*(flow+refinement),
-  affinity:50+8*coordination+2*precision
+  stability:condition+Math.min(Math.floor(condition*precision/100),Math.floor((100-condition)*precision/20)),
+  throughput:100+2*flow,
+  recovery:100+flow+refinement,
+  affinity:50+4*coordination+precision
  };
  return {system,skills,quality,foundation:{...foundation,condition}};
 }

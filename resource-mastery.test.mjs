@@ -81,14 +81,17 @@ test('each path can earn all five practices without borrowing from another skill
    assert.ok(kind,system+' '+skill);
    const h=event(system,kind,skill);
    assert.ok(validFocus({...s.targets[h.encounterAction.targetId],resourceFocus:h.result.resourceFocus}));
-   h.result.sustained={requested:7680,sessions:7680,stop:'requested'};
-   h.result.elapsed=7680*60;
+   const applied=['study-technique','practice-spell','practice-pattern'].includes(kind);
+   // Exercise long-run arithmetic on compressed, attributed history.
+   // The test never requests an actual skip or assumes time is free.
+   const sessions=applied?15728640/4:(3840+4*(15728640-3840))/2;
+   h.result.sustained={requested:sessions,sessions,stop:'requested'};
+   h.result.elapsed=sessions*60;
    s.history={batch:h};
    const p=resourceProfile(s,'a',system);
-   const applied=['study-technique','practice-spell','practice-pattern'].includes(kind);
-   assert.equal(p.skills[skill].practice,applied?30720:15360);
-   assert.equal(p.skills[skill].bonus,5);
-   assert.equal(p.skills[skill].stage,'Master');
+   assert.equal(p.skills[skill].practice,15728640);
+   assert.equal(p.skills[skill].bonus,10);
+   assert.equal(p.skills[skill].stage,'Pinnacle');
    assert.equal(p.skills[skill].next,null);
    assert.equal(p.skills[skill].nextStage,null);
    assert.equal(resourcePracticeBoundary(s,'a',system,kind,skill,60),Infinity);
@@ -188,7 +191,7 @@ test('only paid successes use the local density at settlement, with exact poolin
   s.history['work-'+i]=exercise(137,27);
  }
  assert.equal(martial(s).skills.compression.bonus,1);
- assert.equal(martial(s).quality.density,120);
+ assert.equal(martial(s).quality.density,110);
 });
 
 test('the next proficiency boundary includes only setbacks released by further success',()=>{
@@ -286,5 +289,5 @@ test('partial refinement does not count as a finished channel or a fully mastere
  assert.equal(soul.foundation.condition,80);
  assert.equal(soul.skills.pressure.demonstrated,1);
  assert.equal(soul.skills.pressure.practice,0);
- assert.equal(soul.quality.stability,81);
+ assert.equal(soul.quality.stability,80);
 });

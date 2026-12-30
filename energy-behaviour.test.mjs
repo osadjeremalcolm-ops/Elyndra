@@ -116,17 +116,17 @@ test('residual load is local, reads the last real settlement despite numeric req
 });
 test('pressure follows the actual share of the source and quality affects both settlement and a local working',()=>{
  const basic={purity:60,density:100,stability:100,throughput:100,recovery:100,affinity:50};
- const expert={purity:100,density:240,stability:100,throughput:120,recovery:120,affinity:100};
+ const pinnacle={purity:100,density:240,stability:100,throughput:120,recovery:120,affinity:100};
  const wound={...basic,stability:30};
  assert.equal(releasePressure(basic,1,1000).load,0);
  assert.deepEqual(releasePressure(basic,4,5),releasePressure(basic,40000,50000));
  assert.deepEqual(releasePressure(basic,Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER),{load:100,rate:2});
- assert(releasePressure(expert,4,5).load<releasePressure(basic,4,5).load);
+ assert(releasePressure(pinnacle,4,5).load<releasePressure(basic,4,5).load);
  assert(releasePressure(wound,4,5).load>releasePressure(basic,4,5).load);
- assert(releasePressure(expert,4,5).rate>releasePressure(basic,4,5).rate);
- assert(usableStability(expert,40)>usableStability(basic,40));
+ assert(releasePressure(pinnacle,4,5).rate>releasePressure(basic,4,5).rate);
+ assert(usableStability(pinnacle,40)>usableStability(basic,40));
  assert.equal(weaveYield(16,basic,0),5);
- assert(weaveYield(16,expert,0)>weaveYield(16,basic,0));
+ assert(weaveYield(16,pinnacle,0)>weaveYield(16,basic,0));
  assert(weaveYield(16,wound,95)<weaveYield(16,basic,0));
- assert.equal(weaveYield(999999,expert,0),10);
+ assert.equal(weaveYield(999999,pinnacle,0),10);
 });

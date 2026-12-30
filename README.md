@@ -981,7 +981,7 @@ A Windholm mage can learn the sword from a guard, fence with a paid bodily encha
 - Use an ordinary contextual check for a demanding lesson, including a willing partner or independently resolved opponent where appropriate. Routine movements still use time and effort without a check. Use `unarmed`, `wrestling`, `swordsmanship`, `polearms`, `axes`, `blunt-weapons`, `short-blades` or `close-weapons`. Footwork is a separate practical skill for mobile defence.
 - A close strike adds the matching skill to the existing roll. A physical grapple, pin, hold, escape, disarm or contested capture uses wrestling against wrestling. Being held, recovering, exhausted or unable to move prevents footwork. An offer of surrender, granting quarter or escaping a magical binding uses its own rules.
 - The attack keeps general proficiency and its existing equipment and native contributions. The matching background uses the stronger of a specialty and an occupational degree. Add the existing practical bonus, with the combined learned contribution capped at +8. This first balance choice changes accuracy or defence only. Body, injury, weapon integrity, armour and actual native effects continue to decide impact.
-- Contested contact and drills use one practical history. A success earns two practice points. Setbacks contribute one each, up to one more setback than successes. The existing bonus thresholds are 3, 10, 25, 60 and 150. Previews, impossible or guaranteed attacks, interruptions, rejected requests and repeated delivery of a request add nothing. Earlier combat without skill evidence stays unchanged.
+- Contested contact and drills use one practical history. A success earns two practice points. Setbacks contribute one each, up to one more setback than successes. The check bonus thresholds are 3, 10, 25, 60 and 150. [Higher skill stages](#technique-foundations-and-resource-practice) continue after the bonus caps. Previews, impossible or guaranteed attacks, interruptions, rejected requests and repeated delivery of a request add nothing. Earlier combat without skill evidence stays unchanged.
 - Identity comes from the delivered weapon. Positive functional properties such as `weapon-sword`, `weapon-polearm`, `weapon-short-blade` or `weapon-ranged` can identify a family. Older equipment uses conservative whole words in the item name. Unknown and mixed close weapons use general close-weapons practice. Recognised ranged weapons, non-contact powers, area attacks and projected blades receive no close bonus. Fusion respects the source items.
 
 ### Paid enhancements
@@ -3009,7 +3009,7 @@ For an existing named native method use a separate, authenticated `gm-register` 
 
 One registration binds the underlying named subject across locations and teachers. Each specified phase replaces only its default foundation rows. Omitted phases retain their usual demands. Existing anatomy, stage, proof, materials, permissions, costs, injury and opposition checks always run. Anonymous applications get their normal difficulty and cannot be used to impose a gate on a whole discipline. Do not guess a phase for a manual that already requires a personal demonstration.
 
-**Balance.** The three phases are `learn`, `prove` and `use`. A given skill or quality has one role per phase. Skill levels are 1–5. For an ordinary skill take the strongest of existing practice, professional mastery and speciality, capped at five. A missed recommendation costs one point. Exceeding it by a tier or five percentage points adds one. Stability only penalises a shortfall. Meeting optional support adds one. The rolled ordinary skill does not earn a second positive bonus. A prerequisite sets a floor and offers no additional bonus. The combined change to a check is capped at −3 to +2. An unaffordable action remains unaffordable. Foundations add no extra die or reserve.
+**Balance.** The three phases are `learn`, `prove` and `use`. A given skill or quality has one role per phase. Requirements accept tiers 1–10. Ordinary practice can meet any tier. A profession or speciality can support a requirement up to tier 5. Use the strongest applicable evidence once. The ordinary practice modifier stays capped at +5. A missed recommendation costs one point. Exceeding it by a tier or five percentage points adds one. Stability only penalises a shortfall. Meeting optional support adds one. The rolled ordinary skill does not earn a second positive bonus. A prerequisite sets a floor and offers no additional bonus. The combined change to a check is capped at −3 to +2. An unaffordable action remains unaffordable. Foundations add no extra die or reserve.
 
 Basic native work can benefit from familiarity. More involved work draws on a relevant speciality and practical skill. Advanced techniques can also depend on density or purity. Demanding applications check stability and can benefit from potency in combat, throughput during ordinary delivery, recovery in sustained or restorative work, or affinity in a shared or sacred working. The native discipline determines how much of the local supply can be converted and released.
 
@@ -3030,12 +3030,19 @@ Basic native work can benefit from familiarity. More involved work draws on a re
 | --- | ---: | ---: | ---: |
 | Novice | 0 | 0 | 0 |
 | Initiate | 1 | 3 | 60 |
-| Apprentice | 2 | 10 | 180 |
-| Adept | 3 | 25 | 540 |
-| Expert | 4 | 60 | 1,440 |
-| Master | 5 | 150 | 4,320 |
+| Apprentice | 2 | 10 | 240 |
+| Adept | 3 | 25 | 960 |
+| Expert | 4 | 60 | 3,840 |
+| Virtuoso | 5 | 150 | 15,360 |
+| Master | 6 | 900 | 61,440 |
+| Grandmaster | 7 | 4,500 | 245,760 |
+| Sage | 8 | 18,000 | 983,040 |
+| Transcendent | 9 | 72,000 | 3,932,160 |
+| Pinnacle | 10 | 288,000 | 15,728,640 |
 
-**Demonstrated skill and practice.** The existing record can demonstrate competence directly. For example, a sequence of finished meridians supports Vital circulation and a personally proven repertoire supports Spell weaving. The stronger of recorded practice and specific demonstrations sets proficiency. An earlier demonstration can establish up to Adept. It does not create practice points. Expert and Master require earned practice. The expanded record identifies a stage supported by demonstrations. A movement retains its own history from Unproven through Proven, Practised, Skilled, Expert and Mastered. Expertise in footwork never supplies a missing demonstration.
+**High mastery.** Read each column as the total earned for that specific skill. The first five ordinary thresholds keep their original check bonuses. The upper stages can qualify someone for a more demanding movement or method. A teacher can require Master Balance even though a Virtuoso and a Master both have a +5 practice modifier. Terms such as Grandmaster here apply to an individual skill. They confer no office, school title, professional licence or cultivation realm.
+
+**Demonstrated skill and practice.** The existing record can demonstrate competence directly. For example, a sequence of finished meridians supports Vital circulation and a personally proven repertoire supports Spell weaving. The stronger of recorded practice and specific demonstrations sets proficiency. An earlier demonstration can establish up to Adept. It does not create practice points. Expert and every higher resource stage require earned practice. The upper stages divide the existing range of resource quality into finer steps. Pinnacle reaches the original maximum for each handling contribution. The expanded record identifies a stage supported by demonstrations. A movement retains its own history from Unproven through Proven, Practised, Skilled, Expert and Mastered. Expertise in footwork never supplies a missing demonstration.
 
 **Playing a lesson.** Choose an offered `resourceFocus` on the existing cultivation action, for example `{"resourceFocus":"purification"}`. Where ordinary sustained training is legal, `{"resourceFocus":"purification","sustainedSessions":6}` requests six sessions under the normal time and world budget. Each payment can teach one handling skill. Short exercises pool before rounding. Practice at the ordinary reference density follows these rates.
 
@@ -3045,6 +3052,10 @@ Basic native work can benefit from familiarity. More involved work draws on a re
 | Theory and ordinary study | 1 per active minute, up to 5 | Up to 10 |
 | Integrated practical work | 2 per active minute, up to 10 | Up to 20 |
 | A designated, individual proof or breakthrough | 6–15 on success | 12–30 on success |
+
+**Diminishing returns.** The first 3,840 points of routine gathering, regulation and theory for a given skill earn full credit. Further drills and theory for that skill earn 25%. A different classroom, repeated short sessions or a change of teacher cannot reset that allowance. Integrated practice, successful releases and individual proofs retain their normal value. Their credit leaves the drill allowance intact. A sustained session crossing the limit splits the credit exactly. The expanded record shows when drills are at the reduced rate.
+
+For example, at ordinary density a pupil practising Arcane weaving for an hour in eligible focused spell exercises earns up to 240 points. The same hour of focused theory earns up to 120 points at first and 30 after the allowance. At these rates, reaching Master from zero takes 256 productive hours of integrated exercises or 1,952 hours of routine work alone. These are comparisons at the stated rates. No time gate, payable shortcut or automatic progress during a wait applies. Actual results depend on what the student can practise and pay for.
 
 Local Aether scales productive cultivation credit from 80% to 125%. Each receipt preserves the original conditions. Moving cannot reprice an earlier lesson. Rolled setbacks contribute limited credit after successful practice. No gain from waiting, gaps, a full vessel, uncompleted sessions or a failed release. When an eligible personal application succeeds, credit up to a minute of real use plus up to two minutes weighted by the share spent. Cap the extra credit at four seconds per unit paid. A borrowed contribution, prepaid hit or mixed order cannot teach the same release again.
 

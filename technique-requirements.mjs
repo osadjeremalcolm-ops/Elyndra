@@ -1,6 +1,6 @@
 // Requirements read the existing journals. They never award practice, native
 // access, consent or a second roll. A declared floor is separate from a DC.
-import {skillStage,skillTier,trainingEvidence} from './skill-practice.mjs';
+import {skillStage,skillTier,trainingEvidence,maxSkillTier,practiceBonusCap,ordinaryTier} from './skill-practice.mjs';
 import {resourceProfile,resourceSkills,validFocus} from './resource-mastery.mjs';
 import {nativeFoundations} from './native-foundations.mjs';
 import {energyState,usableStability} from './energy-behaviour.mjs';
@@ -22,7 +22,7 @@ export function validRequirements(r,system){
     const min=kind==='quality'?value:skillTier(value);
     const k=kind+':'+key;
     if(!id(key)||kind==='skills'&&!/^[a-z][a-z0-9-]{0,79}$/.test(key)||seen.has(k)||!Number.isSafeInteger(min)||min<1||
-      (kind==='quality'?!Object.hasOwn(qualityLimits,key)||min>qualityLimits[key]:min>5)||
+      (kind==='quality'?!Object.hasOwn(qualityLimits,key)||min>qualityLimits[key]:min>maxSkillTier)||
       kind==='resources'&&!Object.hasOwn(resourceSkills[system],key))return false;
     seen.add(k);
    }
@@ -52,7 +52,7 @@ export function evaluateRequirements(s,actorId,requirements,system,primary,phase
    let current;
    if(kind==='skills'){
     const e=trainingEvidence(s,actorId,key);
-    current=Math.min(5,Math.max(e.specialty,e.mastery,e.practice));
+    current=Math.max(ordinaryTier(e.count),Math.min(practiceBonusCap,Math.max(e.specialty,e.mastery)));
    }else if(profile&&kind==='quality'&&key==='stability'&&phase!=='learn'){
     current=usableStability(profile.quality,energyState(s,actorId,system,profile).load);
    }else current=kind==='quality'?profile?.quality[key]:profile?.skills[key]?.bonus;

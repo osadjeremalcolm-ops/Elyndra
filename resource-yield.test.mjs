@@ -87,7 +87,7 @@ test('real focused circulation stops on a new stage and reprices the next exerci
  assert.equal(out.result.sustained.stop,'resource-stage');
  assert.equal(out.result.sustained.sessions,30);
  const n=out.state,quality=resourceProfile(n,'a','arcane').quality;
- assert.equal(quality.purity,66);assert.equal(quality.recovery,102);
+ assert.equal(quality.purity,63);assert.equal(quality.recovery,101);
  let split=s;
  for(let i=0;i<out.result.sustained.sessions;i++){
   const turn=resolve(split,{...q(split,'fill'),inputs:{resourceFocus:'purification'}},'player');
@@ -99,11 +99,15 @@ test('real focused circulation stops on a new stage and reprices the next exerci
  assert.deepEqual(resourceProfile(split,'a','arcane'),resourceProfile(n,'a','arcane'));
  const utility={context:{successFacts:[]}};
  assert.equal(efficientCost(s,'a','arcane',s.arcaneLaws.ac,utility,100),100);
+ // The open core contributes one point of control in addition to the
+ // Initiate's three points of purity. Small uses still pay whole units.
+ assert.equal(quality.density,110);
  assert.equal(efficientCost(n,'a','arcane',n.arcaneLaws.ac,utility,100),99);
+ assert.equal(efficientCost(n,'a','arcane',n.arcaneLaws.ac,utility,400),396);
  for(const t of [{...utility,combat:{kind:'strike'}},{context:{successFacts:['fact-step-proven']}},{}])
-  assert.equal(efficientCost(n,'a','arcane',n.arcaneLaws.ac,t,100),100);
+  assert.equal(efficientCost(n,'a','arcane',n.arcaneLaws.ac,t,400),400);
  assert.equal(efficientCost(n,'a','arcane',n.arcaneLaws.ac,utility,1),1);
- assert.equal(recovered(n,'a','arcane',n.arcaneLaws.ac,100),104);
+ assert.equal(recovered(n,'a','arcane',n.arcaneLaws.ac,100),102);
  const again=resolveWithinTime(n,request,'player',s.time+86400,true);
  assert.deepEqual(again.result,out.result);
  assert.equal(again.state,n);

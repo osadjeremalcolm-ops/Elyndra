@@ -259,7 +259,9 @@ export function fightingDevelopment(s,id,hash,awareness,localTargets){
   const {skills,gaps}=foundations(s,id,schools,weapon);
   for(const skill of skills){
    const record=trainingEvidence(s,id,skill);
-   if(record.count>=150)continue;
+   // A known method can still need practice after the check bonus caps.
+   // Do not turn higher proficiency into a blanket demand for more drills.
+   if(record.count>=150&&!gaps.has(skill))continue;
    // One corrective drill after a fright need not become a career.
    const committed=record.specialty||record.mastery||record.count>=10||weapon===skill;
    const correcting=gaps.has(skill)||miss===skill||setback===skill||pressure&&skill==='footwork';

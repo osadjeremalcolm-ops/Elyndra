@@ -40,20 +40,20 @@ test('specific native proof across eight systems sets a floor without creating j
   assert.equal(p.practiceStage,'Novice',k);
   assert.equal(p.demonstratedStage,'Initiate',k);
   assert.equal(p.bonus,1,k);
-  assert.equal(p.next,180,k);
+  assert.equal(p.next,240,k);
   assert.deepEqual(s,before);
   withCalendarHistory(s,append=>{
-   for(let i=1;i<=90;i++){
+   for(let i=1;i<=120;i++){
     const h=use(k);
     validateEnergyUse(s,h);
     recordResourcePromotion(s,{actorId:'a',intent:'attempt'},null,h.result,h.energyUse);
-    if(i===90)assert.deepEqual(h.result.resourcePromotion,{system:k,skill,bonus:2});
+    if(i===120)assert.deepEqual(h.result.resourcePromotion,{system:k,skill,bonus:2});
     else assert.equal(h.result.resourcePromotion,undefined);
     s.history['action-'+i]=h;
     append(s,'action-'+i);
     const x=lesson(s,k);
     assert.equal(x.practice,2*i,k);
-    assert.equal(x.bonus,i<90?1:2,k);
+    assert.equal(x.bonus,i<120?1:2,k);
    }
    assert.deepEqual(lesson(s,k),resourceProfile({...s,history:structuredClone(s.history)},'a',k).skills[skill]);
   });
@@ -95,9 +95,12 @@ test('each earned tier needs its own full practice threshold and gives exactly o
   return {status:'committed',success:true,elapsed:60*count,sustained:{requested:count,sessions:count},
    resourceFocus:{system:k,skill:'weaving'},arcaneCultivation:{kind:'study-principle',success:true,studyDelta:count}};
  }
- for(const [i,threshold] of [60,180,540,1440,4320].entries()){
+ // These compressed journal entries check the threshold arithmetic only.
+ // One real request still obeys the native session and time limits.
+ const points=[60,240,960,3840,15360,61440,245760,983040,3932160,15728640];
+ for(const [i,threshold] of points.entries()){
   const before=lesson(s,k);
-  const count=(threshold-before.practice)/2;
+  const count=(threshold-before.practice)*(i>=4?4:1)/2;
   assert.equal(resourcePracticeBoundary(s,'a',k,target.arcane.kind,'weaving',60),count);
   const almost=success(count-1);
   recordResourcePromotion(s,q,target,almost);
@@ -112,7 +115,7 @@ test('each earned tier needs its own full practice threshold and gives exactly o
   assert.equal(lesson(s,k).bonus,i+1);
  }
  assert.equal(resourcePracticeBoundary(s,'a',k,target.arcane.kind,'weaving',60),Infinity);
- assert.equal(lesson(s,k).stage,'Master');
+ assert.equal(lesson(s,k).stage,'Pinnacle');
 });
 
 test('practical work, paced study, and hard proofs use different weights without counting idle time',()=>{
@@ -141,7 +144,7 @@ test('even fifteen proven spells cannot supply Expert, Master, a native grant, o
  for(const x of Object.values(s.arcane.a.spells))x.proven=true;
  assert.equal(lesson(s,'arcane').bonus,3);
  assert.equal(lesson(s,'arcane').practice,0);
- assert.equal(resourcePracticeBoundary(s,'a','arcane','circulate','weaving',60),720);
+ assert.equal(resourcePracticeBoundary(s,'a','arcane','circulate','weaving',60),1920);
  s.arcane.a.circle=-1;
  assert.equal(resourceProfile(s,'a','arcane'),undefined);
 });
@@ -185,4 +188,63 @@ test('every speciality has a path through ordinary practice, separate from one-t
   const choices=new Set(kinds.flatMap(kind=>focusOptions({[k]:{kind}})));
   assert.deepEqual([...choices].sort(),Object.keys(resourceSkills[k]).sort(),k);
  }
+});
+
+test('the old mastery total earns Expert and no background can supply high mastery',()=>{
+ const s=fixture('arcane'),k='arcane';
+ const add=(kind,count)=>{
+  const t=s.targets[kind]={arcane:{kind,law:'local'}};
+  const q={actorId:'a',intent:'cultivate-arcane',targetId:kind};
+  const r={status:'committed',success:true,elapsed:count*60,resourceFocus:{system:k,skill:'weaving'},
+   sustained:{sessions:count,requested:count},arcaneCultivation:{kind,success:true,studyDelta:1,practiceDelta:1},manaDelta:1};
+  recordResourcePromotion(s,q,t,r);
+  s.history['payment-'+Object.keys(s.history).length]={encounterAction:q,result:r};
+  return r.resourcePromotion;
+ };
+ add('study-principle',1920);
+ assert.equal(lesson(s,k).routineRate,25);
+ add('circulate',240);
+ assert.equal(lesson(s,k).stage,'Expert');
+ assert.equal(lesson(s,k).practice,3960);
+ assert.equal(resourcePracticeBoundary(s,'a',k,'study-principle','weaving',60),22800);
+ assert.equal(resourcePracticeBoundary(s,'a',k,'practice-spell','weaving',60),2850);
+ assert.equal(add('practice-spell',2850).bonus,5);
+ assert.equal(lesson(s,k).stage,'Virtuoso');
+ for(let i=0;i<12;i++)add('practice-spell',959);
+ add('practice-spell',11);
+ assert.equal(lesson(s,k).practice,61436);
+ assert.equal(resourcePracticeBoundary(s,'a',k,'practice-spell','weaving',60),1);
+ assert.equal(add('practice-spell',1).bonus,6);
+ assert.equal(lesson(s,k).stage,'Master');
+ assert.equal(lesson(s,k).practice,61440);
+ assert.equal(lesson(s,k).next,245760);
+});
+
+test('a partial drill crossing the taper preserves quarters, local density and mixed work across splitting and reordering',()=>{
+ const s=fixture('martial');
+ const k='martial',get=x=>resourceProfile(x,'a',k).skills.control;
+ function pay(kind,seconds,n=1,density,intervals=0){
+  s.targets[kind]={martial:{law:'local',kind}};
+  return {encounterAction:{actorId:'a',intent:'cultivate-martial',targetId:kind},
+   result:{status:'committed',success:true,elapsed:seconds*n+intervals,resourceFocus:{system:k,skill:'control'},
+    ...(density?{aetherDensity:density}:{}),...(n>1?{sustained:{sessions:n,requested:n,intervals}}:{}),
+    cultivation:{kind,success:true,vitalDelta:1,practiceDelta:1}}};
+ }
+ const initial=pay('circulate',60,1919),bridge=pay('circulate',59),part=pay('circulate',1,7,117,38);
+ const practical=pay('study-technique',60,2879);
+ s.history={initial,bridge,part,practical};
+ const row=get(s);
+ assert.equal(row.practice,15356);assert.equal(row.routineRate,25);
+ assert.equal(row.towardPractice,3.2975);
+ assert.equal(row.bonus,4);
+ const split={...s,history:{practical,initial,bridge}};
+ for(let i=0;i<7;i++)split.history['p'+i]=pay('circulate',1,1,117);
+ assert.deepEqual(get(split),row);
+ const boundary=state=>resourcePracticeBoundary(state,'a',k,'circulate','control',17,117);
+ const n=boundary(s);
+ assert.equal(n,26);
+ s.history.near=pay('circulate',17,n-1,117);
+ assert.equal(boundary(s),1);
+ assert.equal(get(s).bonus,4);
+ s.history.last=pay('circulate',17,1,117);assert.equal(get(s).bonus,5);
 });

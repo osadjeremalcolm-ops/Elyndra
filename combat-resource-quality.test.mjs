@@ -5,7 +5,8 @@ import {releaseQuality,reinforceDelivery} from './native-combat-delivery.mjs';
 import {priceCombatDischarge} from './combat-discharge.mjs';
 import {prepareCounter} from './combat-defense.mjs';
 import {resourceSkills,resourceProfile,focusOptions} from './resource-mastery.mjs';
-import {paidRelease,validateEnergyUse} from './energy-behaviour.mjs';
+import {paidRelease,releasePressure,validateEnergyUse} from './energy-behaviour.mjs';
+import {chargingSeconds,efficientCost,recovered} from './resource-yield.mjs';
 import {meridians} from './martial-mc01.mjs';
 
 // The native owners have already authorised and priced these releases.
@@ -20,10 +21,18 @@ const input={
  covenant:['spiritual',{covenantUse:{mode:'cooperative',pact:'bond'}},{covenant:{kind:'channel-harmony',cru:1000,pactId:'bond',channel:true}},'covenant',['resonate','study']],
  mysticism:['spiritual',{mysticismUse:{mode:'manifestation'}},{mysticism:{kind:'use-manifestation',charge:1000}},'mysticism',['prepare-rite','study-liturgy']]
 };
-function course(s,system,skill,sessions){
+const thresholds=[0,60,240,960,3840,15360,61440,245760,983040,3932160,15728640];
+const top=thresholds.at(-1);
+function course(s,system,skill,points=top){
  const [, , ,field,offers]=input[system];
  const kind=offers.find(kind=>focusOptions({[system]:{kind}}).includes(skill));
  assert.ok(kind,skill);
+ // Compress the journal for a delivery test. At ordinary density these
+ // exercises contribute four focused points per productive minute. The
+ // other fixtures use routine or theoretical work at the tapered rate.
+ const practical=['practice-pattern','practice-spell','study-technique'].includes(kind);
+ const sessions=practical?points/4:(points+3*Math.max(0,points-3840))/2;
+ assert(Number.isSafeInteger(sessions)&&sessions>0);
  s.targets[skill]={[system]:{law:'law',kind,seconds:60}};
  const gain={circulate:{vitalDelta:1},'practice-spell':{practiceDelta:1},'study-technique':{practiceDelta:1},
   'practice-pattern':{practiceDelta:1},meditate:{suDelta:1},recover:{sruDelta:1},'generate-charge':{gcuDelta:1},
@@ -53,9 +62,47 @@ function fixture(system){
  const p=structuredClone(plan);Object.values(p)[0].modifier=0;
  return {s,t,p,m,law};
 }
-function training(s,system,sessions=7680){
- for(const skill of Object.keys(resourceSkills[system]))course(s,system,skill,sessions);
+function training(s,system,points=top){
+ for(const skill of Object.keys(resourceSkills[system]))course(s,system,skill,points);
 }
+
+test('every stage improves paid personal handling without multiplying fuel, utility or delivery bonuses',()=>{
+ for(const system of Object.keys(input)){
+  const {s,t,p,law}=fixture(system);
+  const utility={context:{successFacts:[]}};
+  let previous;
+  for(const [tier,points] of thresholds.entries()){
+   if(points)training(s,system,points);
+   const {skills,quality:q,foundation:f}=resourceProfile(s,'a',system);
+   for(const skill of Object.values(skills)){
+    assert.equal(skill.practice,points,system+' '+skill.skill);
+    assert.equal(skill.bonus,tier,system+' '+skill.skill);
+    assert.equal(skill.next,thresholds[tier+1]??null);
+   }
+   assert.equal(q.purity,60+f.purity+3*tier);
+   assert.equal(q.density,100+f.density+10*tier);
+   assert.equal(q.potency,100+2*tier);
+   assert.equal(q.throughput,100+2*tier);
+   assert.equal(q.recovery,100+2*tier);
+   assert.equal(q.affinity,50+5*tier);
+   const {output,saving}=releaseQuality(s,'a',t,system,p);
+   const {load,rate}=releasePressure(q,4,5);
+   const cost=efficientCost(s,'a',system,law,utility,10_000);
+   const intake=system==='runic'?10_000/chargingSeconds(s,'a',law,10_000):
+    recovered(s,'a',system,law,10_000,100_000)/10_000;
+   assert(output>=0&&output<=120&&saving===20*tier,system);
+   assert(load>=48&&load<=80&&rate>=2&&rate<=5,system);
+   assert(cost>=8_000&&cost<=10_000&&intake>=1&&intake<=1.561,system);
+   if(previous){
+    assert(output>previous.output,system+' release '+tier);
+    assert(intake>previous.intake,system+' intake '+tier);
+    assert(cost<previous.cost,system+' utility '+tier);
+    assert(load<previous.load&&rate>=previous.rate,system+' control '+tier);
+   }
+   previous={output,cost,intake,load,rate};
+  }
+ }
+});
 
 test('every paid personal channel gains bounded output without multiplying its carrier or adding another release',()=>{
  for(const system of Object.keys(input)){
@@ -99,13 +146,13 @@ test('operator quality cannot enhance borrowed supplies, spirit contributions, u
 
 test('compression, flow and affinity improve paid control, and real apparatus damage suppresses the added margin',()=>{
  const {s,t,p}=fixture('martial');
- course(s,'martial','compression',30);
- assert.equal(releaseQuality(s,'a',t,'martial',p).output,16);
- course(s,'martial','compression',7680);
+ course(s,'martial','compression',60);
+ assert.equal(releaseQuality(s,'a',t,'martial',p).output,8);
+ course(s,'martial','compression');
  assert.equal(releaseQuality(s,'a',t,'martial',p).output,60);
- course(s,'martial','circulation',7680);
+ course(s,'martial','circulation');
  assert.equal(releaseQuality(s,'a',t,'martial',p).output,80);
- course(s,'martial','reinforcement',7680);
+ course(s,'martial','reinforcement');
  t.combat.reinforcement=true;
  const effect={system:'martial',addedForce:100,addedResistance:1000,addedReflexes:0,vitalCost:120};
  assert.deepEqual(reinforceDelivery(s,'a',t,p,effect),{...effect,addedForce:112,addedResistance:1120});
@@ -136,7 +183,7 @@ test('all eight practices conserve only discharge losses and still check the act
   }
   const ordinary=quote();
   assert(ordinary>base,system);
-  course(s,system,focus,7680);
+  course(s,system,focus);
   const trained=quote();
   assert.equal(trained,ordinary-Math.floor((ordinary-base)*120/1000),system);
   assert(trained>=base&&trained<ordinary,system);
@@ -157,7 +204,7 @@ test('a trained defender can concentrate the same paid counter',()=>{
  const {s,t,p}=fixture('arcane');
  const counter={...t,combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native'}};
  const guard=prepareCounter(s,'a',counter,p);
- course(s,'arcane','compression',7680);
+ course(s,'arcane','compression');
  assert(prepareCounter(s,'a',counter,p).capacity>guard.capacity);
 });
 
@@ -205,16 +252,16 @@ test('past paid load weakens only the personal pulse in all eight disciplines, w
 test('flow holds a compressed burst together under pressure, and unstable circuits dissipate more',()=>{
  const {s,t,p,m}=fixture('arcane');
  const quality=()=>releaseQuality(s,'a',t,'arcane',p);
- course(s,'arcane','compression',7680);
+ course(s,'arcane','compression');
  recent(s,'arcane');
  const tight=quality();
  assert.equal(tight.attempted,60);assert(tight.output<0);
- course(s,'arcane','circulation',7680);
+ course(s,'arcane','circulation');
  const flowing=quality();
  assert.equal(flowing.attempted,80);
  assert(flowing.output>0&&flowing.output<flowing.attempted);
  assert(flowing.attempted-flowing.output<tight.attempted-tight.output);
- course(s,'arcane','weaving',7680);
+ course(s,'arcane','weaving');
  const precise=quality();
  assert(precise.output>flowing.output);
  assert.equal(precise.output-flowing.output,precise.attempted-flowing.attempted);

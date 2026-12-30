@@ -1,5 +1,5 @@
 import {resourceSkills} from './resource-mastery.mjs';
-import {skillStage} from './skill-practice.mjs';
+import {ordinaryTier,skillStage} from './skill-practice.mjs';
 import {movementStage} from './fighting-styles.mjs';
 import {beastStages} from './beast-ranks.mjs';
 import {monetaryRows} from './currency.mjs';
@@ -338,7 +338,7 @@ function specialisedRecords(v,academies,structures,grouped){
    ...(x.foundation?.missing??[]).map(r=>'Needs '+(r.kind==='moves'?x.foundation.requiresMoves.find(y=>y.move===r.key).name:
     r.minimumStage?label(r.key)+' · '+r.minimumStage:
     label(r.key)+' '+r.current+'/'+r.minimum+(r.kind==='quality'?'%':'')))].join(' · ')))));
- add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',skillStage(e.bonus)+' · '+signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,list(c.skills?.filter(k=>!c.techniques?.some(t=>t.skill===k)))),...professionalSkills(c,true)])]);
+ add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',skillStage(e.tier??e.bonus)+' · '+signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,list(c.skills?.filter(k=>!c.techniques?.some(t=>t.skill===k)))),...professionalSkills(c,true)])]);
  add('skill-legacy','Exceptional skill and cultural legacy',[...(v.skillAttainments??[]).map(x=>row(label(x.skill),'Beyond conventional mastery')),...(v.skillEpithets??[]).map(x=>row(x.title,label(x.skill)+' · '+x.community))]);
  add('reputation','Known reputation',[...(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...distinctionRows(c)]),...(v.audienceReputation??[]).flatMap(x=>[row(x.subject+' · '+x.audienceName,label(x.attitude)+' ('+x.kind+')'),row('Reported standing',x.text)])]);
  add('academy','Academy record',[...academies.flatMap(x=>[row(x.name,x.title),row('Standing',x.standing)]),...(v.academicAssessments??[]).flatMap(x=>[row(label(x.edition)+(x.track?' · '+label(x.track):''),x.success?'Passed':'Unsuccessful'),row('Assessed score',x.score)]),...(v.studentCircles??[]).flatMap(x=>[row(x.name,label(x.role)??'Disclosed circle'),row('Membership',x.members+' / '+x.capacity)])]);
@@ -577,7 +577,7 @@ function disciplineDetails(all,v,{noble,expanded=true,patternsOnly}){
    ...(x.energy?.stability<q.stability?[row('Stability now',x.energy.stability+'%')]:[])]),
    section('Specialised practice',Object.values(x.skills).map(k=>
     row(k.label,(k.stage??skillStage(k.bonus))+(k.demonstrated>k.practiceBonus?' (demonstrated)':'')+
-     (k.next?' · '+k.practice+' / '+k.next:' · complete')))));
+     (k.next?' · '+k.practice+' / '+k.next+(k.routineRate===25?' · drills 25%':''):' · complete')))));
  }
  for(const [path,records] of members){
   const root=records[0];
@@ -926,11 +926,15 @@ function skillWindow(x,r){
  const terms=Object.entries(x.parts).map(([k,n])=>label(k==='attribute'?x.attribute:k==='insight'?'prior-experience':k)+' '+signed(n)).join(' · ');
  const roll=r.roll===null?'Certain':r.roll+' '+signed(x.modifier)+' = '+r.total+(x.opposed?'':' vs '+r.dc);
  const learned=x.learning;
+ const tier=learned&&ordinaryTier(learned.practice);
+ const promotion=!learned?'':learned.bonus>(x.parts.practice??0)?
+  ' · bonus now '+signed(learned.bonus)+' ('+skillStage(tier)+')':
+  tier>ordinaryTier(learned.practice-learned.gained)?' · '+skillStage(tier):'';
  return panel('skill-check',x.opposed?'Opposed check':'Skill check',[
   ...(x.method?[row(x.method.name,x.method.step),row('Role',label(x.method.role)),row('Round',x.method.round),row('Method',label(x.method.status))]:[]),
   row(label(x.skill),roll),row('Modifier',terms),row('Outcome',x.outcome+(x.band===x.outcome?'':' · '+x.band)),
   ...(x.staminaDelta?[row('Stamina',signed(x.staminaDelta))]:[]),
-  ...(learned?[row('Practice',signed(learned.gained)+(learned.bonus>(x.parts.practice??0)?' · bonus now '+signed(learned.bonus)+' ('+skillStage(learned.bonus)+')':''))]:[])
+  ...(learned?[row('Practice',signed(learned.gained)+promotion)]:[])
  ],[],learned&&num(learned.practice)?{practice:{skill:label(x.skill),current:learned.practice,...(num(learned.next)?{next:learned.next}:{})}}:{});
 }
 // A contested recovery, hold or escape has no hit flag. Report each
@@ -957,7 +961,7 @@ function fightingRows(c){
  const v=c.imbuement;
  if(v)rows.push(row(label(v.application)+' · '+label(v.carrier),v.physical+' physical + '+v.native+' '+label(v.channel).toLowerCase()+' before defence'));
  rows.push(...styleRows(c));
- if(x.learning)rows.push(row(label(x.skill)+' practice',signed(x.learning.gained)+' · '+skillStage(x.learning.bonus)+' · '+x.learning.practice+(x.learning.next?' / '+x.learning.next:'')));
+ if(x.learning)rows.push(row(label(x.skill)+' practice',signed(x.learning.gained)+' · '+skillStage(ordinaryTier(x.learning.practice))+' · '+x.learning.practice+(x.learning.next?' / '+x.learning.next:'')));
  return rows;
 }
 function exchangeWindow(r,mechanicalTiming){

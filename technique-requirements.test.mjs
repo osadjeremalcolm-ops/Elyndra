@@ -44,7 +44,7 @@ test('learning, proof and active use follow the same named formula, with indepen
 test('deliberate study trades ordinary credit for one skill, raises purity and opens real study without free mana',()=>{
  const apprentice=student();
  apprentice.arcaneLaws.ac.principles.flame.study=290;
- const s=gm(apprentice,rules({learn:{mandatory:{quality:{purity:66},resources:{purification:'Initiate'}}}})).state;
+ const s=gm(apprentice,rules({learn:{mandatory:{quality:{purity:63},resources:{purification:'Initiate'}}}})).state;
  function completeFlame(state,focus){
   const inputs={sustainedSessions:28,...(focus?{resourceFocus:'purification'}:{})};
   const batch=resolveWithinTime(state,{...q(state,'study-flame'),inputs},'player',state.time+28*60,true);
@@ -74,7 +74,7 @@ test('deliberate study trades ordinary credit for one skill, raises purity and o
  assert.deepEqual(panels.filter(x=>x.label==='New proficiency'||x.label==='Practice focus'),
   [{label:'New proficiency',value:'Mana purification · Initiate'}]);
  const learned=JSON.parse(JSON.stringify(second.state));validate(learned);
- assert.equal(profile(learned).quality.purity,66);
+ assert.equal(profile(learned).quality.purity,63);
  assert.equal(profile(learned).skills.purification.bonus,1);
  assert.equal(profile(learned).skills.purification.stage,'Initiate');
  assert.equal(resolve(learned,q(learned,'weave-1'),'player').result.status,'committed');
@@ -86,6 +86,25 @@ test('deliberate study trades ordinary credit for one skill, raises purity and o
  assert.match(JSON.stringify(contextualWindows(v,{records:['arcane']})),/Mana purification/);
  assert.doesNotMatch(JSON.stringify(contextualWindows(v,{scene:'dialogue'})),/Mana purification/);
  assert.match(JSON.stringify(actionWindows(second.result)),/Mana purification/);
+});
+
+test('a proven spell still respects a named upper proficiency gate through save and replay',()=>{
+ const pupil=ready();
+ for(const [name,tier] of [['Virtuoso',5],['Master',6],['Grandmaster',7],['Sage',8],['Transcendent',9],['Pinnacle',10]]){
+  const rule=weaving=>rules({use:{mandatory:{resources:{weaving}}}});
+  const written=gm(pupil,rule(name)),numbered=gm(pupil,rule(tier));
+  assert.equal(written.result.status,'committed');
+  assert.equal(numbered.result.status,'committed');
+  const s=JSON.parse(JSON.stringify(written.state));validate(s);
+  const attempt=cast(s);
+  assert.equal(attempt.result.reason,'technique-foundation');
+  assert.equal(attempt.state,s);
+  assert.deepEqual(attempt.result,cast(numbered.state).result);
+  const levels=evaluateRequirements(s,'a',{mandatory:{resources:{weaving:name}}},'arcane');
+  assert.equal(levels.missing[0].minimum,tier);
+  assert.equal(levels.missing[0].minimumStage,name);
+  assert.equal(s.actors.a.mana,pupil.actors.a.mana);
+ }
 });
 
 test('a sustained lesson stops at the real budget and gives identical practice to two individual payments',()=>{
@@ -156,6 +175,11 @@ test('40 specialities remain local and bounded, without double-counting the roll
    assert(validRequirements(r,system));
    assert(!evaluateRequirements(s,'a',r,system).ready);
    assert(!validRequirements(r,'godhood'));
+   const top={mandatory:{resources:{[key]:'Pinnacle'}}};
+   assert(validRequirements(top,system));
+   assert.deepEqual(evaluateRequirements(s,'a',top,system),
+    evaluateRequirements(s,'a',{mandatory:{resources:{[key]:10}}},system));
+   assert(!validRequirements({mandatory:{resources:{[key]:11}}},system));
   }
  }
  const r={supporting:{skills:{footwork:1,balance:1}}};

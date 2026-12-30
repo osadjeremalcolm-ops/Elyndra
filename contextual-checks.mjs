@@ -247,7 +247,7 @@ export function skillContext(s,actor,selection){
   .filter(f=>!term||f.id.toLowerCase().includes(term)||f.text.toLowerCase().includes(term)).sort(newest);
  const effort={level:taskEffort(side,attributeOf(side)),
   guide:'For everyday tasks use seconds and physical.effort without check or dc. Use none for watching, light for walking, moderate for sustained movement or heavy for strenuous work. Count shared time once. Use physical.partner for a willing NPC. For genuine uncertainty use check.effort and check.opponent for direct opposition.'};
- const practice=experience(s,actor).find(e=>e.skill===side.skill)??null,tier=practice?.bonus??0;
+ const practice=experience(s,actor).find(e=>e.skill===side.skill)??null,tier=practice?.tier??practice?.bonus??0;
  return {skill:side.skill,...(interpretation.has(side.skill)?{defaultResolution:'interpretation-only'}:{}),
   difficulty:difficultyGuide,effort,contribution,practice,practiceStage:skillStage(tier),nextStage:skillStage(tier+1)??null,
   recent:recent.sort(newest).slice(0,limit),lessons:lessons.slice(0,limit),matchingLessons:lessons.length};
