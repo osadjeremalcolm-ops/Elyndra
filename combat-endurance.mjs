@@ -25,13 +25,16 @@ const definitions={
  mysticism:{'prepare-rite':['sacred-charge','charge','gain']},
  godhood:{'draw-essence':['DEU','deu','gain'],'withdraw-domain':['DEU','deu','gain'],'withdraw-network':['DEU','deu','gain']}
 };
+// Only the native rules are static. Each candidate still has to meet
+// the practitioner's current needs, access and resource requirements.
+const recoveryKinds=Object.entries(definitions);
 const states={soul:'souls',godhood:'divineFirmaments'};
 const routedCharge=k=>['transfer-charge','route-charge','bridge-charge'].includes(k);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
 const validLocal=(s,a,t)=>!!t&&!t.secret&&!t.opportunity&&t.location===s.actors[a]?.location;
 export function recoveryDefinition(s,a,t){
  if(!validLocal(s,a,t))return null;
- for(const [system,kinds] of Object.entries(definitions)){
+ for(const [system,kinds] of recoveryKinds){
   const p=t[system],d=p&&Object.hasOwn(kinds,p.kind)&&kinds[p.kind];
   if(!d)continue;
   const m=s[states[system]??system]?.[a];

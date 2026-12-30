@@ -1,3 +1,4 @@
+import {calendarPlaces} from './campaign-history.mjs';
 import {targetValues,targetsAt} from './validation-targets.mjs';
 // A finite event is an actual condition and a response, not a separate quest inventory.
 import {riftDisrupted,riftWindow} from './rift-window.mjs';
@@ -81,7 +82,7 @@ const condition=l=>l.condition??'grievances';
 const provisions=l=>civic(l)&&condition(l)==='provisions';
 const provisioningKinds=['relief','purchase-provisions'];
 const provisionCount=(s,l)=>s.goods.stocks[l.settlement][s.civilianSettlements[l.settlement].food]??0;
-const measure=(s,l)=>{const c=s.civilianSettlements[l.settlement];return provisions(l)?provisionCount(s,l):condition(l)==='infrastructure'?c.infrastructure:condition(l)==='displacement'?c.displaced:c.governance.grievances;};
+const measure=(s,l)=>{const c=s.civilianSettlements[l.settlement];return l.condition==='provisions'?provisionCount(s,l):l.condition==='infrastructure'?c.infrastructure:l.condition==='displacement'?c.displaced:c.governance.grievances;};
 const openingField=l=>provisions(l)?'openingProvisions':condition(l)==='infrastructure'?'openingInfrastructure':condition(l)==='displacement'?'openingDisplaced':'openingGrievances';
 const serviceKind=l=>condition(l)==='infrastructure'?'rebuild':condition(l)==='displacement'?'resettle':'civic-service';
 // A civilian need belongs to the settlement, not its former administration.
@@ -92,7 +93,7 @@ function civicResponses(s,l){
  if(!authority||!p.org||authority===p.org)return [l.response];
  return targetsAt(s,l.location,'warfare').filter(([,t])=>{const x=t.warfare;return t.location===l.location&&!t.secret&&x?.settlement===l.settlement&&x.org===authority&&(provisions(l)?provisioningKinds.includes(x.kind):x.kind===p.kind&&(x.kind!=='civic-service'||x.service===p.service))&&t.context?.requiresKnowledge.includes(l.fact);}).map(([key])=>key);
 }
-const qualifies=(l,level)=>provisions(l)||condition(l)==='infrastructure'?level<=l.threshold:level>=l.threshold;
+const qualifies=(l,level)=>l.condition==='provisions'||l.condition==='infrastructure'?level<=l.threshold:level>=l.threshold;
 const validOpening=(l,e)=>{const field=openingField(l),value=e[field];return !own(e,'openingStock')&&['openingGrievances','openingInfrastructure','openingDisplaced','openingProvisions'].every(k=>k===field||!own(e,k))&&int(value,0,provisions(l)?1000000000:condition(l)==='displacement'?1000000:100)&&qualifies(l,value);};
 const responseSeconds=(s,l)=>civic(l)?s.targets[l.response].context.seconds:s.targets[l.response].goods.seconds;
 function delivered(l,result,actor){
@@ -105,7 +106,39 @@ function delivered(l,result,actor){
  if(condition(l)==='displacement')return int(m.resettled,1,1000000);
  return m.worker===actor;
 }
+// Definitions are append-only during a wait. Group addresses once, in
+// registry order. Always read the live event record, knowledge, response
+// availability, stock, population and political ownership at each cut.
+function noticeIndex(s){
+ const places=calendarPlaces(s),registry=s.worldEventLaws;
+ if(!places||!registry)return;
+ if(places.notices?.registry===registry)return places.notices;
+ const keys=Object.keys(registry),local=new Map(),order=new Map();
+ for(const key of keys){
+  const location=registry[key].location;
+  let list=local.get(location);
+  if(!list)local.set(location,list=[]);
+  list.push(key);
+  order.set(key,order.size);
+ }
+ return places.notices={registry,keys,local,order};
+}
+function goalKeys(s){
+ const index=noticeIndex(s);
+ if(!index)return Object.keys(s.worldEventLaws??{});
+ const events=Object.keys(s.worldEvents??{});
+ if(events.length*4>index.keys.length)return index.keys;
+ return events.filter(k=>index.order.has(k)).sort((a,b)=>index.order.get(a)-index.order.get(b));
+}
+// Exclude an unopened civic call only when the present condition is
+// insufficient. This guard is valid for a single instant or before the
+// next daily tick. Projections spanning midnight still use civilian law.
+const unmetNeed=(s,l)=>l.settlement!==undefined&&!qualifies(l,measure(s,l));
 export function registerEvents(s,inputs){
+ if(inputs.worldEventLaws){
+  const places=calendarPlaces(s);
+  if(places)places.notices=undefined;
+ }
  for(const [key,v] of Object.entries(inputs.worldEventLaws??{})){const m=s.worldEventLaws??={};if(!id(key)||own(m,key)||!rec(v)||(!diplomatic(v)&&!aperture(v)&&(s.targets[v.response]?.progress!==0||(civic(v)?s.targets[v.response]?.context?.uses!==1:s.targets[v.response]?.goods?.uses!==1))))throw Error('invalid event registration');m[key]=structuredClone(v);}
 }
 export function validateEvents(s){
@@ -154,12 +187,12 @@ export function prepareEvent(s,q){
 }
 export function advanceEvents(s,q,result){
  const changed=[];
- for(const key in s.worldEventLaws){
-  if(!own(s.worldEventLaws,key))continue;
+ for(const key of noticeIndex(s)?.keys??Object.keys(s.worldEventLaws??{})){
   const e=s.worldEvents?.[key];
   // Closed calls are final. Do not poll their rifts or stocks again.
   if(e&&e.status!=='open')continue;
   const l=s.worldEventLaws[key];
+  if(!e&&unmetNeed(s,l))continue;
   if(diplomatic(l)){
    const t=offer(s,l);
    if(e?.status==='open'){
@@ -195,9 +228,9 @@ export function eventGoals(s,a){
  let who;
  const goals=[];
  // Keep law order even when the order in which events opened differs.
- for(const key in s.worldEventLaws){
+ for(const key of goalKeys(s)){
   const e=s.worldEvents?.[key];
-  if(e?.status!=='open'||s.time>=e.closesAt||!own(s.worldEventLaws,key))continue;
+  if(e?.status!=='open'||s.time>=e.closesAt)continue;
   const l=s.worldEventLaws[key];
   if(diplomatic(l)||aperture(l)||!a.knowledge.includes(l.fact))continue;
   const goal=(targetId,id)=>({id,source:'event',targetId,intent:responseKind(l),motive:civic(l)?'aid':'growth',priority:85,repeat:true,done:false,deadline:e.closesAt});
@@ -239,12 +272,14 @@ export function nextWorldEventBoundary(s,end){
 function eventBoundary(s,end,actor){
  const day=86400,base=Math.floor(s.time/day),next=s.time+1;let earliest=Infinity;
  if(next>end||next>MAX)return Infinity;
- for(const key in s.worldEventLaws){
+ const index=noticeIndex(s),today=Math.floor(end/day)===base;
+ const keys=index?(actor?index.local.get(actor.location)??[]:index.keys):Object.keys(s.worldEventLaws??{});
+ for(const key of keys){
   if(earliest===next)break;
-  if(!own(s.worldEventLaws,key))continue;
   const e=s.worldEvents?.[key];if(e&&e.status!=='open')continue;
   const l=s.worldEventLaws[key];
   if(actor&&(l.location!==actor.location||!actor.knowledge.includes(l.fact)))continue;
+  if(today&&!e&&unmetNeed(s,l))continue;
   if(e){
    const expires=aperture(l)?Math.min(e.closesAt,s.dimensionalRifts[l.surveyRift].severedAt??MAX):e.closesAt;
    if(expires<=end)earliest=Math.min(earliest,Math.max(next,expires));

@@ -1,3 +1,4 @@
+import {calendarPlaces} from './campaign-history.mjs';
 import {readGroups} from './validation-targets.mjs';
 import {validOtherworldSpecies} from './otherworld-origins.mjs';
 import {isPersonified} from './species.mjs';
@@ -57,7 +58,12 @@ export function regionAt(s,loc){
  const groups=readGroups(s);
  let regions=groups?.get('regionAt');
  if(regions?.has(loc))return regions.get(loc);
+ // A validated location belongs to only one leaf. Cache hits must still
+ // contain the location, and a new frontier may fill any prior miss.
+ const places=calendarPlaces(s)?.regions,prior=places?.get(loc);
+ if(prior!==undefined&&s.worldScopes?.[prior]?.locations?.includes(loc))return prior;
  const region=Object.keys(s.worldScopes??{}).find(k=>s.worldScopes[k].kind==='region'&&s.worldScopes[k].locations.includes(loc));
+ if(region!==undefined)places?.set(loc,region);
  if(groups){
   if(!regions)groups.set('regionAt',regions=new Map());
   regions.set(loc,region);

@@ -4,7 +4,7 @@
 const index=Symbol('history for one read');
 
 function relationshipRows(){
- return {social:[],parties:[],rescue:[],mentorships:[],commitments:[],demonstrations:[],professional:new Map(),legacyShifts:[]};
+ return {social:[],loans:[],parties:[],rescue:[],mentorships:[],commitments:[],demonstrations:[],professional:new Map(),legacyShifts:[]};
 }
 
 export function historyView(state,arts,checks,reading){
@@ -18,6 +18,7 @@ export function historyView(state,arts,checks,reading){
 export function collectRelationships(rows,id,h){
  const r=h.result,x=r.social;
  if(x)rows.social.push(h);
+ if(x?.loan)rows.loans.push(h);
  if(r.occupation?.actorId||r.discovery?.practice)rows.demonstrations.push(h);
  const practitioner=professionalActor(r);
  if(practitioner){
@@ -89,9 +90,18 @@ export function withCalendarHistory(start,run){
 }
 const rowsFor=s=>s[index]??calendarRows.get(s.history);
 export const calendarControl=s=>calendarRows.get(s.history)?.control;
+// The map belongs to the current private journal, never the save. Only
+// catalogue addresses may be shared between instants. Conditions stay live.
+export function calendarPlaces(s){
+ const rows=calendarRows.get(s.history);
+ if(rows)return rows.places??={regions:new Map(),districts:new Map(),provinces:new Map()};
+}
 
 // Standalone planners still operate directly on their supplied history.
 export const socialHistory=s=>rowsFor(s)?.social??Object.values(s.history??{});
+// Household reserves need both issued and repaid loans in receipt order.
+// Status, party, success and expiry are still resolved by dialogue.
+export const loanHistory=s=>rowsFor(s)?.loans??socialHistory(s);
 // Rescue permissions need only completed treatment and departure receipts.
 export const rescueHistory=s=>rowsFor(s)?.rescue??Object.values(s.history??{});
 export const partyHistory=s=>rowsFor(s)?.parties??Object.entries(s.history??{});
@@ -318,6 +328,9 @@ function copyRecords(value,seen=new Map()){
 // opening calendar cut still detach the entire journal and every actor.
 function participantDraft(actor,goalId){
  const {memory,goals}=actor?.agency??{},seen=new Map();
+ // Knowledge is a list of fact IDs. Preserve its own appendable array
+ // without visiting each string on every passage of the clock.
+ if(Array.isArray(actor?.knowledge))seen.set(actor.knowledge,actor.knowledge.slice());
  if(memory?.length){
   const rows=memory.slice();
   seen.set(memory,rows);
@@ -359,16 +372,18 @@ export function actionDraft(s,id,continuation){
  // Keep prior and current actor, financial and native records separate.
  if(continuation){
   const {actorId,targetId,partner}=continuation;
-  const {history,targets,actors,world,...dynamic}=s,shared={};
-  for(const key of Object.keys(dynamic))if(key.endsWith('Laws')||['inheritanceCatalog','inheritancePools','wildSpecies','backgrounds'].includes(key)){
-   shared[key]=dynamic[key];delete dynamic[key];
-  }
+  const {history,targets,actors,world}=s;
+  // Keep the ordinary save order, with law books after mutable
+  // records, and preserve aliases between the deeply copied books.
+  // Build the new root once instead of spreading, deleting, then
+  // reassigning every entry on every intermediate passage.
+  const n={},seenBooks=new Map(),shared=[];
   // Only the independently prepared participants have an action here.
   // The rest of the private draft stays in place between consecutive cuts.
   // Keep key order stable. These snapshots never escape a calendar cut.
   // A wait uses a synthetic ID. A registry entry with a matching name
   // must never narrow the snapshot for a day boundary.
-  const reuse={},t=targetId.startsWith('wait-')?undefined:targets[targetId];
+  const t=targetId.startsWith('wait-')?undefined:targets[targetId];
   // Ordinary jobs and private contextual work cannot cause another
   // practitioner's ascension. Preserve a distinct snapshot of the actor
   // for the health owner's comparison, even when a job uses a native art.
@@ -383,12 +398,16 @@ export function actionDraft(s,id,continuation){
    unchangedStocks(s,continuation);
   const shift=!partner&&!!t?.profession;
   const solo=quiet||shift||!partner&&(t?.enterprise||t?.goods);
-  for(const key of Object.keys(dynamic)){
-   const book=dynamic[key];
+  for(const key of Object.keys(s)){
+   if(key==='history'||key==='actors'||key==='targets'||key==='world')continue;
+   if(key.endsWith('Laws')||key==='inheritanceCatalog'||key==='inheritancePools'||key==='wildSpecies'||key==='backgrounds'){
+    shared.push(key);continue;
+   }
+   const book=s[key];
    // Quiet cuts still settle loan arrears, and the purse ledger must
    // see the exact old balances. Savings and equity trades can only
    // change on the full path. A change of day also takes that path.
-   if(quiet&&key==='economy'&&book?.balances)reuse[key]={...book,balances:{...book.balances}};
+   if(quiet&&key==='economy'&&book?.balances)n[key]={...book,balances:{...book.balances}};
    else if(shift&&key==='economy'&&book?.circulation?.enterprises?.mobility?.people){
     // Payroll and production can settle debt and accrue dividends. Preserve
     // the old firm books and balances, but no job can move restricted
@@ -397,12 +416,13 @@ export function actionDraft(s,id,continuation){
     // Vacancies change the offer on the target and experience on the
     // worker. The source and grade definitions of the posts stay fixed.
     // Detach the dictionaries in case a new frontier adds definitions.
+    // Balances and paid experience have only integer values.
     const definitions=new Map([[enterprises.mobility.people,enterprises.mobility.people]]);
     for(const entry of [book.professions,enterprises.mobility.work?.posts,
-     enterprises.production,circulation.orders]){
+     enterprises.production,circulation.orders,book.balances,enterprises.mobility.work?.experience]){
      if(entry)definitions.set(entry,{...entry});
     }
-    reuse[key]=copyRecords(book,definitions);
+    n[key]=copyRecords(book,definitions);
    }else if((quiet||shift)&&key==='goods'&&book){
     // Old stocks, wear and equipment can all matter when a hold expires.
     // The underlying item and recipe definitions are unchanged.
@@ -410,8 +430,18 @@ export function actionDraft(s,id,continuation){
     // Even an idle passage keeps its own wear and equipment records.
     const {items,recipes,stocks}=book;
     if(continuation.simple&&stocks&&(pause||unchangedStocks(s,continuation))){
-     reuse[key]=Object.assign(copyRecords({...book,items:undefined,recipes:undefined,stocks:undefined}),{items,recipes,stocks});
-    }else reuse[key]=Object.assign(structuredClone({...book,items:undefined,recipes:undefined}),{items,recipes});
+     n[key]=Object.assign(copyRecords({...book,items:undefined,recipes:undefined,stocks:undefined}),{items,recipes,stocks});
+    }else if(stocks){
+     // A stock is a flat dictionary of integer item counts. Keep every
+     // owner's quantities detached, including suppliers and counterparties.
+     const detached={...stocks},seen=new Map([[stocks,detached]]);
+     for(const id of Object.keys(stocks)){
+      const row=stocks[id],copy=seen.get(row)??{...row};
+      seen.set(row,copy);
+      detached[id]=copy;
+     }
+     n[key]=Object.assign(copyRecords({...book,items:undefined,recipes:undefined},seen),{items,recipes});
+    }else n[key]=Object.assign(structuredClone({...book,items:undefined,recipes:undefined}),{items,recipes});
    }else if(key==='organisations'&&book&&shift&&t.profession.employer){
     // Preserve both sides of the contract, even if the institution
     // conferring standing is different from the one paying the wage.
@@ -419,15 +449,16 @@ export function actionDraft(s,id,continuation){
     const next={...book};
     if(Object.hasOwn(book,employer))next[employer]=copyRecords(book[employer]);
     if(office&&office!==employer&&Object.hasOwn(book,office))next[office]=copyRecords(book[office]);
-    reuse[key]=next;
+    n[key]=next;
    }else if(pause&&passiveBooks.has(key)||solo&&fixedBooks.has(key)||(quiet||shift)&&localBooks.has(key)||
-            quiet&&!lesson&&key==='organisations')reuse[key]=book;
+            quiet&&!lesson&&key==='organisations')n[key]=book;
    else if(solo&&personalBooks.has(key)){
-    reuse[key]=book?.[actorId]?{...book,[actorId]:copyRecords(book[actorId])}:book;
-   }else continue;
-   dynamic[key]=undefined;
+    n[key]=book?.[actorId]?{...book,[actorId]:copyRecords(book[actorId])}:book;
+   }else if(key==='__proto__')Object.defineProperty(n,key,{value:copyRecords(book,seenBooks),writable:true,enumerable:true,configurable:true});
+   else n[key]=copyRecords(book,seenBooks);
   }
-  const n=Object.assign(copyRecords(dynamic),reuse,shared,{history,targets,actors:{...actors}});
+  for(const key of shared)n[key]=s[key];
+  n.history=history;n.targets=targets;n.actors={...actors};
   const goalId=continuation.simple&&!partner?continuation.goalId:undefined;
   if(actorId)n.actors[actorId]=participantDraft(actors[actorId],goalId);
   if(partner&&partner!==actorId)n.actors[partner]=participantDraft(actors[partner]);

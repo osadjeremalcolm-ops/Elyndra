@@ -1,3 +1,4 @@
+import {socialObligations} from './dialogue.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {validationView,calendarTargetView,observeTargetWrites,targetsOfKindsAt,targetsAt,targetEntries,targetValues,withPreviewTarget} from './validation-targets.mjs';
@@ -188,6 +189,7 @@ test('quiet settlements preserve prior stocks, wear, gear, money and practice an
   martial:{a:{training:{flesh:5}}},economy:{balances:{a:4,b:7}},civilianSettlements:{mill:{resident:2}}};
  const before=structuredClone(s);
  const n=actionDraft(s,'routine-2',{actorId:'a',targetId:'study',simple:true});
+ n.actors.a.knowledge.push('mill');
  n.goods.stocks.b.oil--;n.goods.wear.a.boots--;delete n.goods.equipment.a.feet;
  n.economy.balances.a--;n.martial.a.training.flesh++;
  assert.deepEqual(s,before);
@@ -616,4 +618,21 @@ test('same-day waits keep machinery, rifts and events private, and a shift detac
  n.economy.circulation.enterprises.mobility.work.posts.opening={};
  n.economy.balances.a++;
  assert.deepEqual(s,before);
+});
+
+test('household loan reads honour repayments, failures and expiry inside a private passage',()=>{
+ const loan={kind:'issued',borrower:'a',lender:'b',amount:4,id:'one',due:60};
+ const row=(loan,success=true)=>({result:{success,social:{loan}}});
+ const state={time:60,history:{talk:{result:{success:true,social:{}}},issued:row(loan)}};
+ const debts=()=>socialObligations(state,'a');
+ const baseline=debts();
+ withCalendarHistory(state,append=>{
+  assert.deepEqual(debts(),baseline);
+  state.time++;
+  state.history.failed=row({kind:'repaid',id:'one'},false);append(state,'failed');
+  assert.deepEqual(debts(),[{...loan,status:'overdue'}]);
+  state.history.paid=row({kind:'repaid',id:'one'});append(state,'paid');
+  assert.deepEqual(debts(),[]);
+ });
+ assert.deepEqual(debts(),[]);
 });
