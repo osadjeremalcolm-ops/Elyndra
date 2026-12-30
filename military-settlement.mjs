@@ -136,21 +136,32 @@ export function prisonerView(s,a){
 
 // The custody cohort owns its carried rations. The holder supplies it through
 // explicit transfers; ordinary treasury stock is never remotely consumed.
+// An underfed day changes each active and wounded cohort by a fixed
+// integer amount until ceil(active/100) or ceil(wounded/50) changes.
+// In custody, illness moves an active person to the wounded cohort,
+// which may grow as well as shrink. End the batch on the crossing day.
+export function rationShortfall(roster,days,custody){
+ const active=Math.ceil(roster.active/100),lost=Math.ceil(roster.wounded/50);
+ const change=(custody?active:0)-lost;
+ const span=Math.min(days,
+  active?Math.ceil((roster.active-100*(active-1))/active):Infinity,
+  change>0?Math.floor((50*lost-roster.wounded)/change)+1:
+  change<0?Math.ceil((roster.wounded-50*(lost-1))/-change):Infinity);
+ roster.active-=active*span;
+ roster.wounded+=change*span;
+ return {days:span,active:active*span,lost:lost*span};
+}
 export function advanceCustody(u,days,revision){
  const c=u.custody;if(!c||!captiveCount(u)||!days)return;
  c.supplies??=0;c.losses??=0;c.shortfallDays??=0;
  const need=Math.ceil(captiveCount(u)/10),fed=Math.min(days,Math.floor(c.supplies/need));
  c.supplies-=fed*need;let remaining=days-fed;
+ if(remaining)c.supplies=0;
  while(remaining>0&&captiveCount(u)>0){
-  const required=Math.ceil(captiveCount(u)/10),paid=Math.min(c.supplies,required);c.supplies-=paid;
-  if(paid<required){
-   c.shortfallDays++;
-   // The same aggregate wounded/health concept as ordinary army upkeep.
-   // Losses belong to the original roster and never to a named character.
-   const lost=Math.min(c.wounded,Math.max(1,Math.ceil(c.wounded/50))),ill=Math.min(c.active,Math.max(1,Math.ceil(c.active/100)));
-   c.wounded=c.wounded-lost+ill;c.active-=ill;c.losses+=lost;u.dead+=lost;
-  }
-  remaining--;
+  const batch=rationShortfall(c,remaining,true);
+  c.shortfallDays+=batch.days;
+  c.losses+=batch.lost;u.dead+=batch.lost;
+  remaining-=batch.days;
  }
  u.revision=revision;
 }

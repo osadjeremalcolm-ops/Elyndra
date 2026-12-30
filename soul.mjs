@@ -1,4 +1,4 @@
-import {targetValues} from './validation-targets.mjs';
+import {targetValues,targetsAt} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit} from './native-development.mjs';
 import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss} from './native-trauma.mjs';
@@ -335,7 +335,7 @@ export function contextualSoulTransformation(s,a){
  const l=lawFor(s,a),i=rank(m);
  if(i===0||i>=soulLimit(l))return null;
  const kind=stages[i];
- if(Object.values(s.targets).some(t=>t.location===actor.location&&t.soul?.law===m.law&&t.soul.kind===kind))return null;
+ if(targetsAt(s,actor.location,'soul').some(([,t])=>t.soul.law===m.law&&t.soul.kind===kind))return null;
  const target={location:actor.location,progress:0,soul:{law:m.law,kind,seconds:30,cost:0,dc:8,su:l.stageCosts[i]}};
  validateTarget(s,target);
  const plan=prepareSoul(s,{actorId:a},target);

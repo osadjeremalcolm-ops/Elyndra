@@ -11,6 +11,7 @@ export const meridianGroups=Object.freeze({primary:12,extraordinary:8,organ:24,s
 export const gateGroups=Object.freeze({foundation:48,distribution:72,organ:48,skeletal:48,peripheral:72,integration:48,sovereign:24});
 const slots=(type,groups)=>Object.keys(groups).flatMap(g=>Array.from({length:groups[g]},(_,i)=>`${type}-${g}-${i+1}`));
 export const meridians=Object.freeze(slots('meridian',meridianGroups)),gates=Object.freeze(slots('gate',gateGroups));
+const meridianIds=new Set(meridians),gateIds=new Set(gates);
 const chambers=Object.freeze({lower:'Sea of Vitality',middle:'Furnace of Life',upper:'Palace of Intent'});
 // A local tissue proof shows usable control. Awakening still requires
 // complete conditioning throughout the body. Extra practice done before
@@ -58,10 +59,20 @@ export function martialAscensionMultiplier(s,m){
 // already refined to its foundational benchmark remains functional.
 export function meridianRefinementBenchmark(l,k,realm){
  const base=l.depth?.refinement[k],depth=l.mc01?.refinementDepthPercent;
- return depth&&meridians.includes(k)?Math.ceil(base*depth[Math.max(0,Math.min(depth.length-1,realm-7))]/100):base;
+ return depth&&meridianIds.has(k)?Math.ceil(base*depth[Math.max(0,Math.min(depth.length-1,realm-7))]/100):base;
 }
 export const meridianPracticeCap=(l,m,k)=>meridianRefinementBenchmark(l,k,l.mc01?mcRealm(m)+1:0);
-function counts(l,m,realm=7){return {meridians:meridians.filter(k=>m.open.includes(k)).length,gates:gates.filter(k=>m.open.includes(k)).length,refined:meridians.filter(k=>own(l.depth.refinement,k)&&(m.depth?.refined[k]??0)>=meridianRefinementBenchmark(l,k,realm)).length};}
+function counts(l,m,realm=7){
+ const open=new Set(m.open);
+ let channels=0,openedGates=0,refined=0;
+ for(const id of open){
+  if(meridianIds.has(id))channels++;
+  else if(gateIds.has(id))openedGates++;
+ }
+ for(const id of meridians)
+  if(own(l.depth.refinement,id)&&(m.depth?.refined[id]??0)>=meridianRefinementBenchmark(l,id,realm))refined++;
+ return {meridians:channels,gates:openedGates,refined};
+}
 const realmRefinementMinimum=(l,realm)=>realm>=7&&realm<=9?l.mc01.network[realm-7].refined:refinementMinimum(l,realm);
 const satisfies=(l,m,b)=>{const c=counts(l,m);return c.meridians>=b.meridians&&c.gates>=b.gates&&c.refined>=b.refined;};
 const refinementMinimum=(l,realm)=>realm===10||realm===11?(l.mc01.foundationRefinementMinima?.[realm-10]??0):(l.mc01.refinementMinima?.[realm-12]??0);
@@ -77,9 +88,9 @@ export function validateMC01Law(l){if(l.mc01===undefined)return;const d=l.mc01;
  if(own(d,'refinementDepthPercent')){const v=d.refinementDepthPercent;if(!d.foundationRefinementMinima||!Array.isArray(v)||v.length!==18||v[0]!==100||!v.every((n,i)=>int(n,100,10000)&&(i===0||n>=v[i-1])))throw Error('invalid MC-01 refinement depth curve');}
  validateEmbodimentLaw(l);validateApexLaw(l);
  for(const k of meridians.concat(gates))if(!own(l.pathways,k)||l.pathways[k].trait)throw Error('missing conventional MC-01 anatomy');
- for(const [k,p] of Object.entries(l.pathways))if(!meridians.includes(k)&&!gates.includes(k)&&!p.trait)throw Error('extra MC-01 anatomy requires trait');
- for(const k of gates)if(!l.pathways[k].requires.some(x=>meridians.includes(x)))throw Error('MC-01 gate requires a meridian');
- for(const [i,b] of d.network.entries()){if(!only(b,['meridians','gates','refined','cost'])||!int(b.meridians,1,216)||!int(b.gates,1,360)||!int(b.refined,0,b.meridians)||!int(b.cost,1)||b.refined>Object.keys(l.depth.refinement).filter(k=>meridians.includes(k)).length||i>0&&(!['meridians','gates','refined'].every(k=>b[k]>=d.network[i-1][k])||!['meridians','gates','refined'].some(k=>b[k]>d.network[i-1][k])))throw Error('invalid MC-01 network benchmark');}
+ for(const [k,p] of Object.entries(l.pathways))if(!meridianIds.has(k)&&!gateIds.has(k)&&!p.trait)throw Error('extra MC-01 anatomy requires trait');
+ for(const k of gates)if(!l.pathways[k].requires.some(x=>meridianIds.has(x)))throw Error('MC-01 gate requires a meridian');
+ for(const [i,b] of d.network.entries()){if(!only(b,['meridians','gates','refined','cost'])||!int(b.meridians,1,216)||!int(b.gates,1,360)||!int(b.refined,0,b.meridians)||!int(b.cost,1)||b.refined>Object.keys(l.depth.refinement).filter(k=>meridianIds.has(k)).length||i>0&&(!['meridians','gates','refined'].every(k=>b[k]>=d.network[i-1][k])||!['meridians','gates','refined'].some(k=>b[k]>d.network[i-1][k])))throw Error('invalid MC-01 network benchmark');}
  for(const k of Object.keys(chambers)){const c=d.chambers[k];if(!only(c,['requires','cost','reserve','minimumRealm'])||!Array.isArray(c.requires)||!c.requires.length||new Set(c.requires).size!==c.requires.length||!c.requires.every(x=>own(l.depth.refinement,x))||!int(c.cost,1)||!int(c.reserve,1)||!int(c.minimumRealm,9,13)||k==='lower'&&c.minimumRealm!==9)throw Error('invalid MC-01 chamber');}
 }
 export function validateMC01Actor(l,m){if(!l.mc01){if(own(m,'mc01'))throw Error('unexpected MC-01 state');return;}const d=m.mc01;
@@ -92,12 +103,12 @@ export function validateMC01Actor(l,m){if(!l.mc01){if(own(m,'mc01'))throw Error(
 export function validateMC01Target(l,p){if(mcKinds.includes(p.kind)){const d=l.mc01;if(!d||own(p,'effort'))throw Error('invalid MC-01 action');let cost;
   if(['advance-apex','raise-domain'].includes(p.kind)){validateApexTarget(l,p);return;}
   if(p.kind==='advance-embodiment'){validateEmbodimentTarget(l,p);return;}
-  if(p.kind==='open-gate'){if(!gates.includes(p.subject)||p.vitalCost<1)throw Error('invalid MC-01 gate');return;}
+  if(p.kind==='open-gate'){if(!gateIds.has(p.subject)||p.vitalCost<1)throw Error('invalid MC-01 gate');return;}
   if(p.kind==='prove-network')cost=d.network[network.indexOf(p.subject)]?.cost;
   else if(p.kind==='form-chamber')cost=own(chambers,p.subject)?d.chambers[p.subject].cost:undefined;
   else if(!own(p,'subject'))cost=p.kind==='condense-vital'?d.condensation.cost:d.core.cost;
   if(cost!==p.vitalCost)throw Error('invalid MC-01 action cost');return;
- }if(l.mc01&&p.kind==='open-pathway'&&gates.includes(p.subject))throw Error('MC-01 gates require gate opening');}
+ }if(l.mc01&&p.kind==='open-pathway'&&gateIds.has(p.subject))throw Error('MC-01 gates require gate opening');}
 export function prepareMC01(s,a,l,m,p){if(!l.mc01)return null;const d=m.mc01,rank=mcRealm(m),cfg=l.mc01;const fail={reason:'martial-capability'};
  // Breakthroughs require developed circulation, not just opened slots or
  // a proven art. Ordinary field activation is not a breakthrough.

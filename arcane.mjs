@@ -1,4 +1,4 @@
-import {targetValues} from './validation-targets.mjs';
+import {targetValues,targetsAt} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit} from './native-development.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss} from './native-trauma.mjs';
 import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
@@ -226,7 +226,7 @@ export function contextualCircleTransition(s,a){
  const actor=s.actors[a],m=s.arcane?.[a],l=m&&law(s,m);
  if(s.embodiedAscension!==true||!actor?.living?.health.hp||!m||m.circle<0||m.circle>=circleLimit(l))return null;
  const subject=m.circle+1;
- if(Object.values(s.targets).some(t=>t.location===actor.location&&t.arcane?.law===m.law&&t.arcane.kind==='advance-circle'&&t.arcane.subject===subject))return null;
+ if(targetsAt(s,actor.location,'arcane').some(([,t])=>t.arcane.law===m.law&&t.arcane.kind==='advance-circle'&&t.arcane.subject===subject))return null;
  const target={location:actor.location,progress:0,arcane:{law:m.law,kind:'advance-circle',subject,seconds:30,dc:8}};
  const plan=prepareArcane(s,{actorId:a},target);
  // Independent cultivators may consider an otherwise eligible but

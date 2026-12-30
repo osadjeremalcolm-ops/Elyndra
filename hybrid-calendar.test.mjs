@@ -186,3 +186,47 @@ test('a distant employee pays for the route and has to arrive before working',()
  assert.equal(stranded.actors.scribe0.location,'home');
  checkShifts(stranded,[0]);
 });
+
+test('a busy month keeps each worker’s starting time, pay and history in a large registry',()=>{
+ const starts=Array.from({length:24},(_,i)=>i*300+7);
+ const s=workshop({starts});
+ for(let i=0;i<5000;i++)s.targets['far'+i]={...s.targets.work0,location:'far',profession:{...s.targets.work0.profession,uses:0}};
+ validate(s);
+ const {state}=skip(s,30*day);
+ assert.equal(state.time,30*day);
+ checkShifts(state,starts.map(()=>30));
+ checkShifts(s,starts.map(()=>0));
+ const shifts=Object.values(state.history).map(h=>h.result).filter(r=>r.occupation);
+ assert.equal(shifts.length,720);
+ for(const [i,start] of starts.entries()){
+  const work=shifts.filter(r=>r.occupation.actorId==='scribe'+i);
+  assert.deepEqual(work.map(r=>r.concurrent.startedAt),Array.from({length:30},(_,n)=>start+n*day));
+  assert.ok(work.every(r=>r.concurrent.completedAt===r.concurrent.startedAt+hour&&r.occupation.coinDelta===1));
+ }
+});
+
+test('wide decisions preserve one treasury, reserved partners, ID order and exact replay',()=>{
+ const original=process.env.ELYNDRA_CALENDAR_WORKERS;
+ const s=workshop({starts:Array(164).fill(0),funds:19});
+ s.targets.greeting={location:'shop',progress:0,social:{npc:'scribe1',kind:'greet',seconds:60}};
+ s.actors.scribe0.agency.goals[0].priority=1;
+ s.actors.scribe0.agency.goals.push({id:'introduce',targetId:'greeting',intent:'interact',motive:'duty',priority:100,repeat:false,done:false});
+ const snapshot=structuredClone(s);
+ try{
+  process.env.ELYNDRA_CALENDAR_WORKERS='0';
+  const reference=skip(s,hour);
+  delete process.env.ELYNDRA_CALENDAR_WORKERS;
+  const out=skip(s,hour);
+  assert.equal(JSON.stringify(out),JSON.stringify(reference));
+  assert.deepEqual(s,snapshot);
+  assert.equal(out.state.economy.balances.guild,0);
+  assert.equal(out.state.targets.greeting.progress,1);
+  assert.equal(out.state.targets.work1.progress,0);
+  const paid=Object.keys(s.actors).filter(k=>k.startsWith('scribe')&&k!=='scribe0'&&k!=='scribe1').sort().slice(0,19);
+  assert.deepEqual(Object.keys(s.actors).filter(k=>out.state.economy.balances[k]===1).sort(),paid);
+  assert.equal(lockedGameplayOperation(out.state,out.request,'player',out.options).state,out.state);
+ }finally{
+  if(original===undefined)delete process.env.ELYNDRA_CALENDAR_WORKERS;
+  else process.env.ELYNDRA_CALENDAR_WORKERS=original;
+ }
+});

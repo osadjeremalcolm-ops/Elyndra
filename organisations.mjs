@@ -1,4 +1,4 @@
-import {targetValues} from './validation-targets.mjs';
+import {targetValues,targetsAt} from './validation-targets.mjs';
 import {allocateMilitary,canAllocate,militaryFunds} from './economic-funding.mjs';
 import {contractIntents,contractVisible} from './institutional-contracts.mjs';
 import {recognitionIntents,recognitionVisible} from './institutional-recognition.mjs';
@@ -508,7 +508,7 @@ export function institutionalDutyGoals(s,a){
  const known=new Set(actor.knowledge),institutions=new Set();
  for(const id of known){const f=s.world?.facts[id];if(f?.kind==='fact')institutions.add(f.entityId);}
  const authored=new Set(n.goals.filter(g=>!g.done).map(g=>g.targetId)),out=[];
- for(const [targetId,t] of Object.entries(s.targets)){
+ for(const [targetId,t] of targetsAt(s,actor.location,'affiliation')){
   const f=t.affiliation,o=s.organisations?.[f?.id],objective=o?.objectives[f?.objective];
   if(!objective||objective.progress>=objective.required||!institutions.has(f.id)||t.location!==actor.location||own(t,'secret')||t.opportunity||authored.has(targetId)||prepareAffiliation(s,t,a)?.reason)continue;
   if(!['appoint','treasury','command'].some(k=>permits(o,a,k)))continue;

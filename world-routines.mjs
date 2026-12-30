@@ -1,4 +1,4 @@
-import {targetEntries} from './validation-targets.mjs';
+import {targetEntries,calendarSubplan} from './validation-targets.mjs';
 import {validNaturalRequirement} from './species.mjs';
 import {willingIllicitService} from './illicit-service.mjs';
 import {prepareGateTravel} from './dimensional-infrastructure.mjs';
@@ -41,7 +41,7 @@ function unlawfulOpportunityAllowed(s,a,id,t){
  if(!t.goods?.theft)return true;
  return willingIllicitService(s,a,id,t);
 }
-export function opportunityGoals(s,a){return targetEntries(s).filter(([id,t])=>opportunityAvailable(s,a,t)&&politicalOpportunityAllowed(s,a,t)&&unlawfulOpportunityAllowed(s,a,id,t)&&!a.agency.goals.some(g=>g.targetId===id&&g.intent===t.opportunity.intent)).map(([targetId,t])=>({id:targetId,source:'opportunity',targetId,intent:t.opportunity.intent,motive:t.opportunity.motive,priority:t.opportunity.priority,repeat:true,done:false}));}
+export function opportunityGoals(s,a){return targetEntries(s,'opportunity').filter(([id,t])=>opportunityAvailable(s,a,t)&&politicalOpportunityAllowed(s,a,t)&&unlawfulOpportunityAllowed(s,a,id,t)&&!a.agency.goals.some(g=>g.targetId===id&&g.intent===t.opportunity.intent)).map(([targetId,t])=>({id:targetId,source:'opportunity',targetId,intent:t.opportunity.intent,motive:t.opportunity.motive,priority:t.opportunity.priority,repeat:true,done:false}));}
 import {prepareTravel,prepareManifestedTravel,validNaturalPassage,validRouteCompletion,validJourney} from './travel-law.mjs';
 export {prepareTravel};
 // Reverse shortest-time distances over known, presently affordable routes.
@@ -49,21 +49,66 @@ export {prepareTravel};
 export function routeToward(s,a,destination,{provisionPreview=false}={}){
  if(a.location===destination)return [];
  const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a),durations=new Map();
- const routes=targetEntries(s).filter(([,t])=>{
+ const routes=targetEntries(s,'travel').filter(([,t])=>{
   if(!t.travel||provisionPreview&&t.secret||t.treatyAccess&&(!actorId||prepareTreatyAccess(s,t,actorId)?.reason)||t.beastUtility&&t.beastUtility.actor!==actorId||t.wildlifeInstinct&&t.wildlifeInstinct.actor!==actorId||t.travel.cost>a.mana||t.dimensionalGateAccess&&(!actorId||a.location!==t.location||prepareGateTravel(s,actorId,t)?.reason))return false;
   const p=prepareManifestedTravel(a,t,s,{provisionPreview});if(p.reason)return false;
   durations.set(t,p.action.seconds);return true;
  });
  const duration=t=>durations.get(t);
- const dist=new Map([[destination,0]]);
- for(let i=0;i<routes.length;i++){
-  let changed=false;
-  for(const [,t] of routes){const d=dist.get(t.travel.to);if(d===undefined||d>Number.MAX_SAFE_INTEGER-duration(t))continue;const v=d+duration(t);if(v<(dist.get(t.location)??Infinity)){dist.set(t.location,v);changed=true;}}
-  if(!changed)break;
- }
- return routes.filter(([,t])=>t.location===a.location&&dist.has(t.travel.to)&&dist.get(t.travel.to)<dist.get(a.location)).sort(([i,x],[j,y])=>duration(x)+dist.get(x.travel.to)-(duration(y)+dist.get(y.travel.to))||(i<j?-1:i>j?1:0)).map(([id])=>id);
+ // Permissions, current weather, tolls and provisions are checked by
+ // the travel owner above. Only the ordered usable edges and their true
+ // durations can affect the route ranking. Keep no mutable offer objects.
+ const rank=()=>{
+  const dist=new Map([[destination,0]]);
+  for(let i=0;i<routes.length;i++){
+   let changed=false;
+   for(const [,t] of routes){const d=dist.get(t.travel.to);if(d===undefined||d>Number.MAX_SAFE_INTEGER-duration(t))continue;const v=d+duration(t);if(v<(dist.get(t.location)??Infinity)){dist.set(t.location,v);changed=true;}}
+   if(!changed)break;
+  }
+  return routes.filter(([,t])=>t.location===a.location&&dist.has(t.travel.to)&&dist.get(t.travel.to)<dist.get(a.location)).sort(([i,x],[j,y])=>duration(x)+dist.get(x.travel.to)-(duration(y)+dist.get(y.travel.to))||(i<j?-1:i>j?1:0)).map(([id])=>id);
+ };
+ if(!actorId||!routes.length)return rank();
+ const dependencies=[a.location,destination,provisionPreview];
+ for(const [id,t] of routes)dependencies.push(id,t.location,t.travel.to,duration(t));
+ return calendarSubplan(s,actorId,'journey',dependencies,rank).slice();
 }
 export function achieved(result){return result.success&&(!result.social||['welcomed','shared','accepted'].includes(result.social.outcome));}
 export function due(a,time){return !a.agency.routine||a.agency.routine.nextAt<=time;}
 export function routineFits(a,g,end,traveling){return end<=Number.MAX_SAFE_INTEGER-(a.agency.routine?.interval??0)&&end<=Number.MAX_SAFE_INTEGER-(traveling?0:g.cooldown??0);}
 export function advanceRoutine(a,g,time,traveling){if(a.agency.routine){delete a.agency.routine.pending;delete a.agency.routine.study;a.agency.routine.nextAt=time+a.agency.routine.interval;}if(!traveling&&g.source!=='opportunity'&&g.cooldown)g.nextAt=time+g.cooldown;}
+
+// Only booked work enters this queue. A slot cannot be cancelled early.
+// Store one heap key per distinct finish time, including finishes beyond
+// the requested cut. The calendar owns each plan and rechecks it when due.
+export function completionQueue(){
+ const times=[],buckets=new Map();
+ function schedule(at,id){
+  let due=buckets.get(at);
+  if(due){due.push(id);return;}
+  buckets.set(at,[id]);
+  let i=times.length;
+  while(i){
+   const parent=(i-1)>>1;
+   if(times[parent]<at)break;
+   times[i]=times[parent];i=parent;
+  }
+  times[i]=at;
+ }
+ function take(at){
+  if(times[0]!==at)return [];
+  const due=buckets.get(at),last=times.pop();
+  buckets.delete(at);
+  if(times.length){
+   let i=0;
+   while(2*i+1<times.length){
+    let child=2*i+1;
+    if(child+1<times.length&&times[child+1]<times[child])child++;
+    if(last<times[child])break;
+    times[i]=times[child];i=child;
+   }
+   times[i]=last;
+  }
+  return due.sort();
+ }
+ return {schedule,take,next:()=>times[0]??Infinity};
+}

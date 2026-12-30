@@ -1,6 +1,6 @@
 import {handleableBeast} from './beast-speech.mjs';
 import {socialHistory} from './campaign-history.mjs';
-import {targetEntries,targetValues} from './validation-targets.mjs';
+import {targetEntries,targetValues,readGroups} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
 import {racialAdultYears} from './species.mjs';
 import {heritageDefinition} from './beast-heritage.mjs';
@@ -262,15 +262,34 @@ const adult=(s,a)=>{
  return !!l&&body?.origin==='mortal'&&alive(s,a)&&BigInt(l.ageSeconds)+BigInt(s.time-l.registeredAt)>=BigInt(racialAdultYears(body,s))*31536000n;
 };
 const related=(s,a,b)=>ancestry(s,a,b)||ancestry(s,b,a)||own(s.kinship?.[a]?.caregivers,b)||own(s.kinship?.[b]?.caregivers,a)||(s.kinship?.[a]?.parents??[]).some(p=>(s.kinship?.[b]?.parents??[]).includes(p));
+// Index each child once per possible guardian, in kinship order.
+// Actual disclosure, age and support still depend on the current reader.
+function dependentsOf(s,a){
+ const groups=readGroups(s);
+ if(!groups)return Object.entries(s.kinship??{});
+ let children=groups.get('dependents');
+ if(!children){
+  children=new Map();
+  for(const entry of Object.entries(s.kinship??{})){
+   const k=entry[1];
+   for(const adult of new Set([...(k.parents??[]),...Object.keys(k.caregivers??{})])){
+    if(!children.has(adult))children.set(adult,[]);
+    children.get(adult).push(entry);
+   }
+  }
+  groups.set('dependents',children);
+ }
+ return children.get(a)??[];
+}
 // Parentage persists independently of the parents' current relationship.
 export function familyDependents(s,a){
- return Object.entries(s.kinship??{}).flatMap(([child,k])=>{
+ return dependentsOf(s,a).flatMap(([child,k])=>{
   const l=s.lifecycles?.[child],body=s.actors[child]?.living;
   const knowledge=s.actors[a].knowledge,biological=disclosedParents(s,child,knowledge).includes(a)&&knowledge.includes(k.fact),social=caregiverKnown(s,child,a,knowledge);
   if(!biological&&!social||!l||body?.origin!=='mortal'||l.death)return [];
   const age=BigInt(l.ageSeconds)+BigInt(s.time-l.registeredAt);
   if(age>=BigInt(racialAdultYears(body,s))*31536000n)return [];
-  const targetId=Object.keys(s.targets).find(id=>{const t=s.targets[id];return t.social?.kind==='greet'&&t.social.npc===child&&!t.secret&&!t.opportunity&&t.location===s.actors[child].location;});
+  const targetId=targetEntries(s,'social').find(([,t])=>t.social?.kind==='greet'&&t.social.npc===child&&!t.secret&&!t.opportunity&&t.location===s.actors[child].location)?.[0];
   return [{child,name:body.name,fact:biological?k.fact:k.caregivers[a].fact,...(social?{relationship:k.caregivers[a].kind}:{}),...(targetId&&s.actors[a].location===s.actors[child].location?{supportTarget:targetId}:{})}];
  });
 }
@@ -388,7 +407,7 @@ export function prepareOwnBondExit(s,q,t){
 }
 export function familyBondGoals(s,a){
  const n=s.actors[a]?.agency;if(!n)return [];
- const targetId=targetEntries(s).find(([,t])=>t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity)?.[0];
+ const targetId=targetEntries(s,'social').find(([,t])=>t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity)?.[0];
  if(!targetId)return [];
  // A willing parent may establish a small initial provision once per child.
  // Further gifts remain voluntary; no repeated compulsory upkeep tax.

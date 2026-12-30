@@ -1,3 +1,4 @@
+import {targetEntries,targetValues} from './validation-targets.mjs';
 // Restricted funds are real transfers out of the existing spendable treasury.
 // No conversion, automatic credit, or change to pre-existing campaigns.
 const uint=n=>Number.isSafeInteger(n)&&n>=0;
@@ -33,10 +34,10 @@ export function militaryBudgetGoals(s,a){
  const actor=s.actors[a],agency=actor.agency,out=[];
  if(!agency?.militaryStrategy&&!agency?.politicalStrategy)return out;
  const role=org=>s.organisations[org]?.roles[s.organisations[org]?.members[a]?.role];
- for(const [targetId,t] of Object.entries(s.targets)){
+ for(const [targetId,t] of targetEntries(s,'organisation')){
   const p=t.organisation;if(p?.kind!=='allocate-military'||!p.variable||!p.uses||t.secret||t.location!==actor.location||!restrictedMilitary(s,p.id)||!role(p.id)?.permissions.includes('treasury'))continue;
   const knownOrg=actor.knowledge.some(k=>s.world?.facts[k]?.entityId===p.id);
-  const orders=Object.values(s.targets).filter(x=>{
+  const orders=targetValues(s,'warfare').filter(x=>{
    const w=x.warfare,u=s.militaryUnits?.[w?.unit],campaign=s.militaryCampaigns?.[w?.campaign];
    return w?.kind==='muster'&&u?.org===p.id&&u.reserve>=w.count&&u.location===(u.home??u.location)&&x.location===actor.location&&x.context.uses&&!x.secret&&['planned','active'].includes(campaign?.status)&&x.context.requiresKnowledge.every(k=>actor.knowledge.includes(k))&&(agency.militaryStrategy?.campaigns.includes(w.campaign)||agency.politicalStrategy&&knownOrg);
   });

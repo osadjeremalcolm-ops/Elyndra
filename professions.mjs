@@ -5,7 +5,7 @@ import {workshopReady} from './standing-production.mjs';
 import {closedBusiness} from './business-resolution.mjs';
 import {supportAvailable} from './subsistence-work.mjs';
 import {mentorshipHistory,socialHistory,demonstrationHistory,professionalHistory} from './campaign-history.mjs';
-import {targetEntries,targetValues} from './validation-targets.mjs';
+import {targetsAt,targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {spiritProofLesson} from './spirit-evolution.mjs';
 import {meridianPracticeCap,mcRealm} from './martial-mc01.mjs';
@@ -428,7 +428,7 @@ export function missingDemonstrations(s,a,profession,targets,current){
  const missing=new Set(targets);
  if(current)missing.delete(current);
  if(!missing.size)return missing;
- for(const h of demonstrationHistory(s)){
+ for(const h of demonstrationHistory(s,a)){
   const r=h.result,x=r.occupation??r.discovery?.practice;
   if(r.status==='committed'&&r.success===true&&x?.actorId===a&&x.profession===profession){
    missing.delete(x.targetId);
@@ -925,6 +925,13 @@ export function mentorshipGoals(s,a,development=[],developmentTargets={}){
   return proof||trade||study?[{g,t,m,proof,trade,study}]:[];
  });
  if(!goals.length)return out;
+ // Only a present teacher with an ordinary greeting can be approached.
+ // Keep each eligible contact in the registry's original order.
+ const local=targetsAt(s,actor.location,'social').filter(([,v])=>{
+  const b=v.social.npc;
+  return v.social.kind==='greet'&&!v.secret&&!v.opportunity&&b!==a&&s.actors[b]?.agency&&s.actors[b].location===actor.location;
+ });
+ if(!local.length)return out;
  // A completed session is not a permanent ban on a further
  // request. Each new lesson still needs a fresh independent agreement.
  // A refusal, withdrawal or expired unused offer is not a completed
@@ -945,12 +952,11 @@ export function mentorshipGoals(s,a,development=[],developmentTargets={}){
    const links=e.links.filter(x=>x.kind==='actor'&&(e.kind==='person'||s.spirits?.[x.id]?.fact===factId));if(links.length===1)known.add(links[0].id);
   }
  }
- const local=targetEntries(s).filter(([,v])=>v.social?.kind==='greet'&&!v.secret&&!v.opportunity&&v.location===actor.location);
  for(const {g,t,m,proof,trade,study} of goals){
   for(const [targetId,v] of local){
    const b=v.social.npc;
    const previous=lastRequest.get(JSON.stringify([b,g.targetId]));
-   if(b===a||!s.actors[b]?.agency||s.actors[b].location!==actor.location||previous&&!((study||trade)&&previous.completed)||study&&!known.has(b))continue;
+   if(previous&&!((study||trade)&&previous.completed)||study&&!known.has(b))continue;
    if(proof||study?!nativeLesson(s,a,b,t):m.actor!==b||!mentorQualified(s,t))continue;
    out.push({id:'seek-lesson-'+g.targetId,targetId,intent:'interact',inputs:{purpose:'request-mentorship',utterance:proof?'Would you guide me through this form trial?':trade?'Would you teach me this professional lesson?':'Would you guide my study of this practice?',target:g.targetId},source:'social-obligation',motive:'growth',priority:Math.min(100,g.priority+10),repeat:false,done:false});
    break;

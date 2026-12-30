@@ -4,6 +4,10 @@
 // derived states. Standalone validators still read the supplied registry.
 const lists=Symbol('validation targets');
 
+// Secondary lookups belong to this read only. A new instant or a
+// speculative state must never inherit another view's permissions.
+export const readGroups=s=>s[lists]?(s[lists].readGroups??=new Map()):undefined;
+
 export function validationView(state){
  const entries=Object.entries(state.targets);
  const descriptors=Object.getOwnPropertyDescriptors(state);
@@ -11,8 +15,194 @@ export function validationView(state){
  return Object.create(Object.getPrototypeOf(state),descriptors);
 }
 
-export const targetEntries=s=>s[lists]?.entries??Object.entries(s.targets);
-export const targetValues=s=>s[lists]?.values??Object.values(s.targets);
+// Cache a pure part of one actor's decision, never the selected action.
+// Dependencies are scalars or immutable law/definition books. The caller
+// supplies current values of mutable properties, including array elements.
+// One record per actor and purpose keeps old plans out of the next wait.
+export function calendarSubplan(s,actor,purpose,dependencies,prepare,field){
+ const scope=s[lists]?.plans;
+ if(!scope)return prepare();
+ const {byActor,editions}=scope;
+ let edition;
+ if(field){
+  if(!editions.has(field))editions.set(field,{});
+  edition=editions.get(field);
+ }
+ let plans=byActor.get(actor);
+ if(!plans)byActor.set(actor,plans=new Map());
+ const prior=plans.get(purpose);
+ if(prior&&prior.edition===edition&&prior.dependencies.length===dependencies.length&&
+    dependencies.every((value,i)=>Object.is(value,prior.dependencies[i])))return prior.value;
+ const value=prepare();
+ plans.set(purpose,{dependencies,edition,value});
+ return value;
+}
+
+// A calendar can change progress, terms and remaining uses in place.
+// It can also register a new action or replace an existing definition.
+// Reuse only the ordered groups of action kinds and places. Refresh the
+// references before each synchronous read, discarding groups on a change
+// in membership. History, permission and actor indexes always start empty.
+export function calendarTargetView(){
+ const plans={byActor:new Map(),editions:new Map()};
+ // A copied target may have gained progress without changing its
+ // lesson. If the old row was edited in place there is no comparison
+ // available, so always invalidate that discipline.
+ const invalidate=(t,prior)=>{
+  for(const field of plans.editions.keys())if(t[field]!=null&&
+    (!prior||t[field]===prior[field]||JSON.stringify(t[field])!==JSON.stringify(prior[field])))plans.editions.delete(field);
+ };
+ let registry,entries,places,fields,locations,local,preview,shapes,positions;
+ const present=(t,k)=>t[k]!=null;
+ function rebuild(targets,keys){
+  plans.editions.clear();
+  registry=targets;
+  entries=keys.map(key=>[key,targets[key]]);
+  positions=new Map(keys.map((key,i)=>[key,i]));
+  locations=entries.map(([,t])=>t.location);
+  shapes=entries.map(([,t])=>Object.keys(t).filter(k=>present(t,k)));
+  places=new Map();fields=new Map();local=new Map();
+  for(const row of entries){
+   const site=row[1].location;
+   if(!places.has(site))places.set(site,[]);
+   places.get(site).push(row);
+  }
+  preview=undefined;
+ }
+ // A newly generated action with a non-numeric ID goes last. A new
+ // numeric key, deletion or reclassification still needs a full rebuild.
+ function append(key,t){
+  invalidate(t);
+  const row=[key,t],site=t.location;
+  positions.set(key,entries.length);
+  entries.push(row);locations.push(site);
+  shapes.push(Object.keys(t).filter(k=>present(t,k)));
+  if(!places.has(site))places.set(site,[]);
+  places.get(site).push(row);
+  for(const [field,group] of fields)if(present(t,field))group.entries.push(row);
+  local.delete(site);
+  if(preview)preview[key]=t;
+ }
+ // After a private cut with a known write set, inspect only the rows
+ // the settlement could replace, in original registration order.
+ function refresh(targets,writes){
+  if(registry!==targets||writes?.has(null))return rebuild(targets,Object.keys(targets));
+  // Without a write set, even a nested definition could have changed.
+  if(!writes)plans.editions.clear();
+  const keys=writes??Object.keys(targets);
+  if(!writes&&keys.length!==entries.length)return rebuild(targets,keys);
+  let offset=0;
+  for(const key of keys){
+   const i=writes?positions.get(key):offset++,row=entries[i],t=targets[key];
+   if(writes&&!row&&t&&typeof key==='string'&&!/^\d+$/.test(key)){
+    append(key,t);continue;
+   }
+   if(!row||!t||row[0]!==key||locations[i]!==t.location)return rebuild(targets,Object.keys(targets));
+   // Recheck classification even after an in-place change. No stale
+   // menu entry may survive a moved, removed or repurposed action.
+   const shape=shapes[i],names=Object.keys(t);
+   if(names.length!==shape.length)return rebuild(targets,Object.keys(targets));
+   for(let j=0;j<names.length;j++)if(names[j]!==shape[j]||!present(t,names[j]))return rebuild(targets,Object.keys(targets));
+   if(writes)invalidate(t,row[1]);
+   if(row[1]===t)continue;
+   row[1]=t;
+   if(preview)preview[key]=t;
+  }
+ }
+ return (state,writes)=>{
+  refresh(state.targets,writes);
+  const read={...state};
+  Object.defineProperty(read,lists,{value:{plans,entries,places,fields,local,preview:()=>preview??={...registry}}});
+  return read;
+ };
+}
+
+// A background effect (a new encounter, testament or job) can write
+// another key during an otherwise ordinary settlement. Observe dictionary
+// writes on the private draft only. The selected row was already copied
+// before settlement. Nested changes to its terms remain visible by identity.
+// No proxy enters planning, the journal or a returned campaign.
+export function observeTargetWrites(draft,targetId,writes){
+ const raw=draft.targets;
+ if(Object.hasOwn(raw,targetId))writes.add(targetId);
+ const watched=new Proxy(raw,{
+  defineProperty(targets,key,descriptor){
+   writes.add(key);
+   return Reflect.defineProperty(targets,key,descriptor);
+  },
+  deleteProperty(targets,key){
+   // Even reinserting the same key may change the order.
+   writes.add(null);
+   return Reflect.deleteProperty(targets,key);
+  }
+ });
+ draft.targets=watched;
+ return ()=>{if(draft.targets===watched)draft.targets=raw;};
+}
+
+// Use a spare dictionary for a temporary target. Removing it even on
+// rejection keeps the next observer's planning state uncontaminated.
+export function withPreviewTarget(s,id,target,run){
+ const targets=s[lists].preview();
+ targets[id]=target;
+ try{return run({...s,targets});}
+ finally{delete targets[id];}
+}
+
+// A planner often needs a handful of targets of one type. Only group
+// references for the lifetime of the read, in the same registry order.
+// The live target still supplies all costs, knowledge and availability.
+function byField(s,field){
+ const view=s[lists];
+ if(!view)return Object.entries(s.targets).filter(([,t])=>t[field]!=null);
+ const groups=view.fields??=new Map();
+ if(!groups.has(field))groups.set(field,{entries:view.entries.filter(([,t])=>t[field]!=null)});
+ return groups.get(field).entries;
+}
+export const targetEntries=(s,field)=>field===undefined?s[lists]?.entries??Object.entries(s.targets):byField(s,field);
+export function targetValues(s,field){
+ if(field===undefined)return s[lists]?(s[lists].values??=s[lists].entries.map(([,t])=>t)):Object.values(s.targets);
+ if(!s[lists])return Object.values(s.targets).filter(t=>t[field]!=null);
+ const entries=byField(s,field);
+ const values=s[lists].valuesByField??=new Map();
+ if(!values.has(field))values.set(field,entries.map(([,t])=>t));
+ return values.get(field);
+}
+
+// Many people at the same site choose at a single instant. Their options
+// remain private, but filtering the ordered registry by place is identical.
+export function targetsAt(s,location,field){
+ const view=s[lists];
+ if(!view)return targetEntries(s).filter(([,t])=>t.location===location&&(field===undefined||t[field]!=null));
+ if(!view.places){
+  view.places=new Map();
+  for(const entry of view.entries){
+   const site=entry[1].location;
+   if(!view.places.has(site))view.places.set(site,[]);
+   view.places.get(site).push(entry);
+  }
+ }
+ const entries=view.places.get(location);
+ if(!entries)return [];
+ if(field===undefined)return entries;
+ const local=view.local??=new Map();
+ if(!local.has(location))local.set(location,new Map());
+ const fields=local.get(location);
+ if(!fields.has(field))fields.set(field,entries.filter(([,t])=>t[field]!=null));
+ return fields.get(field);
+}
+
+// Mixed disciplines can compete for a single choice. Filter once in
+// registry order, including a multi-purpose offer only once.
+export function targetsOfKindsAt(s,location,...kinds){
+ const entries=targetsAt(s,location),local=s[lists]?.local;
+ const matches=([,t])=>kinds.some(k=>t[k]!=null);
+ if(!entries.length||!local)return entries.filter(matches);
+ if(!local.has(location))local.set(location,new Map());
+ const fields=local.get(location),key=JSON.stringify(kinds);
+ if(!fields.has(key))fields.set(key,entries.filter(matches));
+ return fields.get(key);
+}
 
 // Only campaigns with evidence addressed by revision need this lookup.
 // Preserve the original first match, including numeric request key order.

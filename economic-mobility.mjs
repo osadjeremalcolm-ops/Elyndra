@@ -68,20 +68,66 @@ function assess(s,id,r){
  else if(own(r,'lowSince')){r.recoveries++;delete r.lowSince;}
 }
 
+// Private calendar cuts share the list of established accounts. A
+// re-registration or a broad transaction starts a new batch. The key is
+// the append callback for one synchronous wait, never a saved campaign.
+const memberships=new WeakMap();
+export function observeAccounts(s,n,id,scope){
+ const people=policy(n)?.people;
+ if(!scope||!people||policy(s)?.people!==people||s.history!==n.history||
+    s.economy.balances===n.economy.balances)return;
+ let batch=memberships.get(scope);
+ if(!batch||batch.people!==people){
+  const names=Object.keys(s.actors);
+  batch={people,order:new Map(names.map((key,i)=>[key,i])),pending:names.filter(key=>!own(people,key))};
+  memberships.set(scope,batch);
+ }
+ // Private drills and local work can still settle arrears, wages, loan
+ // repayments and indirect transfers. Collect every written balance.
+ const raw=n.economy.balances,touched=new Set([id]);
+ const observed=new Proxy(raw,{
+  defineProperty(o,key,descriptor){
+   touched.add(key);return Reflect.defineProperty(o,key,descriptor);
+  },
+  deleteProperty(o,key){
+   touched.add(key);return Reflect.deleteProperty(o,key);
+  }
+ });
+ n.economy.balances=observed;
+ return ()=>{
+  const same=n.economy.balances===observed;
+  if(same)n.economy.balances=raw;
+  // A newly formed rift can add inhabitants. Re-enrol everyone in
+  // actor order when the membership changes, even on a quiet wait.
+  if(!same||people!==policy(n)?.people||Object.keys(n.actors).length!==batch.order.size){
+   memberships.delete(scope);return;
+  }
+  for(const key of batch.pending)touched.add(key);
+  return [...touched].filter(key=>batch.order.has(key)).sort((a,b)=>batch.order.get(a)-batch.order.get(b));
+ };
+}
+
 // Compare the two settled states once. Include counterparties and dawn aid,
 // even on a wait, and leave untouched bystanders out of the history scan.
-export function settleMobility(s,n,q,result){
- const m=policy(n);if(!m||!policy(s))return;
+export function settleMobility(s,n,q,result,affected){
+ const m=policy(n),prior=policy(s);if(!m||!prior)return;
  const before=s.economy.balances,after=n.economy.balances;
  const dawn=Math.floor(s.time/day)!==Math.floor(n.time/day);
- for(const id of Object.keys(n.actors)){
+ for(const id of !dawn&&affected||Object.keys(n.actors)){
+  // Independent cuts usually leave bystanders in the same place and
+  // purse. Check actual balances, including any automatic loan payment,
+  // before touching the rest of an established account. Recheck every
+  // household on a change of day, and always enrol newly eligible actors.
+  const r=m.people[id],acting=q.actorId===id;
+  if(!dawn&&!acting&&r?.saved!==undefined&&before[id]===after[id]&&
+     (prior.people===m.people||r.saved===prior.people[id]?.saved)&&
+     s.actors[id]?.location===n.actors[id].location)continue;
   if(!own(after,id))continue;
   if(!own(m.people,id)){initializePurseHistory(n,id);if(m.people[id])ensurePurse(n,n.actors[id].location);continue;}
   if(s.actors[id]?.location!==n.actors[id].location)ensurePurse(n,n.actors[id].location);
-  const r=m.people[id],old=account(s,id);
+  const old=prior.people[id];
   if(!old)continue;
-  const acting=q.actorId===id,change=before[id]!==after[id]||r.saved!==old.saved;
-  if(!change&&!dawn&&!acting&&s.actors[id]?.location===n.actors[id].location)continue;
+  const change=before[id]!==after[id]||r.saved!==old.saved;
   if(change){
    const total=BigInt(after[id])+BigInt(r.saved);
    const delta=total-(BigInt(before[id])+BigInt(old.saved));

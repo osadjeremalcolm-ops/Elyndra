@@ -1,4 +1,5 @@
 import {identityView as divineIdentityView} from './godhood-identity.mjs';
+import {targetsAt} from './validation-targets.mjs';
 import {originKind} from './soul-origin.mjs';
 import {bornSupreme} from './inheritance.mjs';
 // Trusted continental training definitions; the existing native planners own
@@ -70,7 +71,7 @@ export function inheritanceTrainingView(s,a,prepare){
  for(const c of actor.living?.development?.constitutions??[]){
   const system=c.nativeLaw.replace(/-v1$/,'');
   if(!own(kinds,system)||!s.inheritanceCatalog?.[c.id])continue;
-  for(const [id,t] of Object.entries(s.targets)){
+  for(const [id,t] of targetsAt(s,actor.location,system)){
    const p=t[system];if(seen.has(id)||own(t,'secret')||t.location!==actor.location||p?.subject!==c.id)continue;
    const phase=p.kind===kinds[system]?'awaken':p.kind===evolution[system]?'evolve':null;
    if(!phase)continue;

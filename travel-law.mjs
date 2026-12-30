@@ -180,7 +180,7 @@ export function journeyProvisionGoals(s,actorId,routeToward){
  // Find a known local expedition on the first leg of an explicit goal's
  // actual route, including a journey to an intermediate settlement. This
  // preview may overlook missing consumables only; it cannot execute movement.
- const localJourneys=targetEntries(s).filter(([,t])=>t.location===a.location&&t.travel?.journey&&!t.secret&&a.knowledge.includes(t.travel.knowledge));
+ const localJourneys=targetEntries(s,'travel').filter(([,t])=>t.location===a.location&&t.travel?.journey&&!t.secret&&a.knowledge.includes(t.travel.knowledge));
  if(!localJourneys.length)return [];
  const wanted={};
  for(const g of goals){
@@ -192,14 +192,14 @@ export function journeyProvisionGoals(s,actorId,routeToward){
    for(const [item,n] of Object.entries(r.journey.supplies))wanted[item]=Math.max(wanted[item]??0,n);
    // An explicitly known return leg matters where the destination has no
    // disclosed local supply offer. Keep both legs' consumables in hand.
-   const back=targetValues(s).find(x=>x.location===r.to&&x.travel?.to===t.location&&x.travel.journey&&!x.secret&&a.knowledge.includes(x.travel.knowledge));
+   const back=targetValues(s,'travel').find(x=>x.location===r.to&&x.travel?.to===t.location&&x.travel.journey&&!x.secret&&a.knowledge.includes(x.travel.knowledge));
    if(back)for(const [item,n] of Object.entries(back.travel.journey.supplies))wanted[item]=Math.max(wanted[item]??0,(r.journey.supplies[item]??0)+n);
    if(r.journey.shelter)wanted[r.journey.shelter]=Math.max(wanted[r.journey.shelter]??0,1);
   }
  }
  if(!Object.keys(wanted).length)return [];
  const reserve=a.agency.livelihood?.coinReserve??0;
- return targetEntries(s).flatMap(([targetId,t])=>{
+ return targetEntries(s,'goods').flatMap(([targetId,t])=>{
   const p=t.goods;if(t.location!==a.location||t.secret||t.opportunity||p?.kind!=='buy'||p.institution||p.creationSupply||p.medicineSupply||!p.uses||p.requiresKnowledge?.some(f=>!a.knowledge.includes(f))||(stock[p.item]??0)>=(wanted[p.item]??0))return [];
   const price=marketPrice(s,p);if(coins-price<reserve)return [];
   return [{id:targetId,source:'livelihood',targetId,intent:'buy',motive:'duty',priority:90,repeat:true,done:false}];

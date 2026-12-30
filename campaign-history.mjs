@@ -3,8 +3,12 @@
 // and visibility still belong to the individual rules on every query.
 const index=Symbol('history for one read');
 
+function relationshipRows(){
+ return {social:[],parties:[],rescue:[],mentorships:[],commitments:[],demonstrations:[],professional:new Map(),legacyShifts:[]};
+}
+
 export function historyView(state,arts,checks,reading){
- const rows=reading?{social:[],parties:[],rescue:[],mentorships:[],commitments:[],demonstrations:[],professional:new Map(),legacyShifts:[]}:null;
+ const rows=reading?relationshipRows():null;
  // The view is private to this synchronous read. Neither a new draft nor a
  // spread of the state carries the index into a changed campaign.
  Object.defineProperty(state,index,{value:{arts,checks,...rows}});
@@ -27,18 +31,87 @@ export function collectRelationships(rows,id,h){
  if(r.commitment||x?.commitment||r.gameplayService?.length||x?.dialogue?.completedServices?.length)rows.commitments.push(h);
 }
 
+// One synchronous wait. Keep the opening journal and the first detached
+// draft distinct: an ordinary caller may own the former, and the first
+// request can have a numeric key that precedes older entries. Subsequent
+// cuts append only passage-* and routine-* keys to the private journal.
+// Use journal identity so plans with a contextual target see the same
+// completed work. No decisions, availability or remaining uses are cached.
+const calendarRows=new WeakMap();
+function group(map,id,h){
+ if(id===undefined)return;
+ let list=map.get(id);
+ if(!list)map.set(id,list=[]);
+ list.push(h);
+}
+function collectCalendar(rows,id,h,targets){
+ collectRelationships(rows,id,h);
+ const r=h.result;
+ group(rows.demonstrationsByActor,(r.occupation??r.discovery?.practice)?.actorId,h);
+ if(!hasSkillReceipt(h))return;
+ rows.checks.push(h);
+ // A check can name a student, a resisting actor or a historical pupil.
+ // Keep one reference per participant. The practice owner still determines
+ // which side learned, whether the roll counted and the value of failure.
+ const ids=new Set([r.check?.actorId,h.resistance?.actorId,r.combat?.fighting?.actorId]);
+ if(h.priorPractice)ids.add(targets?.[h.priorPractice.targetId]?.context?.actorId);
+ for(const actor of ids)group(rows.checksByActor,actor,h);
+}
+export function withCalendarHistory(start,run){
+ const previous=new Map();
+ function attach({history,targets,actors}){
+  if(!previous.has(history))previous.set(history,calendarRows.get(history));
+  const rows={...relationshipRows(),checks:[],checksByActor:new Map(),demonstrationsByActor:new Map()};
+  // Routine work cannot start combat. A pre-existing restraint, surrender
+  // or reinforcement can still lapse. Save candidate IDs only, in the
+  // original actor order, and check the live records on each use.
+  if(actors)rows.control=Object.keys(actors).filter(id=>{
+   const a=actors[id];
+   return a.combatHold||a.combatSurrender||a.combatReinforcement;
+  });
+  for(const id of Object.keys(history))collectCalendar(rows,id,history[id],targets);
+  calendarRows.set(history,rows);
+ }
+ function appendReceipt(state,id){
+  const journal=state.history;
+  if(!previous.has(journal))attach(state);
+  else collectCalendar(calendarRows.get(journal),id,journal[id],state.targets);
+ }
+ try{
+  attach(start);
+  return run(appendReceipt);
+ }finally{
+  for(const [history,prior] of previous){
+   if(prior)calendarRows.set(history,prior);
+   else calendarRows.delete(history);
+  }
+ }
+}
+const rowsFor=s=>s[index]??calendarRows.get(s.history);
+export const calendarControl=s=>calendarRows.get(s.history)?.control;
+
 // Standalone planners still operate directly on their supplied history.
-export const socialHistory=s=>s[index]?.social??Object.values(s.history??{});
+export const socialHistory=s=>rowsFor(s)?.social??Object.values(s.history??{});
 // Rescue permissions need only completed treatment and departure receipts.
-export const rescueHistory=s=>s[index]?.rescue??Object.values(s.history??{});
-export const partyHistory=s=>s[index]?.parties??Object.entries(s.history??{});
-export const demonstrationHistory=s=>s[index]?.demonstrations??Object.values(s.history??{});
-export const mentorshipHistory=s=>s[index]?.mentorships??Object.values(s.history??{});
-export const commitmentHistory=s=>s[index]?.commitments??Object.values(s.history??{});
+export const rescueHistory=s=>rowsFor(s)?.rescue??Object.values(s.history??{});
+export const partyHistory=s=>rowsFor(s)?.parties??Object.entries(s.history??{});
+export function demonstrationHistory(s,actor){
+ const rows=rowsFor(s);
+ if(actor!==undefined&&rows?.demonstrationsByActor)return rows.demonstrationsByActor.get(actor)??[];
+ return rows?.demonstrations??Object.values(s.history??{});
+}
+export const mentorshipHistory=s=>rowsFor(s)?.mentorships??Object.values(s.history??{});
+export const commitmentHistory=s=>rowsFor(s)?.commitments??Object.values(s.history??{});
 export const artHistory=s=>s[index]?.arts??Object.values(s.history??{});
 export const hasSkillReceipt=h=>Object.hasOwn(h.result,'check')||Object.hasOwn(h,'resistance')||
  Object.hasOwn(h,'priorPractice')||Object.hasOwn(h.result.combat??{},'fighting');
-export const checkHistory=s=>s[index]?.checks??Object.values(s.history??{}).filter(hasSkillReceipt);
+export const checkHistory=s=>rowsFor(s)?.checks??Object.values(s.history??{}).filter(hasSkillReceipt);
+// Only an append-only calendar may use an incremental practice cursor.
+// Standalone queries and validators must still handle reordered journals.
+export function calendarChecks(s,actor){
+ const groups=rowsFor(s)?.checksByActor;
+ if(groups)return groups.get(actor)??[];
+}
 
 // A customer who ordered a piece, a teacher, an expedition partner and a
 // trainee in the same guild are not the practitioner named on this receipt.
@@ -59,8 +132,8 @@ function legacyShift(id,r){
   (!!r.gameplaySpan||r.gameplayActivity?.steps?.[0]===id);
 }
 function* personalReceipts(s,actorId){
- const byActor=s[index]?.professional;
- const legacy=byActor?s[index].legacyShifts:[];
+ const rows=rowsFor(s),byActor=rows?.professional;
+ const legacy=byActor?rows.legacyShifts:[];
  if(byActor)yield* byActor.get(actorId)??[];
  else for(const id in s.history){
   const r=s.history[id].result;
@@ -182,6 +255,55 @@ export function withParsedHistory(s,run){
   scope.base=null;
  }
 }
+// A continuing wait already owns these definitions. No calendar action
+// needs a prior copy of them to settle the next cut. A cross-day tick,
+// political decision or business transaction still requires its own
+// comparison state for district changes, succession and the economy.
+const fixedBooks=new Set(['checkProfiles','culturalHomelands','dynasticChronicles','legacyRecords',
+ 'kinship','families','academySponsorships','martialTechniques','arcaneSpells','runicPatterns',
+ 'supremeInheritances','inheritanceDraws','mortalSubtypes','birthRegions','divinePantheons']);
+// Day boundaries, cross-district journeys and political decisions still
+// use complete prior records. These books are unchanged by a local shift,
+// personal practice or same-day pause. Affiliation can affect an employer.
+const localBooks=new Set(['civilianSettlements','lifecycles','spirits','worldScopes',
+ 'runicSites','politicalGeography','arenaMatches','circleContests','calendars',
+ 'biospheres','courtGovernment','politics','diplomacy','territorialDefence',
+ 'dimensionalAnchors','mysticismSites','personas','justiceActions','patronageShrines']);
+const personalBooks=new Set(['martial','souls','arcane','runic','dimensional','transmutation',
+ 'covenant','mysticism','divineFirmaments']);
+// The private calendar already owns a detached, validated data graph.
+// Copy its changing records and arrays directly. This preserves shared
+// references within one snapshot without serialising every small book
+// across the structured clone boundary for every individual settlement.
+// Callers' states and the first cut still use structuredClone below.
+function copyRecords(value,seen=new Map()){
+ if(value===null||typeof value!=='object')return value;
+ const prior=seen.get(value);
+ if(prior)return prior;
+ if(Array.isArray(value)){
+  const copy=new Array(value.length);
+  seen.set(value,copy);
+  for(let i=0;i<value.length;i++)if(Object.hasOwn(value,i)){
+   const v=value[i];
+   copy[i]=v&&typeof v==='object'?copyRecords(v,seen):v;
+  }
+  return copy;
+ }
+ const prototype=Object.getPrototypeOf(value);
+ if(prototype!==Object.prototype&&prototype!==null){
+  const copy=structuredClone(value);
+  seen.set(value,copy);
+  return copy;
+ }
+ const copy={};
+ seen.set(value,copy);
+ for(const key of Object.keys(value)){
+  const v=value[key],entry=v&&typeof v==='object'?copyRecords(v,seen):v;
+  if(key==='__proto__')Object.defineProperty(copy,key,{value:entry,writable:true,enumerable:true,configurable:true});
+  else copy[key]=entry;
+ }
+ return copy;
+}
 export function actionDraft(s,id,continuation){
  const working=transactions.get(s.history);
  // After the first wait owns a fully detached draft, the remaining cuts
@@ -196,9 +318,54 @@ export function actionDraft(s,id,continuation){
   }
   // Only the independently prepared participants have an action here.
   // The rest of the private draft stays in place between consecutive cuts.
-  const n=Object.assign(structuredClone(dynamic),shared,{history,targets,actors:{...actors}});
-  for(const who of [actorId,partner])if(who)n.actors[who]=structuredClone(actors[who]);
-  if(targets[targetId])targets[targetId]=structuredClone(targets[targetId]);
+  // Keep key order stable. These snapshots never escape a calendar cut.
+  // A wait uses a synthetic ID. A registry entry with a matching name
+  // must never narrow the snapshot for a day boundary.
+  const reuse={},t=targetId.startsWith('wait-')?undefined:targets[targetId];
+  // Ordinary jobs and private contextual work cannot cause another
+  // practitioner's ascension. Preserve a distinct snapshot of the actor
+  // for the health owner's comparison, even when a job uses a native art.
+  const contextual=!partner&&t?.context&&Object.keys(t).every(k=>['location','progress','context','physical'].includes(k));
+  // A solitary institutional drill also updates the actor's standing
+  // and the institution's objective. Keep that ledger distinct while
+  // sharing the same non-participating records as a private drill.
+  const lesson=!partner&&t?.affiliation&&Object.keys(t).every(k=>
+   ['location','progress','affiliation','martial','soul','arcane','dimensional','runic','transmutation','covenant','mysticism','godhood'].includes(k));
+  const quiet=continuation.simple||contextual||lesson;
+  const shift=!partner&&!!t?.profession;
+  const solo=quiet||shift||!partner&&(t?.enterprise||t?.goods);
+  for(const key of Object.keys(dynamic)){
+   const book=dynamic[key];
+   // Quiet cuts still settle loan arrears, and the purse ledger must
+   // see the exact old balances. Savings and equity trades can only
+   // change on the full path. A change of day also takes that path.
+   if(quiet&&key==='economy'&&book?.balances)reuse[key]={...book,balances:{...book.balances}};
+   else if(shift&&key==='economy'&&book?.circulation?.enterprises?.mobility?.people){
+    // Payroll and production can settle debt and accrue dividends. Preserve
+    // the old firm books and balances, but no job can move restricted
+    // savings. The purse owner will apply each earned change once.
+    const {circulation}=book,{enterprises}=circulation;
+    const next=copyRecords({...book,circulation:{...circulation,
+     enterprises:{...enterprises,mobility:{...enterprises.mobility,people:undefined}}}});
+    next.circulation.enterprises.mobility.people=enterprises.mobility.people;
+    reuse[key]=next;
+   }else if((quiet||shift)&&key==='goods'&&book){
+    // Old stocks, wear and equipment can all matter when a hold expires.
+    // The underlying item and recipe definitions are unchanged.
+    // The stock book is a large dictionary of mostly tiny records.
+    // Copy it in one operation, including every owner's quantities.
+    const {items,recipes}=book;
+    reuse[key]=Object.assign(structuredClone({...book,items:undefined,recipes:undefined}),{items,recipes});
+   }else if(solo&&fixedBooks.has(key)||(quiet||shift)&&localBooks.has(key)||
+            quiet&&!lesson&&key==='organisations')reuse[key]=book;
+   else if(solo&&personalBooks.has(key)){
+    reuse[key]=book?.[actorId]?{...book,[actorId]:copyRecords(book[actorId])}:book;
+   }else continue;
+   dynamic[key]=undefined;
+  }
+  const n=Object.assign(copyRecords(dynamic),reuse,shared,{history,targets,actors:{...actors}});
+  for(const who of [actorId,partner])if(who)n.actors[who]=copyRecords(actors[who]);
+  if(targets[targetId])targets[targetId]=copyRecords(targets[targetId]);
   if(world!==undefined)n.world=world;
   if(working?.scope.base)working.added.push(id);
   return n;

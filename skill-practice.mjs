@@ -1,6 +1,6 @@
 // One journal for deliberate lessons, resistance and contested physical contact.
 // This is a derived view. Reading or previewing never writes skill progress.
-import {checkHistory} from './campaign-history.mjs';
+import {checkHistory,calendarChecks} from './campaign-history.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {skillDegree} from './professions.mjs';
 
@@ -30,9 +30,15 @@ function earlierLesson(s,h){
  const {targetId,skill,personalDc}=h.priorPractice;
  return {actorId:s.targets[targetId].context.actorId,skill,won:h.result.total>=(personalDc??h.result.dc)};
 }
+// Only the private actor lists grow monotonically. A fresh draft has
+// different lists and a new cursor. Never expose the mutable tallies.
+const tallies=new WeakMap();
 function experience(s,actor){
- const bySkill=new Map();
- for(const h of checkHistory(s)){
+ const personal=calendarChecks(s,actor),checks=personal??checkHistory(s);
+ const cursor=tallies.get(checks)??{through:0,bySkill:new Map()};
+ const {bySkill}=cursor;
+ for(let i=cursor.through;i<checks.length;i++){
+  const h=checks[i];
   const r=h.result,c=r.check;
   if(r.roll===null||!timedAction(r))continue;
   const defending=h.resistance?.actorId===actor;
@@ -45,6 +51,10 @@ function experience(s,actor){
   if(fighting?r.success:h.priorPractice?side.won:c.outcome===(defending?'loss':'win'))e.successes++;
   else e.setbacks++;
   bySkill.set(skill,e);
+ }
+ if(personal&&checks.length){
+  cursor.through=checks.length;
+  tallies.set(checks,cursor);
  }
  return [...bySkill.values()].map(progress);
 }

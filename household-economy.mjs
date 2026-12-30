@@ -1,3 +1,4 @@
+import {readGroups} from './validation-targets.mjs';
 import {familyDependents,prepareDirectChildSupport} from './families.mjs';
 import {socialObligations,applyHouseholdSupport} from './dialogue.mjs';
 import {racialAdultYears,needsFood} from './species.mjs';
@@ -21,7 +22,8 @@ const adult=(s,id)=>{
 function dependents(s,id){
  // Most people have no recorded children. Avoid looking up a greeting
  // target (or surveying the whole market) on every ordinary actor turn.
- if(!Object.values(s.kinship??{}).some(k=>k.parents.includes(id)||k.caregivers?.[id]))return [];
+ // During a grouped read, familyDependents already indexes guardians.
+ if(!readGroups(s)&&!Object.values(s.kinship??{}).some(k=>k.parents.includes(id)||k.caregivers?.[id]))return [];
  return familyDependents(s,id).filter(({child})=>s.actors[child].location===s.actors[id].location);
 }
 

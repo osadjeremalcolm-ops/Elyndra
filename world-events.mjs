@@ -1,4 +1,4 @@
-import {targetValues} from './validation-targets.mjs';
+import {targetValues,targetsAt} from './validation-targets.mjs';
 // A finite event is an actual condition and a response, not a separate quest inventory.
 import {riftDisrupted,riftWindow} from './rift-window.mjs';
 import {dailyCivilian,grievanceWindows,displacementDay,civilianReserveAfter} from './civilian-economy.mjs';
@@ -90,7 +90,7 @@ const serviceKind=l=>condition(l)==='infrastructure'?'rebuild':condition(l)==='d
 function civicResponses(s,l){
  const original=s.targets[l.response],p=original.warfare,c=s.civilianSettlements[l.settlement],authority=ownerAt(s,c.location)??c.founder;
  if(!authority||!p.org||authority===p.org)return [l.response];
- return Object.entries(s.targets).filter(([,t])=>{const x=t.warfare;return t.location===l.location&&!t.secret&&x?.settlement===l.settlement&&x.org===authority&&(provisions(l)?provisioningKinds.includes(x.kind):x.kind===p.kind&&(x.kind!=='civic-service'||x.service===p.service))&&t.context?.requiresKnowledge.includes(l.fact);}).map(([key])=>key);
+ return targetsAt(s,l.location,'warfare').filter(([,t])=>{const x=t.warfare;return t.location===l.location&&!t.secret&&x?.settlement===l.settlement&&x.org===authority&&(provisions(l)?provisioningKinds.includes(x.kind):x.kind===p.kind&&(x.kind!=='civic-service'||x.service===p.service))&&t.context?.requiresKnowledge.includes(l.fact);}).map(([key])=>key);
 }
 const qualifies=(l,level)=>provisions(l)||condition(l)==='infrastructure'?level<=l.threshold:level>=l.threshold;
 const validOpening=(l,e)=>{const field=openingField(l),value=e[field];return !own(e,'openingStock')&&['openingGrievances','openingInfrastructure','openingDisplaced','openingProvisions'].every(k=>k===field||!own(e,k))&&int(value,0,provisions(l)?1000000000:condition(l)==='displacement'?1000000:100)&&qualifies(l,value);};
@@ -142,6 +142,9 @@ export function validateEvents(s){
  }
 }
 export function prepareEvent(s,q){
+ // Validated civic calls and surveys never reserve their actions.
+ // Only a sale listing can be exclusive, whatever the requested intent.
+ if(q.targetId!==undefined&&s.targets[q.targetId]?.goods?.kind!=='sell')return null;
  const entry=Object.entries(s.worldEventLaws??{}).find(([,l])=>l.response===q.targetId);if(!entry)return null;
  const [key,l]=entry,e=s.worldEvents?.[key];
  // A civic call is a public situation, not an exclusive job reservation.
@@ -151,8 +154,12 @@ export function prepareEvent(s,q){
 }
 export function advanceEvents(s,q,result){
  const changed=[];
- for(const [key,l] of Object.entries(s.worldEventLaws??{})){
+ for(const key in s.worldEventLaws){
+  if(!own(s.worldEventLaws,key))continue;
   const e=s.worldEvents?.[key];
+  // Closed calls are final. Do not poll their rifts or stocks again.
+  if(e&&e.status!=='open')continue;
+  const l=s.worldEventLaws[key];
   if(diplomatic(l)){
    const t=offer(s,l);
    if(e?.status==='open'){
@@ -185,18 +192,31 @@ export function advanceEvents(s,q,result){
  return changed;
 }
 export function eventGoals(s,a){
- const who=Object.keys(s.actors).find(k=>s.actors[k]===a);
- return Object.entries(s.worldEventLaws??{}).flatMap(([key,l])=>{
-  if(diplomatic(l)||aperture(l))return []; // Existing political opportunities own the decision.
-  const e=s.worldEvents?.[key],t=s.targets[l.response];
-  if(e?.status!=='open'||s.time>=e.closesAt||!a.knowledge.includes(l.fact))return [];
+ let who;
+ const goals=[];
+ // Keep law order even when the order in which events opened differs.
+ for(const key in s.worldEventLaws){
+  const e=s.worldEvents?.[key];
+  if(e?.status!=='open'||s.time>=e.closesAt||!own(s.worldEventLaws,key))continue;
+  const l=s.worldEventLaws[key];
+  if(diplomatic(l)||aperture(l)||!a.knowledge.includes(l.fact))continue;
   const goal=(targetId,id)=>({id,source:'event',targetId,intent:responseKind(l),motive:civic(l)?'aid':'growth',priority:85,repeat:true,done:false,deadline:e.closesAt});
-  if(!civic(l))return s.time+t.goods.seconds<=e.closesAt&&(s.goods.stocks[who]?.[l.item]??0)>=t.goods.quantity?[goal(l.response,'event-'+key)]:[];
-  if(a.location!==l.location&&!l.regionalCall)return [];
+  who??=Object.keys(s.actors).find(k=>s.actors[k]===a);
+  if(!civic(l)){
+   const t=s.targets[l.response];
+   if(s.time+t.goods.seconds<=e.closesAt&&(s.goods.stocks[who]?.[l.item]??0)>=t.goods.quantity)goals.push(goal(l.response,'event-'+key));
+   continue;
+  }
+  if(a.location!==l.location&&!l.regionalCall)continue;
   // The civilian action planner still owns authority, credentials, supplies,
   // compensation and daily limits. A notice cannot confer those rights.
-  return civicResponses(s,l).flatMap((targetId,i)=>{const x=s.targets[targetId],c=x.context;return s.time+c.seconds<=e.closesAt&&c.uses===1&&(!own(c,'actorId')||c.actorId===who)&&c.requiresKnowledge.every(k=>a.knowledge.includes(k))?[goal(targetId,'event-'+key+(i?'-'+i:''))]:[];});
- });
+  for(const [i,targetId] of civicResponses(s,l).entries()){
+   const c=s.targets[targetId].context;
+   if(s.time+c.seconds<=e.closesAt&&c.uses===1&&(!own(c,'actorId')||c.actorId===who)&&c.requiresKnowledge.every(k=>a.knowledge.includes(k)))
+    goals.push(goal(targetId,'event-'+key+(i?'-'+i:'')));
+  }
+ }
+ return goals;
 }
 // Find the first actual disrupted instant at or after a candidate. This
 // uses the existing aperture law, including instability and severance.
@@ -219,10 +239,12 @@ export function nextWorldEventBoundary(s,end){
 function eventBoundary(s,end,actor){
  const day=86400,base=Math.floor(s.time/day),next=s.time+1;let earliest=Infinity;
  if(next>end||next>MAX)return Infinity;
- for(const [key,l] of Object.entries(s.worldEventLaws??{})){
+ for(const key in s.worldEventLaws){
   if(earliest===next)break;
-  if(actor&&(l.location!==actor.location||!actor.knowledge.includes(l.fact)))continue;
+  if(!own(s.worldEventLaws,key))continue;
   const e=s.worldEvents?.[key];if(e&&e.status!=='open')continue;
+  const l=s.worldEventLaws[key];
+  if(actor&&(l.location!==actor.location||!actor.knowledge.includes(l.fact)))continue;
   if(e){
    const expires=aperture(l)?Math.min(e.closesAt,s.dimensionalRifts[l.surveyRift].severedAt??MAX):e.closesAt;
    if(expires<=end)earliest=Math.min(earliest,Math.max(next,expires));
@@ -247,7 +269,17 @@ function eventBoundary(s,end,actor){
   const eligibleAt=Math.max(next,l.notBefore??0);
   if(eligibleAt>limit)continue;
   let at=Infinity;
-  if(provisions(l)){
+  // Population, supply and grievance projections first change at a
+  // day boundary. Until then use current conditions, still considering
+  // the exact disruption time, disclosed trigger, expiry and recovery.
+  if(civic(l)&&Math.floor(limit/day)===base){
+   const c=s.civilianSettlements[l.settlement];
+   if(e){
+    if(provisionCount(s,l)>l.threshold)return next;
+   }else if((!provisions(l)||c.resident||c.displaced)&&qualifies(l,measure(s,l))){
+    at=firstDisruption(s,l,eligibleAt);
+   }
+  }else if(provisions(l)){
    const c=s.civilianSettlements[l.settlement];
    if(!e&&!c.resident&&!c.displaced)continue;
    const stock=provisionCount(s,l),{production,need}=dailyCivilian(c,s),delta=production-need;

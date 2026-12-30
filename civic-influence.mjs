@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {maximumProfessionalWage} from './economic-funding.mjs';
 // Tenders do not reserve stock or public cash. Only delivery against a live
 // countersignature transfers either, under the supplier's own action.
@@ -55,7 +56,7 @@ function available(s,id,c,org){
 function canSponsor(s,org,k){
  const cash=s.economy.balances;
  let protectedCash=s.organisations[org].livelihood?.coinReserve??0;
- for(const t of Object.values(s.targets)){
+ for(const t of targetValues(s,'profession')){
   const p=t.profession;
   if(p?.employer===org&&p.wage)protectedCash+=p.uses*maximumProfessionalWage(p);
  }

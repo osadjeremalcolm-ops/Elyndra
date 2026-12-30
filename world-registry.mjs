@@ -46,7 +46,7 @@ import {sceneMemory,gmGuide,narrationGrounding,subjectTerms} from './scene-memor
 import {localFantasy} from './lived-world.mjs';
 import {culturalRecord,localTraditions,culturalVoices} from './cultural-life.mjs';
 import {combatDirection,combatPassages} from './combat-timing.mjs';
-import {targetEntries,targetValues} from './validation-targets.mjs';
+import {targetEntries,targetValues,targetsAt} from './validation-targets.mjs';
 import {validStage,stageReached,validFormList} from './personal-manifestations.mjs';
 import {archiveRights,validArchiveTask,validReference,distinctReferences} from './manifestation-archive.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -996,7 +996,7 @@ export function applyContext(s,q,plan,success,resolution={}){
 // Local known methods only: outcome facts remain private until resolved.
 export function researchOptions(s,actorId){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
- return targetEntries(s).filter(([,t])=>t.context?.research&&t.location===a.location&&(!own(t.context,'actorId')||t.context.actorId===actorId)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k))&&t.context.successFacts.some(k=>!a.knowledge.includes(k))).map(([targetId,t])=>{
+ return targetsAt(s,a.location,'context').filter(([,t])=>t.context.research&&(!own(t.context,'actorId')||t.context.actorId===actorId)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k))&&t.context.successFacts.some(k=>!a.knowledge.includes(k))).map(([targetId,t])=>{
   const c=t.context,p=c.research.practice;
   const knownSkill=k=>{const x=s.economy.professions[p.profession].techniques?.[k];return !x||a.knowledge.includes(x.source);};
   const training=p?{practice:{profession:p.profession,skills:p.skills.filter(knownSkill),challenge:p.challenge},
