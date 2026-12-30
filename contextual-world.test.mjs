@@ -115,3 +115,39 @@ test('a GM can find a willing teller and their actual request route in the priva
  assert.equal(n.targets[rumour.routes[0].targetId].social.topic,source);
  assert.deepEqual(known(n),[]);assert.ok(!s.actors.sera.knowledge.includes(source));
 });
+
+test('the ordinary GM brief delegates open fiction even without a matched subject',()=>{
+ const s=place(),before=JSON.stringify(s);
+ const brief=turnBrief(s,'a',{exchange:'I fold my shadow into the shape of a kite.'});
+ const full=gmContext(s,'gm','a',{play:{}});
+ const guidance=brief.privateGM.judgement;
+ assert.match(guidance,/invent/i);
+ assert.match(guidance,/rumour/i);
+ assert.match(guidance,/once/);
+ assert.ok(full.gmGuide.includes(guidance));
+ assert.ok(!JSON.stringify(brief.grounding).includes(guidance));
+ assert.ok(!JSON.stringify(worldView(s,'player','a')).includes(guidance));
+ assert.equal(JSON.stringify(s),before);
+});
+
+test('an invented event can change in the telling without replacing the version a traveller heard',()=>{
+ const name='frost-vigil',key='fact-vigil-';
+ let s=commit(place(),{entities:{[name]:{kind:'observance',name:'The Vigil',summary:'A local custom.',
+  links:[{kind:'entity',id:at}]}},facts:{[key+0]:{kind:'rumour',entityId:name,discovery:'narrative',
+   text:'The ferryman says the glass bells have fallen silent.'}}});
+ const q={...command(s,{actorId:'a',facts:[key+0]}),intent:'gm-reveal'};
+ const heard=resolve(s,q,'gm');assert.equal(heard.result.status,'committed');s=heard.state;
+ for(const [i,text] of ['The boatmen blame the frost.','The singers blame the tide.',
+  'The baker says the bell rope snapped.','The priest claims the bells went upriver.',
+  'The joiner found the missing wooden tongues in a basket.'].entries())
+  s=commit(s,{facts:{[key+(i+1)]:{kind:i===4?'fact':'rumour',entityId:name,discovery:'narrative',text}}});
+ const saved=JSON.stringify(s),n=decodeCurrent(saved,s.campaignId);
+ const topic=read(n,{subject:name}).anchors[0];
+ assert.equal(topic.facts[0].fact,key+5);
+ assert.equal(topic.facts[0].known,false);
+ assert.equal(topic.facts.find(f=>f.fact===key+0)?.known,true);
+ assert.equal(topic.facts.length,4);
+ assert.equal(read(n,{query:'glass bells'}).anchors.find(a=>a.id===name)?.facts.find(f=>f.fact===key+0)?.kind,'rumour');
+ assert.deepEqual(known(n),[key+0]);assert.equal(known(n).length,1);
+ assert.equal(n.time,s.time);assert.equal(JSON.stringify(n),saved);
+});

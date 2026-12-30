@@ -113,7 +113,7 @@ function passageBaseline(s,viewer,query,options){
  return {gmOnly:true,revision:s.revision,from:s.time,requested:seconds,
   ...passageOutlook(s,viewer,seconds,plan.focus),examples,
   ...(targets.length?{unquoted:targets.filter(id=>!examples.some(x=>x.targetId===id))}:{}),
-  guidance:'Use single-action quotes for scale. Let each person pursue their own motives. Add quiet connective detail in narration. Register a lasting fact with its actual witnesses. Resolve a new cost, discovery, relationship change or risk before claiming it. Keep distant events private until news arrives.'};
+  guidance:'Use single-action quotes for scale. Let each person pursue their own motives. Develop off-screen stories from elapsed time and actual events. Let news travel, change or fade where plausible. Record lasting versions with their actual listeners. Resolve a new cost, discovery, relationship change or risk before claiming it. Keep distant events private until news arrives.'};
 }
 export function compactScene(s,actorId,selection={}){
  const {passage,...ordinary}=selection;

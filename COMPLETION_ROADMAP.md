@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**30 December 2026 — [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play).** Carry creative discretion in the private brief. Use existing records for consequential retellings and keep a listener’s account alongside later evidence. Continue freeform play within established outcomes and native rules. No additional simulation or save conversion.
+
 **30 December 2026 — [People behind the stories](README.md#people-behind-the-stories).** Ground new encounters in regional institutions, local interests, named witnesses, independent histories and dated competition results. Carry unresolved names across journeys, develop them once using ordinary actor, family, ecology and native owners, then follow their actual lives. Keep the private lookup separate from player discovery. Apply the expansion to a returning world only through authorised registration.
 
 **30 December 2026 — [The Great Flourishing](README.md#the-great-flourishing).** Keep Ren’s Golden Age calendar at year 316. Earlier centuries and the emerging rise coexist. Use local Aether, historical practice, dated public life and distinct regional archives. Apply the same conditions to established and newly introduced practitioners across all eight paths, independent beasts, spirits and finite resource opportunities. Read the private GM sources before using a reputation, record, rumour or fixture. Age alone grants no individual breakthroughs.

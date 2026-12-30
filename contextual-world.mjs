@@ -16,7 +16,7 @@ const order=(a,b)=>b.score-a.score||a.id.localeCompare(b.id);
 const places=new Set(['village','town','city','kingdom','wilderness','region','realm','province','district','civilian-district']);
 const groups=new Set(['clan','guild','noble-house','company','house','family','organisation','academy','order','sect']);
 const locationGroup=(s,k)=>!!(s.organisations?.[k]||s.families?.[k]||s.civilianSettlements?.[k]);
-const guidance='Look up names and sources with worldbuilding before creating anyone. Reuse a person, title, clan, employer or habitat. Report only what was heard. Establish identity separately when it matters.';
+const guidance='Reuse established ties where they fit. Invent the rest. Separate what happened from each telling and what the listener knows. An earlier account can outlive a correction.';
 
 // The short read is on the regular GM path. No search through every fact,
 // NPC biography or board on ordinary turns. Keep dormant people dormant.
@@ -79,6 +79,12 @@ export function worldbuildingContext(s,viewer,x,native){
  }
  if(terms.size)for(const f of Object.values(fs)){
   const e=es[f.entityId];
+  // An ordinary story can concern any GM-authored subject. Search its
+  // words on a focused read, without requiring a named actor or report.
+  if((f.kind==='rumour'||f.kind==='belief')&&e.kind!=='testimony'&&f.sceneAt===undefined){
+   const score=hits(f.text);
+   if(score)mentions.set(f.entityId,Math.max(mentions.get(f.entityId)??0,score));
+  }
   if(!reported(e)&&e.kind!=='testimony'&&e.kind!=='event-notice')continue;
   const refs=reported(e)?[f.entityId]:ids(e).filter(k=>reported(es[k]));
   if(!refs.length)continue;
@@ -88,7 +94,7 @@ export function worldbuildingContext(s,viewer,x,native){
  const index=(id,score)=>{if(s.actors[id]?.living)people.set(id,Math.max(people.get(id)??0,score));};
  for(const [id,e] of Object.entries(es)){
   const isReported=reported(e);
-  if(!isReported&&!places.has(e.kind)&&!groups.has(e.kind)&&!locationGroup(s,id)&&!near.has(id))continue;
+  if(!isReported&&!places.has(e.kind)&&!groups.has(e.kind)&&!locationGroup(s,id)&&!near.has(id)&&!mentions.has(id))continue;
   if(e.kind==='identity-record')continue;
   const links=ids(e),name=hits(e.name+' '+id),detail=hits(e.summary);
   const score=(id===subject?10000:0)+(focus.has(id)||links.includes(subject)?500:0)+name*100+detail*5+(mentions.get(id)??0)*20+
@@ -115,12 +121,23 @@ export function worldbuildingContext(s,viewer,x,native){
    const origin=reportHistory.get(key);
    const witnesses=Object.entries(s.actors).filter(([,b])=>b.knowledge.includes(key));
    const tellers=witnesses.filter(([,b])=>b.agency?.shareable?.includes(key)).map(([id])=>id);
-   docs.set(key,{fact:key,source:f.entityId,kind:f.kind,text:f.text,discovery:f.discovery,known:known.has(key),
+   docs.set(key,{fact:key,source:f.entityId,revision:f.revision,kind:f.kind,text:f.text,discovery:f.discovery,known:known.has(key),
     ...(origin?{heardAt:origin.at,ageSeconds:s.time-origin.at,citations:origin.sources}:{}),
     witnesses:witnesses.map(([k])=>k).slice(0,12),tellers:tellers.slice(0,12),routes:via.get(key)??[]});
   }
   return docs.get(key);
  };
+ // Keep the latest account alongside the viewpoint's evidence even when
+ // repeated retellings would crowd it out. Recency does not imply truth.
+ function accounts(rows,cap){
+  rows.sort(([,a],[,b])=>b.revision-a.revision);
+  if(rows.length>cap){
+   const heard=rows.find(([k])=>known.has(k));
+   const match=terms.size?rows.find(([,f])=>hits(f.text)):undefined;
+   rows=[...new Set([rows[0],heard,match,...rows].filter(Boolean))].slice(0,cap);
+  }
+  return rows.map(([k,f])=>evidence(k,f));
+ }
  for(const row of leads){
   const {id}=row;
   Object.assign(row,identity(s,id));
@@ -129,8 +146,7 @@ export function worldbuildingContext(s,viewer,x,native){
    row.privateAccount=es['identity-'+id].summary;
    row.decisionSources=basis.get(id);
   }
-  row.sources=relevant.filter(([,f])=>citesSubject(s,f,id))
-   .sort(([,a],[,b])=>b.revision-a.revision).slice(0,16).map(([k,f])=>evidence(k,f));
+  row.sources=accounts(relevant.filter(([,f])=>citesSubject(s,f,id)),16);
   for(const f of row.sources)for(const k of f.tellers)index(k,60);
   delete row.score;
  }
@@ -147,7 +163,7 @@ export function worldbuildingContext(s,viewer,x,native){
   if(s.families?.[id])row.family=s.families[id];
   if(c)row.settlement={population:c.population,displaced:c.displaced,stability:c.stability,shortageDays:c.shortageDays};
   for(const l of es[id].links)if(l.kind==='actor')index(l.id,id===subject?500:20);
-  row.facts=relevant.filter(([,f])=>f.entityId===id&&f.sceneAt===undefined).slice(0,4).map(([k,f])=>evidence(k,f));
+  row.facts=accounts(relevant.filter(([,f])=>f.entityId===id&&f.sceneAt===undefined),4);
   delete row.score;
  }
  for(const [k,b] of Object.entries(s.actors)){
