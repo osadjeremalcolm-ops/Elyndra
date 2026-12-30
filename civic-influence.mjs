@@ -200,13 +200,18 @@ export function influenceChoices(s,id,k){
 export function influenceGoals(s,id,k){
  const a=s.actors[id],r=register(s,k);
  if(!r||a?.controller!=='world'||!a.agency||!populationAdult(s,id)||!localActor(s,id,k))return [];
- const choices=influenceChoices(s,id,k),find=kind=>choices.find(x=>x.kind===kind),p=a.agency.personality;
- const delivery=find('supply-provisions');
- if(delivery)return [delivery];
  // Procurement can rebuild a fortnight's buffer. Emergency sponsorship
  // requires less than three days of food in the store right now.
  const c=s.civilianSettlements[k],daily=dailyCivilian(c).need,stock=s.goods.stocks[k][c.food]??0;
- const need=stock<Math.min(14*daily,c.storage*0.8);
+ const need=stock<Math.min(14*daily,c.storage*0.8),p=a.agency.personality;
+ // With no outstanding procurement or audit, the only motives left
+ // are a new bid or emergency aid. Do not inspect every institution's
+ // authority and reserve if neither choice could enter the ranking.
+ if(!(need&&p.diligence>=35)&&!(stock<3*daily&&p.compassion>=65&&s.economy.balances[k]<c.fiscal.reserveCoins+8)&&
+    !Object.keys(r.bids??{}).length&&!Object.keys(r.payments??{}).length)return [];
+ const choices=influenceChoices(s,id,k),find=kind=>choices.find(x=>x.kind===kind);
+ const delivery=find('supply-provisions');
+ if(delivery)return [delivery];
  // Officials compare the submitted unit prices. Public sponsorship can
  // decide an equal bid, never override a cheaper offer or force approval.
  const compare=(x,y)=>{

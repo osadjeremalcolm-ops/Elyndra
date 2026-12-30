@@ -161,3 +161,44 @@ test('the same local priority is quoted afresh after each draw and each paid ref
  assert.deepEqual(resumed.divineFirmaments,whole.divineFirmaments);
  assert.deepEqual(actions(resumed).map(r=>r.godhood),actions(whole).map(r=>r.godhood));
 });
+
+import {registerArcane,historicalArcane} from './arcane.mjs';
+import {heritageFoundation} from './starting-world-heritage.mjs';
+import {passageOutlook} from './engine.mjs';
+
+test('a competing spell invention keeps its rank, ID tie break and ordinary validation',()=>{
+ const s=currentFixture('calendar-invention');
+ s.world=emptyWorld('gm');
+ s.actors.a.living=ordinaryHuman('Visitor');
+ s.actors.student={controller:'world',location:'tower',mana:100,attribute:18,proficiency:2,knowledge:[],
+  living:ordinaryHuman('Pupil'),agency:{personality:{ambition:50,diligence:50,caution:35,compassion:30,sociability:50},
+  relationships:{},shareable:[],consents:[],carePolicy:'open',memory:[],routine:{interval:30,nextAt:0},goals:[]}};
+ const law=heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane'];
+ law.control[0]=3;
+ registerArcane(s,{arcaneLaws:{magic:law},arcaneSpells:{heat:{law:'magic',name:'Heat',components:['flame','lance'],seconds:2}},
+  arcaneEnroll:{student:{law:'magic',focus:'comprehension',talent:{group:'arcane',disciplines:['arcane'],profile:'A'}}}});
+ const m=s.arcane.student;
+ Object.assign(m,{circle:0},historicalArcane(s,'student',{circle:0,learnedSpells:['heat']}));
+ m.study.focus=law.principles.focus.study;
+ const goal={id:'begin',priority:25,intent:'cultivate-arcane',targetId:'lesson',motive:'growth',repeat:true,done:false};
+ s.actors.student.agency.goals.push(goal);
+ s.targets.lesson={location:'tower',progress:0,arcane:{law:'magic',kind:'study-principle',subject:'light',seconds:30,effort:1,dc:1}};
+ validate(s);
+ const view=()=>passageOutlook(s,'a',60,['student']).people[0].preview?.targetId;
+ // A new design belongs to the full turn. The calendar can quote
+ // a stronger lesson or a tied one whose ID sorts first.
+ assert.equal(view(),'lesson');
+ goal.id='zebra';
+ assert.equal(view(),undefined);
+ goal.priority++;
+ assert.equal(view(),'lesson');
+ goal.priority-=2;
+ assert.equal(view(),undefined);
+ // Losing the modifier removes the design. Even a weaker ordinary
+ // lesson must then be considered on the next decision.
+ delete m.study.focus;
+ validate(s);
+ assert.equal(view(),'lesson');
+ assert.deepEqual(Object.keys(s.arcaneSpells),['heat']);
+ assert.equal(s.time,0);
+});

@@ -790,6 +790,17 @@ test('unlawful personal combat creates a real injury case with independent inves
  const {lockedGameplayOperation}=await import('./gameplay.mjs');
  const {compactScene}=await import('./gm-turn.mjs');
  const short=req(s,'wait','wait-60'),options={repeat:4,worldTurns:0};
+ // A short wait whose last second is exactly the due time has no
+ // duration to trim. It must still stop here, before the next repeat.
+ const tied=req(s,'wait','wait-90'),bounded={...options,maxSeconds:360};
+ const same=lockedGameplayOperation(s,tied,'player',bounded);
+ assert.equal(same.state.time,due.state.time);
+ assert.equal(same.result.activity.completed,1);
+ assert.equal(same.result.activity.stop,'period-boundary');
+ assert.deepEqual(same.state.history[tied.requestId].result.waiting.period,{requested:90,boundary:true});
+ assert.equal(same.result.activity.actions[0].action.windows.find(w=>w.kind==='personal-justice').title,'Fine due');
+ assert.equal(same.state.economy.balances.a,s.economy.balances.a);
+ assert.deepEqual(lockedGameplayOperation(same.state,tied,'player',bounded).result.activity,same.result.activity);
  const repeated=lockedGameplayOperation(s,short,'player',options);
  assert.equal(repeated.state.time,due.state.time);assert.equal(repeated.result.activity.completed,2);
  assert.equal(repeated.result.activity.actions[1].action.elapsed,30);

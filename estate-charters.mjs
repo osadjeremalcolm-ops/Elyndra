@@ -2,7 +2,7 @@
 // neither creates a personal title nor grants a claim on a civilian till.
 import {nobleHouse} from './families.mjs';
 import {present,localDesk} from './family-support.mjs';
-import {regionAt,terrainCondition,annihilatedLocation} from './world-scope.mjs';
+import {regionAt,terrainCondition,worldAnnihilated} from './world-scope.mjs';
 import {jurisdictionAt} from './political-geography.mjs';
 
 const day=86400,grace=14*day;
@@ -15,8 +15,10 @@ const clauses=['liege','amount','termDays','firstDays'];
 const fields=[...clauses,'since','paused','paid','served','remitted','petition','lastPetition','road','service','amendment','lastOffer'];
 const terms=x=>key(x.liege)&&integer(x.amount,1,1000000)&&integer(x.termDays,30,730)&&integer(x.firstDays,1,x.termDays);
 const governs=p=>p.administration??p.sovereign;
-function operative(s,p){
- return !jurisdictionAt(s,p.seat)?.occupied&&!annihilatedLocation(s,p.seat)&&terrainCondition(s,regionAt(s,p.seat))>0;
+function operative(s,p,fronts=true){
+ if(fronts&&jurisdictionAt(s,p.seat)?.occupied)return false;
+ const region=regionAt(s,p.seat);
+ return !worldAnnihilated(s,region)&&terrainCondition(s,region)>0;
 }
 function holding(s,k){
  const p=s.politicalGeography?.provinces;
@@ -51,8 +53,11 @@ export function estateLedger(s,province){
 }
 export function pauseEstates(s,n){
  if(!s.estateCharters||s.time===n.time)return;
+ // Occupation requires a territorial front. Check this once per cut,
+ // still consulting both physical seats even in peacetime.
+ const fronts=Object.keys(s.militaryFronts??{}).length>0;
  for(const [k,g] of Object.entries(s.estateCharters.grants)){
-  if(operative(s,holding(s,k))&&operative(s,holding(s,g.liege)))continue;
+  if(operative(s,holding(s,k),fronts)&&operative(s,holding(s,g.liege),fronts))continue;
   // The engine may share an unchanged book with the source snapshot.
   if(n.estateCharters===s.estateCharters)n.estateCharters=structuredClone(s.estateCharters);
   n.estateCharters.grants[k].paused+=n.time-s.time;

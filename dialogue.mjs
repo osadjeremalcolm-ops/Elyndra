@@ -2,7 +2,7 @@ import {otherworldAccord} from './otherworld-society.mjs';
 import {handleableBeast,speakingBeast,willingBeast} from './beast-speech.mjs';
 import {unpersonified} from './species.mjs';
 import {targetEntries} from './validation-targets.mjs';
-import {socialHistory,commitmentHistory} from './campaign-history.mjs';
+import {socialHistory,loanHistory,commitmentHistory} from './campaign-history.mjs';
 import {disclosedPeople,disclosedName} from './character-presentation.mjs';
 import {createHash} from 'node:crypto';
 import {preparePersonalTrade,applyPersonalTrade} from './goods.mjs';
@@ -54,7 +54,8 @@ export function validDialogue(p){
 // The already committed conversation receipts are the obligation record.
 // No separately mutable debt balance, currency or scheduler is introduced.
 function loans(s,a){
- const records=socialHistory(s).filter(h=>h.result.success===true&&h.result.social?.loan);
+ const candidates=loanHistory(s);if(!candidates.length)return [];
+ const records=candidates.filter(h=>h.result.success===true&&h.result.social?.loan);
  const paid=new Set(records.filter(h=>h.result.social.loan.kind==='repaid').map(h=>h.result.social.loan.id));
  return records.flatMap(h=>{const l=h.result.social.loan;return l.kind==='issued'&&(l.borrower===a||l.lender===a)&&!paid.has(l.id)?[{...l,status:s.time>l.due?'overdue':'outstanding'}]:[];});
 }

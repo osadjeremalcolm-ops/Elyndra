@@ -1,3 +1,4 @@
+import {calendarPlaces} from './campaign-history.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
 // Political jurisdiction overlaps physical regions. It cannot alter terrain,
 // a family's title, a district's purse, or a creature's range. Provinces
@@ -26,13 +27,22 @@ function site(s,k){
 export function provinceAt(s,location){
  const p=s?.politicalGeography?.provinces;
  if(!p||!location)return;
- for(const k in p)if(p[k].locations.includes(location))return k;
+ const places=calendarPlaces(s)?.provinces,prior=places?.get(location);
+ if(prior!==undefined&&p[prior]?.locations.includes(location))return prior;
+ for(const k in p)if(p[k].locations.includes(location)){places?.set(location,k);return k;}
 }
 export function jurisdictionAt(s,location){
  const province=provinceAt(s,location);
  if(!province)return;
  const p=s.politicalGeography.provinces[province],{sovereign,seat,name,administration=sovereign}=p;
- const district=Object.keys(s.civilianSettlements??{}).find(k=>s.civilianSettlements[k].location===location);
+ // Provinces and districts each have unique locations. Never cache an
+ // absence or a political conclusion: the holder can change at any cut.
+ const places=calendarPlaces(s)?.districts;
+ let district=places?.get(location);
+ if(district===undefined||s.civilianSettlements?.[district]?.location!==location){
+  district=Object.keys(s.civilianSettlements??{}).find(k=>s.civilianSettlements[k].location===location);
+  if(district!==undefined)places?.set(location,district);
+ }
  const local=district&&s.civilianSettlements[district].founder;
  const holder=ownerAt(s,location);
  const occupied=!!holder&&![sovereign,administration,local].includes(holder);

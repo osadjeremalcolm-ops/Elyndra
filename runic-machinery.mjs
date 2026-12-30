@@ -59,16 +59,31 @@ function cycle(s,z,metrics){const v=z.v,d=v.machinery,base={site:z.key,mode:d.mo
  const items=applyRecipeBatch(s,v.creator,batch,true,z.key);
  return {...base,outcome:'produced',recipe:v.production.recipe,units:d.units,chargeDelta:-charge,integrityDelta:-wear,items};
 }
+// Only installed machinery has a clock. Read it again after each
+// settlement and keep the full facility and access checks for those sites.
+function machines(s){
+ const ids=[];
+ for(const k in s.runicArtifacts)if(own(s.runicArtifacts,k)&&s.runicArtifacts[k].machinery)ids.push(k);
+ return ids.sort();
+}
 // At most one cycle per machine per actual time-advancing transaction. No missed-cycle catch-up.
 // Each machine is processed in stable site order. No RNG, actors, wages or clock mutations.
 export function advanceMachinery(s,priorTime,metrics,observer){if(!(s.time>priorTime))return [];
  const visible=[];
- for(const k of Object.keys(s.runicArtifacts??{}).sort()){
-  const z=facility(s,k),d=z?.v.machinery;if(!d||d.nextAt>s.time)continue;
+ for(const k of machines(s)){
+  if(s.runicArtifacts[k].machinery.nextAt>s.time)continue;
+  const z=facility(s,k),d=z?.v.machinery;if(!d)continue;
   const event=cycle(s,z,metrics);d.lastAt=s.time;d.last=event.outcome;d.nextAt=Math.min(MAX,s.time+d.interval);
   if(event.outcome==='produced'||event.outcome==='maintained')d.completed=Math.min(MAX,d.completed+1);
   if(z.v.owner===observer||role(s,z,observer))visible.push(event);
  }
  return visible;
 }
-export function machineryView(s,a){const machines=Object.keys(s.runicArtifacts??{}).sort().map(k=>facility(s,k)).filter(z=>z?.v.machinery&&(z.v.owner===a||role(s,z,a))).map(z=>({site:z.key,location:z.site.location,organisation:z.org,...z.v.machinery,charge:z.v.charge,integrity:z.v.integrity}));return machines.length?{runicMachinery:machines}:{};}
+export function machineryView(s,a){
+ const runicMachinery=[];
+ for(const k of machines(s)){
+  const z=facility(s,k);
+  if(z&&(z.v.owner===a||role(s,z,a)))runicMachinery.push({site:z.key,location:z.site.location,organisation:z.org,...z.v.machinery,charge:z.v.charge,integrity:z.v.integrity});
+ }
+ return runicMachinery.length?{runicMachinery}:{};
+}

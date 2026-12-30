@@ -1,6 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {nextWorldEventBoundary,localEventBoundary,prepareEvent,advanceEvents,eventGoals} from './world-events.mjs';
+import {withCalendarHistory} from './campaign-history.mjs';
+import {regionAt} from './world-scope.mjs';
+import {jurisdictionAt} from './political-geography.mjs';
+import {pauseEstates} from './estate-charters.mjs';
+import {registerEvents,nextWorldEventBoundary,localEventBoundary,prepareEvent,advanceEvents,eventGoals} from './world-events.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {installTestaments,updateTestamentContacts} from './testament-options.mjs';
 
@@ -75,4 +79,51 @@ test('simultaneous calls retain law order, individual knowledge, supply and exac
  assert.deepEqual(choices(),['nuts']);
  s.goods.stocks.a.nut=0;
  assert.deepEqual(choices(),[]);
+});
+
+test('calendar notices follow new postings, law order, location and changing needs within one wait',()=>{
+ const s={history:{},time:10,revision:1,worldEventLaws:{},actors:{a:{location:'dock',knowledge:['news']}},
+  targets:{},goods:{stocks:{a:{meal:1},shop:{meal:0}}}};
+ const post=(key,location)=>{
+  s.targets[key]={progress:0,goods:{kind:'sell',uses:1,seconds:4,quantity:1}};
+  registerEvents(s,{worldEventLaws:{[key]:{response:key,location,fact:'news',item:'meal',stockOwner:'shop',threshold:0,duration:60}}});
+ };
+ withCalendarHistory(s,()=>{
+  post('west','mill');
+  assert.equal(localEventBoundary(s,'a',100),Infinity);
+  post('east','dock');
+  for(let i=0;i<6;i++)post('extra'+i,'mill');
+  assert.equal(localEventBoundary(s,'a',100),11);
+  s.goods.stocks.shop.meal=1;
+  assert.equal(nextWorldEventBoundary(s,100),Infinity);
+  s.worldEvents={east:{status:'open',closesAt:50},west:{status:'open',closesAt:40}};
+  assert.deepEqual(eventGoals(s,s.actors.a).map(x=>x.targetId),['west','east']);
+  assert.equal(localEventBoundary(s,'a',100),50);
+  s.actors.a.location='mill';
+  assert.equal(localEventBoundary(s,'a',100),40);
+ });
+});
+
+test('a calendar sees new districts, territorial occupation and physical damage immediately',()=>{
+ const s={history:{},time:1,politicalGeography:{provinces:{
+   seat:{seat:'hall',locations:['hall'],sovereign:'court'},estate:{seat:'mill',locations:['mill'],sovereign:'court'}}},
+  worldScopes:{valley:{kind:'region',locations:['hall']}},estateCharters:{grants:{estate:{liege:'seat',paused:0}}}};
+ const paused=()=>{const n={...s,time:7};pauseEstates(s,n);return n.estateCharters.grants.estate.paused;};
+ withCalendarHistory(s,()=>{
+  assert.equal(regionAt(s,'mill'),undefined);
+  assert.equal(jurisdictionAt(s,'mill').district,undefined);
+  s.worldScopes.valley.locations.push('mill');
+  s.civilianSettlements={town:{location:'mill',founder:'guild'}};
+  assert.equal(regionAt(s,'mill'),'valley');
+  assert.equal(jurisdictionAt(s,'mill').district,'town');
+  assert.equal(paused(),0);
+  s.worldScopes.valley.terrainIntegrity=0;
+  assert.equal(paused(),6);
+  delete s.worldScopes.valley.terrainIntegrity;
+  s.militaryFronts={front:{location:'mill',owner:'invader'}};
+  assert.equal(paused(),6);
+  s.militaryFronts.front.owner='guild';
+  assert.equal(paused(),0);
+  assert.equal(s.estateCharters.grants.estate.paused,0);
+ });
 });

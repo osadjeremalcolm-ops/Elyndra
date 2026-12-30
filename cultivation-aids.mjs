@@ -9,7 +9,8 @@ import {potentialImprovement as covenantPotential} from './covenant-identity.mjs
 import {potentialImprovement as mysticismPotential} from './mysticism-identity.mjs';
 import {potentialImprovement as godhoodPotential} from './godhood-identity.mjs';
 import {facilityOwner} from './facility-title.mjs';
-import {localFacilities,effectiveFacilityProperty} from './material-creation.mjs';
+import {targetsAt} from './validation-targets.mjs';
+import {facilitiesAt,localFacilities,effectiveFacilityProperty} from './material-creation.mjs';
 import {equipmentCondition,spendEquipmentWear,wornItem,heldPracticeWeapon} from './crafted-equipment.mjs';
 import {craftedDose} from './field-items.mjs';
 import {prepareKinship} from './families.mjs';
@@ -341,13 +342,20 @@ export function cultivationAidCandidates(s,a,contextual=[],lessons=[]){
  const stock=Object.entries(s.goods.stocks[a]??{}).filter(([id,n])=>n>0&&hasCultivationProperty(s.goods.items[id])).map(([id])=>id);
  const doses=kind=>stock.filter(id=>s.goods.items[id].kind===kind&&craftedDose(s,id));
  const food=doses('food'),medicine=doses('medicine');
- const facilities=localFacilities(s,a).filter(([,x])=>hasCultivationProperty(x)).map(([id])=>id);
- const groups=Object.keys(s.organisations??{}).filter(id=>s.organisations[id].members[a]);
- for(const owner of groups)for(const [id] of localFacilities(s,a,owner))if(!facilities.includes(id)&&hasCultivationProperty(s.goods.items[id]))facilities.push(id);
- const household=groups.filter(id=>s.families?.[id]&&!prepareKinship(s,{kinshipAccess:{family:id}},a)?.reason&&Object.keys(s.goods.stocks[id]??{}).some(k=>hasCultivationProperty(s.goods.items[k])));
+ // Membership matters only for a real local facility or a family
+ // exercise. Check title and access in the original owner order.
+ const facilities=[],household=[];
+ const installed=facilitiesAt(s,actor.location).some(([,item])=>hasCultivationProperty(item));
+ const kin=targetsAt(s,actor.location,'kinshipAccess').length||contextual.some(t=>t.kinshipAccess);
+ if(installed||kin){
+  const groups=Object.keys(s.organisations??{}).filter(id=>s.organisations[id].members[a]);
+  if(installed)for(const owner of [a,...groups])for(const [id,item] of localFacilities(s,a,owner))
+   if(!facilities.includes(id)&&hasCultivationProperty(item))facilities.push(id);
+  if(kin)for(const id of groups)if(s.families?.[id]&&!prepareKinship(s,{kinshipAccess:{family:id}},a)?.reason&&Object.keys(s.goods.stocks[id]??{}).some(k=>hasCultivationProperty(s.goods.items[k])))household.push(id);
+ }
  if(!stock.some(id=>['material','medicine','food','tool'].includes(s.goods.items[id]?.kind)||!!wearableSlot(s.goods.items[id])||practiceWeapon(s.goods.items[id]))&&!facilities.length&&!household.length)return [];
  const result=[];
- for(const t of [...Object.values(s.targets),...contextual]){
+ for(const t of [...targetsAt(s,actor.location).map(([,t])=>t),...contextual]){
   if(t.location!==actor.location||t.cultivationAid||!Object.keys(t).every(k=>['location','progress','affiliation','kinshipAccess','sponsorshipAccess',...Object.keys(specs)].includes(k)))continue;
   const d=practice(s,t);if(!d||s[specs[d.key][0]]?.[a]?.law!==d.p.law)continue;
   const family=t.kinshipAccess?.family,items=family&&household.includes(family)?[...new Set([...Object.keys(s.goods.stocks[family]??{}),...stock.filter(id=>wearableSlot(s.goods.items[id])||practiceWeapon(s.goods.items[id]))])]:stock;
