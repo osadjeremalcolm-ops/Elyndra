@@ -37,16 +37,31 @@ export function calendarTargetView(){
   }
   preview=undefined;
  }
+ // A newly generated action with a non-numeric ID goes last. A new
+ // numeric key, deletion or reclassification still needs a full rebuild.
+ function append(key,t){
+  const row=[key,t],site=t.location;
+  positions.set(key,entries.length);
+  entries.push(row);locations.push(site);
+  shapes.push(Object.keys(t).filter(k=>present(t,k)));
+  if(!places.has(site))places.set(site,[]);
+  places.get(site).push(row);
+  for(const [field,group] of fields)if(present(t,field))group.entries.push(row);
+  local.delete(site);
+  if(preview)preview[key]=t;
+ }
  // After a private cut with a known write set, inspect only the rows
- // the settlement could replace. A changed registry, new key or structural
- // edit always restores the authoritative enumeration order.
+ // the settlement could replace, in original registration order.
  function refresh(targets,writes){
-  if(registry!==targets)return rebuild(targets,Object.keys(targets));
+  if(registry!==targets||writes?.has(null))return rebuild(targets,Object.keys(targets));
   const keys=writes??Object.keys(targets);
   if(!writes&&keys.length!==entries.length)return rebuild(targets,keys);
   let offset=0;
   for(const key of keys){
    const i=writes?positions.get(key):offset++,row=entries[i],t=targets[key];
+   if(writes&&!row&&t&&typeof key==='string'&&!/^\d+$/.test(key)){
+    append(key,t);continue;
+   }
    if(!row||!t||row[0]!==key||locations[i]!==t.location)return rebuild(targets,Object.keys(targets));
    // Recheck classification even after an in-place change. No stale
    // menu entry may survive a moved, removed or repurposed action.

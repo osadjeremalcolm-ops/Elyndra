@@ -1,7 +1,7 @@
 import {validateCompanyPractice} from './company-practice.mjs';
 import {otherworldAccord} from './otherworld-society.mjs';
 import {speakingBeast,willingBeast} from './beast-speech.mjs';
-import {targetsAt,targetEntries,targetValues} from './validation-targets.mjs';
+import {targetsAt,targetsOfKindsAt,targetValues} from './validation-targets.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {regionAt,untrackedPopulation} from './world-scope.mjs';
 import {expeditionWitnesses,publicPartyStrike} from './combat-team.mjs';
@@ -247,7 +247,7 @@ function rehabilitationGoals(s,a){
  if(!follow&&n.personality.caution<40&&(!recent||h.hp>h.maxHp/2&&!h.injuries.some(i=>i.blocks?.length)))return [];
  if(!freeToTend(s,a))return [];
  const choices=[];
- for(const [id,t] of targetEntries(s,'healthCare')){
+ for(const [id,t] of targetsAt(s,actor.location,'healthCare')){
   const c=t.healthCare;
   if(!c||c.clinic||t.secret||t.opportunity||t.location!==actor.location||!c.uses||c.patient&&c.patient!==a||
      c.knowledge&&!actor.knowledge.includes(c.knowledge)||c.credential&&!hasCredential(actor,c.credential)||
@@ -278,7 +278,7 @@ function healerGoals(s,a){
  const actor=s.actors[a],n=actor.agency;
  if(!actor.living.health.hp)return [];
  const goals=[];
- for(const [targetId,t] of targetEntries(s,'healthCare')){
+ for(const [targetId,t] of targetsAt(s,actor.location,'healthCare')){
   const c=t.healthCare;
   if(c?.kind!=='treat'||c.clinic||!c.patient||c.patient===a||t.secret||t.opportunity||t.location!==actor.location||
      !c.knowledge||!actor.knowledge.includes(c.knowledge)||!c.uses||!c.consentWindow||
@@ -304,7 +304,7 @@ function healerGoals(s,a){
 function sacredResponseGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!actor.living.health.hp)return [];
  const candidates=[],add=(targetId,motive,priority,intent='cultivate-mysticism')=>{if(!n.goals.some(g=>!g.done&&g.targetId===targetId))candidates.push({id:targetId,source:'rehabilitation',targetId,intent,motive,priority,repeat:false,done:false});};
- for(const [id,t] of targetsAt(s,actor.location)){
+ for(const [id,t] of targetsOfKindsAt(s,actor.location,'mysticism','context')){
   const p=t.mysticism;
   if(t.context?.actorId===a&&id.startsWith('sacred-service-')&&t.context.uses===1){
    const z=Object.values(s.mysticismServices??{}).find(z=>t.context.successFacts.includes(z.fact));
@@ -345,7 +345,7 @@ function nativeGoalRelevant(s,a,g){
 
  if(g.id.startsWith('firmament-')&&t?.godhood?.kind==='manifest-authority'){
   const f=s.divineFirmaments?.[a],r=f?.proofs.length??0;
-  if(r>=7){const contest=targetValues(s).find(x=>x.godhood?.kind==='oppose-manifestation'&&x.godhood.subject===f.domain);const other=s.divineFirmaments?.[contest?.godhood.rival];if(!other||other.proofs.length<7||r>=8&&other.proofs.length>=8)return false;}
+  if(r>=7){const contest=targetValues(s,'godhood').find(x=>x.godhood?.kind==='oppose-manifestation'&&x.godhood.subject===f.domain);const other=s.divineFirmaments?.[contest?.godhood.rival];if(!other||other.proofs.length<7||r>=8&&other.proofs.length>=8)return false;}
  }
  if(t?.godhood?.kind==='draw-essence'&&t.location!==s.actors[a].location&&Object.values(s.divineEssenceSources??{}).some(z=>z.location===s.actors[a].location&&z.law===t.godhood.law&&z.remaining>0&&s.actors[a].knowledge.includes(z.fact)))return false;
  if(g.id.endsWith('-pilgrim-chapel-visit')){const source=s.mysticism?.a;return rank>=2&&m.charge>=12&&source?.proofs.length>=16&&source.patron===m.patron&&source.sanctum?.destination&&s.mysticismSites[source.sanctum.destination]?.location===t?.travel?.to&&source.domain?.until>s.time&&!source.sanctum.revoked;}
@@ -370,7 +370,7 @@ function nativeGoalRelevant(s,a,g){
  if(p?.kind==='authorize-sovereignty')return sovereignConsentRelevant(s,t);
  if(p?.kind==='offer-communion'&&(s.covenant?.[p.subject]?.proofs.length??0)!==1)return false;
  if(s.spirits?.[a]&&t?.location!==s.actors[a].location&&(['resonate','regulate'].includes(p?.kind)||g.intent==='rest')){
-  const local=targetValues(s).some(x=>x.location===s.actors[a].location&&(g.intent==='rest'?x.healthCare?.kind==='rest'&&x.healthCare.manaRecovery:x.covenant?.kind===p.kind&&x.covenant.law===p.law));
+  const local=targetsAt(s,s.actors[a].location,g.intent==='rest'?'healthCare':'covenant').some(([,x])=>(g.intent==='rest'?x.healthCare?.kind==='rest'&&x.healthCare.manaRecovery:x.covenant?.kind===p.kind&&x.covenant.law===p.law));
   if(local)return false;
  }
  return true;

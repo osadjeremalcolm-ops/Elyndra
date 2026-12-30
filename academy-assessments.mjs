@@ -1,4 +1,4 @@
-import {targetEntries,targetValues} from './validation-targets.mjs';
+import {targetsAt,targetValues} from './validation-targets.mjs';
 // Exams reuse the profession action, actor mastery and lifecycle. A mark
 // measures demonstrated pre-exam mastery, not native combat strength.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -63,7 +63,7 @@ export function academicGoals(s,a){
  const actor=s.actors[a],p=actor?.agency?.personality;
  if(!p||p.ambition+p.diligence<80)return [];
  const goals=[];
- for(const [targetId,t] of targetEntries(s,'profession')){
+ for(const [targetId,t] of targetsAt(s,actor.location,'profession')){
   if(!t.profession?.assessment?.track||t.secret||actor.location!==t.location)continue;
   const o=s.organisations?.[t.profession.employer],m=o?.members[a];
   if(!m||m.role!==o.entryRole||!t.profession.uses||prepareAssessment(s,a,t)?.reason)continue;

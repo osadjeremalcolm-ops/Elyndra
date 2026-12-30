@@ -1,6 +1,6 @@
 ## Phase VI — practical gameplay release
 
-**30 December 2026 — [Calendar performance](README.md#current-operational-contract--h01h02-consolidation).** Long waits now reuse local offers in their original order and refresh changes before the next decision. Practice follows each participant’s completed checks. Shifts still settle wages, production and debts, and a new day still checks every household. The same deadlines, independent choices, native progression, finite resources and individual receipts apply. No save conversion is needed.
+**30 December 2026 — [Calendar performance](README.md#current-operational-contract--h01h02-consolidation).** Long waits schedule booked work by finish time and forecast world changes only to the next decision or completion. Local offers and completed practice are indexed during the wait. The engine preserves every individual outcome, handles simultaneous jobs in actor order and checks interruptions and unfinished work on the original clock. No save conversion is needed.
 
 **28 December 2026 — [Specialised work across professions](README.md#specialised-work-across-professions).** Skilled work, crafting and NPC plans distinguish specialist mastery, demonstrated experience, relevant knowledge and authorised experimentation. Specialist recognition, licences and protected techniques retain separate checks. Standard fields cover all 24 skilled trades across eras. Personal field medicines follow the same principle as hunt equipment.
 

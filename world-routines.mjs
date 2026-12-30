@@ -67,3 +67,39 @@ export function achieved(result){return result.success&&(!result.social||['welco
 export function due(a,time){return !a.agency.routine||a.agency.routine.nextAt<=time;}
 export function routineFits(a,g,end,traveling){return end<=Number.MAX_SAFE_INTEGER-(a.agency.routine?.interval??0)&&end<=Number.MAX_SAFE_INTEGER-(traveling?0:g.cooldown??0);}
 export function advanceRoutine(a,g,time,traveling){if(a.agency.routine){delete a.agency.routine.pending;delete a.agency.routine.study;a.agency.routine.nextAt=time+a.agency.routine.interval;}if(!traveling&&g.source!=='opportunity'&&g.cooldown)g.nextAt=time+g.cooldown;}
+
+// Only booked work enters this queue. A slot cannot be cancelled early.
+// Store one heap key per distinct finish time, including finishes beyond
+// the requested cut. The calendar owns each plan and rechecks it when due.
+export function completionQueue(){
+ const times=[],buckets=new Map();
+ function schedule(at,id){
+  let due=buckets.get(at);
+  if(due){due.push(id);return;}
+  buckets.set(at,[id]);
+  let i=times.length;
+  while(i){
+   const parent=(i-1)>>1;
+   if(times[parent]<at)break;
+   times[i]=times[parent];i=parent;
+  }
+  times[i]=at;
+ }
+ function take(at){
+  if(times[0]!==at)return [];
+  const due=buckets.get(at),last=times.pop();
+  buckets.delete(at);
+  if(times.length){
+   let i=0;
+   while(2*i+1<times.length){
+    let child=2*i+1;
+    if(child+1<times.length&&times[child+1]<times[child])child++;
+    if(last<times[child])break;
+    times[i]=times[child];i=child;
+   }
+   times[i]=last;
+  }
+  return due.sort();
+ }
+ return {schedule,take,next:()=>times[0]??Infinity};
+}

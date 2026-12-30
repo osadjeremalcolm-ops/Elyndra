@@ -4,7 +4,8 @@ import {validationView,calendarTargetView,observeTargetWrites,targetsOfKindsAt,t
 import {experience,trainingEvidence,recordPractice} from './skill-practice.mjs';
 import {missingDemonstrations} from './professions.mjs';
 import {familyDependents} from './families.mjs';
-import {activeControl} from './combat.mjs';
+import {activeControl,reconcileControl,surrenderOffers} from './combat.mjs';
+import {completionQueue} from './world-routines.mjs';
 import {regionAt} from './world-scope.mjs';
 import {actionDraft,withCalendarHistory,calendarChecks,demonstrationHistory,socialHistory,checkHistory,partyHistory} from './campaign-history.mjs';
 import {currentFixture,resolveCurrent,decodeCurrent,validate} from './engine.mjs';
@@ -282,4 +283,86 @@ test('personal practice sees only completed work, both sides, past lessons and d
  });
  assert.deepEqual(s,raw);
  assert.equal(calendarChecks(s,'a'),undefined);
+});
+test('local training isolates institutional standing and old practitioner evidence',()=>{
+ const mark={earned:2},s={history:{},actors:{a:{memory:[mark,mark],knowledge:['branch']}},
+  targets:{study:{location:'hall',progress:0,affiliation:{id:'guild'},arcane:{kind:'study-principle'}}},
+  organisations:{guild:{members:{a:{standing:5}},objectives:{first:{progress:1}}}},
+  goods:{items:{},recipes:{},stocks:{a:{oil:2}}},arcane:{a:{opened:['base']}}};
+ const before=structuredClone(s),prior=s.targets.study;
+ const n=actionDraft(s,'lesson-2',{actorId:'a',targetId:'study'});
+ const office=n.organisations.guild;
+ office.members.a.standing++;office.objectives.first.progress++;
+ n.actors.a.memory[0].earned++;n.actors.a.knowledge.push('second');
+ n.arcane.a.opened.push('next');n.goods.stocks.a.oil--;
+ assert.equal(n.actors.a.memory[1].earned,3);
+ assert.notEqual(n.targets.study,prior);
+ assert.deepEqual(s,before);
+});
+
+test('the next finish survives earlier interruptions, tied jobs and new work scheduled between events',()=>{
+ const q=completionQueue(),expected=new Map();
+ function schedule(time,actor){
+  q.schedule(time,actor);
+  if(!expected.has(time))expected.set(time,[]);
+  expected.get(time).push(actor);
+ }
+ assert.equal(q.next(),Infinity);
+ for(let i=512;i>=0;i--)schedule(400+(i*79)%127,'person-'+i);
+ while(expected.size){
+  const now=Math.min(...expected.keys());
+  assert.equal(q.next(),now);
+  assert.deepEqual(q.take(now-1),[]);
+  assert.deepEqual(q.take(now),expected.get(now).sort());
+  assert.deepEqual(q.take(now),[]);
+  expected.delete(now);
+  if(now===401){schedule(490,'just-hired');schedule(600,'traveller');}
+ }
+ assert.equal(q.next(),Infinity);
+});
+
+test('a noncombat wait keeps live restraints and surrender deadlines across detachment and cleanup',()=>{
+ const person=name=>({location:'mill',living:ordinaryHuman(name),combatCoordinates:{x:0,y:0}});
+ const s={time:10,targets:{},history:{},actors:{a:person('Guard'),b:person('Pupil'),c:person('Rival')}};
+ s.actors.b.combatHold={holder:'a',until:20};
+ s.actors.c.combatSurrender={recipient:'a',until:15};
+ withCalendarHistory(s,append=>{
+  const n=structuredClone(s);
+  n.history.cut={result:{elapsed:1}};append(n,'cut');
+  assert.equal(activeControl(n,'a').victim,'b');
+  assert.equal(activeControl(n,'b').role,'held');
+  assert.deepEqual(surrenderOffers(n,'a'),[{opponent:'c',until:15}]);
+  n.time=15;reconcileControl(n);
+  assert.deepEqual(surrenderOffers(n,'a'),[]);
+  assert.equal(activeControl(n,'a').victim,'b');
+  n.time=20;reconcileControl(n);
+  assert.equal(activeControl(n,'a'),null);
+  assert.equal(n.actors.b.combatHold,undefined);
+  assert.equal(s.actors.b.combatHold.until,20);
+ });
+ s.actors.a.combatSurrender={recipient:'b',until:12};
+ assert.deepEqual(surrenderOffers(s,'b'),[{opponent:'a',until:12}]);
+});
+
+test('new actions append to cached local and global choices without reordering an earlier site',()=>{
+ const read=calendarTargetView(),goods=location=>({location,goods:{uses:1}});
+ const s={targets:{prior:goods('market'),unchanged:goods('inn')}};
+ const before=read(s);
+ assert.equal(targetEntries(before,'goods').length,2);
+ assert.equal(targetsOfKindsAt(before,'market','social','goods').length,1);
+ withPreviewTarget(before,'maybe',goods('inn'),()=>{});
+ const writes=new Set(),finish=observeTargetWrites(s,'prior',writes);
+ s.targets.later=goods('market');
+ s.targets.talk={location:'market',social:{npc:'owner'}};
+ s.targets.far=goods('dock');
+ finish();
+ const after=read(s,writes);
+ assert.deepEqual(targetEntries(after),Object.entries(s.targets));
+ assert.deepEqual(targetValues(after,'goods'),Object.values(s.targets).filter(t=>t.goods));
+ assert.deepEqual(targetsOfKindsAt(after,'market','social','goods').map(([id])=>id),['prior','later','talk']);
+ assert.equal(targetsAt(after,'dock','goods')[0][1],s.targets.far);
+ withPreviewTarget(after,'trial',goods('market'),p=>{
+  assert.equal(p.targets.talk,s.targets.talk);
+  assert.equal(p.targets.maybe,undefined);
+ });
 });

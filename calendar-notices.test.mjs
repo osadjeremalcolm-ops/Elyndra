@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {nextWorldEventBoundary,localEventBoundary,prepareEvent,advanceEvents} from './world-events.mjs';
+import {nextWorldEventBoundary,localEventBoundary,prepareEvent,advanceEvents,eventGoals} from './world-events.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {installTestaments,updateTestamentContacts} from './testament-options.mjs';
 
@@ -60,4 +60,19 @@ test('testament contacts respect authored terms, location and mutual disclosure 
  n.actors.a.location='pier';
  assert.equal(installTestaments(n,new Set(['a'])).length,2);
  assert.deepEqual(installTestaments(n),[]);
+});
+
+test('simultaneous calls retain law order, individual knowledge, supply and exact closing time',()=>{
+ const goods={seconds:4,quantity:1};
+ const s={time:10,worldEventLaws:{west:{response:'apples',fact:'rumour',item:'apple'},east:{response:'nuts',fact:'news',item:'nut'}},
+  worldEvents:{east:{status:'open',closesAt:16},west:{status:'open',closesAt:14}},
+  actors:{a:{knowledge:['news']}},targets:{apples:{goods},nuts:{goods}},goods:{stocks:{a:{apple:1,nut:1}}}};
+ const choices=()=>eventGoals(s,s.actors.a).map(x=>x.targetId);
+ assert.deepEqual(choices(),['nuts']);
+ s.actors.a.knowledge.push('rumour');
+ assert.deepEqual(choices(),['apples','nuts']);
+ s.time++;
+ assert.deepEqual(choices(),['nuts']);
+ s.goods.stocks.a.nut=0;
+ assert.deepEqual(choices(),[]);
 });

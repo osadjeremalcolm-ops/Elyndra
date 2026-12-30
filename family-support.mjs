@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {readGroups} from './validation-targets.mjs';
 // Private assistance between people in the same place. A request communicates an amount,
 // never the requester's purse, obligations, reserves or reasons for asking.
 import {sharedParentage,personalBonds} from './families.mjs';
@@ -50,7 +51,15 @@ export function ensurePurse(s,location){
 export function localDesk(s,id){
  const a=s.actors[id];
  if(!enabled(s)||!a||annihilatedLocation(s,a.location))return;
- if(typeof a.location==='string'){const key=purseKey(a.location);if(s.targets[key]?.enterprise?.personal)return key;}
+ if(typeof a.location!=='string')return;
+ // Several civic owners need the same local desk during one choice.
+ // Cache the derived identifier only. Check the actual offer every time.
+ const groups=readGroups(s);
+ let keys=groups?.get('purseKeys');
+ if(groups&&!keys)groups.set('purseKeys',keys=new Map());
+ let key=keys?.get(a.location);
+ if(!key){key=purseKey(a.location);keys?.set(a.location,key);}
+ if(s.targets[key]?.enterprise?.personal)return key;
 }
 export function present(s,id){
  const a=s.actors[id];

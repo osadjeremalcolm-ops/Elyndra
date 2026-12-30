@@ -1,4 +1,4 @@
-import {targetEntries} from './validation-targets.mjs';
+import {targetsAt} from './validation-targets.mjs';
 import {opportunityAvailable} from './world-routines.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {civicGoals} from './economic-decisions.mjs';
@@ -135,7 +135,7 @@ function policyGoals(s,a,owner,p){
  };
  if(!institutional){
   const goals=Object.entries(p.opportunities).flatMap(([id,fact])=>{const t=s.targets[id],x=t.profession;return actor.knowledge.includes(fact)&&!t.secret&&!t.opportunity&&!annihilatedLocation(s,t.location)&&knownGoal(x)?[x]:[];});
-  for(const [id,t] of targetEntries(s,'profession')){
+  for(const [id,t] of targetsAt(s,actor.location,'profession')){
    const x=t.profession,knowledge=x?.requiresKnowledge;
    if(own(opportunities,id)||!x?.legacyHall||!x.uses||t.secret||t.opportunity||t.location!==actor.location||!knowledge?.length||!knowledge.every(k=>actor.knowledge.includes(k))||!goals.some(g=>professionalGoalDependency(actor.career?.[x.profession],x,g,s,a)))continue;
    if(prepareProfession(s,actor,t,{actorId:a,intent:x.kind,targetId:id}).reason)continue;
@@ -399,7 +399,7 @@ export function nextEmploymentBoundary(s,id,end){
   at+=((clock.hour<7?7:31)-clock.hour)*3600-clock.minute*60-clock.second;
  if(at<=s.time||at>=end)return Infinity;
  const preview={...s,time:at};
- return careerGoals(preview,id).length||workshopGoals(preview,id).length||subsistenceGoals(preview,id).length?at:Infinity;
+ return careerGoals(preview,id).length||workshopGoals(preview,id).length||subsistenceGoals(preview,id,s).length?at:Infinity;
 }
 
 // A market transaction can make a waiting job feasible. Wake only local

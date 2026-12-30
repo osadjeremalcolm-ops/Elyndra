@@ -59,9 +59,16 @@ function collectCalendar(rows,id,h,targets){
 }
 export function withCalendarHistory(start,run){
  const previous=new Map();
- function attach({history,targets}){
+ function attach({history,targets,actors}){
   if(!previous.has(history))previous.set(history,calendarRows.get(history));
   const rows={...relationshipRows(),checks:[],checksByActor:new Map(),demonstrationsByActor:new Map()};
+  // Routine work cannot start combat. A pre-existing restraint, surrender
+  // or reinforcement can still lapse. Save candidate IDs only, in the
+  // original actor order, and check the live records on each use.
+  if(actors)rows.control=Object.keys(actors).filter(id=>{
+   const a=actors[id];
+   return a.combatHold||a.combatSurrender||a.combatReinforcement;
+  });
   for(const id of Object.keys(history))collectCalendar(rows,id,history[id],targets);
   calendarRows.set(history,rows);
  }
@@ -81,6 +88,7 @@ export function withCalendarHistory(start,run){
  }
 }
 const rowsFor=s=>s[index]??calendarRows.get(s.history);
+export const calendarControl=s=>calendarRows.get(s.history)?.control;
 
 // Standalone planners still operate directly on their supplied history.
 export const socialHistory=s=>rowsFor(s)?.social??Object.values(s.history??{});
@@ -263,6 +271,39 @@ const localBooks=new Set(['civilianSettlements','lifecycles','spirits','worldSco
  'dimensionalAnchors','mysticismSites','personas','justiceActions','patronageShrines']);
 const personalBooks=new Set(['martial','souls','arcane','runic','dimensional','transmutation',
  'covenant','mysticism','divineFirmaments']);
+// The private calendar already owns a detached, validated data graph.
+// Copy its changing records and arrays directly. This preserves shared
+// references within one snapshot without serialising every small book
+// across the structured clone boundary for every individual settlement.
+// Callers' states and the first cut still use structuredClone below.
+function copyRecords(value,seen=new Map()){
+ if(value===null||typeof value!=='object')return value;
+ const prior=seen.get(value);
+ if(prior)return prior;
+ if(Array.isArray(value)){
+  const copy=new Array(value.length);
+  seen.set(value,copy);
+  for(let i=0;i<value.length;i++)if(Object.hasOwn(value,i)){
+   const v=value[i];
+   copy[i]=v&&typeof v==='object'?copyRecords(v,seen):v;
+  }
+  return copy;
+ }
+ const prototype=Object.getPrototypeOf(value);
+ if(prototype!==Object.prototype&&prototype!==null){
+  const copy=structuredClone(value);
+  seen.set(value,copy);
+  return copy;
+ }
+ const copy={};
+ seen.set(value,copy);
+ for(const key of Object.keys(value)){
+  const v=value[key],entry=v&&typeof v==='object'?copyRecords(v,seen):v;
+  if(key==='__proto__')Object.defineProperty(copy,key,{value:entry,writable:true,enumerable:true,configurable:true});
+  else copy[key]=entry;
+ }
+ return copy;
+}
 export function actionDraft(s,id,continuation){
  const working=transactions.get(s.history);
  // After the first wait owns a fully detached draft, the remaining cuts
@@ -285,7 +326,12 @@ export function actionDraft(s,id,continuation){
   // practitioner's ascension. Preserve a distinct snapshot of the actor
   // for the health owner's comparison, even when a job uses a native art.
   const contextual=!partner&&t?.context&&Object.keys(t).every(k=>['location','progress','context','physical'].includes(k));
-  const quiet=continuation.simple||contextual;
+  // A solitary institutional drill also updates the actor's standing
+  // and the institution's objective. Keep that ledger distinct while
+  // sharing the same non-participating records as a private drill.
+  const lesson=!partner&&t?.affiliation&&Object.keys(t).every(k=>
+   ['location','progress','affiliation','martial','soul','arcane','dimensional','runic','transmutation','covenant','mysticism','godhood'].includes(k));
+  const quiet=continuation.simple||contextual||lesson;
   const shift=!partner&&!!t?.profession;
   const solo=quiet||shift||!partner&&(t?.enterprise||t?.goods);
   for(const key of Object.keys(dynamic)){
@@ -299,28 +345,27 @@ export function actionDraft(s,id,continuation){
     // the old firm books and balances, but no job can move restricted
     // savings. The purse owner will apply each earned change once.
     const {circulation}=book,{enterprises}=circulation;
-    const next=structuredClone({...book,circulation:{...circulation,
+    const next=copyRecords({...book,circulation:{...circulation,
      enterprises:{...enterprises,mobility:{...enterprises.mobility,people:undefined}}}});
     next.circulation.enterprises.mobility.people=enterprises.mobility.people;
     reuse[key]=next;
-   }else if(quiet&&key==='goods'&&book){
+   }else if((quiet||shift)&&key==='goods'&&book){
     // Old stocks, wear and equipment can all matter when a hold expires.
     // The underlying item and recipe definitions are unchanged.
-    // A stock is a flat map of item IDs to quantities. Copy each
-    // owner's quantities while leaving any other nested data isolated.
-    const {items,recipes}=book,stocks={...book.stocks};
-    for(const owner of Object.keys(stocks))stocks[owner]={...stocks[owner]};
-    reuse[key]=Object.assign(structuredClone({...book,items:undefined,recipes:undefined,stocks:undefined}),{items,recipes,stocks});
+    // The stock book is a large dictionary of mostly tiny records.
+    // Copy it in one operation, including every owner's quantities.
+    const {items,recipes}=book;
+    reuse[key]=Object.assign(structuredClone({...book,items:undefined,recipes:undefined}),{items,recipes});
    }else if(solo&&fixedBooks.has(key)||(quiet||shift)&&localBooks.has(key)||
-            quiet&&key==='organisations')reuse[key]=book;
+            quiet&&!lesson&&key==='organisations')reuse[key]=book;
    else if(solo&&personalBooks.has(key)){
-    reuse[key]=book?.[actorId]?{...book,[actorId]:structuredClone(book[actorId])}:book;
+    reuse[key]=book?.[actorId]?{...book,[actorId]:copyRecords(book[actorId])}:book;
    }else continue;
    dynamic[key]=undefined;
   }
-  const n=Object.assign(structuredClone(dynamic),reuse,shared,{history,targets,actors:{...actors}});
-  for(const who of [actorId,partner])if(who)n.actors[who]=structuredClone(actors[who]);
-  if(targets[targetId])targets[targetId]=structuredClone(targets[targetId]);
+  const n=Object.assign(copyRecords(dynamic),reuse,shared,{history,targets,actors:{...actors}});
+  for(const who of [actorId,partner])if(who)n.actors[who]=copyRecords(actors[who]);
+  if(targets[targetId])targets[targetId]=copyRecords(targets[targetId]);
   if(world!==undefined)n.world=world;
   if(working?.scope.base)working.added.push(id);
   return n;
