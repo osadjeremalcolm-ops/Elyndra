@@ -1,6 +1,6 @@
 // Trusted GM only. The caller supplies a decoded current campaign. Never add
 // this projection to a player response, a receipt or a saved fact.
-import {currentRulesReason,passageOutlook} from './engine.mjs';
+import {currentRulesReason,passageOutlook,nativeProgressionReport} from './engine.mjs';
 import {gmContext} from './world-registry.mjs';
 import {resumeMemory} from './scene-memory.mjs';
 import {activeControl,activeSurrender,surrenderOffers} from './combat.mjs';
@@ -77,7 +77,22 @@ function limitDetails(grounding,privateGM){
   if(shorten)owner[key]=shorten(value);
   else delete owner[key];
  }
- narrow(grounding,'learning',2300);
+ // Preserve the actual gate and its evidence together. If a scene spans
+ // several disciplines, request the full play read for the remainder.
+ const facts=grounding.learning?.foundations;
+ if(facts){
+  const {foundations,...lesson}=grounding.learning;
+  grounding.learning=lesson;
+  narrow(grounding,'learning',2300);
+  grounding.learning??={};
+  grounding.learning.foundations=foundations;
+  narrow(grounding.learning,'foundations',4200,({worldSource,ordinary,moves,resources})=>({
+   ...(worldSource?{worldSource}:{}),...(ordinary?{ordinary:ordinary.slice(0,4)}:{}),
+   ...(resources?{resources:resources.slice(0,1)}:{}),
+   ...(moves?{moves:moves.slice(0,3).map(({fact,move,stage,foundation})=>({fact,move,stage,ready:foundation?.ready}))}:{}),
+   partial:true
+  }));
+ }else narrow(grounding,'learning',2300);
  narrow(grounding,'world',1600);
  narrow(grounding,'latestDialogue',1800,({revision,speaker,npc})=>({revision,speaker,npc}));
  narrow(privateGM,'people',3000,rows=>rows.map(({id})=>({id})));
@@ -92,17 +107,31 @@ function limitDetails(grounding,privateGM){
  if(omitted.length)privateGM.consultFullPlay=omitted;
 }
 
+// An exact, optional quote. Never inspect a raw target by guessed id.
+// The native planner owns eligibility, local offers, cost and consent.
+function trainingPreview(s,actorId,targetId){
+ if(typeof targetId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(targetId))throw Error('invalid training target');
+ const report=nativeProgressionReport(s,actorId,s.actors[actorId].controller);
+ const offer=report.options.find(x=>x.targetId===targetId);
+ if(offer)return {status:'offered',offer};
+ const unmet=report.unmet?.find(x=>x.targetId===targetId);
+ return unmet?{status:'foundation',unmet}:{status:'unavailable'};
+}
+
 export function turnBrief(s,actorId,selection={}){
  const obsolete=currentRulesReason(s);
  if(obsolete)throw Error(obsolete);
  if(s.actors[actorId]?.agency)throw Error('unauthorized');
- const {campaignId,rulesVersion,revision,time,play}=gmContext(s,'gm',actorId,{play:selection});
+ if(!selection||typeof selection!=='object'||Array.isArray(selection))throw Error('invalid play selection');
+ const {trainingTarget,...query}=selection;
+ const {campaignId,rulesVersion,revision,time,play}=gmContext(s,'gm',actorId,{play:query});
  const {location,date,grounding,events,settlements,surroundings,places,leads,sources}=play;
  const evidenceView=evidence(s,actorId,grounding??{people:[],facts:[]},selection.topics);
  const cast=new Set(evidenceView.grounding.people.map(p=>p.id));
  const people=play.people.filter(p=>cast.has(p.id)).map(({id,voice,portrayal,goals})=>({id,voice,portrayal,goals}));
  const {region,realm,habitat,local}=surroundings??{};
  const privateGM={people,events,settlements,region,realm,
+  ...(trainingTarget!==undefined?{training:trainingPreview(s,actorId,trainingTarget)}:{}),
   habitat:habitat?.map(({id,name,ability,sourceKnown})=>({id,name,ability,sourceKnown})),
   local:local?.map(({id,name,kind})=>({id,name,kind})),
   places:places.map(({id,name,via})=>({id,name,via})),leads:leads.map(({targetId,missing})=>({targetId,...(missing?.length?{missing}:{})})),

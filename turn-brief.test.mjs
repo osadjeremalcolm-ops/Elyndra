@@ -1,10 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture} from './engine.mjs';
+import {currentFixture,nativeProgressionReport,resolve,view} from './engine.mjs';
 import {gmContext,emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {runGmBatch} from './gm-turn.mjs';
+import {runGmBatch,compactScene} from './gm-turn.mjs';
 import {turnBrief} from './turn-brief.mjs';
+import {step,know,gm,liveArcaneSetup,ready,q} from './arcane-test-fixture.mjs';
+import {resourceSkills} from './resource-mastery.mjs';
 
 function dock(){
  const s=currentFixture('alpha');
@@ -99,4 +101,90 @@ test('an unusually long private portrayal keeps a pointer to the full GM read',(
  assert.equal(read.privateGM.people[0].id,'b');
  assert.doesNotMatch(JSON.stringify(read),/private account/);
  assert.equal(gmContext(s,'gm','a',{play:query}).play.people[0].portrayal.motive,s.world.facts['fact-motive-b'].text);
+});
+
+test('a named technique recalls personal proof, mandatory foundations and soft support independently',()=>{
+ const s=dock(),fact='fact-crosswind';
+ const opening={id:'step',name:'Crosswind',form:'evasion',skill:'footwork',seconds:120,role:'pupil',intensity:1,win:['turn'],loss:[]};
+ const turn={...opening,id:'turn',name:'Twisting Return',win:[],requiresMoves:['step'],
+  foundations:{mandatory:{skills:{balance:'Expert'}},supporting:{skills:{footwork:'Apprentice'}}}};
+ s.world.facts[fact]={kind:'fact',entityId:'dock',discovery:'narrative',text:'Step across the boards',revision:0,
+  method:{kind:'fighting',author:'b',name:'Breakwater',starts:['step'],limit:2,moves:[opening,turn]}};
+ const topics=['Twisting Return'];
+ s.actors.b.knowledge.push(fact);
+ assert.equal(turnBrief(s,'a',{topics}).grounding.learning,undefined);
+ s.actors.a.knowledge.push(fact);
+ const before=JSON.stringify(s),learn=turnBrief(s,'a',{topics}).grounding.learning;
+ const [movement]=learn.foundations.moves;
+ assert.equal(learn.foundations.moves.length,1);
+ assert.equal(movement.stage,'Unproven');
+ assert.equal(movement.foundation.ready,false);
+ assert.ok(movement.foundation.requirements.some(x=>x.role==='mandatory'&&x.minimum==='Expert'&&!x.met));
+ assert.ok(movement.foundation.requirements.some(x=>x.kind==='moves'&&x.key==='step'&&!x.met));
+ assert.ok(movement.foundation.requirements.some(x=>x.role==='supporting'&&x.key==='footwork'&&!x.met));
+ assert.equal(turnBrief(s,'a',{topics:['Breakwater']}).grounding.learning.foundations.moves.length,2);
+ assert.equal(turnBrief(s,'a',{topics,learning:false}).grounding.learning,undefined);
+ assert.equal(turnBrief(s,'a',{exchange:'When is supper?'}).grounding.learning,undefined);
+ assert.equal(JSON.stringify(s),before);
+});
+
+test('named resource skills across eight disciplines do not awaken an inactive reserve or expose a resident',()=>{
+ const s=dock();
+ s.aether={yard:{nature:{equilibrium:135,potential:165},density:121}};
+ const before=JSON.stringify(s);
+ for(const [system,skills] of Object.entries(resourceSkills))for(const name of Object.values(skills)){
+  const f=turnBrief(s,'a',{topics:[name]}).grounding.learning.foundations;
+  assert.deepEqual(f.resources,[{system,active:false}],name);
+  assert.deepEqual(f.worldSource,{name:'Aether',density:121,equilibrium:135,potential:165,trend:'rising'});
+ }
+ assert.equal(JSON.stringify(s),before);
+});
+
+test('exact study quotes share the planner, keep gated work unpaid and hide unoffered targets',()=>{
+ let s=know(step(liveArcaneSetup(),'ignite'));
+ s=gm(s,{techniqueRequirements:{'practice-1':{learn:{mandatory:{resources:{weaving:'Apprentice'}}}}}}).state;
+ for(const id of ['study-flame','study-lance'])s=step(s,id);
+ const before=JSON.stringify(s),report=nativeProgressionReport(s,'a','player');
+ const get=trainingTarget=>turnBrief(s,'a',{learning:{discipline:'arcane'},trainingTarget}).privateGM.training;
+ const offer=report.options.find(x=>x.targetId==='fill');
+ assert.ok(offer.resourceFocus.includes('circulation'));
+ assert.deepEqual(get('fill'),{status:'offered',offer});
+ const unmet=report.unmet.find(x=>x.targetId==='weave-1');
+ assert.equal(unmet.foundation.missing[0].minimumStage,'Apprentice');
+ assert.deepEqual(get('weave-1'),{status:'foundation',unmet});
+ assert.deepEqual(get('cast'),get('unknown-target'));
+ assert.throws(()=>get({actorId:'b'}),/invalid training target/);
+ assert.throws(()=>turnBrief(s,'a',{learning:{discipline:'godhood'}}),/invalid learning/);
+ assert.equal(JSON.stringify(s),before);
+});
+
+test('the current release, usable stability and demonstrated floors reach the same lesson after reload',()=>{
+ const s=ready(liveArcaneSetup('SS'));s.actors.a.mana=12;
+ const out=resolve(s,q(s,'cast','attempt'),'player');
+ assert.equal(out.result.status,'committed');
+ const n=JSON.parse(JSON.stringify(out.state)),before=JSON.stringify(n);
+ const record=view(n,'a','player').resourceMastery.find(x=>x.system==='arcane');
+ assert.ok(record.energy.load>0);
+ const topic={exchange:'Mana circulation'};
+ const lesson=turnBrief(n,'a',topic).grounding.learning.foundations;
+ assert.deepEqual(lesson,compactScene(n,'a',{scene:'training',...topic}).grounding.learning.foundations);
+ assert.deepEqual(lesson,gmContext(n,'gm','a',{play:topic}).play.grounding.learning.foundations);
+ const [path]=lesson.resources;
+ assert.deepEqual(path.energy,record.energy);assert.deepEqual(path.quality,record.quality);
+ for(const row of path.skills)for(const [k,v] of Object.entries(row))assert.deepEqual(v,record.skills[row.skill][k]);
+ assert.equal(JSON.stringify(n),before);
+});
+
+test('a named style counts inherited movements once and preserves independent gates across revisions',()=>{
+ const s=dock();
+ const move={id:'step',name:'Ripple',form:'evasion',skill:'footwork',seconds:120,role:'pupil',intensity:1,win:[],loss:[]};
+ for(const [id,parent] of [['fact-school',null],['fact-edition','fact-school']]){
+  s.world.facts[id]={kind:'fact',entityId:'dock',discovery:'narrative',text:'Cross the water.',revision:0,
+   method:{kind:'fighting',author:'a',name:'Spring Rain',starts:['step'],limit:1,moves:[{...move}],...(parent?{parent}:{})}};
+  s.actors.a.knowledge.push(id);
+ }
+ const read=()=>turnBrief(s,'a',{exchange:'Spring Rain'}).grounding.learning.foundations.moves;
+ assert.deepEqual(read().map(x=>x.fact),['fact-edition']);
+ s.world.facts['fact-edition'].method.moves[0].foundations={mandatory:{skills:{balance:'Master'}}};
+ assert.deepEqual(read().map(x=>[x.fact,x.foundation.ready]),[['fact-school',true],['fact-edition',false]]);
 });

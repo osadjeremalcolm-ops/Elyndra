@@ -514,7 +514,7 @@ function playContext(s,actorId,selection){
 export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
  if(own(selection,'play')){
-  if(!only(selection,['play'])||!only(selection.play,['exchange','topics','actorIds']))throw Error('invalid play selection');
+  if(!only(selection,['play'])||!only(selection.play,['exchange','topics','actorIds','learning']))throw Error('invalid play selection');
   return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,
    play:playContext(s,actorId,selection.play)});
  }

@@ -190,13 +190,21 @@ function replay(s,rows,verify=false){
 }
 export function validateStyleHistory(s,rows){if(rows.length)replay(s,rows,true);}
 function history(s){return replay(s,Object.values(s.history??{}).filter(h=>evidence(s,h)));}
-export function fightingStyleView(s,a){
- const known=s.actors[a]?.knowledge?.filter(k=>school(s,k)?.kind==='fighting')??[];
+export function fightingStyleView(s,a,selection){
+ const known=s.actors[a]?.knowledge?.filter(k=>school(s,k)?.kind==='fighting'&&(!selection||selection.has(k)))??[];
  if(!known.length)return {};
  const book=history(s);
+ const selected=(fact,x)=>!selection?.get(fact)?.length||selection.get(fact).includes(x.id);
  return {fightingStyles:known.map(fact=>{
   const m=school(s,fact),read=movementReader(s,a,fact,book);
-  return {fact,name:m.name,...(known.includes(m.parent)?{parent:m.parent}:{}),moves:m.moves.map(x=>{
+  // In a focused read, collapse only a genuine carry-over. A change to
+  // the requirements of any earlier movement starts a separate record.
+  const children=selection?known.filter(k=>school(s,k).parent===fact):[];
+  const moves=selection?m.moves.filter(x=>selected(fact,x)&&!children.some(k=>{
+   const child=school(s,k);
+   return moveOf(child,x.id)?.name===x.name&&selected(k,x)&&unchanged(child,m,x);
+  })):m.moves;
+  return {fact,name:m.name,...(known.includes(m.parent)?{parent:m.parent}:{}),moves:moves.map(x=>{
    const e=line(book,s,a,fact,x);
    return {move:x.id,name:x.name,skill:x.skill,form:x.form,intensity:x.intensity,...(x.system?{system:x.system}:{}),
     ...degree(e),...(e.proven?stats(e,x):{}),...read(x)};

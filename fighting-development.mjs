@@ -77,12 +77,19 @@ function foundations(s,id,schools,weapon){
  }
  return {skills,gaps};
 }
+const variants=[
+ [12,''],[15,', on the weaker side'],[18,', reversing halfway'],[22,', through a broken rhythm on the weaker side'],
+ [26,', alternating sides through a broken rhythm with eyes closed'],
+ [30,', reversing twice in one breath with eyes closed'],
+ [34,', reversing three times in one breath with eyes closed and no audible footfall'],
+ [38,', reversing four times in one breath with eyes closed, silent feet and unbroken rhythm']
+];
 function fundamental(skill,rank){
  // The obstacle changes as a fighter takes on a more demanding exercise.
  // Its actual DC remains fixed at each level. Existing training still helps.
  const subject=drills[skill]??'Recover the weapon point before the next step';
- return {skill,seconds:[120,180,240,300][rank],dc:[12,15,18,22][rank],effort:rank<2?'moderate':'heavy',
-  description:subject+['',', on the weaker side',', reversing halfway',', through a broken rhythm on the weaker side'][rank]};
+ const [dc,variation]=variants[rank];
+ return {skill,seconds:120+60*rank,dc,effort:rank<2?'moderate':'heavy',description:subject+variation};
 }
 // Rate different obstacles, never adjust the DC of the same movement.
 // The usual drill stays available. A very easy or punishing drill may
@@ -97,13 +104,16 @@ function assessment(s,id){
   return scores.get(skill);
  };
 }
-function exercises(skill,record,score){
+function exercises(skill,record,score,gap){
  if(score===undefined)return [];
  const rank=record.count>=60?3:record.count>=25?2:record.count>=10?1:0;
  const usual=fundamental(skill,rank);
  let r=rank;
- while(r<3&&fundamental(skill,r).dc-score<6)r++;
- while(r>0&&fundamental(skill,r).dc-score>15)r--;
+ // A known foundation can call for an advanced variation even after all
+ // four common drills are certain and therefore grant no more practice.
+ const limit=gap||record.count>=150?variants.length-1:3;
+ while(r<limit&&variants[r][0]-score<6)r++;
+ while(r>0&&variants[r][0]-score>15)r--;
  return r===rank?[usual]:[usual,fundamental(skill,r)];
 }
 function traditions(s,id){
@@ -127,7 +137,8 @@ export function practiceOptions(s,id,hash){
  const item=s.goods?.equipment?.[id]?.weapon,weapon=weaponSkill(s,item);
  const score=assessment(s,id);
  const schools=fightingStyleView(s,id).fightingStyles??[],courses=lessons(s,id,schools);
- for(const skill of foundations(s,id,schools,weapon).skills)courses.push(...exercises(skill,trainingEvidence(s,id,skill),score(skill)));
+ const {skills,gaps}=foundations(s,id,schools,weapon);
+ for(const skill of skills)courses.push(...exercises(skill,trainingEvidence(s,id,skill),score(skill),gaps.has(skill)));
  return courses.concat(traditions(s,id)).map(x=>candidate(s,id,x,item,hash)).filter(Boolean);
 }
 
@@ -269,8 +280,8 @@ export function fightingDevelopment(s,id,hash,awareness,localTargets){
    const preference=skill==='footwork'?p.caution:skill==='wrestling'?p.diligence:p.ambition;
    const weight=(setback===skill?45:correcting?33:committed?13:4)+Math.floor(preference/15)-record.practice*2-(repeating?12:0);
    if(weight>0){
-    const exercise=exercises(skill,record,score(skill)).at(-1);
-    if(exercise)offer(candidate(s,id,exercise,item,hash),'attempt',weight);
+    const value=score(skill),exercise=exercises(skill,record,value,gaps.has(skill)).at(-1);
+    if(exercise&&exercise.dc>value+1)offer(candidate(s,id,exercise,item,hash),'attempt',weight);
    }
   }
  }
