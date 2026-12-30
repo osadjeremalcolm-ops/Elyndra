@@ -131,6 +131,7 @@ export function turnBrief(s,actorId,selection={}){
  const people=play.people.filter(p=>cast.has(p.id)).map(({id,voice,portrayal,goals})=>({id,voice,portrayal,goals}));
  const {region,realm,habitat,local}=surroundings??{};
  const privateGM={people,events,settlements,region,realm,
+  ...(play.developmentGuide?{developmentGuide:play.developmentGuide}:{}),
   ...(trainingTarget!==undefined?{training:trainingPreview(s,actorId,trainingTarget)}:{}),
   habitat:habitat?.map(({id,name,ability,sourceKnown})=>({id,name,ability,sourceKnown})),
   local:local?.map(({id,name,kind})=>({id,name,kind})),

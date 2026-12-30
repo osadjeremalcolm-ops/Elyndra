@@ -248,3 +248,63 @@ test('a partial drill crossing the taper preserves quarters, local density and m
  assert.equal(get(s).bonus,4);
  s.history.last=pay('circulate',17,1,117);assert.equal(get(s).bonus,5);
 });
+
+test('opening practice uses each handling skill’s own ladder, then live work continues on the same thresholds',()=>{
+ for(const k of Object.keys(cases)){
+  const s=fixture(k,true),[,,skill]=cases[k];
+  for(const key of Object.keys(resourceSkills[k])){
+   for(const [hours,stage] of [[1,'Initiate'],[2,'Apprentice'],[8,'Adept'],[32,'Expert'],[128,'Virtuoso'],
+     [511,'Virtuoso'],[512,'Master'],[2048,'Grandmaster'],[8192,'Sage'],[32768,'Transcendent'],[131072,'Pinnacle']]){
+    s.openingResourcePractice={fact:'fact-life',resourcePractice:{[k]:{[key]:hours}}};
+    const p=resourceProfile(s,'a',k);
+    assert.equal(p.skills[key].stage,stage,k+' '+key);
+    assert.equal(p.skills[key].practice,120*hours);
+    assert.equal(p.skills[key].successes,0);
+    assert.equal(p.skills[key].routineRate,100);
+    for(const x of Object.values(p.skills))if(x.skill!==key)assert.equal(x.practice,0);
+   }
+  }
+  s.openingResourcePractice={fact:'fact-life',resourcePractice:{[k]:{[skill]:511}}};
+  for(let i=0;i<60;i++){
+   const h=use(k);
+   recordResourcePromotion(s,{actorId:'a',intent:'attempt'},null,h.result,h.energyUse);
+   assert.deepEqual(h.result.resourcePromotion,i<59?undefined:{system:k,skill,bonus:6});
+   s.history['application-'+i]=h;
+  }
+  assert.equal(lesson(s,k).stage,'Master');
+  assert.equal(lesson(s,k).practice,61440);
+  assert.equal(resourceProfile(s,'b',k).skills[skill].practice,0);
+ }
+});
+
+test('a prior art supports only its practised handling. It never creates paid receipts or stacks with an explicit history',()=>{
+ for(const [k,[,,skill]] of Object.entries(cases)){
+  const s=fixture(k,true),get=()=>resourceProfile(s,'b',k).skills[skill];
+  s.lifecycles={b:{ageSeconds:70*31536000,registeredAt:0}};
+  s.actors.b.living={origin:'mortal',race:'human'};
+  const entry=(world,revision)=>({result:{world,revision,status:'committed',elapsed:0}});
+  const earlier={owner:'b',id:'art',discipline:k,maturity:'mature',design:{},mastered:['one','two','three']};
+  s.history.opening=entry({historicalAttainment:{b:{fact:'life',systems:[k]}}},1);
+  assert.equal(get().practice,0);
+  s.history.arts=entry({priorPractice:{b:{fact:'art',systems:[k]}},personalArts:[earlier]},2);
+  assert.equal(get().estimated,true);
+  assert.equal(get().stage,'Master');
+  assert.equal(get().successes,0);
+  assert.equal(lesson(s,k).practice,0);
+  const start=get();
+  s.time+=365*86400;
+  assert.deepEqual(get(),start);
+  withCalendarHistory(s,append=>{
+   assert.deepEqual(get(),start);
+   s.history.correction=entry({priorPractice:{b:{fact:'record',systems:[],resourcePractice:{[k]:{[skill]:40}}}}},3);
+   append(s,'correction');
+   assert.equal(get().estimated,undefined);
+   assert.equal(get().practice,4800);
+   s.history.later=entry({npcDevelopment:{b:{fact:'later',time:120000,resourcePractice:{[k]:{[skill]:1}}}}},4);
+   append(s,'later');
+   assert.equal(get().historical,4920);
+  });
+  assert.equal(get().practice,4920);
+  assert.equal(get().stage,'Expert');
+ }
+});

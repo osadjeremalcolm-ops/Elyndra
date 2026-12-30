@@ -1,7 +1,7 @@
 // Requirements read the existing journals. They never award practice, native
 // access, consent or a second roll. A declared floor is separate from a DC.
 import {skillStage,skillTier,trainingEvidence,maxSkillTier,practiceBonusCap,ordinaryTier} from './skill-practice.mjs';
-import {resourceProfile,resourceSkills,validFocus} from './resource-mastery.mjs';
+import {resourceProfile,resourceSkills,focusOptions,validFocus} from './resource-mastery.mjs';
 import {nativeFoundations} from './native-foundations.mjs';
 import {energyState,usableStability} from './energy-behaviour.mjs';
 
@@ -80,6 +80,66 @@ export function focusRequest(q){
   object(q.inputs)&&id(q.inputs.resourceFocus)&&(Object.keys(q.inputs).length===1||
    Object.keys(q.inputs).length===2&&Number.isSafeInteger(q.inputs.sustainedSessions)&&q.inputs.sustainedSessions>=2);
 }
+
+// Choose a lesson inside an exercise that an independent practitioner
+// already selected. This cannot turn a need for recovery into study, buy
+// a second lesson, choose a different goal or substitute for proof.
+export function independentFocus(s,q,goal,plan){
+ if(goal.motive!=='growth'||goal.readiness||q.inputs||!q.intent.startsWith('cultivate-')||
+    !plan.action.seconds||Object.hasOwn(plan.t,'secret'))return;
+ const system=q.intent.slice(10),choices=focusOptions(plan.t);
+ if(!choices.length||!Object.hasOwn(resourceSkills,system))return;
+ const actor=s.actors[q.actorId],n=actor?.agency;
+ if(!n||actor.controller!=='world')return;
+ const profile=resourceProfile(s,q.actorId,system);
+ if(!profile)return;
+ const needs=new Map(),{ambition,diligence,caution}=n.personality;
+ function consider(skill,priority){
+  if(!choices.includes(skill)||!profile.skills[skill].next)return;
+  needs.set(skill,Math.max(priority,needs.get(skill)??0));
+ }
+ function gap(role,skill,minimum){
+  const current=profile.skills[skill]?.bonus;
+  if(current<minimum&&role!=='supporting')consider(skill,role==='mandatory'?4:3);
+ }
+ function requirements(r){
+  for(const role of ['mandatory','recommended'])for(const [skill,min] of Object.entries(r?.[role]?.resources??{}))
+   gap(role,skill,skillTier(min));
+ }
+ // Keep the same actor and knowledge boundary as ordinary personal
+ // development. An undisclosed target or someone else's school cannot
+ // direct the practitioner's efforts.
+ for(const row of plan.foundation?.rows??[])if(row.kind==='resources')gap(row.role,row.key,row.minimum);
+ for(const g of n.goals){
+  if(g.done||g.motive!=='growth'||g.targetId===q.targetId||g.requiresKnowledge&&!actor.knowledge.includes(g.requiresKnowledge))continue;
+  const t=s.targets[g.targetId];
+  if(!t||Object.hasOwn(t,'secret')||t.location!==actor.location||t.context?.actorId&&t.context.actorId!==q.actorId||
+    t.context?.requiresKnowledge?.some(f=>!actor.knowledge.includes(f)))continue;
+  const method=nativeFoundations(s,q.actorId,t,g);
+  if(method?.system!==system)continue;
+  requirements((method.subject&&s.techniqueRequirements?.[system+':'+method.subject]?.phases[method.phase])??method.requirements);
+ }
+ for(const fact of actor.knowledge){
+  const method=s.world?.facts[fact]?.method;
+  if(method?.kind==='fighting')for(const x of method.moves)if(x.system===system)requirements(x.foundations);
+ }
+ // Established specialists can keep honing their strongest practice.
+ // A careful pupil favours the weaker skill when addressing equal gaps.
+ const careful=caution>ambition;
+ if(!needs.size&&diligence>=70){
+  for(const skill of choices){
+   const p=profile.skills[skill];
+   if(p.historical||p.bonus>0)consider(skill,1);
+  }
+ }
+ let best;
+ for(const [skill,priority] of needs){
+  const p=profile.skills[skill];
+  const score=priority>1&&careful?-p.bonus:p.bonus;
+  if(!best||priority>best.priority||priority===best.priority&&score>best.score)best={skill,priority,score};
+ }
+ return best?.skill;
+}
 export function resourceView(s,actorId){
  const profiles=Object.keys(resourceSkills).map(key=>resourceProfile(s,actorId,key)).filter(Boolean);
  for(const x of profiles){
@@ -133,4 +193,31 @@ export function prepareFoundations(s,q,t){
  const requirements=(subject&&s.techniqueRequirements?.[system+':'+subject]?.phases[phase])??p.requirements;
  const foundation={system,phase,complexity,...evaluateRequirements(s,q.actorId,requirements,system,t.context?.check?.skill,phase)};
  return foundation.ready?{foundation,resourceFocus}:{reason:'technique-foundation',foundation};
+}
+
+// A biography can arrive with a learned method. Apply the same mandatory
+// conditions to the parts that are newly claimed. Never revoke an earlier
+// proof or treat possession of a manual as successful performance.
+export function checkHistoricalFoundations(before,s,id){
+ for(const [key,{phases}] of Object.entries(s.techniqueRequirements??{})){
+  const [system,subject]=key.split(':');
+  function state(x){
+   if(!x?.actors?.[id])return 0;
+   const native=system==='arcane'?x.arcane?.[id]?.spells?.[subject]:
+    system==='martial'?x.martial?.[id]?.depth?.techniques?.[subject]:undefined;
+   if(native)return native.proven?2:1;
+   if(system==='runic')return Object.hasOwn(x.runic?.[id]?.patterns??{},subject)?1:0;
+   // Other authored methods keep their actor-specific proof under the
+   // native owner. Registration alone cannot create that evidence.
+   const proof=x.targets?.[subject+'-prove']?.context;
+   return proof?.actorId===id&&x.actors[id].knowledge.includes('fact-'+subject+'-proven')?2:0;
+  }
+  const after=state(s),prior=state(before);
+  if(after<=prior)continue;
+  for(const [phase,n] of [['learn',1],['prove',2]]){
+   const rules=phases[phase];
+   if(prior<n&&n<=after&&rules?.mandatory&&!evaluateRequirements(s,id,rules,system,undefined,phase).ready)
+    throw Error('historical technique foundation missing for '+phase);
+  }
+ }
 }

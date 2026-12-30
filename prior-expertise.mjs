@@ -41,7 +41,7 @@ export function priorExpertise(s,plans,world,attain){
   const a=s.actors[id],f=s.world.facts[p?.fact],life=s.lifecycles?.[id];
   if(!owns(s.actors,id)||a.controller!=='world'||!a.agency||a.possession||absentBody(a)||a.combatCoordinates||a.combatHold?.until>s.time||
     !a.living?.health?.hp||!life||life.death||s.reincarnations?.[id]||completed.has(id)||
-    !only(p,['fact','native','manifestations','personalArts','career','foundation','fillAttributes'])||
+    !only(p,['fact','native','manifestations','personalArts','career','foundation','fillAttributes','resourcePractice'])||
     !f||f.kind!=='fact'||f.discovery!=='narrative'||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id))
    throw Error('invalid prior expertise actor');
   const fresh=registered.facts.includes(p.fact),added=registered.checkProfiles?.includes(id);
@@ -88,8 +88,8 @@ export function priorExpertise(s,plans,world,attain){
     if(k==='runic'&&v.learnedPatterns.some(key=>s.runicPatterns?.[key]?.personal&&s.runicPatterns[key].personal!==id)||
        k==='martial'&&v.learnedTechniques?.some(key=>s.martialTechniques?.[key]?.personalBlade))throw Error('private repertoire');
    }
-   native[id]={fact:p.fact,native:p.native,...(p.manifestations?{manifestations:p.manifestations}:{})};
-  }else if(p.manifestations||p.personalArts)throw Error('prior art needs a new path');
+   native[id]={fact:p.fact,native:p.native,...(owns(p,'resourcePractice')?{resourcePractice:p.resourcePractice}:{}),...(p.manifestations?{manifestations:p.manifestations}:{})};
+  }else if(p.manifestations||p.personalArts||owns(p,'resourcePractice'))throw Error('prior art needs a new path');
  }
  if(Object.keys(native).length)for(const [id,v] of Object.entries(attain(native)))Object.assign(records[id],v);
  return records;

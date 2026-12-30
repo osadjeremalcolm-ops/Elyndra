@@ -2,8 +2,9 @@ import {localSource,sourceAt,registerSources,validateSources,advanceSources,reco
 import {prepareAetherWork,settleAetherWork} from './aether-works.mjs';
 import {paidRelease,validateEnergyUse,flowNotice} from './energy-behaviour.mjs';
 import {recoveryBounds} from './resource-yield.mjs';
-import {resourceProfile,validFocus,focusOptions,resourceLesson,recordResourcePromotion} from './resource-mastery.mjs';
-import {resourceView,prepareFoundations,focusRequest,registerTechniqueRequirements,validateTechniqueRequirements} from './technique-requirements.mjs';
+import {recordPastPractice,validatePracticeAccount,checkPastPractice} from './resource-biography.mjs';
+import {resourceProfile,activeResource,resourceSkills,validFocus,focusOptions,resourceLesson,recordResourcePromotion} from './resource-mastery.mjs';
+import {resourceView,prepareFoundations,focusRequest,independentFocus,checkHistoricalFoundations,registerTechniqueRequirements,validateTechniqueRequirements} from './technique-requirements.mjs';
 import {passageFor} from './passage-context.mjs';
 import {decisionPool,serveDecisions} from './calendar-evaluation.mjs';
 import {registerArchitecture,architectureView,validateArchitecture} from './architecture.mjs';
@@ -425,6 +426,7 @@ function checkState(s,reading=false){
  s=validationView(s);
  for(const [id,t] of targetEntries(s)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
  validateTechniqueRequirements(s);
+ if(Object.hasOwn(s,'openingResourcePractice'))checkPastPractice(s,'a','genesis',s.openingResourcePractice,0,resourceSkills,hash);
  validateSources(s);
  const clinicalWards=new Map();
  for(const t of targetValues(s)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s,clinicalWards);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
@@ -452,20 +454,28 @@ function checkState(s,reading=false){
   if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
   const r=h.result,p=r.gameplaySpan;
   if(Object.hasOwn(h,'energyUse'))validateEnergyUse(s,h);
+  if(r.world)validatePracticeAccount(s,h,resourceSkills,hash);
   if(Object.hasOwn(r,'aetherDensity')){
    const a=h.encounterAction,key=a?.intent?.slice(10);
    if(!a?.intent?.startsWith('cultivate-')||!s.actors[a.actorId]||!resourceLesson(key,s.targets[a.targetId]?.[key]?.kind)||
     !Number.isInteger(r.aetherDensity)||r.aetherDensity<20||r.aetherDensity>200||r.aetherDensity===100||!r.elapsed||r.success!==true)
     throw Error('invalid Aether lesson');
   }
-  if(Object.hasOwn(r,'resourceFocus')){
+  if(Object.hasOwn(r,'resourceFocus')||h.encounterAction?.resourceFocus!==undefined){
    const f=r.resourceFocus,a=h.encounterAction,t=s.targets[a?.targetId];
    const resourceFocus=f?.skill,sustainedSessions=r.sustained?.requested;
    const inputs=r.sustained?[{resourceFocus,sustainedSessions},{sustainedSessions,resourceFocus}]:[{resourceFocus}];
+   // The public request for independent work is an ordinary NPC turn.
+   // Bind the private lesson to its actual actor and selected exercise.
+   const independent=a?.resourceFocus!==undefined;
+   const valid=independent?
+    s.actors[a.actorId]?.controller==='world'&&a.resourceFocus===resourceFocus&&
+    r.npcAction?.intent===a.intent&&r.npcAction?.targetId===a.targetId&&
+    h.fingerprint===hash(['world',s.campaignId,r.revision-1,a.actorId,'npc-turn',a.actorId,s.rulesVersion,null]):
+    [s.actors[a?.actorId]?.controller,s.world?.gm].some(principal=>principal&&a&&inputs.some(input=>
+     h.fingerprint===hash([principal,s.campaignId,r.revision-1,a.actorId,a.intent,a.targetId,s.rulesVersion,input])));
    if(!record(f)||Object.keys(f).sort().join(',')!=='skill,system'||!t||a.intent!=='cultivate-'+f.system||
-      !validFocus({...t,resourceFocus:f})||!r.elapsed||!focusRequest({intent:a.intent,inputs:inputs[0]})||
-      ![s.actors[a.actorId]?.controller,s.world?.gm].some(principal=>principal&&inputs.some(input=>
-        h.fingerprint===hash([principal,s.campaignId,r.revision-1,a.actorId,a.intent,a.targetId,s.rulesVersion,input]))))
+      !validFocus({...t,resourceFocus:f})||!r.elapsed||!focusRequest({intent:a.intent,inputs:independent?{resourceFocus}:inputs[0]})||!valid)
     throw Error('invalid resource focus');
   }
   if(r.health?.clinic?.ward!==undefined||r.health?.clinic&&s.targets[h.encounterAction?.targetId]?.healthCare?.clinic?.ward)
@@ -5207,7 +5217,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(faithTarget(q.targetId)&&!faith)return reject('faith-unavailable');
  if(q.targetId.startsWith('otherworld-')&&!encounter)return reject('encounter-unavailable');
  if(q.targetId.startsWith('beast-rise-')&&!beast)return reject('beast-unavailable');
- const npc=s.actors[q.actorId].agency,waiting=q.intent==='wait';
+ const npc=s.actors[q.actorId].agency,waiting=q.intent==='wait',independent=q.intent==='npc-turn';
  let goal,planned,traveling=false,contextualTarget,creationState,formulaShare,nativeEnrollment,direction,practised;
  if(joint){
   // Private plan from this very request. No client-supplied prepared
@@ -5868,14 +5878,14 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   const routine=n.actors[participant]?.agency?.routine;
   if(routine){delete routine.pending;delete routine.study;routine.nextAt=Math.max(routine.nextAt,n.time+1);}
  }
- return settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,finishAccounts,finishTargets,
+ return settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,finishAccounts,finishTargets,independent,
   institution,political,inventory,occupation,combatResult,combat,interrupted,direction,resistance,
   movement,departure,practised,goal,biologicalCosts,requiresEncounter,exchange,energyUse});
 }
 
 // Every live action, including the smallest pause, passes through this
 // single ordered set of world owners. Historical previews return earlier.
-function settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,finishAccounts,finishTargets,
+function settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,finishAccounts,finishTargets,independent,
  institution,political,inventory,occupation,combatResult,combat,interrupted,direction,resistance,
  movement,departure,practised,goal,biologicalCosts,requiresEncounter,exchange,energyUse}){
  const {success}=result;
@@ -5927,6 +5937,7 @@ function settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,fin
  const retreat=goal?.tactic==='retreat'&&q.intent==='move';
  if(combat||retreat||['request-care','treat'].includes(q.intent)||t?.covenantUse?.guardian||q.intent.startsWith('cultivate-')&&Object.hasOwn(trainingOwners,q.intent.slice(10))){
   entry.encounterAction={actorId:q.actorId,targetId:q.targetId,intent:q.intent,...(retreat?{retreat:true}:{})};
+  if(independent&&result.resourceFocus)entry.encounterAction.resourceFocus=q.inputs.resourceFocus;
   if(biologicalCosts.length)entry.biologicalCosts=biologicalCosts;
  }
  const backlash=(id,damage)=>applyPhysical(n.actors[id],{onSuccess:{damage,damageKind:'backlash'}},true);
@@ -6160,7 +6171,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
   const newNpc=(firstEnrollment||!existingActors.has(id)&&world.registered.actors.includes(id))&&actor?.controller==='world'&&!!actor.agency;
   const newPlayer=genesisPlayer&&id==='a'&&actor?.controller==='player'&&!actor.agency;
-  if(!validId(id)||!(newNpc||newPlayer)||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock','coins','career'].includes(k)&&!(newNpc&&['manifestations','personalArts'].includes(k)))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||p.native!==undefined&&!record(p.native)||!Object.keys(p.native??{}).length&&p.stock===undefined&&p.coins===undefined&&p.career===undefined||p.career!==undefined&&(!newNpc||!record(p.career)||!Object.keys(p.career).length||Object.hasOwn(actor,'career')||!world.accounts.includes(id)||Object.values(p.career).some(c=>!record(c)||Object.keys(c).some(k=>!['cp','skills','qualifications','reputation','mastery'].includes(k)))))throw Error('invalid historical attainment actor');
+  if(!validId(id)||!(newNpc||newPlayer)||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock','coins','career','resourcePractice'].includes(k)&&!(newNpc&&['manifestations','personalArts'].includes(k)))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||p.native!==undefined&&!record(p.native)||!Object.keys(p.native??{}).length&&p.stock===undefined&&p.coins===undefined&&p.career===undefined||p.career!==undefined&&(!newNpc||!record(p.career)||!Object.keys(p.career).length||Object.hasOwn(actor,'career')||!world.accounts.includes(id)||Object.values(p.career).some(c=>!record(c)||Object.keys(c).some(k=>!['cp','skills','qualifications','reputation','mastery'].includes(k)))))throw Error('invalid historical attainment actor');
   const before={...s,actors:{...s.actors,[id]:structuredClone(actor)}};
   for(const [system,input] of Object.entries(p.native??{})){
    let patch=input;
@@ -6219,6 +6230,13 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   beforeByActor[id]=before;
   records[id]={fact:p.fact,systems:Object.keys(p.native??{}),...(s.embodiedAscension&&newNpc&&p.native?{openingRecorded:true}:{}),...(p.career?{career:structuredClone(p.career)}:{}),...(p.stock?{stock:structuredClone(p.stock)}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
  }
+ for(const [id,p] of Object.entries(plans))if(Object.hasOwn(p,'resourcePractice')){
+  const row=records[id];
+  if(genesisPlayer&&s.openingResourcePractice)throw Error('opening resource practice already recorded');
+  recordPastPractice(s,id,genesisPlayer?'genesis':firstEnrollment?'priorExpertise':'historicalAttainment',
+    row,p.resourcePractice,resourceSkills,activeResource,hash);
+  if(genesisPlayer)s.openingResourcePractice=row;
+ }
  for(const p of Object.values(plans)){const x=p.native?.transmutation;if(x?.stage>=11&&(!plans[x.legacy.partner]?.native?.transmutation||!s.transmutation[x.legacy.partner]?.proofs.length))throw Error('historical symbiosis partner requires independently attained Genesis proof');}
  // Install original techniques after all newly authored native capacities
  // are in place. The normal designers bind knowledge to each NPC alone.
@@ -6250,10 +6268,11 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
 // This is not a GM action and cannot be invoked through gameplay commands.
 export function initializeGenesisHistoricalAttainment(s,plan){
  const a=s.actors.a,fact='fact-player-native-attainment';
- if(!a||a.controller!=='player'||a.agency||!s.backgrounds?.a?.events.some(e=>e.fact===fact)||!a.knowledge.includes(fact)||!record(plan)||Object.keys(plan).some(k=>!['native','mana','stock','coins'].includes(k))||plan.native!==undefined&&(!record(plan.native)||Object.keys(plan.native).length!==1||Object.hasOwn(plan.native,'godhood'))||plan.native===undefined&&(plan.mana!==undefined||plan.stock===undefined&&plan.coins===undefined))throw Error('invalid historical player attainment');
+ if(!a||a.controller!=='player'||a.agency||!s.backgrounds?.a?.events.some(e=>e.fact===fact)||!a.knowledge.includes(fact)||!record(plan)||Object.keys(plan).some(k=>!['native','mana','stock','coins','resourcePractice'].includes(k))||plan.native!==undefined&&(!record(plan.native)||Object.keys(plan.native).length!==1||Object.hasOwn(plan.native,'godhood'))||plan.native===undefined&&(plan.mana!==undefined||plan.stock===undefined&&plan.coins===undefined))throw Error('invalid historical player attainment');
  // Existing third-party artifacts and pacts are not newly authored by
  // character finalization. Their native owners continue to reject them.
  applyHistoricalAttainment(s,{a:{...plan,fact}},{registered:{actors:[],entities:[],runicSites:[],covenantPacts:[]},accounts:[]},new Set(Object.keys(s.actors)),true);
+ checkHistoricalFoundations(null,s,'a');
 }
 // Newly registered practitioners and elapsed off-screen development share
 // one native route. Historical knowledge never pays for a live activation.
@@ -6269,10 +6288,10 @@ function applyNpcDevelopment(before,s,plans,world){
  const players=Object.entries(before.actors).filter(([,a])=>a.controller!=='world').map(([id])=>id);
  for(const [id,p] of Object.entries(plans)){
   const a=before.actors[id],life=before.lifecycles?.[id],f=s.world.facts[p?.fact];
-  if(!validId(id)||a?.controller!=='world'||!a.agency||a.possession||absentBody(a)||!['mortal','divine'].includes(a.living?.origin)||a.living.origin==='divine'&&!before.divinities?.[id]||!a.living.health.hp||!life||life.death||a.combatCoordinates||a.combatHold?.until>before.time||players.some(k=>before.actors[k].location===a.location)||partyAgreements(before,id).some(x=>players.includes(x.leader)||players.includes(x.companion))||!record(p)||Object.keys(p).some(k=>!['fact','from','native','career','disposition','manifestations','personalArts'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!world.registered.facts.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id))throw Error('invalid off-screen NPC development actor');
+  if(!validId(id)||a?.controller!=='world'||!a.agency||a.possession||absentBody(a)||!['mortal','divine'].includes(a.living?.origin)||a.living.origin==='divine'&&!before.divinities?.[id]||!a.living.health.hp||!life||life.death||a.combatCoordinates||a.combatHold?.until>before.time||players.some(k=>before.actors[k].location===a.location)||partyAgreements(before,id).some(x=>players.includes(x.leader)||players.includes(x.companion))||!record(p)||Object.keys(p).some(k=>!['fact','from','native','career','disposition','manifestations','personalArts','resourcePractice'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!world.registered.facts.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id))throw Error('invalid off-screen NPC development actor');
   const prior=Object.entries(before.history).filter(([,h])=>h.result.world?.npcDevelopment?.[id]).sort((x,y)=>y[1].result.revision-x[1].result.revision)[0];
   if(p.from===undefined){
-   if(['native','career','disposition','manifestations','personalArts'].some(k=>Object.hasOwn(p,k)))throw Error('NPC development needs elapsed anchor');
+   if(['native','career','disposition','manifestations','personalArts','resourcePractice'].some(k=>Object.hasOwn(p,k)))throw Error('NPC development needs elapsed anchor');
    records[id]={fact:p.fact,time:s.time,kind:'anchor'};
    applyReveal(s,{actorId:id,facts:[p.fact]});continue;
   }
@@ -6376,6 +6395,8 @@ function applyNpcDevelopment(before,s,plans,world){
   // or other finite pools. The ordinary health owner preserves wounds.
   growEndurance(before,s,id);growEmbodiedHealth(before,s,id);
   records[id]={fact:p.fact,from:p.from,time:s.time,seconds:s.time-anchor.time,kind:'authored',systems:changes,...(manifestations.length?{manifestations}:{}),...(Object.keys(careers).length?{careers}:{}),...(disposition.length?{disposition}:{})};
+  if(Object.hasOwn(p,'resourcePractice'))recordPastPractice(s,id,'npcDevelopment',records[id],
+   p.resourcePractice,resourceSkills,activeResource,hash);
  }
  return records;
 }
@@ -6529,12 +6550,12 @@ function recordPriorPractice(s,plans,world,principal){
   const a=s.actors[id],f=s.world.facts[p?.fact];
   if(!validId(id)||!gmNativePractitioner(s,id,principal)||!a.living?.health.hp||s.lifecycles?.[id]?.death||
      a.combatCoordinates||a.combatHold?.until>s.time||a.possession||absentBody(a)||
-     !record(p)||Object.keys(p).some(k=>!['fact','personalArts','manifestations'].includes(k))||
+     !record(p)||Object.keys(p).some(k=>!['fact','personalArts','manifestations','resourcePractice'].includes(k))||
      !world.registered.facts.includes(p.fact)||f?.kind!=='fact'||f.discovery!=='narrative'||
      !s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id))throw Error('invalid prior practice owner');
   const review=npcManifestationContext(s,id,principal).manifestationReview??[];
   const systems=[...new Set([...(p.personalArts??[]).map(x=>x.discipline),...(p.manifestations??[]).map(x=>x.system??'martial')])];
-  if(!systems.length||systems.some(k=>!review.some(x=>x.discipline===k))||
+  if(!systems.length&&!Object.hasOwn(p,'resourcePractice')||systems.some(k=>!review.some(x=>x.discipline===k))||
      Object.values(s.history).some(h=>h.result.world?.priorPractice?.[id]?.systems.some(k=>systems.includes(k)))||
      personalManifestations(s,id).some(x=>systems.includes(x.discipline))||
      p.manifestations?.some(x=>x.technique||x.foundation||x.stage==='Evolved'))throw Error('prior practice requires an undocumented discipline');
@@ -6542,6 +6563,8 @@ function recordPriorPractice(s,plans,world,principal){
   if(!a.knowledge.includes(p.fact))a.knowledge.push(p.fact);
   const manifestations=historicalManifestations(s,id,prior,world,true);
   world.priorPractice[id]={fact:p.fact,systems,...(manifestations.length?{manifestations}:{})};
+  if(Object.hasOwn(p,'resourcePractice'))recordPastPractice(s,id,'priorPractice',world.priorPractice[id],
+   p.resourcePractice,resourceSkills,activeResource,hash);
   if(p.personalArts!==undefined)(world.personalArts??=[]).push(...prepareHistoricalArts(s,id,prior,principal));
  }
 }
@@ -6727,6 +6750,8 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,cont
   }
   const result={status:'committed',revision:n.revision,elapsed:0,world};
   n.history[q.requestId]={fingerprint,result};
+  if(n.techniqueRequirements)for(const id of Object.keys(world.historicalAttainment??world.priorExpertise??world.npcDevelopment??{}))
+   checkHistoricalFoundations(s,n,id);
   if(!unpublished){
    validate(n);
    if(currentOnly&&q.intent==='gm-register'&&interpretationOnly(n,world.registered.targets))return reject('interpretation-only');
@@ -9403,7 +9428,17 @@ function companionStrike(s,q,principal,follow,choices,targets){
   return {practised,score};
  }
 }
-function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activeLesson,continuingShift){
+function selectNpc(s,q,principal,...conditions){
+ const choice=chooseNpcGoal(s,q,principal,...conditions);
+ if(!choice||choice.traveling||choice.creationState||!choice.q.intent.startsWith('cultivate-'))return choice;
+ const skill=independentFocus(s,choice.q,choice.goal,choice.planned);
+ if(!skill)return choice;
+ // The action and its price are settled by the original planner. A
+ // focus changes the handling lesson only, including across a time cut.
+ const resourceFocus={system:choice.q.intent.slice(10),skill};
+ return {...choice,q:{...choice.q,inputs:{resourceFocus:skill}},planned:{...choice.planned,resourceFocus}};
+}
+function chooseNpcGoal(s,q,principal,eligible=()=>true,contactAwareness,review,activeLesson,continuingShift){
  if(absentBody(s.actors[q.actorId])||s.actors[q.actorId].possession)return null;
  const a=s.actors[q.actorId],strategic=!!a.agency.militaryStrategy;
  const potential=a.agency.combatTactics===true||!!(contactAwareness||recentAssault(s,q.actorId))&&personalDefender(s,q.actorId);
@@ -10499,6 +10534,8 @@ function pupilPlan(before,after,id,targetId,previous){
  if(!selected||selected.traveling||selected.q.intent!==intent||selected.q.targetId!==targetId||
     selected.goal.motive!=='growth'||!selected.goal.repeat||selected.creationState||selected.contextualTarget)return {stop:'other-choice'};
  const {planned,goal}=selected;
+ const skill=independentFocus(before,request,goal,initial);
+ if(skill)initial.resourceFocus={system:key,skill};
  const terms=p=>({...p,t:{...p.t,progress:0}});
  if(JSON.stringify(terms(initial))!==JSON.stringify(terms(planned)))return {stop:'conditions-changed'};
  const from=Math.max(start,goal.nextAt??0),unit=planned.action.seconds;
@@ -10507,7 +10544,7 @@ function pupilPlan(before,after,id,targetId,previous){
  const span=after.time-from+carry,count=Math.floor(span/unit);
  if(count<1)return {stop:'partial',stamp,remainder:span};
  const sessions=goal.cooldown?1:count;
- const extended=sustainPrepared(before,{...selected.q,inputs:{sustainedSessions:sessions}},planned,before.time+span,true,carry,from-carry);
+ const extended=sustainPrepared(before,{...selected.q,inputs:{...selected.q.inputs,sustainedSessions:sessions}},planned,before.time+span,true,carry,from-carry);
  if(extended.reason)return {stop:extended.reason};
  const end=from-carry+extended.action.seconds;
  return {npc,selected:{...selected,planned:extended,immediateResponse:continuing},key,
@@ -10684,7 +10721,7 @@ function calendarStudy(s,selected,span,carried){
  const routine=planned.a.agency.routine,continuation=routine.study;
  const remaining=continuation?.targetId===q.targetId&&continuation.until>s.time?continuation.until-s.time+carried:routine.interval;
  const duration=Math.min(span+carried,remaining,30*86400);
- const request={...q,inputs:{sustainedSessions:readinessSessions(s,q,goal,planned,Math.floor(duration/planned.action.seconds))}};
+ const request={...q,inputs:{...q.inputs,sustainedSessions:readinessSessions(s,q,goal,planned,Math.floor(duration/planned.action.seconds))}};
  if(!validSustained(request))return planned;
  const next=sustainPrepared(s,request,planned,Math.min(Number.MAX_SAFE_INTEGER,s.time+duration),true,carried);
  return !next.reason&&next.action.sustained.sessions>1?next:planned;
@@ -10715,7 +10752,7 @@ function backgroundStudy(s,chosen,passage,end){
  if(quiet.reason)return;
  const count=readinessSessions(s,q,goal,p,Math.floor((quiet.seconds+gap)/(unit+gap)));
  if(count<2)return;
- const repeated={...q,inputs:{sustainedSessions:count}};
+ const repeated={...q,inputs:{...q.inputs,sustainedSessions:count}};
  if(!validSustained(repeated))return;
  const block=sustainPrepared(s,repeated,p,s.time+unit*count,true);
  if(block.reason||block.action.sustained.sessions<2)return;
@@ -11294,7 +11331,7 @@ export function resolveScheduledNpcTurn(s,principal,options){
    const playerWindow=quietPeriod(s,options.calendarActor,span);
    span=playerWindow.reason?0:Math.min(span,playerWindow.seconds);
   }
-  const sessions=readinessSessions(base,selected.q,goal,planned,Math.floor(span/planned.action.seconds)),request={...selected.q,inputs:{sustainedSessions:sessions}};
+  const sessions=readinessSessions(base,selected.q,goal,planned,Math.floor(span/planned.action.seconds)),request={...selected.q,inputs:{...selected.q.inputs,sustainedSessions:sessions}};
   if(validSustained(request)){
    const extended=sustainPrepared(base,request,planned,base.time+span,true,0,remoteStudy?s.time-span:base.time);
    if(!extended.reason&&extended.action.sustained.sessions>1&&routineFits(a,goal,remoteStudy?s.time:s.time+extended.action.seconds,false)){

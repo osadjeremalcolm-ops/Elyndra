@@ -124,6 +124,10 @@ At the apex, let the individual make difficult choices about what to sustain, ex
 
 ### Shared training and first enrolment
 
+**Give two practitioners different histories.** Read the private [development context](README.md#practitioners-and-earlier-lives) before introducing a new specialist or revisiting an established one. Consider what they actually practised, who had cause to teach them, what their work demanded and what they neglected. A ferryman who folds a narrow passage every morning might set it down at the same wet footprint in darkness. He can still struggle to anchor a wider crossing. A pupil can notice where the first step lands. The pupil needs a reason to know the rest.
+
+Treat earlier hours inferred from a mastered repertoire as a private estimate. Never invent an exact number of years, a real lesson, a witness or a debt from it. A recorded stage may inform what someone can do. Let others discover it through contact. When someone returns after time away, read what actually happened and what kept them busy before filling an off-screen gap.
+
 For a familiar movement, ask for it by name in the focused brief. Read `grounding.learning.foundations` before choosing the detail a practitioner would notice. A pupil might keep perfect balance through a turn and still lose the return step under pressure. Let that distinction shape a correction. A foundation can be sufficient while the movement remains unproven. Read the practitioner's own flow after a paid release. Let a disturbed current change the next attempt only as the method allows. A rich place can shape the lesson even before awakening. Keep the pupil's private evidence, the instructor's observations and the player's choices separate.
 
 Before a lesson or time skip, identify who is practising, teaching, watching or doing something else. For recurring pupils, establish personal goals and usable exercises at their current stage. Revisit those goals at thresholds and when priorities change. Watching, coaching or providing resistance in a partner check alone earns no conditioning.

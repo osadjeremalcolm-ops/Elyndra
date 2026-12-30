@@ -1,3 +1,4 @@
+import {earlierApplications} from './resource-biography.mjs';
 import {priorHarmony} from './historical-devotions.mjs';
 import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // WGEN-01: generation into existing native, history, population and faith owners.
@@ -190,7 +191,8 @@ export function seededPopulationBatches(s,seed,h,era){
     const continued=formerAgreement&&actor.agency.personality.diligence>=55&&other.agency.personality.diligence>=55;
     const coordinated=continued&&other.agency.personality.caution>=40&&actor.agency.personality.sociability>=55;
     const ceiling=coordinated?7:continued?6:formerAgreement?5:3;
-    const attained=conventionalCovenantCurriculum(s,profile,focus,1,formerAgreement,continued).filter(x=>x.grade<=ceiling&&x.hours<=hours).at(-1)?.grade??0;
+    const course=conventionalCovenantCurriculum(s,profile,focus,1,formerAgreement,continued).filter(x=>x.grade<=ceiling&&x.hours<=hours).at(-1);
+    const attained=course?.grade??0;
     b.facts[key]=fact('person-'+id,actor.living.name+(attained?' attained Covenant Grade '+attained+' through earlier nexus practice and acquaintance with '+other.living.name+'.':' began personal Covenant studies alongside archive work.')+' No present cooperation is owed.');
     actor.knowledge.push(key);actor.agency.shareable.push(key);
     b.backgrounds[id].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
@@ -198,6 +200,8 @@ export function seededPopulationBatches(s,seed,h,era){
      actor.knowledge.push(info);const native={grade:attained,spirit,strain:0};
      if(attained>=2){actor.knowledge.push(song);native.communionFact=song;}
      b.historicalAttainment={[id]:{fact:key,native:{covenant:native}}};
+     const applied=s.embodiedAscension&&earlierApplications('covenant',native,actor,hours-course.hours);
+     if(applied)b.historicalAttainment[id].resourcePractice=applied;
      if(attained>=4){
       const pact=id+'-past-pact',f='fact-'+pact;
       b.entities[pact]=entity('covenant','Closed crossing agreement','An earlier mutually fulfilled agreement to interpret crossing records; neither party owes further service.',[link('actor',id),link('actor',spirit)]);
@@ -268,13 +272,18 @@ export function seededPopulationBatches(s,seed,h,era){
   const ceiling=formerBenediction?3:formerCommunion?2:0;
   // Include the actual 30-second petition, response and completed rite
   // in addition to personal liturgy. No current blessing is authored.
-  const attained=conventionalMysticismCurriculum(s,mysticProfile,'liturgy').filter(x=>x.consecration<=ceiling&&x.hours+({1:90,2:120,3:210}[x.consecration])/3600<=hours).at(-1)?.consecration??0;
+  const riteHours=x=>x.hours+({1:90,2:120,3:210}[x.consecration])/3600;
+  const course=conventionalMysticismCurriculum(s,mysticProfile,'liturgy').filter(x=>x.consecration<=ceiling&&riteHours(x)<=hours).at(-1);
+  const attained=course?.consecration??0;
   if(attained){
    const key='fact-'+worker+'-native-history';
    b.facts[key]=fact('person-'+worker,workerName+' and '+name+' previously agreed to and completed communion.'+(attained>=2?' The practitioner subsequently consecrated their own vessel.':'')+(attained>=3?' The deity later answered a separate petition for a benediction, which was used and exhausted.':'')+' These past rites impose no present duty, permission or blessing.');
    actor.knowledge.push(key);actor.agency.shareable.push(key);deity.knowledge.push(key);deity.agency.shareable.push(key);
    b.backgrounds[worker].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[worker].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
-   b.historicalAttainment={[worker]:{fact:key,native:{mysticism:{consecration:attained,site}}}};
+   const native={consecration:attained,site};
+   b.historicalAttainment={[worker]:{fact:key,native:{mysticism:native}}};
+   const applied=s.embodiedAscension&&earlierApplications('mysticism',native,actor,hours-riteHours(course));
+   if(applied)b.historicalAttainment[worker].resourcePractice=applied;
   }
  }
  b.inheritanceGenerate={[worker]:[nativePool('mysticism')],[god]:[nativePool('godhood')]};

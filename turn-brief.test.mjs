@@ -188,3 +188,77 @@ test('a named style counts inherited movements once and preserves independent ga
  s.world.facts['fact-edition'].method.moves[0].foundations={mandatory:{skills:{balance:'Master'}}};
  assert.deepEqual(read().map(x=>[x.fact,x.foundation.ready]),[['fact-school',true],['fact-edition',false]]);
 });
+
+test('GM creation distinguishes the eight practice vocabularies without copying any practitioner',()=>{
+ const s=dock(),before=JSON.stringify(s);
+ const read=development=>gmContext(s,'gm','a',{development}).development;
+ const creation=read({newCharacter:true});
+ assert.deepEqual(creation.disciplines,resourceSkills);
+ assert.equal(creation.actorId,undefined);
+ assert.equal(creation.resources,undefined);
+ assert.match(creation.guide,/historicalAttainment/);
+ for(const discipline of Object.keys(resourceSkills)){
+  const guide=read({newCharacter:true,discipline});
+  assert.deepEqual(guide.disciplines,{[discipline]:resourceSkills[discipline]});
+  const existing=read({actorId:'b',discipline});
+  assert.deepEqual(existing.resources,[{system:discipline,active:false,enrolled:false}]);
+  assert.equal(existing.anchor,undefined);
+ }
+ for(const development of [null,{},[],{actorId:'absent'},{actorId:'a',newCharacter:true},{newCharacter:false},
+   {newCharacter:true,discipline:'godhood'},{actorId:'b',discipline:'constructor'},{actorId:'a',stage:'Master'}])
+  assert.throws(()=>read(development),/invalid character development/);
+ assert.throws(()=>gmContext(s,'player','a',{development:{actorId:'b'}}),/unauthorized/);
+ assert.throws(()=>turnBrief(s,'a',{development:{actorId:'b'}}),/invalid play/);
+ assert.equal(JSON.stringify(s),before);
+});
+
+test('one teacher’s history and source remain private in another actor’s training brief',()=>{
+ const s=liveArcaneSetup(),b=dock().actors.b;
+ b.mana=0;b.location='harbour';b.knowledge.push('fact-life-b');
+ const biography='The pilot spent ten seasons studying the arcane tide.';
+ const out=gm(s,{actors:{b},entities:{harbour:{kind:'site',name:'Harbour',summary:'A harbour.',links:[]},
+  pilot:{kind:'person',name:'Pilot',summary:'A pilot.',links:[{kind:'actor',id:'b'}]}},
+  facts:{'fact-life-b':{entityId:'pilot',text:biography,kind:'fact',discovery:'narrative'}},lifecycles:{b:{ageSeconds:45*31536000}},
+  arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},
+  historicalAttainment:{b:{fact:'fact-life-b',native:{arcane:{circle:0,learnedSpells:[]}},resourcePractice:{arcane:{weaving:40}}}}});
+ assert.equal(out.result.status,'committed');
+ const n=JSON.parse(JSON.stringify(out.state)),before=JSON.stringify(n);
+ const read=()=>gmContext(n,'gm','a',{development:{actorId:'b',discipline:'arcane'}}).development;
+ const d=read();
+ assert.equal(d.resources[0].active,true);
+ assert.equal(d.history[0].knownToSubject,true);
+ assert.equal(d.history[0].knownToViewer,false);
+ assert.equal(d.history[0].text,biography);
+ assert.match(d.guide,/priorPractice/);
+ assert.equal(d.remainingPriorHours,45*480-40);
+ assert.equal(d.resources[0].practiceSource.source,'authored');
+ assert.equal(d.resources[0].practiceSource.fact,'fact-life-b');
+ assert.equal(d.resources[0].skills.weaving.historical,4800);
+ d.resources[0].skills.weaving.practice=100000;
+ assert.notEqual(read().resources[0].skills.weaving.practice,100000);
+ const learner=turnBrief(n,'a',{exchange:'Teach me mana circulation.'});
+ assert.equal(learner.grounding.learning.foundations.resources[0].active,false);
+ assert.equal(JSON.stringify(learner.grounding).includes(biography),false);
+ assert.equal(JSON.stringify(view(n,'a','player')).includes(biography),false);
+ assert.equal(JSON.stringify(n),before);
+ const departed=gm(n,{facts:{'fact-depart':{entityId:'pilot',kind:'fact',discovery:'narrative',text:'The pilot sets out.'}},
+  npcDevelopment:{b:{fact:'fact-depart'}}});
+ assert.equal(departed.result.status,'committed');
+ const after=gmContext(departed.state,'gm','a',{development:{actorId:'b'}}).development;
+ assert.equal(after.anchor.from,'gm-'+n.revision);
+ assert.equal(after.anchor.elapsed,0);
+ assert.equal(after.anchor.fact,'fact-depart');
+ assert.deepEqual(after.resources,read().resources);
+});
+
+test('a teaching exchange points the GM to separate records without appending a teacher profile',()=>{
+ const s=dock(),query={actorIds:['b'],topics:['Training my footwork']};
+ s.world.facts['fact-pilot']={kind:'fact',entityId:'pilot',discovery:'narrative',text:'Pilot is at the dock.',revision:0};
+ s.actors.a.knowledge.push('fact-pilot');
+ const lesson=turnBrief(s,'a',query);
+ assert.match(lesson.privateGM.developmentGuide,/development.actorId/);
+ assert.equal(lesson.privateGM.developmentGuide,gmContext(s,'gm','a',{play:query}).play.developmentGuide);
+ assert.equal(lesson.grounding.developmentGuide,undefined);
+ assert.match(turnBrief(s,'a',{actorIds:[],topics:['Find a teacher']}).privateGM.developmentGuide,/development.newCharacter/);
+ assert.equal(turnBrief(s,'a',{actorIds:['b'],topics:['Where is the boat?']}).privateGM.developmentGuide,undefined);
+});

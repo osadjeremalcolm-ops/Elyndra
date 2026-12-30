@@ -96,6 +96,7 @@ function foundations(s,viewer,disciplines,moves,records,ambient){
   if(!p)return {system,active:false};
   return {system,active:true,quality:p.quality,energy:p.energy,skills:Object.values(p.skills).map(x=>({
    skill:x.skill,label:x.label,stage:x.stage,practice:x.practice,next:x.next,nextStage:x.nextStage,routineRate:x.routineRate,
+   ...(x.historical?{historical:x.historical,estimated:x.estimated===true}:{}),
    ...(x.demonstrated?{demonstratedStage:x.demonstratedStage,practiceStage:x.practiceStage}:{})
   }))};
  });
