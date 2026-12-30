@@ -322,7 +322,11 @@ export function prepareSoul(s,q,t){const a=q.actorId,m=s.souls?.[a],p={...t.soul
  else if(p.kind==='open-structure'){const d=anatomy[p.subject];if(r<d.minimum||m.open.includes(p.subject)||!d.requires.every(k=>m.open.includes(k)))return fail;}
  else if(p.kind==='assess'){if(m.assessed)return fail;}
  else if(p.kind==='awaken-trait'){if(trait(s,a,p.subject)?.expression!=='dormant'||r<l.traits[p.subject].minimum)return fail;}
- else if(p.kind==='meditate')gain=Math.min(capacity(s,a,l,m)-m.su,refinedRecoveryLimit(l,m,capacity(s,a,l,m)),recovered(s,a,'soul',l,p.effort*(learning+b.learning+specialty)*recoveryScale(l,m)*inheritedSoulRecovery(s,a,l,m)*Math.floor(Math.sqrt(soulAscension(s,l,m)))));
+ else if(p.kind==='meditate'){
+  const cap=capacity(s,a,l,m);
+  const raw=p.effort*(learning+b.learning+specialty)*recoveryScale(l,m)*inheritedSoulRecovery(s,a,l,m)*Math.floor(Math.sqrt(soulAscension(s,l,m)));
+  gain=Math.min(cap-m.su,recovered(s,a,'soul',l,raw,cap,refinedRecoveryLimit(l,m,cap)));
+ }
  else if(p.kind==='gather-essence')gain=Math.min(p.stock,essenceCapacity(s,a,l)-m.essence,supremeEssenceIntake(s,a,l,m,p.effort+(l.aptitudes?learning-1:0)+specialty));
  else if(p.kind==='restore-soul-anchor'){if(!l.refinementLaw||r<9||m.refinement<l.refinement||m.coherence<Math.ceil(maxCoherence(s,a,l,m)/2)||!nativeWound(s,a,'soul',p.subject))return fail;p.su=soulReconstructionCost(s,a,l,m,p.su);gain=1;}
  else if(p.kind==='stabilize')gain=Math.min(maxCoherence(s,a,l,m)-m.coherence,refinedRecoveryLimit(l,m,maxCoherence(s,a,l,m)),p.effort*(learning+b.learning+specialty)*recoveryScale(l,m));

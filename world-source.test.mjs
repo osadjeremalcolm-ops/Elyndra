@@ -70,11 +70,14 @@ test('crafted arrays spend service life and a paid Runic working accepts either 
  const plan=prepareAetherWork(n,q,t,{});
  assert.equal(plan.wear,1);
  assert.equal(settleAetherWork(n,t,plan,true).wear.remaining,3);
- const weave={location:'yard',context:{aetherWork:{kind:'weave'}}};
+ const weave={location:'yard',context:{aetherWork:{kind:'weave'}},runicUse:{site:'bell'}};
+ n.runic={a:{}};n.runicArtifacts={bell:{owner:'a'}};n.runicSites={bell:{}};
  for(const runicUse of [{charge:9},{charge:0,cost:9}]){
   assert.equal(prepareAetherWork(n,q,weave,{runicUse}).amount,4);
  }
  assert.equal(prepareAetherWork(n,q,weave,{runicUse:{charge:0,cost:0}}).reason,'aether-unavailable');
+ n.runicArtifacts.bell.owner='other';
+ assert.equal(prepareAetherWork(n,q,weave,{runicUse:{charge:9}}).reason,'aether-unavailable');
 });
 test('invalid workings, broken apparatus and failure never create ambient power',()=>{
  const s=opening();

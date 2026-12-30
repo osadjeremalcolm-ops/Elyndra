@@ -3030,20 +3030,46 @@ Basic native work can benefit from familiarity. More involved work draws on a re
 | --- | ---: | ---: | ---: |
 | Novice | 0 | 0 | 0 |
 | Initiate | 1 | 3 | 60 |
-| Apprentice | 2 | 10 | 240 |
-| Adept | 3 | 25 | 960 |
-| Expert | 4 | 60 | 3,840 |
-| Master | 5 | 150 | 15,360 |
+| Apprentice | 2 | 10 | 180 |
+| Adept | 3 | 25 | 540 |
+| Expert | 4 | 60 | 1,440 |
+| Master | 5 | 150 | 4,320 |
 
-A movement has its own history from Unproven through Proven, Practised, Skilled, Expert and Mastered. Knowing the underlying footwork can help a student demonstrate a move. It never supplies the missing demonstration.
+**Demonstrated skill and practice.** The existing record can demonstrate competence directly. For example, a sequence of finished meridians supports Vital circulation and a personally proven repertoire supports Spell weaving. The stronger of recorded practice and specific demonstrations sets proficiency. An earlier demonstration can establish up to Adept. It does not create practice points. Expert and Master require earned practice. The expanded record identifies a stage supported by demonstrations. A movement retains its own history from Unproven through Proven, Practised, Skilled, Expert and Mastered. Expertise in footwork never supplies a missing demonstration.
 
-**Playing a lesson.** Choose an offered `resourceFocus` on the practitioner's existing cultivation action, for example `{"resourceFocus":"purification"}`. Where ordinary sustained training is legal, `{"resourceFocus":"purification","sustainedSessions":6}` requests six sessions under the usual time and world budget. At ordinary density each productive minute earns one practice, or two with a deliberate focus, capped at one minute per session. Short drills pool. A long wait, intervals between lessons and an already full vessel earn nothing. Rolled setbacks teach within a cap. Local Aether adjusts productive credit from 80% to 125%. The receipt retains the conditions of that lesson. Moving to a richer place cannot reprice an earlier one. A promotion appears on the learner's receipt. Skills remain local to the discipline even if two names sound alike.
+**Playing a lesson.** Choose an offered `resourceFocus` on the existing cultivation action, for example `{"resourceFocus":"purification"}`. Where ordinary sustained training is legal, `{"resourceFocus":"purification","sustainedSessions":6}` requests six sessions under the normal time and world budget. Each payment can teach one handling skill. Short exercises pool before rounding. Practice at the ordinary reference density follows these rates.
 
-Read `resourceMastery` in the authorised record. Purity spans 60–100%, density 100–240%, stability 0–100%, affinity 50–100% and potency, throughput and recovery 100–120%. Actual ceilings depend on native development. Existing campaigns derive practice from attributed work and current structure. Never infer earlier training or grant access before awakening.
+| Activity | Incidental | Deliberate focus |
+| --- | ---: | ---: |
+| Gathering and routine regulation | 1 per active minute, up to 1 per session | Up to 2 per session |
+| Theory and ordinary study | 1 per active minute, up to 5 | Up to 10 |
+| Integrated practical work | 2 per active minute, up to 10 | Up to 20 |
+| A designated, individual proof or breakthrough | 6–15 on success | 12–30 on success |
 
-**Conversion and release.** On the current embodied laws, the gathering factor is (100 + local density) / 200 × recovery / 100 × (1 + (purity − 60) / 400). The native owner applies its own rounding, capacity and safety limits. A newly awakened Martial vessel has limited intake until its meridian networks develop. Runic charging changes the time needed to convert the same paid fuel. A covenant still needs its independent spirit and every required consent. A sacred rite requires its own access. Godhood retains its separate law.
+Local Aether scales productive cultivation credit from 80% to 125%. Each receipt preserves the original conditions. Moving cannot reprice an earlier lesson. Rolled setbacks contribute limited credit after successful practice. No gain from waiting, gaps, a full vessel, uncompleted sessions or a failed release. When an eligible personal application succeeds, credit up to a minute of real use plus up to two minutes weighted by the share spent. Cap the extra credit at four seconds per unit paid. A borrowed contribution, prepaid hit or mixed order cannot teach the same release again.
 
-Purity can conserve up to 10% of an eligible personal utility cost. In paid combat, potency and compression improve the practitioner's share of the release. Affinity helps aligned uses such as reinforcement, a pact or a rite. Throughput sets the ceiling and instability reduces the benefit. The added output is at most 12% of that share. Purity and flow can conserve up to 20% of the extra discharge cost. Native anatomy counts once. A paid enhancement keeps its settled strength for later contacts. A borrowed reserve, an ally's contribution and a free effect receive no personal multiplier.
+| Path | Practice from a successful personal release | Source |
+| --- | --- | --- |
+| Martial | Meridian control | Vital Force |
+| Arcane | Spell weaving | Mana |
+| Soul | Soul pressure | Soul units |
+| Runic | Coordinated activation | Own apparatus charge or personal mana |
+| Dimensional | Coordinate control | Spatial resonance |
+| Living Transmutation | Cellular precision | Genesis charge |
+| Spirit Covenant | Spirit synchronisation | Practitioner's resonance in an authorised channel |
+| Divine Mysticism | Invocation precision | Own sacred charge |
+
+**Energy in motion.** Use the expanded record or `resourceMastery` for the practitioner's quality, demonstrated stage and current flow. A major discharge leaves a short disturbance in that path. It depends on the share of the available source actually spent, density, throughput and stability. A second release carries any pressure that remains. The ordinary world clock clears it at the rate established by purity, recovery and stability at release. Reading, retrying and switching disciplines cannot change that clock. The same paid discharge still disturbs the channel if the working fails.
+
+Flow is Settled at zero load, Stirred through 20, Strained through 55 and Turbulent above 55. Throughput protects the first 20–40 points. Beyond this, a technique may temporarily fall short of its stability requirement for proof or execution. Reading about the technique remains possible. An authorised record shows the current stability and time to settle. Settling restores no mana, repairs no damage and removes no native strain. Consider what the practitioner can feel. A compressed pulse might fray at the edge of a blade, while a rune might take longer to accept its next charge. Show only consequences supported by the paid action.
+
+**Intake and control.** The current embodied laws use local density, recovery, purity, throughput and the concentration of the resource. A native gathering effort above a fifth of capacity tapers toward a third before quality and local conditions. Existing smaller native ceilings still apply. Below 75%, 50% and 25% stability the practitioner retains 90%, 75% and 60% of the adjusted intake respectively. A newly awakened Martial vessel remains limited until its meridian networks develop. Runic charging adjusts time for the same paid conversion. Batches reprice at relevant proficiency, stability and day boundaries. A cautious practitioner may refill before attempting an exercise that an ambitious peer can already afford.
+
+**Paid delivery.** Purity can conserve up to 10% of a personal utility payment. Throughput and density each contribute up to another 5%. High load can remove up to half the saving. A fragile channel retains less of the saving. A local Aether working uses affinity, purity, density and usable stability to determine how much of the personal payment binds to the land.
+
+In combat, potency and compression improve the personal share of a release. Affinity helps aligned uses such as reinforcement, a pact or a rite. A compressed release disperses first under pressure. The adjustment is bounded between a 10% loss and a 12% gain on the eligible share. Price the full attempt even when some of that power dissipates. Purity and flow can conserve up to 20% of additional discharge overhead. A paid enhancement keeps its settled strength for later contacts. An ally's contribution and a free effect receive no personal multiplier.
+
+Purity spans 60–100%, density 100–240%, stability 0–100%, affinity 50–100% and potency, throughput and recovery 100–120%. Actual ceilings depend on native development. Covenant consent, sacred access and the separate law of Godhood remain in force. Never infer an earlier training session or grant access before awakening.
 
 ### Aether in a living place
 

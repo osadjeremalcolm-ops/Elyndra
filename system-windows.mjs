@@ -572,9 +572,12 @@ function disciplineDetails(all,v,{noble,expanded=true,patternsOnly}){
   const q=x.quality;
   (p.sections??=[]).push(section('Resource quality',[
    row('Purity',q.purity+'%'),row('Density',q.density+'%'),row('Stability',q.stability+'%'),row('Affinity',q.affinity+'%'),
-   row('Potency',q.potency+'%'),row('Throughput',q.throughput+'%'),row('Recovery',q.recovery+'%')]),
+   row('Potency',q.potency+'%'),row('Throughput',q.throughput+'%'),row('Recovery',q.recovery+'%'),
+   ...(x.energy?[row('Current flow',x.energy.flow+(x.energy.load?' · '+x.energy.load+'% load · settles in '+x.energy.settlesIn+'s':''))]:[]),
+   ...(x.energy?.stability<q.stability?[row('Stability now',x.energy.stability+'%')]:[])]),
    section('Specialised practice',Object.values(x.skills).map(k=>
-    row(k.label,(k.stage??skillStage(k.bonus))+(k.next?' · '+k.practice+' / '+k.next:' · complete')))));
+    row(k.label,(k.stage??skillStage(k.bonus))+(k.demonstrated>k.practiceBonus?' (demonstrated)':'')+
+     (k.next?' · '+k.practice+' / '+k.next:' · complete')))));
  }
  for(const [path,records] of members){
   const root=records[0];
@@ -981,6 +984,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
  if(!r.npcAction){
+  if(r.energyFlow)rows.push(row('Energy flow',r.energyFlow.flow+' · '+r.energyFlow.load+'% load'));
   const x=r.resourcePromotion??r.resourceFocus;
   if(x){
    const name=resourceSkills[x.system]?.[x.skill];

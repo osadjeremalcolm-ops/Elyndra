@@ -1,5 +1,6 @@
 import {localSource,sourceAt,registerSources,validateSources,advanceSources,recordDraw,endResidences} from './world-source.mjs';
 import {prepareAetherWork,settleAetherWork} from './aether-works.mjs';
+import {paidRelease,validateEnergyUse,flowNotice} from './energy-behaviour.mjs';
 import {recoveryBounds} from './resource-yield.mjs';
 import {resourceProfile,validFocus,focusOptions,resourceLesson,recordResourcePromotion} from './resource-mastery.mjs';
 import {resourceView,prepareFoundations,focusRequest,registerTechniqueRequirements,validateTechniqueRequirements} from './technique-requirements.mjs';
@@ -450,6 +451,7 @@ function checkState(s,reading=false){
   const h=s.history[id];
   if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
   const r=h.result,p=r.gameplaySpan;
+  if(Object.hasOwn(h,'energyUse'))validateEnergyUse(s,h);
   if(Object.hasOwn(r,'aetherDensity')){
    const a=h.encounterAction,key=a?.intent?.slice(10);
    if(!a?.intent?.startsWith('cultivate-')||!s.actors[a.actorId]||!resourceLesson(key,s.targets[a.targetId]?.[key]?.kind)||
@@ -5845,7 +5847,10 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(planned.cultivationAid)result.cultivationAid=applyCultivationAid(n,planned.cultivationAid,success);
  if(historical)return {state:n,result};
  finishStudy(s,n,q,planned,result,studyStart,parallelEnd??(studyStart+action.seconds));
- if(!interrupted&&q.intent.startsWith('cultivate-'))recordResourcePromotion(s,q,t,result);
+ const energyUse=interrupted?undefined:paidRelease(s,q,t,planned,result,parallelEnd??n.time,resourceProfile);
+ const flow=flowNotice(energyUse);
+ if(flow&&!result.npcAction&&s.actors[q.actorId].controller!=='world')result.energyFlow=flow;
+ if(!interrupted&&(energyUse||q.intent.startsWith('cultivate-')))recordResourcePromotion(s,q,t,result,energyUse);
  // Keep breaches observable to the actor and GM. Only an actual local
  // justice action may establish an offence, witnesses, or a penalty.
  if(q.intent.startsWith('cultivate-')&&restrictedTitle(s,q.actorId))result.cultivationCustom='restricted';
@@ -5865,14 +5870,14 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  }
  return settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,finishAccounts,finishTargets,
   institution,political,inventory,occupation,combatResult,combat,interrupted,direction,resistance,
-  movement,departure,practised,goal,biologicalCosts,requiresEncounter,exchange});
+  movement,departure,practised,goal,biologicalCosts,requiresEncounter,exchange,energyUse});
 }
 
 // Every live action, including the smallest pause, passes through this
 // single ordered set of world owners. Historical previews return earlier.
 function settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,finishAccounts,finishTargets,
  institution,political,inventory,occupation,combatResult,combat,interrupted,direction,resistance,
- movement,departure,practised,goal,biologicalCosts,requiresEncounter,exchange}){
+ movement,departure,practised,goal,biologicalCosts,requiresEncounter,exchange,energyUse}){
  const {success}=result;
  applyCreatureTerritory(n,q,result);applyEvolvedAbility(n,q,t,result);applyInstinct(n,q,t,result);
  const evolved=applyEvolution(n,q,t,success);if(evolved)result.evolution=evolved;
@@ -5907,6 +5912,7 @@ function settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,fin
  if(!interrupted&&!direction)recordPursuit(n,q,t,result);
  n.history[q.requestId]={fingerprint,result,...(resistance?{resistance}:{})};
  const entry=n.history[q.requestId];
+ if(energyUse)entry.energyUse=energyUse;
  if(movement&&!departure)entry.traveller=q.actorId;
  if(practised){
   const {art,expression}=practised;
@@ -8411,7 +8417,18 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
    if(!internalTraining[key]?.kinds.includes(t[key].kind)||authored.has(id))continue;
    if(calendarPlanning.has(s)&&missingInternalStructure(s,actorId,key,id,t))continue;
    const p=previewExercise(s,actorId,id,t,'cultivate-'+key,principal);
-   if(!p.reason){add(key,t,id,'growth',10);ready=true;break;}
+   if(!p.reason){
+    // A smaller recovery dose can leave a perfectly affordable opening
+    // competing with a second optional top-up. Give it ordinary study
+    // priority if two such payments still leave the actor's own working
+    // margin. Only one action is selected and priced. Caution, pressure
+    // and unrelated commitments can still outweigh that choice.
+    const intent='cultivate-'+key;
+    const upkeep=choices.find(g=>g.readiness&&g.intent===intent&&
+     (s.targets[g.targetId]??targets[g.targetId])?.[key]?.kind===internalTraining[key].recovery);
+    const funded=upkeep&&readinessSessions(s,{actorId,intent},upkeep,p,2)>1;
+    add(key,t,id,'growth',funded?15:10);ready=true;break;
+   }
    if(funding[p.reason])blocked.push({key,resource:funding[p.reason]});
   }
   // A real funding failure justifies a local replenishment action, not

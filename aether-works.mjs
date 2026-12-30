@@ -5,6 +5,9 @@ import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
 import {effectiveFacilityProperty} from './material-creation.mjs';
 import {regionAt} from './world-scope.mjs';
 import {improveSource,sourceAt} from './world-source.mjs';
+import {energyState,usableStability} from './energy-behaviour.mjs';
+import {resourceProfile} from './resource-mastery.mjs';
+import {personalRelease} from './combat-ancestry.mjs';
 const uses=['martialUse','arcaneUse','runicUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse'];
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const field='aether-gathering';
@@ -54,10 +57,25 @@ export function prepareAetherWork(s,q,t,p){
  }
  // This cannot be bought by attaching a mana cost to a mundane context.
  // At least one actual, admissible native application must pay for the work.
- const units=[p.technique?.cost,p.arcaneUse?.cost,p.runicUse?.charge,p.runicUse?.cost,p.soulAccess?.su,p.dimensional?.sru,
-  p.transmutation?.gcu,p.covenant?.cru,p.mysticism?.charge].find(n=>Number.isSafeInteger(n)&&n>0);
- if(!units||x?.weave>=20)return denied;
- return {kind,amount:Math.min(20-(x?.weave??0),Math.min(10,1+Math.floor(Math.sqrt(units))))};
+ const fuel={martial:p.technique?.cost,arcane:p.arcaneUse?.cost,runic:p.runicUse?.charge||p.runicUse?.cost,
+  soul:p.soulAccess?.su,dimensional:p.dimensional?.sru,transmutation:p.transmutation?.gcu,
+  covenant:p.covenant?.cru,mysticism:p.mysticism?.charge};
+ const paid=Object.keys(fuel).filter(k=>Number.isSafeInteger(fuel[k])&&fuel[k]>0);
+ if(paid.length!==1||x?.weave>=20)return denied;
+ const system=paid[0],units=fuel[system],a=q.actorId;
+ if(!personalRelease(s,a,t,p,system)||p.transmutation?.consume||p.covenant?.guardian||p.mysticism?.votive)return denied;
+ const profile=resourceProfile(s,a,system);
+ const load=profile?energyState(s,a,system,profile).load:0;
+ const amount=weaveYield(units,profile?.quality,load);
+ return {kind,amount:Math.min(20-(x?.weave??0),amount)};
+}
+// Affinity lets a practitioner bind more of a release to the place.
+// Compression and purity help that energy survive the conversion. A
+// damaged or still turbulent channel scatters part of the working.
+export function weaveYield(units,q,load){
+ const binding=q?(100+(q.affinity-50)/2+(q.purity-60)/4+(q.density-100)/14):100;
+ const stability=q?usableStability(q,load):100;
+ return Math.min(10,Math.max(1,Math.floor((1+Math.sqrt(units))*binding*(100+stability)/20000)));
 }
 export function settleAetherWork(n,t,plan,success){
  const wear=plan.wear?spendEquipmentWear(n,plan):undefined;

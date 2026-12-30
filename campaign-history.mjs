@@ -17,7 +17,8 @@ export function historyView(state,arts,checks,reading){
 
 export function collectRelationships(rows,id,h){
  const r=h.result,x=r.social;
- if(h.encounterAction?.intent?.startsWith('cultivate-'))group(rows.nativeByActor,h.encounterAction.actorId,h);
+ if(h.energyUse)group(rows.nativeByActor,h.energyUse.actorId,h);
+ else if(h.encounterAction?.intent?.startsWith('cultivate-'))group(rows.nativeByActor,h.encounterAction.actorId,h);
  if(x)rows.social.push(h);
  if(x?.loan)rows.loans.push(h);
  if(r.occupation?.actorId||r.discovery?.practice)rows.demonstrations.push(h);
@@ -109,7 +110,7 @@ export function calendarPlaces(s){
 export function nativeHistory(s,actorId){
  const groups=rowsFor(s)?.nativeByActor;
  if(groups)return groups.get(actorId)??[];
- return Object.values(s.history??{}).filter(h=>h.encounterAction?.actorId===actorId&&
+ return Object.values(s.history??{}).filter(h=>h.energyUse?.actorId===actorId||h.encounterAction?.actorId===actorId&&
   h.encounterAction.intent?.startsWith('cultivate-'));
 }
 export const socialHistory=s=>rowsFor(s)?.social??Object.values(s.history??{});

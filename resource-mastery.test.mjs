@@ -85,7 +85,8 @@ test('each path can earn all five practices without borrowing from another skill
    h.result.elapsed=7680*60;
    s.history={batch:h};
    const p=resourceProfile(s,'a',system);
-   assert.equal(p.skills[skill].practice,15360);
+   const applied=['study-technique','practice-spell','practice-pattern'].includes(kind);
+   assert.equal(p.skills[skill].practice,applied?30720:15360);
    assert.equal(p.skills[skill].bonus,5);
    assert.equal(p.skills[skill].stage,'Master');
    assert.equal(p.skills[skill].next,null);
@@ -200,7 +201,7 @@ test('the next proficiency boundary includes only setbacks released by further s
   s.history[i]=h;
  }
  assert.equal(martial(s).skills.control.setbacks,100);
- assert.equal(martial(s).skills.control.practice,1);
+ assert.equal(martial(s).skills.control.practice,0);
  assert.equal(resourcePracticeBoundary(s,'a','martial','circulate','control',60),20);
  for(let i=0;i<20;i++){
   assert.equal(martial(s).skills.control.bonus,0);
@@ -238,7 +239,8 @@ test('rolled setbacks teach within the existing cap and repeated calendar reads 
    h.result.cultivation.success=h.result.success=false;
    h.result.cultivation.vitalDelta=0;
    s.history[i]=h;append(s,i);
-   assert.equal(martial(s).skills.control.practice,1);
+   assert.equal(martial(s).skills.control.practice,0);
+   assert.equal(martial(s).skills.control.setbacks,i+1);
   }
   s.history.x=event('martial','circulate','control');append(s,'x');
   const row=martial(s).skills.control;
@@ -280,5 +282,9 @@ test('partial refinement does not count as a finished channel or a fully mastere
  assert.equal(resourceProfile(s,'a','runic').quality.density,100);
  Object.assign(s.soulLaws.soul,{traits:{},fortification:25});
  s.souls.a.proofs=['awaken','perceive','fortify'];
- assert.equal(resourceProfile(s,'a','soul').quality.stability,80);
+ const soul=resourceProfile(s,'a','soul');
+ assert.equal(soul.foundation.condition,80);
+ assert.equal(soul.skills.pressure.demonstrated,1);
+ assert.equal(soul.skills.pressure.practice,0);
+ assert.equal(soul.quality.stability,81);
 });

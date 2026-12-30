@@ -317,7 +317,8 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null,gift){
  // Meter the single native release, including when prepared as a counter.
  // Exclude prepaid support, the physical carrier and any later additions.
  // This is local to the preparation. Never store BigInt in an action receipt.
- plans.measureRelease?.(bonus+communion+handling,quality.saving);
+ const attempted=quality.attempted===undefined?handling:personal*BigInt(quality.attempted)/1000n;
+ plans.measureRelease?.(bonus+communion+attempted,quality.saving);
  // Prepaid presence reinforces native output, not the permanent carrier.
  const presence=system==='arcane'?plans.arcaneUse?.presence:system==='martial'?plans.technique?.presence:system==='soul'?plans.soulAccess?.presence:system==='runic'?plans.runicUse?.presence:system==='dimensional'?plans.dimensional?.presence:system==='transmutation'?plans.transmutation?.presence:system==='covenant'?plans.covenant?.presence:system==='mysticism'?plans.mysticism?.presence:system==='godhood'?plans.godhood?.presence:null;
  if(refined&&presence)bonus=bonus*BigInt(100+presence.outputPercent)/100n;

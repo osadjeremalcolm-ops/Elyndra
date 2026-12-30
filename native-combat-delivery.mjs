@@ -1,6 +1,7 @@
 // Combat conversion for explicitly refined native laws. No additional resource
 // owner, generic cultivation rank or unearned inheritance is introduced here.
 import {resourceProfile} from './resource-mastery.mjs';
+import {energyState} from './energy-behaviour.mjs';
 import {personalRelease} from './combat-ancestry.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
@@ -209,7 +210,8 @@ export function currentDeliveryLaw(s,a,t,system,plans={}){
 // Per thousand of the personal, paid part only. Existing anatomy already
 // prices refined channels, vessels and cores. Count the practitioner's
 // extra handling here, without multiplying that structure a second time.
-// Stability attenuates the added margin, never the underlying delivery.
+// Use recent paid load only. Number of actions and reserve size are not
+// penalties, and an injury alone does not weaken the base release again.
 const ordinary=Object.freeze({output:0,saving:0});
 export function releaseQuality(s,a,t,system,plans){
  if(!currentDeliveryLaw(s,a,t,system,plans)||!personalRelease(s,a,t,plans,system))return ordinary;
@@ -220,10 +222,22 @@ export function releaseQuality(s,a,t,system,plans){
  const {quality:q,foundation:f}=profile,flow=q.throughput-100;
  // Affinity matters when energy must fit a body, carrier or partner.
  const aligned=t.combat.reinforcement||t.combat.imbue||system==='covenant'||system==='mysticism';
- const delivery=3*(q.potency-100)+(q.density-f.density-100)/2+(aligned?q.affinity-50:0);
- const output=Math.floor(Math.min(60+3*flow,delivery)*q.stability/100);
+ const limit=60+3*flow;
+ const steady=Math.min(limit,3*(q.potency-100)+(aligned?q.affinity-50:0));
+ const packed=Math.min(limit-steady,(q.density-f.density-100)/2);
+ const output=Math.floor((steady+packed)*q.stability/100);
  const saving=Math.floor(4*(q.purity-f.purity-60+flow)*q.stability/100);
- return {output,saving};
+ const {load}=energyState(s,a,system,profile);
+ if(load<=20+flow)return {output,saving};
+ // Throughput buys room for the next burst. Once over that threshold
+ // unstable channels lose more energy. Compressed output disperses first,
+ // while the potency of the controlled part of the release persists.
+ const pressure=Math.min(100,Math.floor((load-20-flow)*(200-q.stability)/100));
+ const retained=200-pressure;
+ const delivered=Math.floor((steady*200+packed*retained)*q.stability/20000);
+ // At worst 10% of personal output is lost. The attempted pulse is still
+ // paid in full, with no refund for the energy that failed to reach contact.
+ return {output:delivered-pressure,attempted:output,saving:Math.floor(saving*retained/200)};
 }
 // Establish the quality of a paid enhancement once. Never rescale its
 // prepaid contacts or increase a spatial step's reach or a grant's life.
@@ -235,7 +249,8 @@ export function reinforceDelivery(s,a,t,plans,effect){
  const result={...effect};
  for(const key of ['addedResistance','addedForce','addedSpeed','addedAcceleration','addedReflexes']){
   if(!effect[key])continue;
-  const value=BigInt(effect[key])*BigInt(1000+output)/1000n;
+  // Round only the change toward zero, preserving one-unit effects.
+  const raw=BigInt(effect[key]),value=raw+raw*BigInt(output)/1000n;
   if(value>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
   result[key]=Number(value);
  }

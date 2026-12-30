@@ -4,7 +4,8 @@ import {nativeOffense} from './combat-offense.mjs';
 import {releaseQuality,reinforceDelivery} from './native-combat-delivery.mjs';
 import {priceCombatDischarge} from './combat-discharge.mjs';
 import {prepareCounter} from './combat-defense.mjs';
-import {resourceSkills,focusOptions} from './resource-mastery.mjs';
+import {resourceSkills,resourceProfile,focusOptions} from './resource-mastery.mjs';
+import {paidRelease,validateEnergyUse} from './energy-behaviour.mjs';
 import {meridians} from './martial-mc01.mjs';
 
 // The native owners have already authorised and priced these releases.
@@ -33,7 +34,7 @@ function course(s,system,skill,sessions){
 }
 function fixture(system){
  const [damageKind,use,plan]=input[system];
- const law={refinementLaw:{version:1},masteryGrowth:true,mc01:{refinementDepthPercent:[100]},
+ const law={groupedAptitude:true,resonance:7200,refinement:7200,refinementLaw:{version:1},masteryGrowth:true,mc01:{refinementDepthPercent:[100]},
   depth:{refinement:Object.fromEntries(meridians.map(k=>[k,1]))},traits:{},refinementRequirements:{},perception:7200,control:[8],throughput:[1000],stability:100,
   principles:{heat:{kind:'essence',complexity:1,mu:1000}},glyphs:{heat:{kind:'root',mu:1000,minimum:1,load:1}},
   cores:{},materials:{iron:{tolerance:1,durability:10}},integrity:100,strain:100,maxStrain:100,
@@ -141,6 +142,14 @@ test('all eight practices conserve only discharge losses and still check the act
   assert(trained>=base&&trained<ordinary,system);
   pool[reserve]=trained-1;assert.equal(quote(),refusal,system);
   pool[reserve]=trained;assert.equal(quote(),trained,system);
+  recent(s,system);
+  // High pressure cannot be used to lower the required reserve by making
+  // the final hit smaller. The same native owner checks the adjusted loss.
+  pool[reserve]=100000;
+  const loaded=quote();
+  assert(loaded>=trained&&loaded<=ordinary,system);
+  pool[reserve]=loaded-1;assert.equal(quote(),refusal,system);
+  pool[reserve]=loaded;assert.equal(quote(),loaded,system);
  }
 });
 
@@ -150,4 +159,81 @@ test('a trained defender can concentrate the same paid counter',()=>{
  const guard=prepareCounter(s,'a',counter,p);
  course(s,'arcane','compression',7680);
  assert(prepareCounter(s,'a',counter,p).capacity>guard.capacity);
+});
+
+function recent(s,system,load=80){
+ s.time=30;s.revision=12;
+ s.history.prev={energyUse:{actorId:'a',system,at:s.time,paid:Math.max(1,load),available:100,load,rate:2},
+  result:{revision:s.revision,status:'committed',success:true,elapsed:3}};
+}
+
+test('past paid load weakens only the personal pulse in all eight disciplines, with no refund for dispersion',()=>{
+ for(const [system,[field,delta,reserve]] of Object.entries({
+  martial:['techniqueUse','vitalDelta','vital'],arcane:['spellUse','manaDelta','mana'],
+  soul:['soulUse','suDelta','su'],runic:['runeUse','manaDelta','mana'],
+  dimensional:['dimensional','sruDelta','sru'],transmutation:['transmutation','gcuDelta','gcu'],
+  covenant:['covenant','cruDelta','cru'],mysticism:['mysticism','chargeDelta','charge']
+ })){
+  const {s,t,p,m}=fixture(system),pool=reserve==='mana'?s.actors.a:m;
+  pool[reserve]=5000;
+  const first=nativeOffense(s,'a',t,p);
+  recent(s,system,4);
+  assert.deepEqual(nativeOffense(s,'a',t,p),first,system);
+  delete s.history.prev;
+  const q={actorId:'a',intent:'attempt'};
+  const previous=structuredClone(p);
+  Object.values(previous)[0][['vital','mana'].includes(reserve)?'cost':reserve]=4000;
+  const part=system==='runic'?{chargeDelta:0,site:'ring'}:{[delta]:-4000};
+  const result={status:'committed',success:true,revision:13,elapsed:3,[field]:part,manaDelta:reserve==='mana'?-4000:0};
+  const energyUse=paidRelease(s,q,t,previous,result,s.time+3,resourceProfile);
+  // The already formed sacred vessel absorbs some of this disturbance.
+  assert.equal(energyUse?.load,system==='mysticism'?76:80,system);
+  pool[reserve]-=4000;s.time+=3;s.revision++;
+  s.history.prev={encounterAction:q,result,energyUse};
+  validateEnergyUse(s,s.history.prev);
+  const snapshot=structuredClone(s),meter=[];
+  const next=nativeOffense(s,'a',t,{...p,measureRelease:(...terms)=>meter.push(terms)});
+  assert(next.bonus<first.bonus&&next.bonus*10>=first.bonus*9,system);
+  assert.equal(next.potentialDamage-next.bonus,first.potentialDamage-first.bonus,system);
+  assert.deepEqual(meter,[[BigInt(first.bonus),0]],system);
+  assert.deepEqual(s,snapshot);
+  s.time+=40;
+  assert.deepEqual(nativeOffense(s,'a',t,p),first,system);
+ }
+});
+
+test('flow holds a compressed burst together under pressure, and unstable circuits dissipate more',()=>{
+ const {s,t,p,m}=fixture('arcane');
+ const quality=()=>releaseQuality(s,'a',t,'arcane',p);
+ course(s,'arcane','compression',7680);
+ recent(s,'arcane');
+ const tight=quality();
+ assert.equal(tight.attempted,60);assert(tight.output<0);
+ course(s,'arcane','circulation',7680);
+ const flowing=quality();
+ assert.equal(flowing.attempted,80);
+ assert(flowing.output>0&&flowing.output<flowing.attempted);
+ assert(flowing.attempted-flowing.output<tight.attempted-tight.output);
+ course(s,'arcane','weaving',7680);
+ const precise=quality();
+ assert(precise.output>flowing.output);
+ assert.equal(precise.output-flowing.output,precise.attempted-flowing.attempted);
+ m.stability=50;
+ assert(quality().output<flowing.output);
+ assert(quality().saving<flowing.saving);
+});
+
+test('a strained counter still defends, one-unit enhancements persist and prepaid defences are unchanged',()=>{
+ const {s,t,p}=fixture('arcane');
+ const counter={...t,combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native'}};
+ const guard=()=>prepareCounter(s,'a',counter,p).capacity;
+ const rested=guard();
+ recent(s,'arcane');
+ assert(guard()<rested&&guard()>0);
+ const ward={system:'arcane',addedResistance:1000,addedSpeed:1,addedReflexes:0,manaCost:30};
+ const reduced=reinforceDelivery(s,'a',t,p,ward);
+ assert(reduced.addedResistance>=900&&reduced.addedResistance<1000);
+ assert.equal(reduced.addedSpeed,1);assert.equal(reduced.manaCost,ward.manaCost);
+ const prepaid={...ward,prepaid:true};
+ assert.equal(reinforceDelivery(s,'a',t,p,prepaid),prepaid);
 });

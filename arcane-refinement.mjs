@@ -1,3 +1,4 @@
+import {recovered} from './resource-yield.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {fundedInterception,applyIntrinsicDurability,wardFlowEfficiency,wardFundedCapacity,wardEnergyCost} from './native-durability.mjs';
@@ -31,7 +32,11 @@ export function guidedCircuitCost(s,l,m,mu,distance,reach){
 export function withArcaneRefinement(l){if(!l.apex||own(l,'refinementLaw'))throw Error('Arcane refinement requires a fresh complete law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateArcaneRefinementLaw(l){if(own(l,'refinementLaw')&&(!l.apex||!only(l.refinementLaw,['version'])||l.refinementLaw.version!==1))throw Error('invalid Arcane refinement law');}
 export const refinedManaCapacity=(l,m,n,g)=>l.refinementLaw&&m.circle>=0?Math.floor(n*band(m.circle)*profile(g)[0]/100):n;
-export const refinedCirculation=(l,m,gain,cap)=>l.refinementLaw?Math.min(gain*band(m.circle),m.circle>=6?Math.max(1,Math.floor(cap/8)):cap):gain;
+export function refinedCirculation(l,m,gain,cap,s,a){
+ if(!l.refinementLaw)return gain;
+ const raw=gain*band(m.circle),limit=m.circle>=6?Math.max(1,Math.floor(cap/8)):cap;
+ return s?recovered(s,a,'arcane',l,raw,cap,limit):Math.min(raw,limit);
+}
 export function refinedSpellCost(l,p,r,cost,g){return l.refinementLaw&&!p.sustained&&!r.field&&!r.manifestation&&!r.origin?Math.max(1,Math.ceil(cost*(100-profile(g)[1])/100)):cost;}
 // Advanced discharge requires power to conduct the proven formula through
 // its amplified native circuits. That expenditure is not extra spell output.

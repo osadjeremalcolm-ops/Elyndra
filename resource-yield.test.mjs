@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resolve,resolveWithinTime,validate} from './engine.mjs';
+import {currentFixture,resolve,resolveWithinTime,validate} from './engine.mjs';
+import {spatialLifeFoundation} from './world-native-spatial-life.mjs';
+import {emptyWorld} from './world-registry.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
 import {liveArcaneSetup,q,step} from './arcane-test-fixture.mjs';
 import {prepareArcane} from './arcane.mjs';
 import {spatialRecovery} from './dimensional-refinement.mjs';
@@ -85,6 +88,15 @@ test('real focused circulation stops on a new stage and reprices the next exerci
  assert.equal(out.result.sustained.sessions,30);
  const n=out.state,quality=resourceProfile(n,'a','arcane').quality;
  assert.equal(quality.purity,66);assert.equal(quality.recovery,102);
+ let split=s;
+ for(let i=0;i<out.result.sustained.sessions;i++){
+  const turn=resolve(split,{...q(split,'fill'),inputs:{resourceFocus:'purification'}},'player');
+  assert.equal(turn.result.success,true);
+  split=turn.state;
+ }
+ assert.equal(split.time,n.time);
+ assert.equal(split.actors.a.mana,n.actors.a.mana);
+ assert.deepEqual(resourceProfile(split,'a','arcane'),resourceProfile(n,'a','arcane'));
  const utility={context:{successFacts:[]}};
  assert.equal(efficientCost(s,'a','arcane',s.arcaneLaws.ac,utility,100),100);
  assert.equal(efficientCost(n,'a','arcane',n.arcaneLaws.ac,utility,100),99);
@@ -125,4 +137,106 @@ test('successive and sustained recovery settle identical fuel, practice and loca
  assert.equal(n.aether.yard.draw,1);
  assert.deepEqual(resourceProfile(n,'a','arcane'),resourceProfile(single,'a','arcane'));
  validate(JSON.parse(JSON.stringify(n)));
+});
+
+test('extraordinary early intake cannot fill an empty vessel in one application, even on a rich site',()=>{
+ const s=site(200);
+ const big=1_000_000;
+ const quotes=[
+  martialIntake(s,'a',law,s.martial.a,big,999,400),
+  recovered(s,'a','arcane',law,big,400),
+  recovered(s,'a','soul',law,big,400),
+  spatialRecovery(s,'a',law,s.dimensional.a,big),
+  genesisGain(s,'a',law,s.transmutation.a,'charge',big),
+  resonanceRecovery(s,'a',law,s.covenant.a,big),
+  ritePreparation(s,'a',law,s.mysticism.a,big,400)
+ ];
+ for(const gain of quotes)assert(gain>0&&gain<300);
+ const player=step(liveArcaneSetup('S'),'ignite');
+ player.actors.a.mana=0;
+ const before=structuredClone(player);
+ const quote=prepareArcane({...player,...terrain(200)},q(player,'fill'),player.targets.fill);
+ assert(quote.gain>0&&quote.gain<200);
+ assert.deepEqual(player,before);
+ const advanced=site(100);
+ assert.equal(recovered(advanced,'a','arcane',law,100,100_000,12_500),100);
+ assert.equal(recovered(advanced,'a','arcane',law,big,100_000,12_500),12_500);
+ advanced.arcane.a.stability=10;
+ assert.equal(recovered(advanced,'a','arcane',law,big,100_000,12_500),7_500);
+});
+
+test('density, flow and purity improve controlled intake and utility handling. Turbulence can erode only savings',()=>{
+ const s=site(100),a='a',path='arcane',utility={context:{successFacts:[]}};
+ s.time=500;
+ const intake=()=>recovered(s,a,path,law,1_000,10_000);
+ const price=()=>efficientCost(s,a,path,law,utility,1_000);
+ const fuel=()=>[intake(),price()];
+ const normal=fuel();
+ s.arcane.a.advanced={integrated:['one','two','three']};
+ const dense=fuel();
+ s.arcane.a.open=Array.from({length:26},(_,i)=>'circuit'+i);
+ const flowing=fuel();
+ s.arcane.a.middle={refined:['first','second','third']};
+ const pure=fuel();
+ for(const [before,after] of [[normal,dense],[dense,flowing],[flowing,pure]]){
+  assert(after[0]>before[0]);assert(after[1]<before[1]);
+ }
+ assert(pure[1]>=800);
+ s.history.release={result:{status:'committed',revision:1},energyUse:{system:path,actorId:a,at:500,load:100,rate:2}};
+ assert.equal(intake(),pure[0]);
+ assert.equal(price(),1000-Math.floor((1000-pure[1])/2));
+ s.time+=40;
+ assert.equal(price(),pure[1]);
+ s.arcane.a.stability=35;
+ assert(intake()<pure[0]);assert(price()>pure[1]&&price()<=1000);
+ assert.equal(efficientCost(s,a,path,law,utility,4),4);
+ assert(Number.isSafeInteger(efficientCost(s,a,path,law,utility,Number.MAX_SAFE_INTEGER)));
+});
+
+test('Covenant and Transmutation reprice at the first actual decline in stability, including near exhaustion',()=>{
+ for(const [system,kind,gainField] of [['covenant','resonate','gain'],['transmutation','generate-charge','chargeGain']]){
+  const s=site(100),actor=s[system].a;
+  const q={actorId:'a',intent:'cultivate-'+system,inputs:{sustainedSessions:80}};
+  const plan={t:{[system]:{kind,law:'l'}},[system]:{strain:1,sustainedGainField:gainField,[gainField]:10,sustainedRemaining:400}};
+  const boundary=()=>new Map(recoveryBounds(s,q,plan,10,0)).get('resource-stability');
+  for(const [strain,expected] of [[0,11],[10,1],[11,10],[20,1],[21,10],[30,1],[31,undefined]]){
+   actor.strain=strain;
+   assert.equal(boundary(),expected);
+   assert.equal(actor.strain,strain);
+  }
+  actor.strain=9;plan[system].strain=0;
+  assert.equal(boundary(),undefined);
+  plan[system].strain=1;plan[system].sustainedRemaining=20;
+  assert.equal(boundary(),undefined);
+ }
+});
+
+test('an optional second top-up competes with a safely funded opening and can still win on caution or scarcity',()=>{
+ const s=currentFixture('reserve-choice'),law='foundation-dimensional';
+ s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Practitioner');s.actors.a.attribute=100;
+ const {dimensionalLaws}=spatialLifeFoundation({progressionDifficulty:'high'});
+ const lesson=(kind,extra)=>({location:'yard',progress:0,dimensional:{law,kind,seconds:8,dc:1,...extra}});
+ const targets={start:lesson('awaken'),draw:lesson('recover',{effort:6}),axis:lesson('open-position',{subject:'axis-1'})};
+ const inputs={dimensionalLaws,dimensionalEnroll:{a:{law,talent:{group:'dimensional',disciplines:['dimensional'],profile:'F'}}},targets};
+ const run=(x,request,player)=>resolve(x,{requestId:'choice-'+x.revision,campaignId:x.campaignId,rulesVersion:x.rulesVersion,expectedRevision:x.revision,...request},player);
+ const offered=run(s,{intent:'gm-register',inputs},'gm');
+ assert.equal(offered.result.status,'committed');
+ const n=run(offered.state,{actorId:'a',targetId:'start',intent:'cultivate-dimensional'},'player').state;
+ n.dimensional.a.study.orientation=dimensionalLaws[law].studyRequirements.orientation;
+ n.actors.a.controller='world';
+ n.actors.a.agency={personality:{ambition:90,diligence:90,caution:20,compassion:20,sociability:20},
+  relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
+ const choose=(caution,reserve)=>{
+  const x=structuredClone(n);
+  x.actors.a.agency.personality.caution=caution;
+  x.dimensional.a.sru=reserve;
+  const r=run(x,{intent:'npc-turn',actorId:'a',targetId:'a'},'world');
+  assert.equal(r.result.success,true);
+  if(r.result.npcAction.targetId==='draw')assert(r.state.actors.a.mana<x.actors.a.mana);
+  else assert(r.state.dimensional.a.sru<reserve);
+  return r.result.npcAction.targetId;
+ };
+ assert.equal(choose(20,9),'axis');
+ assert.equal(choose(85,9),'draw');
+ assert.equal(choose(20,2),'draw');
 });

@@ -3,6 +3,7 @@
 import {skillStage,skillTier,trainingEvidence} from './skill-practice.mjs';
 import {resourceProfile,resourceSkills,validFocus} from './resource-mastery.mjs';
 import {nativeFoundations} from './native-foundations.mjs';
+import {energyState,usableStability} from './energy-behaviour.mjs';
 
 const roles=['mandatory','recommended','supporting'];
 const qualityLimits={purity:100,density:240,potency:120,throughput:120,stability:100,recovery:120,affinity:100};
@@ -41,7 +42,7 @@ export function numericRequirements(r){
  return out;
 }
 
-export function evaluateRequirements(s,actorId,requirements,system,primary){
+export function evaluateRequirements(s,actorId,requirements,system,primary,phase='use'){
  const rows=[],missing=[];
  let profile,looked=false,adjustment=0;
  for(const role of roles)for(const [kind,needs] of Object.entries(requirements[role]??{})){
@@ -52,6 +53,8 @@ export function evaluateRequirements(s,actorId,requirements,system,primary){
    if(kind==='skills'){
     const e=trainingEvidence(s,actorId,key);
     current=Math.min(5,Math.max(e.specialty,e.mastery,e.practice));
+   }else if(profile&&kind==='quality'&&key==='stability'&&phase!=='learn'){
+    current=usableStability(profile.quality,energyState(s,actorId,system,profile).load);
    }else current=kind==='quality'?profile?.quality[key]:profile?.skills[key]?.bonus;
    const met=current!==undefined&&current>=minimum;
    const row={kind,key,current:current??0,minimum,met,role};
@@ -79,6 +82,10 @@ export function focusRequest(q){
 }
 export function resourceView(s,actorId){
  const profiles=Object.keys(resourceSkills).map(key=>resourceProfile(s,actorId,key)).filter(Boolean);
+ for(const x of profiles){
+  const flow=energyState(s,actorId,x.system,x);
+  x.energy={...flow,stability:usableStability(x.quality,flow.load)};
+ }
  return profiles.length?{resourceMastery:profiles}:{};
 }
 
@@ -124,6 +131,6 @@ export function prepareFoundations(s,q,t){
  if(!p)return {resourceFocus};
  const {system,subject,phase,complexity}=p;
  const requirements=(subject&&s.techniqueRequirements?.[system+':'+subject]?.phases[phase])??p.requirements;
- const foundation={system,phase,complexity,...evaluateRequirements(s,q.actorId,requirements,system,t.context?.check?.skill)};
+ const foundation={system,phase,complexity,...evaluateRequirements(s,q.actorId,requirements,system,t.context?.check?.skill,phase)};
  return foundation.ready?{foundation,resourceFocus}:{reason:'technique-foundation',foundation};
 }
