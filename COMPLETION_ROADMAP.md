@@ -1,6 +1,6 @@
 ## Phase VI — practical gameplay release
 
-**30 December 2026 — [Calendar performance](README.md#current-operational-contract--h01h02-consolidation).** The shared calendar now groups candidates for one decision time and updates its private history index as actions settle. Keep the same deadlines, independent decisions, interrupted work, native progression, finite resources and individual receipts. No save conversion is needed.
+**30 December 2026 — [Calendar performance](README.md#current-operational-contract--h01h02-consolidation).** The shared calendar rechecks action groups at each decision time, refreshes personal and civic conditions, narrows private snapshots and updates its history index as actions settle. Keep the same deadlines, independent decisions, interrupted work, native progression, finite resources and individual receipts. No save conversion is needed.
 
 **28 December 2026 — [Specialised work across professions](README.md#specialised-work-across-professions).** Skilled work, crafting and NPC plans distinguish specialist mastery, demonstrated experience, relevant knowledge and authorised experimentation. Specialist recognition, licences and protected techniques retain separate checks. Standard fields cover all 24 skilled trades across eras. Personal field medicines follow the same principle as hunt equipment.
 

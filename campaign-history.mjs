@@ -222,12 +222,14 @@ export function withParsedHistory(s,run){
   scope.base=null;
  }
 }
-// Definitions below do not own passage-of-time effects. During a solo
-// exercise only the practitioner's own native records are compared for
-// changes to embodied capacity. Shared supplies and the economy retain
-// their separate before/after snapshots, even for a simultaneous draw.
+// A continuing wait already owns these definitions. No calendar action
+// needs a prior copy of them to settle the next cut. A cross-day tick,
+// political decision or business transaction still requires its own
+// comparison state for district changes, succession and the economy.
 const fixedBooks=new Set(['checkProfiles','culturalHomelands','dynasticChronicles','legacyRecords',
  'kinship','families','academySponsorships','martialTechniques','arcaneSpells','runicPatterns']);
+const quietBooks=new Set(['organisations','civilianSettlements','lifecycles','spirits',
+ 'worldScopes','runicSites','politicalGeography','arenaMatches','circleContests','calendars']);
 const personalBooks=new Set(['martial','souls','arcane','runic','dimensional','transmutation',
  'covenant','mysticism','divineFirmaments']);
 export function actionDraft(s,id,continuation){
@@ -245,15 +247,31 @@ export function actionDraft(s,id,continuation){
   // Only the independently prepared participants have an action here.
   // The rest of the private draft stays in place between consecutive cuts.
   // Keep key order stable. These snapshots never escape a calendar cut.
-  const reuse={};
-  if(continuation.simple)for(const key of Object.keys(dynamic)){
+  // A wait uses a synthetic ID. A registry entry with a matching name
+  // must never narrow the snapshot for a day boundary.
+  const reuse={},t=targetId.startsWith('wait-')?undefined:targets[targetId];
+  // Ordinary jobs and private contextual work cannot cause another
+  // practitioner's ascension. Preserve a distinct snapshot of the actor
+  // for the health owner's comparison, even when a job uses a native art.
+  const contextual=!partner&&t?.context&&Object.keys(t).every(k=>['location','progress','context','physical'].includes(k));
+  const quiet=continuation.simple||contextual;
+  const solo=quiet||!partner&&(t?.profession||t?.enterprise||t?.goods);
+  for(const key of Object.keys(dynamic)){
    const book=dynamic[key];
    // Quiet cuts still settle loan arrears, and the purse ledger must
    // see the exact old balances. Savings and equity trades can only
    // change on the full path. A change of day also takes that path.
-   if(key==='economy'&&book?.balances)reuse[key]={...book,balances:{...book.balances}};
-   else if(fixedBooks.has(key))reuse[key]=book;
-   else if(personalBooks.has(key)){
+   if(quiet&&key==='economy'&&book?.balances)reuse[key]={...book,balances:{...book.balances}};
+   else if(quiet&&key==='goods'&&book){
+    // Old stocks, wear and equipment can all matter when a hold expires.
+    // The underlying item and recipe definitions are unchanged.
+    // A stock is a flat map of item IDs to quantities. Copy each
+    // owner's quantities while leaving any other nested data isolated.
+    const {items,recipes}=book,stocks={...book.stocks};
+    for(const owner of Object.keys(stocks))stocks[owner]={...stocks[owner]};
+    reuse[key]=Object.assign(structuredClone({...book,items:undefined,recipes:undefined,stocks:undefined}),{items,recipes,stocks});
+   }else if(solo&&fixedBooks.has(key)||quiet&&quietBooks.has(key))reuse[key]=book;
+   else if(solo&&personalBooks.has(key)){
     reuse[key]=book?.[actorId]?{...book,[actorId]:structuredClone(book[actorId])}:book;
    }else continue;
    dynamic[key]=undefined;

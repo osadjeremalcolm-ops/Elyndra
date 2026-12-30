@@ -1,3 +1,4 @@
+import {readGroups} from './validation-targets.mjs';
 import {validOtherworldSpecies} from './otherworld-origins.mjs';
 import {isPersonified} from './species.mjs';
 import {validatePressure,advancePressure} from './ecological-pressure.mjs';
@@ -50,7 +51,19 @@ export function scopeLeaves(s,k){
  const leaves=[],visit=j=>{if(s.worldScopes[j].kind==='region'){leaves.push(j);return;}for(const child of (children.get(j)??[]).sort())visit(child);};
  visit(k);return leaves;
 }
-export function regionAt(s,loc){return Object.keys(s.worldScopes??{}).find(k=>s.worldScopes[k].kind==='region'&&s.worldScopes[k].locations.includes(loc));}
+// Geography is shared by everyone at the same place for this read.
+// Terrain integrity and world destruction remain live queries.
+export function regionAt(s,loc){
+ const groups=readGroups(s);
+ let regions=groups?.get('regionAt');
+ if(regions?.has(loc))return regions.get(loc);
+ const region=Object.keys(s.worldScopes??{}).find(k=>s.worldScopes[k].kind==='region'&&s.worldScopes[k].locations.includes(loc));
+ if(groups){
+  if(!regions)groups.set('regionAt',regions=new Map());
+  regions.set(loc,region);
+ }
+ return region;
+}
 function localAncestry(s,loc){
  const ids=[];let k=regionAt(s,loc);
  while(k&&ids.length<3){ids.push(k);k=s.worldScopes[k]?.parent;}

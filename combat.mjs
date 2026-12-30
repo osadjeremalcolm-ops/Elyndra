@@ -4,7 +4,7 @@ import {giftThroughContact,mightForce} from './combat-ancestry.mjs';
 import {validLink,linked,prepareCombination} from './combat-combinations.mjs';
 import {trainingEvidence} from './skill-practice.mjs';
 import {bodilyImpact,validImbuement,application,covenantContactId} from './native-imbuement.mjs';
-import {targetEntries} from './validation-targets.mjs';
+import {targetEntries,readGroups} from './validation-targets.mjs';
 import {scopeContains,terrainImpact,annihilateWorld} from './world-scope.mjs';
 import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectPersonalTerrain} from './arcane-apex.mjs';
@@ -457,9 +457,27 @@ function activeHold(s,victim){
  if(x.phase==='bound'){const t=s.targets[x.targetId],expression=bladeDeployment(s,s.martial?.[x.holder],t?.martialUse?.technique);if(!t?.martialUse||!expression||expression.location!==h.location||expression.until<x.until||combatNativeFunctionBlocked(s,x.holder,t))return null;}
  return {...x,victim,...(x.phase==='captured'&&s.history[x.receipt]?.result?.combat?.acceptedSurrender?{acceptedSurrender:true}:{})};
 }
+// Index possible victims in actor order for this single read. Expiry,
+// grip, geometry and surrender are still tested on the current actors.
+function heldCandidates(s,a){
+ const groups=readGroups(s);
+ if(!groups)return Object.entries(s.actors);
+ let byHolder=groups.get('heldBy');
+ if(!byHolder){
+  byHolder=new Map();
+  for(const entry of Object.entries(s.actors)){
+   const holder=entry[1].combatHold?.holder;
+   if(holder===undefined)continue;
+   if(!byHolder.has(holder))byHolder.set(holder,[]);
+   byHolder.get(holder).push(entry);
+  }
+  groups.set('heldBy',byHolder);
+ }
+ return byHolder.get(a)??[];
+}
 export function activeControl(s,a){
  const held=activeHold(s,a);if(held)return {...held,role:'held'};
- for(const [id,x] of Object.entries(s.actors))if(x.combatHold?.holder===a){const hold=activeHold(s,id);if(hold)return {...hold,role:'holder'};}
+ for(const [id,x] of heldCandidates(s,a))if(x.combatHold?.holder===a){const hold=activeHold(s,id);if(hold)return {...hold,role:'holder'};}
  return null;
 }
 export function reconcileControl(s){

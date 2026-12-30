@@ -142,6 +142,9 @@ export function validateEvents(s){
  }
 }
 export function prepareEvent(s,q){
+ // Validated civic calls and surveys never reserve their actions.
+ // Only a sale listing can be exclusive, whatever the requested intent.
+ if(q.targetId!==undefined&&s.targets[q.targetId]?.goods?.kind!=='sell')return null;
  const entry=Object.entries(s.worldEventLaws??{}).find(([,l])=>l.response===q.targetId);if(!entry)return null;
  const [key,l]=entry,e=s.worldEvents?.[key];
  // A civic call is a public situation, not an exclusive job reservation.
@@ -185,12 +188,13 @@ export function advanceEvents(s,q,result){
  return changed;
 }
 export function eventGoals(s,a){
- const who=Object.keys(s.actors).find(k=>s.actors[k]===a);
+ let who;
  return Object.entries(s.worldEventLaws??{}).flatMap(([key,l])=>{
   if(diplomatic(l)||aperture(l))return []; // Existing political opportunities own the decision.
   const e=s.worldEvents?.[key],t=s.targets[l.response];
   if(e?.status!=='open'||s.time>=e.closesAt||!a.knowledge.includes(l.fact))return [];
   const goal=(targetId,id)=>({id,source:'event',targetId,intent:responseKind(l),motive:civic(l)?'aid':'growth',priority:85,repeat:true,done:false,deadline:e.closesAt});
+  who??=Object.keys(s.actors).find(k=>s.actors[k]===a);
   if(!civic(l))return s.time+t.goods.seconds<=e.closesAt&&(s.goods.stocks[who]?.[l.item]??0)>=t.goods.quantity?[goal(l.response,'event-'+key)]:[];
   if(a.location!==l.location&&!l.regionalCall)return [];
   // The civilian action planner still owns authority, credentials, supplies,
@@ -247,7 +251,17 @@ function eventBoundary(s,end,actor){
   const eligibleAt=Math.max(next,l.notBefore??0);
   if(eligibleAt>limit)continue;
   let at=Infinity;
-  if(provisions(l)){
+  // Population, supply and grievance projections first change at a
+  // day boundary. Until then use current conditions, still considering
+  // the exact disruption time, disclosed trigger, expiry and recovery.
+  if(civic(l)&&Math.floor(limit/day)===base){
+   const c=s.civilianSettlements[l.settlement];
+   if(e){
+    if(provisionCount(s,l)>l.threshold)return next;
+   }else if((!provisions(l)||c.resident||c.displaced)&&qualifies(l,measure(s,l))){
+    at=firstDisruption(s,l,eligibleAt);
+   }
+  }else if(provisions(l)){
    const c=s.civilianSettlements[l.settlement];
    if(!e&&!c.resident&&!c.displaced)continue;
    const stock=provisionCount(s,l),{production,need}=dailyCivilian(c,s),delta=production-need;

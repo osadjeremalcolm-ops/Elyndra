@@ -1,4 +1,4 @@
-import {targetValues} from './validation-targets.mjs';
+import {targetEntries,targetValues,targetsAt} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit} from './native-development.mjs';
 import {scopeContains,worldAnnihilated} from './world-scope.mjs';
 import {protectedCultivationLoss} from './native-trauma.mjs';
@@ -465,7 +465,7 @@ export function contextualRunicOrder(s,a){
  const actor=s.actors[a],m=s.runic?.[a],l=s.runicLaws?.[m?.law];
  if(s.embodiedAscension!==true||!actor?.living?.health.hp||!l||m.order>=l.maxOrder)return null;
  const subject=m.order+1;
- if(Object.values(s.targets).some(t=>t.location===actor.location&&t.runic?.law===m.law&&t.runic.kind==='advance-order'&&t.runic.subject===subject))return null;
+ if(targetsAt(s,actor.location,'runic').some(([,t])=>t.runic.law===m.law&&t.runic.kind==='advance-order'&&t.runic.subject===subject))return null;
  const target={location:actor.location,progress:0,runic:{law:m.law,kind:'advance-order',subject,seconds:30,dc:8}};
  validTarget(s,target);const p=prepareRunic(s,{actorId:a},target);
  // A depleted independent artisan may consider an earned Order, but its
@@ -530,7 +530,7 @@ export function portableMaintenanceCandidates(s,a){
   if(!site.portable&&site.location!==actor.location||v.owner!==a||v.creator!==a||!v.proven||p.law!==m.law||p.manual&&!actor.knowledge.includes(p.manual)||!hostPossessed(s,a,site))continue;
   for(const kind of site.portable?['repair-artifact','calibrate-artifact','charge-core']:['repair-artifact']){
    if(kind==='charge-core'&&(!site.host||!p.core))continue;
-   if(Object.entries(s.targets).some(([id,t])=>t.runic?.law===m.law&&t.runic.kind===kind&&t.runic.subject===subject&&(t.location===actor.location||!id.startsWith('native-training-')&&kind!=='charge-core')))continue;
+   if(targetEntries(s,'runic').some(([id,t])=>t.runic.law===m.law&&t.runic.kind===kind&&t.runic.subject===subject&&(t.location===actor.location||!id.startsWith('native-training-')&&kind!=='charge-core')))continue;
    const extra={};if(kind==='charge-core'){extra.amount=Math.min(10000,coreCapacity(l,p)-v.charge,l.cores[p.core].throughput,actor.mana);if(extra.amount<1)continue;}
    else if(site.components?.substrate){const b=site.components.substrate;if(s.goods?.stocks[a]?.[b.item]>=b.quantity)extra[kind==='repair-artifact'?'repairMaterial':'calibrationMaterial']=structuredClone(b);}
    const t={location:actor.location,progress:0,runic:{law:m.law,kind,subject,seconds:10,dc:8,...extra}};

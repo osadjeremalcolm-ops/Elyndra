@@ -1,6 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {withCalendarHistory,socialHistory,checkHistory,partyHistory} from './campaign-history.mjs';
+import {validationView,calendarTargetView,targetsAt,targetEntries,targetValues,withPreviewTarget} from './validation-targets.mjs';
+import {familyDependents} from './families.mjs';
+import {activeControl} from './combat.mjs';
+import {regionAt} from './world-scope.mjs';
+import {actionDraft,withCalendarHistory,socialHistory,checkHistory,partyHistory} from './campaign-history.mjs';
 import {currentFixture,resolveCurrent,decodeCurrent,validate} from './engine.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -104,4 +108,87 @@ test('calendar history preserves numeric opening order and releases both journal
   assert.equal(checkHistory(state).at(-1),state.history.later);
   assert.deepEqual(socialHistory(state),Object.values(state.history));
  }
+});
+
+test('shared candidates preserve private family knowledge, current holds and geography across reads',()=>{
+ const person=name=>({location:'yard',knowledge:[],living:ordinaryHuman(name),combatCoordinates:{x:0,y:0}});
+ const s={time:4,targets:{hello:{location:'yard',social:{kind:'greet',npc:'child'}}},
+  actors:{first:person('First'),second:person('Second'),child:person('Child')},
+  worldScopes:{north:{kind:'region',locations:['yard']},south:{kind:'region',locations:[]}},
+  lifecycles:{child:{ageSeconds:0,registeredAt:0}},
+  kinship:{child:{fact:'birth',parents:['first','second'],parentFacts:{second:'parentage'},
+   caregivers:{first:{kind:'guardian',fact:'care'}}}}};
+ s.actors.first.knowledge=['birth','care'];
+ s.actors.second.knowledge=['birth'];
+ s.actors.second.combatHold={holder:'first',until:5};
+ const view=validationView(s);
+ assert.equal(regionAt(view,'yard'),'north');
+ assert.equal(activeControl(view,'first').victim,'second');
+ assert.equal(activeControl(view,'second').role,'held');
+ assert.deepEqual(familyDependents(view,'first'),familyDependents(s,'first'));
+ assert.deepEqual(familyDependents(view,'first').map(x=>x.supportTarget),['hello']);
+ assert.deepEqual(familyDependents(view,'second'),[]);
+ s.time=5;
+ s.actors.second.knowledge.push('parentage');
+ s.worldScopes.south.locations.push(s.worldScopes.north.locations.pop());
+ const next=validationView(s);
+ assert.equal(regionAt(next,'yard'),'south');
+ assert.equal(activeControl(next,'first'),null);
+ assert.equal(familyDependents(next,'second').length,1);
+});
+
+test('calendar groups follow live uses, replacements, registrations, travel and changes of kind',()=>{
+ const read=calendarTargetView(),stall=uses=>({location:'mill',goods:{uses}});
+ const s={targets:{one:stall(2),two:stall(1)}};
+ function check(){
+  const v=read(s);
+  assert.deepEqual(targetEntries(v),Object.entries(s.targets));
+  for(const field of ['goods','context']){
+   const pairs=Object.entries(s.targets).filter(([,t])=>t[field]);
+   assert.deepEqual(targetEntries(v,field),pairs);
+   assert.deepEqual(targetValues(v,field),pairs.map(([,t])=>t));
+   for(const site of ['mill','dock']){
+    const local=targetsAt(v,site,field);
+    assert.deepEqual(local,pairs.filter(([,t])=>t.location===site));
+    for(const [id,t] of local)assert.equal(t,s.targets[id]);
+   }
+  }
+  withPreviewTarget(v,'possible',stall(1),preview=>{
+   assert.equal(preview.targets.one,s.targets.one);
+   assert.equal(preview.targets.possible.goods.uses,1);
+   assert.equal(preview.targets.failed,undefined);
+  });
+  assert.equal(s.targets.possible,undefined);
+  return v;
+ }
+ const first=check();
+ assert.throws(()=>withPreviewTarget(first,'failed',stall(1),()=>{throw Error('blocked');}),/blocked/);
+ s.targets.one=stall(0);
+ check();
+ s.targets.two.location='dock';
+ check();
+ s.targets[3]=stall(3);
+ check();
+ delete s.targets.one.goods;
+ s.targets.one.context={uses:4};
+ check();
+ delete s.targets.two;
+ s.targets.other=stall(5);
+ check();
+ s.targets=structuredClone(s.targets);
+ check();
+});
+
+test('quiet settlements preserve prior stocks, wear, gear, money and practice and fully copy a new day',()=>{
+ const s={history:{},actors:{a:{knowledge:[]}},targets:{'wait-60':{context:{}}},
+  goods:{items:{},recipes:{},stocks:{a:{oil:1},b:{oil:2}},wear:{a:{boots:2}},equipment:{a:{feet:'boots'}}},
+  martial:{a:{training:{flesh:5}}},economy:{balances:{a:4,b:7}},civilianSettlements:{mill:{resident:2}}};
+ const before=structuredClone(s);
+ const n=actionDraft(s,'routine-2',{actorId:'a',targetId:'study',simple:true});
+ n.goods.stocks.b.oil--;n.goods.wear.a.boots--;delete n.goods.equipment.a.feet;
+ n.economy.balances.a--;n.martial.a.training.flesh++;
+ assert.deepEqual(s,before);
+ const dawn=actionDraft(s,'passage-3',{actorId:'a',targetId:'wait-60',simple:false});
+ dawn.civilianSettlements.mill.resident++;
+ assert.deepEqual(s,before);
 });

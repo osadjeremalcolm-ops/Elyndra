@@ -1,3 +1,4 @@
+import {targetEntries,targetValues} from './validation-targets.mjs';
 import {housingCapacity} from './architecture-district.mjs';
 import {validateCommunities,shiftCommunity} from './community-rolls.mjs';
 import {availableResidents,nextMajority,ageCohorts,civilBirth,localShift,transferCohorts,validateCohorts} from './population-cohorts.mjs';
@@ -517,14 +518,14 @@ export function civilianGoals(s,a){
  // of their own livelihood. No stewardship, treasury authority or new job
  // is granted; the actual settlement pays for the actual service.
  if(livelihood&&s.economy.balances[a]<livelihood.coinReserve){
-  for(const [targetId,t] of Object.entries(s.targets)){
+  for(const [targetId,t] of targetEntries(s,'warfare')){
    const p=t.warfare,ctx=t.context,c=s.civilianSettlements?.[p?.settlement];
    if(p?.kind!=='civic-service'||!c||policy.includes(p.settlement)||!sharedCivicOrder(t)||t.secret||t.opportunity||t.location!==actor.location||!ctx.uses||!ctx.requiresKnowledge.length||!ctx.requiresKnowledge.every(k=>actor.knowledge.includes(k))||!canServe(s,a,p)||actor.agency.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent==='attempt')||prepareCivilian(s,{actorId:a},t).reason)continue;
    out.push({id:targetId,source:'civilian',targetId,intent:'attempt',motive:'survival',priority:35+Math.floor(30*(livelihood.coinReserve-s.economy.balances[a])/Math.max(1,livelihood.coinReserve)),repeat:true,done:false});
   }
  }
  if(!policy.length)return out;
- for(const [targetId,t] of Object.entries(s.targets)){
+ for(const [targetId,t] of targetEntries(s,'warfare')){
   const p=t.warfare,c=s.civilianSettlements?.[p?.settlement],ctx=t.context;
   if(!c||!civilianKinds.includes(p.kind)||p.campaign!==undefined||!policy.includes(p.settlement)||t.location!==actor.location&&!['relocate-displaced','relocate-residents','civilian-convoy'].includes(p.kind)||(!sharedCivicOrder(t)&&ctx?.actorId!==a)||!ctx.uses||!ctx.requiresKnowledge.every(k=>actor.knowledge.includes(k))||owner(s,c)!==p.org||(p.kind==='civic-service'?!canServe(s,a,p):!permission(s,p.org,a,'treasury'))||actor.agency.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent==='attempt'))continue;
   const count=s.goods.stocks[p.settlement][c.food]??0,need=dailyCivilian(c).need;
@@ -538,7 +539,7 @@ export function civilianGoals(s,a){
    // staple purchase. A steward may fund that purchase if it is known,
    // stocked, fits the granary and is blocked by the district's own cash.
    // No inspection of distant/private suppliers or automatic capital grant.
-   const blocked=count<need*3&&Object.values(s.targets).some(x=>{const q=x.warfare,b=s.targets[q?.purchase]?.goods;return q?.kind==='purchase-provisions'&&q.settlement===p.settlement&&q.org===p.org&&x.location===actor.location&&x.context?.uses&&(sharedCivicOrder(x)||x.context.actorId===a)&&x.context.requiresKnowledge.every(f=>actor.knowledge.includes(f))&&b?.uses&&b.quantity<=c.storage-count&&coins<marketPrice(s,b,'local',p.settlement)&&prepareTrade(s,p.settlement,b).reason==='funds';});
+   const blocked=count<need*3&&targetValues(s,'warfare').some(x=>{const q=x.warfare,b=s.targets[q?.purchase]?.goods;return q?.kind==='purchase-provisions'&&q.settlement===p.settlement&&q.org===p.org&&x.location===actor.location&&x.context?.uses&&(sharedCivicOrder(x)||x.context.actorId===a)&&x.context.requiresKnowledge.every(f=>actor.knowledge.includes(f))&&b?.uses&&b.quantity<=c.storage-count&&coins<marketPrice(s,b,'local',p.settlement)&&prepareTrade(s,p.settlement,b).reason==='funds';});
    if(blocked){priority=70;motive='aid';}else if(coins<c.fiscal.reserveCoins)priority=50;
   }
   else if(p.kind==='sell-provisions'&&count>need*6){

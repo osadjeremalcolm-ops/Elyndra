@@ -27,10 +27,22 @@ const known=(s,a,b)=>disclosedPeople(s,a).has(b)&&disclosedPeople(s,b).has(a)||k
 export function installTestaments(s,focus){
  if(!enabled(s)||!s.world)return [];
  const places=focus&&new Set([...focus].map(id=>s.actors[id]?.location));
- const added=[],existing=new Set();
- for(const t of Object.values(s.targets)){
-  const p=t.estate;
-  if(p?.kind==='bequeath')existing.add(key(p.owner,p.beneficiary,t.location));
+ const added=[];
+ // A disclosure rarely creates a new pair. A matching generated option
+ // proves this exact pair and location already has an offer. Search for
+ // authored equivalents only on a miss, and at most once per installation.
+ let existing;
+ function registered(k,id){
+  const t=s.targets[id],p=t?.estate;
+  if(p?.kind==='bequeath'&&key(p.owner,p.beneficiary,t.location)===k)return true;
+  if(!existing){
+   existing=new Set();
+   for(const entry of Object.values(s.targets)){
+    const x=entry.estate;
+    if(x?.kind==='bequeath')existing.add(key(x.owner,x.beneficiary,entry.location));
+   }
+  }
+  return existing.has(k);
  }
  // Enumerate learned names and explicitly shared parentage only.
  const people=new Map();
@@ -39,8 +51,9 @@ export function installTestaments(s,focus){
   if(focus&&!focus.has(owner)&&!focus.has(beneficiary))return;
   if(owner===beneficiary||!people.has(owner)||!people.has(beneficiary))return;
   const location=s.actors[owner].location,k=key(owner,beneficiary,location);
-  if(existing.has(k)||s.actors[beneficiary].location!==location||annihilatedLocation(s,location))return;
+  if(s.actors[beneficiary].location!==location||annihilatedLocation(s,location))return;
   const id=election+hash(k);
+  if(registered(k,id))return;
   if(own(s.targets,id))throw Error('testament option conflict');
   s.targets[id]={location,progress:0,estate:{kind:'bequeath',owner,beneficiary,seconds:300,cost:0,uses:1}};
   existing.add(k);added.push(id);

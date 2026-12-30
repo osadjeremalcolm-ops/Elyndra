@@ -4,11 +4,69 @@
 // derived states. Standalone validators still read the supplied registry.
 const lists=Symbol('validation targets');
 
+// Secondary lookups belong to this read only. A new instant or a
+// speculative state must never inherit another view's permissions.
+export const readGroups=s=>s[lists]?(s[lists].readGroups??=new Map()):undefined;
+
 export function validationView(state){
  const entries=Object.entries(state.targets);
  const descriptors=Object.getOwnPropertyDescriptors(state);
  descriptors[lists]={value:{entries,values:entries.map(([,target])=>target)}};
  return Object.create(Object.getPrototypeOf(state),descriptors);
+}
+
+// A calendar can change progress, terms and remaining uses in place.
+// It can also register a new action or replace an existing definition.
+// Reuse only the ordered groups of action kinds and places. Refresh the
+// references before each synchronous read, discarding groups on a change
+// in membership. History, permission and actor indexes always start empty.
+export function calendarTargetView(){
+ let registry,entries,places,fields,locations,local,preview,shapes;
+ const present=(t,k)=>t[k]!=null;
+ function rebuild(targets,keys){
+  registry=targets;
+  entries=keys.map(key=>[key,targets[key]]);
+  locations=entries.map(([,t])=>t.location);
+  shapes=entries.map(([,t])=>Object.keys(t).filter(k=>present(t,k)));
+  places=new Map();fields=new Map();local=new Map();
+  for(const row of entries){
+   const site=row[1].location;
+   if(!places.has(site))places.set(site,[]);
+   places.get(site).push(row);
+  }
+  preview=undefined;
+ }
+ function refresh(targets){
+  const keys=Object.keys(targets);
+  if(registry!==targets||keys.length!==entries.length)return rebuild(targets,keys);
+  for(let i=0;i<keys.length;i++){
+   const key=keys[i],row=entries[i],t=targets[key];
+   if(row[0]!==key||locations[i]!==t.location)return rebuild(targets,keys);
+   // Recheck classification even after an in-place change. No stale
+   // menu entry may survive a moved, removed or repurposed action.
+   const shape=shapes[i],names=Object.keys(t);
+   if(names.length!==shape.length)return rebuild(targets,keys);
+   for(let j=0;j<names.length;j++)if(names[j]!==shape[j]||!present(t,names[j]))return rebuild(targets,keys);
+   if(row[1]===t)continue;
+   row[1]=t;
+   if(preview)preview[key]=t;
+  }
+ }
+ return state=>{
+  refresh(state.targets);
+  const read={...state};
+  Object.defineProperty(read,lists,{value:{entries,places,fields,local,preview:()=>preview??={...registry}}});
+  return read;
+ };
+}
+
+// Use a spare dictionary for a temporary target. Removing it even on
+// rejection keeps the next observer's planning state uncontaminated.
+export function withPreviewTarget(s,id,target,run){
+ const targets=s[lists].preview();
+ targets[id]=target;
+ try{return run({...s,targets});}
+ finally{delete targets[id];}
 }
 
 // A planner often needs a handful of targets of one type. Only group
@@ -23,17 +81,19 @@ function byField(s,field){
 }
 export const targetEntries=(s,field)=>field===undefined?s[lists]?.entries??Object.entries(s.targets):byField(s,field);
 export function targetValues(s,field){
- if(field===undefined)return s[lists]?.values??Object.values(s.targets);
+ if(field===undefined)return s[lists]?(s[lists].values??=s[lists].entries.map(([,t])=>t)):Object.values(s.targets);
  if(!s[lists])return Object.values(s.targets).filter(t=>t[field]!=null);
  const entries=byField(s,field);
- return s[lists].fields.get(field).values??=entries.map(([,t])=>t);
+ const values=s[lists].valuesByField??=new Map();
+ if(!values.has(field))values.set(field,entries.map(([,t])=>t));
+ return values.get(field);
 }
 
 // Many people at the same site choose at a single instant. Their options
 // remain private, but filtering the ordered registry by place is identical.
-export function targetsAt(s,location){
+export function targetsAt(s,location,field){
  const view=s[lists];
- if(!view)return targetEntries(s).filter(([,t])=>t.location===location);
+ if(!view)return targetEntries(s).filter(([,t])=>t.location===location&&(field===undefined||t[field]!=null));
  if(!view.places){
   view.places=new Map();
   for(const entry of view.entries){
@@ -42,7 +102,14 @@ export function targetsAt(s,location){
    view.places.get(site).push(entry);
   }
  }
- return view.places.get(location)??[];
+ const entries=view.places.get(location);
+ if(!entries)return [];
+ if(field===undefined)return entries;
+ const local=view.local??=new Map();
+ if(!local.has(location))local.set(location,new Map());
+ const fields=local.get(location);
+ if(!fields.has(field))fields.set(field,entries.filter(([,t])=>t[field]!=null));
+ return fields.get(field);
 }
 
 // Only campaigns with evidence addressed by revision need this lookup.

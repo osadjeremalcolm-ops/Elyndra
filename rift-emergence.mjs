@@ -1,5 +1,5 @@
 import {isPersonified,unpersonified} from './species.mjs';
-import {targetEntries} from './validation-targets.mjs';
+import {targetEntries,targetsAt} from './validation-targets.mjs';
 import {territorySurveyAllowed} from './creature-territory.mjs';
 import {createHash} from 'node:crypto';
 import {validRiftWindow,canCrossRift,riftWindow} from './rift-window.mjs';
@@ -321,7 +321,7 @@ export function advanceRiftEmergence(s,register){
 }
 export function localSurveyOptions(s,actorId){
  const a=s.actors[actorId];if(!a?.living?.health.hp||annihilatedLocation(s,a.location))return [];
- return targetEntries(s,'context').filter(([targetId,t])=>{const c=t.context;return c?.sharedSurvey===true&&!t.secret&&!t.opportunity&&territorySurveyAllowed(s,actorId,targetId,c.seconds)&&t.location===a.location&&c.uses&&c.successFacts.some(k=>!a.knowledge.includes(k))&&c.requiresKnowledge.every(k=>a.knowledge.includes(k))&&a.mana>=c.cost&&(!c.riftSurvey||canCrossRift(s.dimensionalRifts[c.riftSurvey],s.time,c.seconds));}).map(([targetId,t])=>({targetId,description:t.context.description,seconds:t.context.seconds,cost:t.context.cost}));
+ return targetsAt(s,a.location).filter(([targetId,t])=>{const c=t.context;return c?.sharedSurvey===true&&!t.secret&&!t.opportunity&&territorySurveyAllowed(s,actorId,targetId,c.seconds)&&c.uses&&c.successFacts.some(k=>!a.knowledge.includes(k))&&c.requiresKnowledge.every(k=>a.knowledge.includes(k))&&a.mana>=c.cost&&(!c.riftSurvey||canCrossRift(s.dimensionalRifts[c.riftSurvey],s.time,c.seconds));}).map(([targetId,t])=>({targetId,description:t.context.description,seconds:t.context.seconds,cost:t.context.cost}));
 }
 export function surveyGoals(s,actorId){
  const a=s.actors[actorId],p=a.agency.personality;
@@ -372,8 +372,8 @@ function interiorExpedition(s,actorId,base,region,anchor,goal){
  const suffix=loc=>loc===root?'ruin':loc.slice(base.length+1);
  const exit=loc=>base+'-leave-'+(loc===town?'town':suffix(loc));
  const enters=loc=>frontierRoutes.filter(([,t])=>t.location===loc&&isRoom(t.travel.to)&&known(t.travel.knowledge));
- const frontierRoutes=Object.entries(s.targets).filter(([id,t])=>id.startsWith(base+'-enter-')&&!t.secret&&t.travel&&region.locations.includes(t.travel.to));
- const surveys=loc=>Object.entries(s.targets).filter(([id,t])=>id.startsWith(base+'-survey-')&&!t.secret&&t.location===loc&&t.context?.sharedSurvey&&t.context.siteSurvey===base+'-region');
+ const frontierRoutes=targetEntries(s,'travel').filter(([id,t])=>id.startsWith(base+'-enter-')&&!t.secret&&t.travel&&region.locations.includes(t.travel.to));
+ const surveys=loc=>targetsAt(s,loc).filter(([id,t])=>id.startsWith(base+'-survey-')&&!t.secret&&t.location===loc&&t.context?.sharedSurvey&&t.context.siteSurvey===base+'-region');
  // New local surveys can reveal later openings even after the original
  // survey is complete. Iterate only through disclosed connected rooms.
  function unfinished(loc){
@@ -415,7 +415,7 @@ function interiorExpedition(s,actorId,base,region,anchor,goal){
   if(survey)return goal(survey.targetId,'attempt','growth',75);
   for(const [targetId,t] of enters(location))if(unfinished(t.travel.to)&&fits(t.travel.to,t.travel.cost+2,t.travel.seconds+24))return goal(targetId,'move','growth',70);
   const stock=s.goods.stocks[actorId];
-  for(const [id,t] of Object.entries(s.targets)){
+  for(const [id,t] of targetsAt(s,location)){
    const g=t.goods;
    if((id===base+'-recover-fragment'||id.startsWith(base+'-recover-chamber-'))&&!t.secret&&t.location===location&&g?.kind==='gather'&&g.uses&&g.requiresKnowledge.every(known)&&!(stock[g.item]>0)&&(s.goods.stocks[g.vendor]?.[g.item]??0)>=g.quantity&&fits(location,g.cost,g.seconds))return goal(id,'gather','growth',70);
   }
@@ -449,7 +449,7 @@ function expeditionGoals(s,actorId){
   // A separately funded, known engineered return service can evacuate
   // the traveller even while the natural passage is closed. No remote
   // activation, free fares, waived capacity or manufactured rescue.
-  const rescue=Object.entries(s.targets).find(([,t])=>!t.secret&&t.location===a.location&&t.travel?.to===anchor.location&&t.dimensionalGateAccess&&!prepareGateTravel(s,actorId,t)?.reason);
+  const rescue=targetsAt(s,a.location).find(([,t])=>!t.secret&&t.location===a.location&&t.travel?.to===anchor.location&&t.dimensionalGateAccess&&!prepareGateTravel(s,actorId,t)?.reason);
   if(rescue)return goal(rescue[0],'move','survival',100);
   const options=frontierOptions(s,actorId),rest=options.find(x=>x.targetId===base+'-recover-mana'),shelter=options.find(x=>x.targetId===base+'-rest');
   if(rest&&a.mana<route.travel.cost+2)return goal(rest.targetId,'rest','survival',90);
