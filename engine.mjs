@@ -1,3 +1,5 @@
+import {registerFlourishing} from './flourishing-opening.mjs';
+import {publicNoticeBatch} from './public-life.mjs';
 import {localSource,sourceAt,registerSources,validateSources,advanceSources,recordDraw,endResidences} from './world-source.mjs';
 import {prepareAetherWork,settleAetherWork} from './aether-works.mjs';
 import {paidRelease,validateEnergyUse,flowNotice} from './energy-behaviour.mjs';
@@ -6677,7 +6679,7 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,cont
  try{
   const witness=continuing&&q.intent==='gm-reveal'?Object.getOwnPropertyDescriptor(q.inputs,'actorId')?.value:undefined;
   let n=unpublished?s:actionDraft(s,q.requestId,undefined,witness);n.revision++;
-  let world;
+  let world,openingAttainment;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
   else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'architecture')){
@@ -6687,6 +6689,16 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,cont
   else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'reconcileReadiness')){
    if(unpublished||Object.keys(q.inputs).length!==1)throw Error('readiness correction requires a separate GM action');
    world=reconcileReadiness(n,q.inputs.reconcileReadiness);
+  }
+  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'greatFlourishing')){
+   if(Object.keys(q.inputs).length!==1||!record(q.inputs.greatFlourishing))throw Error('register the era separately');
+   const prior=new Set(Object.keys(s.actors));
+   ({world,historicalAttainment:openingAttainment}=registerFlourishing(n,q.inputs.greatFlourishing,register,
+    (plans,receipt)=>applyHistoricalAttainment(n,plans,receipt,prior,false,false,unpublished)));
+  }
+  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'publicIssue')){
+   if(Object.keys(q.inputs).length!==1||!record(q.inputs.publicIssue))throw Error('separate issue required');
+   world=register(n,publicNoticeBatch(n,q.inputs.publicIssue));
   }
   else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'aetherSites')){
    if(unpublished||Object.keys(q.inputs).length!==1)throw Error('register natural Aether separately');
@@ -6742,7 +6754,7 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,cont
   if(!unpublished&&q.intent==='gm-register')deferredPlayerInheritance(s,n,q.inputs);
   const invalid=currentOnly?currentRulesReason(n):null;if(invalid)return reject(invalid);
   if(world.historicalAttainment||world.npcDevelopment||world.priorExpertise){
-   const declarations=q.inputs.historicalAttainment??q.inputs.npcDevelopment??q.inputs.priorExpertise;
+   const declarations=openingAttainment??q.inputs.historicalAttainment??q.inputs.npcDevelopment??q.inputs.priorExpertise;
    for(const [actorId,p] of Object.entries(declarations))if(Object.hasOwn(p,'personalArts')){
     const entries=prepareHistoricalArts(n,actorId,p,principal);
     (world.personalArts??=[]).push(...entries);
@@ -11604,7 +11616,7 @@ function inspectLocalActionsPrepared(s,actorId,principal,preview){
    ...(training?{kind:'training',technique:t.martialUse.technique,application:t.martialUse.application,intensity:t.martialTrial.intensity,...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
    ...(t.travel?{destination:t.travel.to,...(plan.travel?.crossing?{crossing:plan.travel.crossing}:{}),...(plan.travel?.roadSecondsSaved?{roadSecondsSaved:plan.travel.roadSecondsSaved}:{}),...(plan.travel?.inspectionSeconds?{inspectionSeconds:plan.travel.inspectionSeconds}:{}),...(plan.travel?.journey?{journey:structuredClone(plan.travel.journey)}:{})}:{}),
    ...(plan.goods?.commissionAction?{price:(t.goods.commission??s.targets[t.goods.order].goods.commission).price,
-    minimumQuality:(t.goods.commission??s.targets[t.goods.order].goods.commission).minimumQuality??1}:t.goods?{quantity:t.goods.quantity,price:plan.goods?.quotedPrice??t.goods.price,...(lot?{lot}:{})}:{}),
+    minimumQuality:(t.goods.commission??s.targets[t.goods.order].goods.commission).minimumQuality??1}:t.goods?{quantity:plan.goods?.harvest?plan.goods.success[t.goods.item]:t.goods.quantity,price:plan.goods?.quotedPrice??t.goods.price,...(lot?{lot}:{})}:{}),
    ...(t.profession?{profession:t.profession.profession,...plan.profession.pay,fee:t.profession.fee}:{}),
   });
  }

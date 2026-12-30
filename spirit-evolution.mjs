@@ -1,3 +1,4 @@
+import {wildResponse} from './flourishing-wild.mjs';
 import {prepareOwnedMaterial,applyRecipeBatch} from './goods.mjs';
 import {advanceHealth} from './living-actor.mjs';
 import {applyHealthRecovery} from './physical-health.mjs';
@@ -38,7 +39,9 @@ export function prepareSpiritEvolution(s,q,t,m,plan){const a=q.actorId,p=t.coven
  const ps=m.spiritTrials?.[p.form]??{};if(proof?own(ps,p.proof):!Object.keys(f.proofs).every(k=>own(ps,k)))return bad;
  if(m.cru<trial.cru)return {reason:'covenant-resonance'};if(m.strain+trial.strain>s.covenantLaws[m.law].maxStrain)return {reason:'covenant-strain'};
  const material=!proof&&f.material?prepareOwnedMaterial(s,a,f.material.item,f.material.quantity):undefined;if(material?.reason)return {reason:'spirit-evolution-material'};
- return {...plan,modifier:plan.modifier+(lineage(s,a).heritage?.root===root(lineage(s,a).forms,p.form)?lineage(s,a).heritage.talent:0),cru:trial.cru,strain:trial.strain,spiritStep:{actor:a,form:p.form,...(proof?{proof:p.proof}:{}),...(material?{material}: {})}};
+ const inherited=lineage(s,a).heritage?.root===root(lineage(s,a).forms,p.form)?lineage(s,a).heritage.talent:0;
+ const local=t.location===s.actors[a].location?wildResponse(s,t.location).trial:0;
+ return {...plan,modifier:plan.modifier+inherited+local,cru:trial.cru,strain:trial.strain,spiritStep:{actor:a,form:p.form,...(proof?{proof:p.proof}:{}),...(material?{material}: {})}};
 }
 export function applySpiritEvolution(s,q,p,success){if(p.spiritRefinement&&success)return {spiritRefinement:{...p.spiritRefinement}};if(p.spiritRestoration&&success)return applySpiritRestoration(s,q,p.spiritRestoration);if(p.kind==='spirit-work'&&success&&s.targets[q.targetId].covenantUse.professional)return applyProfessionalSpiritService(s,q);if(p.spiritWard&&success){const w={...p.spiritWard,receipt:q.requestId,remaining:1};s.covenant[q.actorId].spiritWard=w;return {spiritWard:{...w}};}const x=p.spiritStep;if(!x)return {};const a=q.actorId,m=s.covenant[a],f=form(s,a,x.form);const materials=x.material?applyRecipeBatch(s,a,x.material,success):undefined;if(!success)return materials?{spiritMaterials:materials}:{};
  if(x.proof){((m.spiritTrials??={})[x.form]??={})[x.proof]=q.requestId;return {spiritTrial:{actor:a,form:x.form,proof:x.proof}};}

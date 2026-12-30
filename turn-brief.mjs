@@ -97,6 +97,7 @@ function limitDetails(grounding,privateGM){
  narrow(grounding,'latestDialogue',1800,({revision,speaker,npc})=>({revision,speaker,npc}));
  narrow(privateGM,'people',3000,rows=>rows.map(({id})=>({id})));
  narrow(privateGM,'leads',900,rows=>rows.map(({targetId})=>({targetId})));
+ narrow(privateGM,'era',2200,({field,response})=>({field,response,partial:true}));
  narrow(privateGM,'places',900,rows=>rows.map(({id})=>({id})));
  narrow(privateGM,'local',600,rows=>rows.map(({id})=>({id})));
  narrow(privateGM,'habitat',600,rows=>rows.map(({id})=>({id})));
@@ -131,6 +132,7 @@ export function turnBrief(s,actorId,selection={}){
  const people=play.people.filter(p=>cast.has(p.id)).map(({id,voice,portrayal,goals})=>({id,voice,portrayal,goals}));
  const {region,realm,habitat,local}=surroundings??{};
  const privateGM={people,events,settlements,region,realm,
+  ...(play.era?{era:play.era}:{}),
   ...(play.developmentGuide?{developmentGuide:play.developmentGuide}:{}),
   ...(trainingTarget!==undefined?{training:trainingPreview(s,actorId,trainingTarget)}:{}),
   habitat:habitat?.map(({id,name,ability,sourceKnown})=>({id,name,ability,sourceKnown})),

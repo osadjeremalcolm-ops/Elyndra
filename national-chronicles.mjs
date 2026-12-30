@@ -12,7 +12,7 @@ const text=(x,n)=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=n;
 const invalid=()=>{throw Error('invalid dynastic chronicle')};
 const categories=['foundation','reign','interregnum','compact','tradition'];
 const fields=['org','site','title','period','kind','account','house','holder','after','disputes','revision'];
-function connected(s,x){
+export function chronicleConnected(s,x){
  const j=jurisdictionAt(s,x.site);
  return [j?.sovereign,j?.administration].includes(x.org)||
   s.world.entities[x.org]?.links.some(l=>l.kind==='entity'&&l.id===x.site)||
@@ -58,7 +58,7 @@ export function registerChronicles(s,entries){
  validateChronicles({...s,dynasticChronicles:rows});
  // At registration the archive must actually belong to this polity.
  // A later conquest cannot make an old record cease to exist.
- for(const id of Object.keys(entries))if(!connected(s,rows[id]))invalid();
+ for(const id of Object.keys(entries))if(!chronicleConnected(s,rows[id]))invalid();
  s.dynasticChronicles=rows;
  return Object.keys(entries);
 }

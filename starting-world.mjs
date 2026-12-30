@@ -332,6 +332,11 @@ function registerHistoricalWorld(s,seed,era,physicalEndurance,authoredOnly=false
  }
  const annals=historicalWorldBatch(s,seed,era,{authoredOnly});
  if(Object.keys(annals.entities).length)s=register(s,annals,'historical-annals');
+ if(!authoredOnly&&era.name==='Golden Age of Cultivation'&&era.culture==='cultivation'&&era.aether==='abundant'&&s.worldScopes?.['elyndra-world']){
+  const except=Object.keys(s.worldScopes).filter(k=>s.worldScopes[k].parent==='elyndra-world'&&
+   (regionalEra(s,seed,era,k).aether!=='abundant'||regionalEra(s,seed,era,k).name!==era.name));
+  s=register(s,{greatFlourishing:except.length?{except}:{}},'great-flourishing');
+ }
  return s;
 }
 // Prospective genesis assets only. Do not use these values to update saves or

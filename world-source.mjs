@@ -1,6 +1,7 @@
 // Aether is an environmental condition. The native owner converts it through
 // its own vessel, living body, inscription, compact or rite. A reading can
 // never create a reserve or reveal the identities of local practitioners.
+import {goldenLand,validateFlourishing} from './golden-age.mjs';
 import {regionAt,terrainCondition,worldAnnihilated,habitatMaximum} from './world-scope.mjs';
 import {withPractitionerHistory} from './campaign-history.mjs';
 
@@ -12,7 +13,7 @@ const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const neutral={name:'Aether',density:100,potential:120,equilibrium:100,trend:'steady'};
 const band={sparse:65,ordinary:100,rich:135,extreme:165};
 
-function natural(s,location,record){
+function natural(s,location,record,time=s.time){
  const region=regionAt(s,location),scope=s.worldScopes?.[region];
  if(!scope&&!record?.nature)return;
  if(scope&&worldAnnihilated(s,region))return {lost:true};
@@ -26,18 +27,29 @@ function natural(s,location,record){
  const base=record?.nature?.equilibrium??((band[realm?.aether]??100)+(wild?8:shelter?5:0));
  const ceiling=record?.nature?.potential??(base+20+(wild?6:0));
  const penalty=Math.floor(damage/2)+Math.max(0,loss);
- return {base,ceiling,penalty};
+ // An explicitly surveyed site has its own conditions, including any older
+ // abundance or blight. A regional tide must never stack on that reading.
+ const tide=!record?.nature&&s.flourishing&&goldenLand(s,region,location,wild,shelter,time);
+ return {base:base+(tide?.supply??0),ceiling:ceiling+(tide?.reach??0),
+  forming:tide?tide.balance-tide.supply:0,penalty};
 }
 
-export function sourceAt(s,location){
- const x=s.aether?.[location],land=natural(s,location,x);
+function reading(s,location,time){
+ const x=s.aether?.[location],land=natural(s,location,x,time);
  if(!land)return {...neutral};
  if(land.lost)return {name:'Aether',density:0,potential:0,equilibrium:0,trend:'steady'};
  const roots=x?.roots??0,legacy=x?.legacy??0,art=x?.conduit??0,weave=x?.weave??0;
  const potential=bound(land.ceiling+roots+legacy+art+Math.floor(weave/2)-land.penalty,20,200);
- const equilibrium=bound(land.base+roots+legacy+art+weave-land.penalty,20,potential);
- const density=bound(x?.density??equilibrium,20,potential);
- return {name:'Aether',density,potential,equilibrium,trend:density===equilibrium?'steady':density<equilibrium?'rising':'falling'};
+ const available=land.base+roots+legacy+art+weave-land.penalty;
+ const supply=bound(available,20,potential);
+ const equilibrium=bound(available+(land.forming??0),20,potential);
+ const density=bound(x?.density??supply,20,potential);
+ return {supply,name:'Aether',density,potential,equilibrium,trend:density===equilibrium?'steady':density<equilibrium?'rising':'falling'};
+}
+
+export function sourceAt(s,location){
+ const {supply,...view}=reading(s,location,s.time);
+ return view;
 }
 
 export function localSource(s,location){
@@ -66,6 +78,7 @@ export function registerSources(s,entries){
  return {registered:{targets:[]},aetherSites:Object.keys(entries)};
 }
 export function validateSources(s){
+ validateFlourishing(s);
  if(Object.hasOwn(s,'aether')){
   if(!plain(s.aether))throw Error('invalid Aether');
   for(const [location,x] of Object.entries(s.aether)){
@@ -116,17 +129,17 @@ export function recordDraw(n,q,t,r){
 }
 // Settlement is at the existing world day boundary. A technique slowly fades,
 // arrays must be fed again and living roots and resident traces persist.
-function settleDay(s,location,x,marks){
- const {potential,density,equilibrium}=sourceAt(s,location);
+function settleDay(s,location,x,marks,time){
+ const {potential,density,equilibrium,supply=equilibrium}=reading(s,location,time);
  if(!potential){delete x.draw;if(!Object.keys(x).length)delete s.aether[location];return;}
  const pressure=Math.floor((x.draw??0)/16);
  delete x.draw;
- x.density=bound(density+bound(equilibrium-density,-2,2)-pressure,20,potential);
+ x.density=bound(density+bound(supply-density,-2,2)-pressure,20,potential);
  for(const k of ['conduit','weave'])if(x[k]&&!--x[k])delete x[k];
  if(marks)x.legacy=Math.min(20,(x.legacy??0)+marks);
- const next=sourceAt(s,location);
+ const next=reading(s,location,time);
  x.density=next.density;
- if(Object.keys(x).length===1&&next.density===next.equilibrium)delete s.aether[location];
+ if(Object.keys(x).length===1&&next.density===(next.supply??next.equilibrium))delete s.aether[location];
 }
 
 export function advanceSources(s,n,profile){
@@ -157,9 +170,16 @@ export function advanceSources(s,n,profile){
   for(const [k,starts] of places){
    if(n.aether[k]?.legacy===20)continue;
    const count=starts.filter(start=>d>start&&(d-start)%7===0).length;
-   if(count){marks.set(k,Math.min(2,count));n.aether[k]??={density:sourceAt(n,k).density};}
+   if(count){marks.set(k,Math.min(2,count));n.aether[k]??={density:reading(n,k,d*day).density};}
   }
-  for(const [k,x] of Object.entries(n.aether))settleDay(n,k,x,marks.get(k));
+  for(const [k,x] of Object.entries(n.aether))settleDay(n,k,x,marks.get(k),d*day);
+ }
+ // Over a longer passage the draw, temporary works and residence
+ // have settled. Only the calendar may still change the natural supply.
+ // The last 180 days cover even the full 20–200 recovery distance.
+ if(n.flourishing&&last>first+365){
+  for(let d=Math.max(first+366,last-179);d<=last;d++)
+   for(const [k,x] of Object.entries(n.aether))settleDay(n,k,x,0,d*day);
  }
  if(!Object.keys(n.aether).length)delete n.aether;
 }

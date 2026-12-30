@@ -4,6 +4,41 @@ Persistent fantasy RPG engine (Node.js 22+, Linux for local transaction locking)
 
 For play, start with [Everyday high fantasy](NARRATIVE_STANDARD.md#everyday-high-fantasy) and [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play). The private `gmGuide` in `gm-scene`, `gm-context` and committed GM batch results reminds the GM to make creative decisions, use existing rules and preserve consequences. It stays outside campaign state and player panels. See [Local prices and availability](NARRATIVE_STANDARD.md#local-prices-and-availability) for the standing rule on all economic decisions, including previews and unlisted requests.
 
+## The Great Flourishing
+
+The abundant Golden Age of Cultivation uses the common calendar. Years 1–100 are the Awakening, 101–250 the Renaissance and 251–315 the Acceleration. Year 316 opens the Great Flourishing. See [What the town remembers](NARRATIVE_STANDARD.md#what-the-town-remembers) for portraying the period. The changing geography, individual histories and public accounts share the existing clock and registration records.
+
+**Opening a world.** The generated continental Golden Age registers its local conditions, dated records and eligible living cohort after the annals. The plain calendar label in an older save changes nothing by itself. On an explicitly authorised existing Golden Age world, one trusted `gm-register` with `inputs: {"greatFlourishing":{}}` adopts the same material at the current revision. Use a normal versioned GM turn with a unique request ID. A replay returns the original receipt. A second opening is rejected. Inspect the actual registered entries. No passage, birth rolls, player rewards, world replacement or historical simulation is needed. Other calendars retain their own histories. Fully authored worlds can continue to use ordinary registrations.
+
+**Local conditions.** Use `greatFlourishing.except` to exempt independently governed regions of Elyndra from this climate. A different local era, another world and individually surveyed ground retain their own Aether conditions. A public account can circulate beyond its place of origin. The age of a common-calendar edition can differ from local years. A person living abroad may have trained elsewhere.
+
+Underlying land and site variation set a finite natural rise. Potential leads available density. The first wave has an initial delay of up to 88 days by site and approaches its local increment over roughly three to six years. That describes the first rise in supply, not the length of the age. Damage, demand, plants, techniques, maintained conduits and long residence keep their existing effects. Read current density before quoting paid work and potential before considering an investment. Never multiply the existing historical teaching and provision advantages again. Neither an inactive reserve nor a distant place supplies usable energy.
+
+| Path | What to check in the current place |
+|---|---|
+| Martial | Physical foundations first, then intake through the awakened network |
+| Arcane | Ignition, channel stability, actual mana circulation and capacity |
+| Soul | Meditation, integrity and retained coherence |
+| Runic | Paid charging time with the same core and input |
+| Dimensional | Recovery, strain and the actual anchors and opening windows |
+| Living Transmutation | Metabolic conversion, supplies and tissue compatibility |
+| Spirit Covenant | Resonance, independent spirit intent, current permissions and strain |
+| Divine Mysticism | Rite, sacred source and patron conditions, separate from Godhood |
+
+Current surplus can support an eligible beast or spirit trial by one point from density 115 and two from 150. Den recovery gains at most five. Gathering qualifying raw deposits can take up to 15 percent less search time. Healthy common plant beds at 120 or more can yield an additional portion on every fifth successful collection. Check the actual available stock, habitat, reserve, effort, owner, tool, law and receipt. Movement, an idle wait, a flyer or a promising habitat cannot produce a free harvest, evolution or agreement.
+
+**Earlier lives.** Where the continental institutions, eight native curricula and era fit, the opening registers a cohort of eight practitioners and an independent spirit in their historical generation. Their occupations, paid histories, schools, released permissions and personal knowledge remain distinct. New practitioners and returning ones use the same private `development` read. A new person can supply `location` to inspect the intended site, for example `{"development":{"newCharacter":true,"location":"era-polity-wilds","discipline":"covenant"}}`. Recheck the actual person and use the original action plans for work, teaching, training and conflict.
+
+**Public memory.** The compact private brief includes local conditions and a small selection of relevant publications. Use an authenticated GM selection such as `{"era":{"query":"year of two harvests","limit":12}}` to follow subjects, place, edition, earlier citations, court accounts, current news arrivals and the reader’s own reputation evidence. Keep the private selection outside player panels. Read `known` separately from `discoverable`. A source can be far away. The local `targetId` is an available reading route subject to the actual action check. Printed identities do not disclose a private biography. For a regional dispute compare the archival claim with the linked local tradition. A modern retelling can have a different date from the underlying event.
+
+**New publications.** A GM can issue a subsequent report using the existing `gm-register`. The following example illustrates the input shape. Only publish an actual account appropriate to that location and date.
+
+```json
+{"publicIssue":{"id":"open-oar-draw","location":"era-polity-capital","name":"The public boat draw","source":"Open Oar stewards","text":"The stewards invite crews to collect the new rules.","announced":{"year":316,"month":"Highsun","day":9}}}
+```
+
+A dated fact can add a new timed public reading. Beliefs and rumours require their own attributed telling. Use a fresh slug and `links` to cite earlier publication entity IDs in a correction. A report can carry `actor`, `audience` and `attitude` together for earned local standing. Only attribute public knowledge to someone with grounds to know it. A later report changes the evidence its readers hold. It cannot erase older copies, enroll spectators or decide a match. An optional `announced` date uses that place’s civil calendar. The private read marks it upcoming, today or past. Check subsequent reports before relying on an old notice. Use the existing contest, contextual action and social owners for real participation.
+
 ## Civilisations and living history
 
 **Phase I covers settlements, civic homes and public memory.** A boat pilot from Highmere can be counted among the people standing in Windholm Ward, keep a home on the river and know very little about the Three Fires. The ward's provision district still has the same number of mouths to feed. Each record answers a different question.

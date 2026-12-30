@@ -1,3 +1,4 @@
+import {wildResponse} from './flourishing-wild.mjs';
 // Exceptional heritage is a coherent species-bound package, not independent
 // random rolls for blood, body and aptitude. All effects use existing owners.
 const catalog={
@@ -32,7 +33,17 @@ export function heritageDefinition(key,s){
 export function validBeastHeritage(w,s){const h=heritageDefinition(w.heritage,s);return !!h&&h.species===w.species&&(!own(h,'aptitude')||h.aptitude===w.potential)&&w.anatomy?.includes(h.ability.part);}
 export function inheritedSpec(key,s){if(typeof key!=='string'||!key.startsWith('heritage-'))return;return heritageDefinition(key.slice(9),s);}
 export const inheritedKey=w=>w?.heritage?'heritage-'+w.heritage:undefined;
-export function beastTalent(s,a,t){return t.biologicalTrial||t.biologicalEvolution?heritageDefinition(s.actors[a]?.wildlife?.heritage,s)?.talent??0:0;}
+// A native challenge with a similar name cannot claim an ascent bonus.
+// Only the beast's own prepared proof or attunement has that standing.
+const ascentTrials=new WeakMap();
+export function ascentTrial(actor,t){ascentTrials.set(t,actor);return t;}
+export function beastTalent(s,a,t){
+ const biological=t.biologicalTrial||t.biologicalEvolution;
+ if(biological?biological.actor!==a:ascentTrials.get(t)!==a)return 0;
+ const actor=s.actors[a],w=actor?.wildlife;
+ const inherited=biological?heritageDefinition(w?.heritage,s)?.talent??0:0;
+ return inherited+(w&&actor.location===t.location?wildResponse(s,t.location).trial:0);
+}
 export function heritageResistance(w,kind,s){const h=heritageDefinition(w?.heritage,s);return h?.[kind]??0;}
 export function heritageHazards(w,p,s){const h=heritageDefinition(w?.heritage,s);if(!h)return p;return {...p,hazards:Object.fromEntries(Object.entries(p.hazards).map(([k,n])=>[k,Math.min(8,n+(h.hazards[k]??0))]))};}
 export function heritageView(w,s){const h=heritageDefinition(w?.heritage,s);if(!h)return;return {id:w.heritage,bloodline:h.bloodline,constitution:h.constitution,talent:h.talent,...(h.aptitude?{aptitude:h.aptitude}:{}),resistances:Object.fromEntries(['kinetic','magical','environment'].filter(k=>h[k]).map(k=>[k,h[k]])),ability:{...h.ability}};}
