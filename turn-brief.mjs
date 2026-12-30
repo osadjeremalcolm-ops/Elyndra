@@ -2,7 +2,7 @@
 // this projection to a player response, a receipt or a saved fact.
 import {currentRulesReason,passageOutlook,nativeProgressionReport} from './engine.mjs';
 import {gmContext} from './world-registry.mjs';
-import {resumeMemory} from './scene-memory.mjs';
+import {resumeMemory,gmJudgement} from './scene-memory.mjs';
 import {activeControl,activeSurrender,surrenderOffers} from './combat.mjs';
 import {recoveryView} from './combat-timing.mjs';
 import {activeJudicialCustody} from './justice.mjs';
@@ -132,7 +132,7 @@ export function turnBrief(s,actorId,selection={}){
  const cast=new Set(evidenceView.grounding.people.map(p=>p.id));
  const people=play.people.filter(p=>cast.has(p.id)).map(({id,voice,portrayal,goals})=>({id,voice,portrayal,goals}));
  const {region,realm,habitat,local}=surroundings??{};
- const privateGM={people,events,settlements,region,realm,
+ const privateGM={judgement:gmJudgement,people,events,settlements,region,realm,
   ...(play.connections?{connections:play.connections}:{}),
   ...(play.era?{era:play.era}:{}),
   ...(play.developmentGuide?{developmentGuide:play.developmentGuide}:{}),

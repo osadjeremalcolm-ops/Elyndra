@@ -6,6 +6,10 @@ For play, start with [Everyday high fantasy](NARRATIVE_STANDARD.md#everyday-high
 
 ## People behind the stories
 
+**Start with the fiction.** Use [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play) and `privateGM.judgement` even without a matched lead. Improvise inside established history and native laws. A novel idea can use several existing actions. A glimpse, joke or possibility may need none. Keep meaningful consequences with the existing engine and preserve the player's decisions.
+
+**Revisit what changed.** For any subject, an ordinary entity can carry separate `rumour`, `belief` and `fact` entries. Add a new account when the change matters. Attribute it and use `gm-reveal` for what a listener actually learnt in narration. Discoveries gated by an action still require that action. For a reported figure, reuse the subject ID and give the next `report` a new ID. Its `sources` can cite earlier versions and actual findings. A citation does not teach the cited facts. Track who still has the old account. A new registration can describe an old event. The private lookup gives revision, knowledge and relevant earlier accounts alongside recent material. Check the in-world date and source before deciding what happened. A summary is selective. Use the full record if the distinction affects play.
+
 The trusted brief automatically returns a short `privateGM.connections` when there is local or topical material. The same references appear in the play and character development reads. Use a deeper read on a change of region, a new name, a lead, an old rival, a disputed position or a talent search. In `gm-turn.mjs` brief mode this can be part of the opening request.
 
 ```json
