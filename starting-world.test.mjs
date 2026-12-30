@@ -1,3 +1,4 @@
+import {prepareAffiliation} from './organisations.mjs';
 import {prepareGodhood as planLegacyDivine} from './godhood.mjs';
 import {test} from 'node:test';
 import {scopeLeaves} from './world-scope.mjs';
@@ -264,7 +265,15 @@ test('institutional honours training requires earned standing without inventing 
  let s=start('lythria');const actorId='lythria-student-4',academy='lythria-academy';s.time=3600;
  const turn=targetId=>{s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);isolateRecruitment(s,actorId);s.actors[actorId].agency.goals=[{id:'honours-test',intent:'cultivate-arcane',targetId,motive:'growth',priority:100,repeat:false,done:false}];const r=resolve(s,{...req(s,'npc-turn',actorId),actorId},'world');s=r.state;validate(s);return r.result;};
  assert.equal(turn('lythria-arcane-ignite').success,true);
- assert.equal(turn('lythria-honours-arcane').reason,'no-feasible-goal');
+ // The pupil has an independent, lawful circulation exercise after ignition.
+ // Check the denied course directly and distinguish the two real activities.
+ const target='lythria-honours-arcane',prior=s.targets[target].progress;
+ assert.equal(prepareAffiliation(s,s.targets[target],actorId).reason,'organisation-standing');
+ const fallback=turn(target);
+ assert.equal(fallback.arcaneCultivation.kind,'circulate');
+ assert.notEqual(fallback.npcAction.targetId,target);
+ assert.equal(s.targets[target].progress,prior);
+ assert.equal(s.organisations[academy].members[actorId].standing,1);
  for(let i=0;i<4;i++){s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);isolateRecruitment(s,actorId);s.actors[actorId].agency.goals=[{id:'honours-service',intent:'work',targetId:'lythria-study-duty',motive:'duty',priority:100,repeat:false,done:false}];const r=resolve(s,{...req(s,'npc-turn',actorId),actorId},'world');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);}
  assert.equal(s.organisations[academy].members[actorId].standing,5);
  const learned=turn('lythria-honours-arcane');assert.equal(learned.success,true,JSON.stringify(learned));assert.equal(learned.npcAction.targetId,'lythria-honours-arcane');assert.equal(s.arcane[actorId].circle,0);
