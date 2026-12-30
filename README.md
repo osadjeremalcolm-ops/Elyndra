@@ -1536,7 +1536,35 @@ Discipline identifiers are `martial`, `arcane`, `soul`, `runic`, `dimensional`, 
 - For a private perspective pass the same `learning` option under `selection.recall` on `gm-context`, with actual `actorIds` and optional `topics`. Read `recall.learning` with `knownBy`. A teacher’s private memory can shape their conduct without becoming the pupil’s knowledge.
 - Carry a consequential change of approach forward as a concise ordinary narrative fact about the linked person, school or community. State who taught or tried what and what remains uncertain. Use `gm-reveal` for the actual recipients. Keep observations separate from biographies and rumours. No profile form, registration per drill or campaign migration is needed.
 
-Use [compact engraved receipts](PANEL_STANDARD.md#compact-practice-and-work-receipts-23-december-2026) for real gains and costs. Pass the last shown receipt revision to `renderReceiptPanel` after confirmation or reconciliation. Keep GM context off the panel. The fragment uses live text and local disclosures. Opening one costs no time and performs no command.
+Use [Gameplay panels in chat](PANEL_STANDARD.md#gameplay-panels-in-chat) for new and returning campaigns. Send the complete `html preview` block, without rewriting the template. Keep narration outside the panel.
+
+### Chat panel command
+
+`node gm-turn.mjs <working-directory> <campaign-id> panel` reads a JSON request on stdin and returns only the player-facing preview. It does not execute an action or publish the save. Use the regular private scene read for grounding first.
+
+```json
+{"actorId":"a","presentation":{"panel":"scene","place":"Bell Forge","seal":"forge","event":"First casting","sections":[{"title":"Terms","rows":[{"label":"Tuition","value":"Provided"}]}]}}
+```
+
+Use the actual public place within the current location. Omit `place` for the disclosed location alone. Leave `event`, `subtitle` and `sections` out when unnecessary. The example supplies no campaign facts. The scene chooses its date and area from the authorised projection.
+
+```json
+{"actorId":"a","selection":{"records":["personal"]},"presentation":{"panel":"records"}}
+```
+
+Pass any existing scene selection or record kinds for other records. For a receipt, pass the original `batch` alongside `actorId` and `presentation`. The command reconciles that request. Never resend it as a turn. For direct rendering in a chat execution environment, the same templates are available without reopening the campaign.
+
+```js
+import {renderChatPanel} from './gameplay-renderer.mjs';
+const opening = renderChatPanel(scene, {panel:'scene', place, event, sections});
+const record = renderChatPanel(selectedScene, {panel:'records'});
+const receipt = renderChatPanel(result, {panel:'receipt', afterReceiptRevision});
+```
+
+Choose one treatment for each new receipt. For a single method check use `panel:'method'` with an optional public `subtitle`, `outcomes` as label/value observations, and `seal:'melody'` for a musical method. For a complete sleep batch use `panel:'renewal'` with `current` from the same end revision, selected character, resources and relevant discipline records. The command reads the matching view automatically. Supply `period`, `heading` and a known `condition` when appropriate. Unverified, private or already displayed changes cannot supply a new receipt.
+
+Use `renderChatPanel(null,{panel:'archive'})` for the discipline reference. Pass the filled world view for `panel:'origin'` and the published personal view for `panel:'origin-record'`. The chat draft shares the five origin sections with the hosted editor. It can neither reach the host nor finalise a character. Keep the existing authenticated host submission for a live seal.
+
 
 ## Scene memory and recall
 

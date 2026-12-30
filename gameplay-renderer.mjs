@@ -4,7 +4,8 @@
 import {attainedInsignia} from './attainment-art.mjs';
 import {personalRecordSections} from './system-windows.mjs';
 const text=x=>typeof x==='number'||typeof x==='string'||typeof x==='boolean'?String(x):'';
-const esc=x=>text(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import {sceneCard,methodCard,renewalCard,escapePanelText as esc} from './chat-templates.mjs';
+import {renderAttainmentArchive,renderOriginPreview} from './chronicle-pages.mjs';
 const motifs={
  martial:'M12 3V21M7 8L12 3L17 8M6 15L12 21L18 15M5 12H19',
  arcane:'M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M12 5A7 7 0 1 0 12 19A7 7 0 1 0 12 5',
@@ -217,13 +218,13 @@ function renderReceipts(steps,chat=false){
 // In-chat receipt fragment. The batch step's positive player marker
 // survives JSON transport. No dialogue, authoring, grounding, NPC decision,
 // private pupil report or current-state value is used as an action receipt.
-export function renderReceiptPanel(result,{afterReceiptRevision=-1}={}){
+function pendingReceipts(result,afterReceiptRevision){
  if(!Number.isSafeInteger(afterReceiptRevision))throw Error('invalid receipt cursor');
  const batch=Array.isArray(result?.steps);
  const source=batch&&['committed','confirmed'].includes(result.status)?
   result.steps.filter(s=>s.playerReceipt===true&&s.status==='committed'&&!s.npcAction&&!s.world):
   !batch&&result?.status==='committed'&&result.current&&result.action?[result]:[];
- const seen=new Set(),chunks=[],steps=[];
+ const seen=new Set(),groups=[];
  for(const step of source){
   const pending=[];
   for(const x of step.activity?.actions??[step]){
@@ -231,6 +232,13 @@ export function renderReceiptPanel(result,{afterReceiptRevision=-1}={}){
    if(!Number.isSafeInteger(n)||n<=afterReceiptRevision||seen.has(n)||x.action?.revision!==n||!Array.isArray(x.action.windows))continue;
    seen.add(n);pending.push(x);
   }
+  if(pending.length)groups.push({step,pending});
+ }
+ return groups;
+}
+function receiptFragment(groups){
+ const chunks=[],steps=[];
+ for(const {step,pending} of groups){
   // Long, repeated activities have a single overview. Do not reissue
   // totals for an activity that straddles the presentation cursor.
   if(pending.length>1&&step.activity&&pending.length===step.activity.completed){
@@ -284,4 +292,70 @@ export function renderOriginRecord(current){
  ${renderSelected(selected,personalRecord)}
  ${aspiration?'<p class="vow">'+esc(aspiration.text)+'</p>':''}
  </main></body></html>`;
+}
+
+export function renderReceiptPanel(result,{afterReceiptRevision=-1}={}){
+ return receiptFragment(pendingReceipts(result,afterReceiptRevision));
+}
+
+// A preview is an isolated document. Dialogue and narration stay in chat.
+// Keep model text, including an attempted closing fence, inside the frame.
+const fence='\x60\x60\x60';
+function previewDocument(body,style=''){
+ if(!body)return '';
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elyndra</title><style>'+
+  'body{margin:0}summary:focus-visible{outline:2px solid #f0d9a4}'+style+
+  '</style></head><body>'+body+'</body></html>';
+}
+function receiptDocument(source,options){
+ const {afterReceiptRevision:cursor,panel,current}=options;
+ if(!Number.isSafeInteger(cursor)||cursor< -1)throw Error('last shown receipt revision required');
+ const groups=pendingReceipts(source,cursor);
+ if(!groups.length)return '';
+ const actions=groups.flatMap(g=>g.pending);
+ // A specialised compact format must account for the whole interval.
+ // Otherwise fall back to the ordinary, individual engraved receipts.
+ if(panel==='method'&&actions.length===1&&actions[0].success===true){
+  const body=methodCard(actions[0].action.windows,options);
+  if(body)return previewDocument(body);
+ }
+ if(panel==='renewal'&&current?.status?.windows&&(!source.unconfirmedRequests?.length)&&
+    Number.isSafeInteger(current.revision)&&current.revision===(source.endRevision??source.revision??source.current?.revision)&&
+    groups.length===(source.steps?.length??1)&&
+    groups.every(({step,pending})=>!step.activity||pending.length===step.activity.completed&&step.activity.completed===step.activity.requested&&
+     !step.activity.remaining)&&
+    actions.every(x=>x.success===true)){
+  const body=renewalCard(current,actions.map(x=>x.action),options);
+  if(body)return previewDocument(body);
+ }
+ return previewDocument(receiptFragment(groups));
+}
+export function renderChatPanel(source,options={}){
+ const {panel,seal}=options;
+ let html;
+ switch(panel){
+  case 'scene':{
+   const symbol=seal==='forge'?'forge':Object.hasOwn(emblems,seal)?emblems[seal]:emblems.travel;
+   html=previewDocument(sceneCard(source,options,symbol));
+   break;
+  }
+  case 'records':{
+   const {windows=[],personalRecord}=source.status??{};
+   const body=renderSelected(windows.filter(w=>w.kind!=='dialogue'),personalRecord);
+   html=body?previewDocument('<main>'+body+'</main>',css):'';
+   break;
+  }
+  case 'receipt':case 'method':case 'renewal':html=receiptDocument(source,options);break;
+  case 'archive':html=renderAttainmentArchive().html;break;
+  case 'origin':html=renderOriginPreview(source);break;
+  case 'origin-record':html=renderOriginRecord(source);break;
+  default:throw Error('unknown chat panel');
+ }
+ if(!html)return '';
+ // The archive and origin contain trusted template literals. Their public
+ // catalogue uses encoded JSON. Reject an actual closing line in a script.
+ if(panel==='archive'||panel==='origin'){
+  if(/^[ \t]*\x60{3}/m.test(html))throw Error('invalid preview boundary');
+ }else html=html.replaceAll('\x60','&#96;');
+ return fence+'html preview\n'+html+'\n'+fence;
 }

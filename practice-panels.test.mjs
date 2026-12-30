@@ -63,7 +63,7 @@ test('LC-01 uses one frame and different engravings for the eight native receipt
 test('LC-01 keeps professional gains, costs and setbacks while discarding private fields',()=>{
  const result=player({success:false,occupation:{skill:'hand-<script>',cpDelta:3,mastery:{forging:{before:1,after:1,experience:{earned:2}}}}});
  const html=renderReceiptPanel(result);
- assert.match(html,/Attempt unsuccessful/);assert.match(html,/Professional progress/);assert.match(html,/learning from failure/);
+ assert.match(html,/Attempt unsuccessful/);assert.match(html,/Professional work/);assert.doesNotMatch(html,/Professional progress|\bCP\b/);assert.match(html,/learning from failure/);
  assert.match(html,/SXP/);assert.match(html,/hand &lt;script&gt;/);
  assert.doesNotMatch(html,/<script>/);
  const {current,...own}=result;

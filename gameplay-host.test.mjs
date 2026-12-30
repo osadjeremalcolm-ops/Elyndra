@@ -291,8 +291,11 @@ test('WG-03 authenticated GM performs off-screen NPC invention through the exist
   assert.equal((await gm(away)).status,'committed');
   const wait=request('artisan-interval','wait',{actorId:'a',targetId:'wait-3600'});
   const elapsed=await host.call({intent:'gameplay-turn',action:wait,worldTurns:0});assert.equal(elapsed.result.status,'committed',JSON.stringify(elapsed));
-  const growth=request('artisan-growth','gm-register',{inputs:{facts:fact('fact-growth','The artisan developed a new private research direction.'),npcDevelopment:{b:{fact:'fact-growth',from:'artisan-away',career:{smith:{cp:8}},disposition:{personality:{ambition:90}}}}}});
-  assert.equal((await gm(growth)).status,'committed');assert.equal(read().actors.b.career.smith.cp,8);
+  const growth=request('artisan-growth','gm-register',{inputs:{facts:fact('fact-growth','The artisan developed a new private research direction.'),npcDevelopment:{b:{fact:'fact-growth',from:'artisan-away',career:{smith:{cp:8,mastery:{forging:96}}},disposition:{personality:{ambition:90}}}}}});
+  assert.equal((await gm(growth)).status,'committed');
+  // A legacy field can be read. Only the authored capability advances.
+  const smith=read().actors.b.career.smith;
+  assert.equal(smith.mastery.forging,96);assert.equal(smith.cp,0);
   const proto=request('artisan-prototype','craft',{actorId:'b',targetId:'makeFrame'});
   assert.equal((await host.call(proto)).code,403);
   const first=await gm(proto);assert.equal(first.success,true,JSON.stringify(first));assert.equal(first.inventory.creation.maker,'b');
@@ -433,18 +436,19 @@ test('origin controls keep conflicting ancestry visible and submit the corrected
 
 // Optional layout check using Chrome's offline renderer. Only fictional
 // fixtures enter the document. No host, credentials, save or external URLs.
-if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, personal record and archive fit narrow and wide pages with working local controls',async t=>{
+if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, records, archive and gameplay chat panels fit narrow and wide pages with working local controls',async t=>{
  const {execFileSync}=await import('node:child_process');
  const {pathToFileURL}=await import('node:url');
  const {mkdirSync}=await import('node:fs');
  const {renderThreadOfOrigin,renderAttainmentArchive}=await import('./chronicle-pages.mjs');
  const {contextualWindows}=await import('./system-windows.mjs');
- const {renderOriginRecord}=await import('./gameplay-renderer.mjs');
+ const {renderOriginRecord,renderChatPanel}=await import('./gameplay-renderer.mjs');
  const {ancestryOptions}=await import('./species.mjs');
  const root=mkdtempSync(join(tmpdir(),'elyndra-layout-'));
  t.after(()=>rmSync(root,{recursive:true,force:true}));
- const origin=renderThreadOfOrigin({revision:1,filled:true,era:'Concord Era',year:742,characterOptions:{
-  locations:[{id:'haven',name:'Lantern Haven',region:'coast'}],ancestries:ancestryOptions({}),families:[],jobs:[],training:[],disciplines:['none','arcane']}}).html;
+ const draft={revision:1,filled:true,era:'Concord Era',year:742,characterOptions:{
+  locations:[{id:'haven',name:'Lantern Haven',region:'coast'}],ancestries:ancestryOptions({}),families:[],jobs:[],training:[],disciplines:['none','arcane']}};
+ const origin=renderThreadOfOrigin(draft).html;
  const archive=renderAttainmentArchive().html;
  const v={revision:1,time:0,location:'lantern-haven',locationName:'Lantern Haven',living:{name:'Mira Vale',race:{name:'Dwarf',subtypeName:'Highland Dwarf',naturalCapabilities:['low-light-vision','climb-rock']}},
   persona:{traits:['Patient','Curious']},lifecycle:{ageSeconds:26*31536000},kinship:{parents:['m','n']},relatives:[{id:'m',name:'Sen Vale'},{id:'n',name:'Ira Vale'}],
@@ -452,7 +456,21 @@ if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, personal record and archive fi
  const personal=renderOriginRecord({location:v.location,locationName:v.locationName,
   date:{day:1,month:'Sunreach',year:742,era:'Concord Era',weekday:'Secondday',hour:8,minute:0,second:30},status:contextualWindows(v,{actorId:'a',records:['personal']})});
  const frame=(doc,width)=>'<iframe width="'+width+'" srcdoc="'+doc.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>';
- const frames=[origin,personal,archive].map(doc=>'<div>'+frame(doc,360)+frame(doc,880)+'</div>').join('');
+ const chat=(source,presentation)=>renderChatPanel(source,presentation).split('\n').slice(1,-1).join('\n');
+ const scene={locationName:v.locationName,date:{weekday:'Secondday',day:1,month:'Sunreach',year:742,era:'Concord Era',season:'summer',hour:8,minute:0}};
+ const forge=chat(scene,{panel:'scene',place:'Bell Forge',seal:'forge',event:'First casting',subtitle:'At the crucible',
+  sections:[{title:'Terms',rows:[{label:'Instruction',value:'Supervised'},{label:'Tuition',value:'Provided'}]}]});
+ const actions=windows=>({status:'confirmed',endRevision:2,steps:[{status:'committed',success:true,playerReceipt:true,
+  receiptRevision:2,action:{revision:2,elapsed:3600,windows}}]});
+ const method=chat(actions([{kind:'skill-check',title:'Skill check',practice:{skill:'balance',current:3,next:10},rows:[
+  {label:'River Steps · Crossing',value:'Return'},{label:'Method',value:'completed'},{label:'balance',value:'12 +3 = 15 vs 14'},
+  {label:'Modifier',value:'prior experience +3'},{label:'Outcome',value:'win · narrow'},{label:'Practice',value:'+2 · bonus now +1'}]}]),
+  {panel:'method',afterReceiptRevision:1,seal:'melody'});
+ const rest=chat(actions([{kind:'action',rows:[{label:'Stamina',value:'+12'}]}]),{panel:'renewal',afterReceiptRevision:1,
+  current:{...scene,revision:2,status:{windows:[{kind:'character',title:'Mira Vale',rows:[{label:'Age',value:26}]},
+   {kind:'resources',rows:[{label:'Coins',value:'8 copper'}],meters:[{label:'Stamina',current:48,maximum:50}]}]}}});
+ const pages=[origin,personal,archive,forge,method,rest,chat(draft,{panel:'origin'})];
+ const frames=pages.map(doc=>'<div>'+frame(doc,360)+frame(doc,880)+'</div>').join('');
  const page=join(root,'layout.html');
  writeFileSync(page,`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#141220}div{display:flex}iframe{border:0;flex:none}</style>${frames}<script>
  addEventListener('error',e=>document.body.setAttribute('data-layout-error',e.message));
@@ -479,7 +497,7 @@ if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, personal record and archive fi
      if(visible.length!==1||visible[0].getAttribute('aria-label')!==tab.textContent||d.documentElement.scrollWidth>Number(f.width))throw Error('record');
     }
     tabs[i-2].click();
-   }else{
+   }else if(i<6){
     for(const option of get('discipline').options){
      pick('discipline',option.value);
      if(!get('prev').disabled||get('stage').selectedIndex!==0||d.documentElement.scrollWidth>Number(f.width))throw Error('discipline '+option.value);
@@ -487,6 +505,15 @@ if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, personal record and archive fi
     pick('discipline','arcane');get('next').click();
     if(get('stage').selectedIndex!==1||get('rank').textContent!=='Arcane · Circle I')throw Error('archive');
     if(i===5)pick('discipline','covenant');
+   }else if(i<10){
+    const details=d.querySelector('details');
+    details.querySelector('summary').click();
+    if(!details.open||!details.offsetWidth)throw Error('chat disclosure');
+   }else if(i<12){
+    if(!d.querySelector('.renewal').textContent.includes('+12'))throw Error('rest');
+   }else{
+    get('randomise').click();
+    if(!get('review').querySelector('textarea').readOnly||get('seal'))throw Error('chat draft');
    }
    // Measure again after the compact-height media rules stop applying.
    f.height=d.documentElement.scrollHeight+2;
@@ -505,8 +532,8 @@ if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, personal record and archive fi
  t.diagnostic('Rendered page dimensions '+JSON.stringify(sizes));
  const problem=dom.match(/data-layout-error="([^"]+)"/);
  if(problem)assert.fail(problem[1]);
- assert.deepEqual(sizes.map(x=>x[0]),[360,880,360,880,360,880]);
- const height=[0,2,4].reduce((sum,i)=>sum+Math.max(sizes[i][1],sizes[i+1][1]),0);
+ assert.deepEqual(sizes.map(x=>x[0]),pages.flatMap(()=>[360,880]));
+ const height=pages.reduce((sum,_,i)=>sum+Math.max(sizes[2*i][1],sizes[2*i+1][1]),0);
  const dir=process.env.ELYNDRA_PAGE_PREVIEW;
  mkdirSync(dir,{recursive:true});
  render(['--window-size=1240,'+height,'--screenshot='+join(dir,'chronicle.png')]);

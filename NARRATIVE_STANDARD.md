@@ -132,6 +132,8 @@ At creation or first enrolment, verify the initial inheritance record against th
 
 ### Continuing a scene
 
+On resume show the current scene using [Gameplay panels in chat](PANEL_STANDARD.md#gameplay-panels-in-chat). Use the same templates after a change of chat or a development pause. Keep the `html preview` block intact. A read alone never repeats a receipt. Let ordinary dialogue flow without repeating the panel.
+
 Keep a short working picture of the current exchange. Who is in earshot, who did what with whom, what is physically in progress, what has already been answered, and whose turn is it to choose? Retain exact wording when a joke, refusal or promise depends on its direction. Carry the latest position, unfinished question and passing banter in conversation. Drop them when they cease to matter. A change of speaker need not reset a scene.
 
 **Before writing each reply**, privately compare the last narrated exchange and the player's new words with the current clock, place, `resume` and [automatic grounding](README.md#scene-memory-and-recall). Use the current GM scene or the result of the action just resolved. Refresh when the scene or the subject changes. This includes a subject an NPC is about to bring up. When chat has moved ahead of the save, use the words that identify the subject in `selection.exchange`. Include the preceding line if the latest reply only makes sense in context.
