@@ -160,6 +160,12 @@ test('GM transport registers a contextual person, reveals a known fact and resol
   const batch={campaignId:'alpha',actorId:'a',expectedRevision:0,steps:[author,reveal,greet,invalid,later]};
   const envelope={intent:'gm-batch',actorId:'a',batch};
   const before=readFileSync(path,'utf8');
+  const brief={intent:'gm-brief',actorId:'a',selection:{topics:['crossing']}};
+  assert.equal((await host.call(brief)).code,403);
+  const opening=await host.call(brief,gmToken);
+  assert.equal(opening.code,200);assert.ok(opening.result.privateGM);
+  assert.equal(opening.result.revision,0);assert.equal(opening.result.time,0);
+  assert.equal(readFileSync(path,'utf8'),before);
   const sceneCommand={intent:'gm-scene',actorId:'a'};
   assert.equal((await host.call(sceneCommand)).code,403);
   const training={...sceneCommand,selection:{scene:'training'}};

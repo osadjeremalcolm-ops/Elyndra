@@ -2,6 +2,12 @@
 
 Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered packages in [COMPLETION_ROADMAP.md](COMPLETION_ROADMAP.md) before development. The roadmap is the single current implementation sequence; its historical logs are evidence, not an alternative plan. The Campaign Bible and later explicit user-approved decisions govern Elyndra canon. User-approved decisions supersede older drafts; recovered Beastbound plans and the transfer master are setting-independent design references only, not canon, imported balance tables, or mandatory recovery protocols. Do not guess unrecovered requirements or claim candidate numerical values are approved.
 
+## Ordinary play and resuming any campaign — 30 December 2026
+
+Follow [Chat turn workflow](README.md#chat-turn-workflow) and [Gameplay panels in chat](PANEL_STANDARD.md#gameplay-panels-in-chat) first. Reuse the current verified runtime and campaign. Use `node gm-turn.mjs SAVE.json CAMPAIGN brief` with the actor and focused selection for the private play read. Include `presentation: {"panel":"scene"}` once on resume. Reuse evidence during the same exchange. A harmless line with no consequences needs no transaction. Refresh for changes of subject, cast or circumstances. Keep full context, records and passage reads available on demand.
+
+For consequential play, prefer `node gm-turn.mjs SAVE.json CAMPAIGN turn NEW_DIRECTORY` with the actual batch over writing a new runner. Keep normal time, budgets, independent decisions, consent, costs, interruptions and knowledge boundaries. Read the committed prefix. Use the same version-checked Library publication below. Never put the private first line in chat. Show only confirmed player previews and narration. This applies to existing campaigns as well as new ones.
+
 ## Contextual time skips — 30 December 2026
 
 For a player-authorised long skip use [GM passage](README.md#gm-passage) and [Narrating a time skip](NARRATIVE_STANDARD.md#narrating-a-time-skip). Apply it to returning campaigns as well as new ones. For a bounded quiet wait longer than an hour, normally use the trusted GM batch with an explicit `step.passage`. Keep a detailed wait available for individual accounting. Use existing mixed activities for work and training the player actually requested. A wait never stands in for player practice. Never add time to a request.

@@ -1568,6 +1568,50 @@ Use `renderChatPanel(null,{panel:'archive'})` for the discipline reference. Pass
 
 ## Scene memory and recall
 
+### Chat turn workflow
+
+Use the installed runtime and the latest confirmed campaign for every discipline, profession and kind of scene. Reuse the verified working copy while its Library identity, version and bytes match. If the thread, source version or runtime changes, re-establish the correct pair. No process needs to stay alive. Avoid rebuilding a script or printing a whole save for each reply.
+
+**Read once.** To enter or refocus a scene, send the current exchange to `node gm-turn.mjs SAVE.json CAMPAIGN brief` on stdin. An ordinary directory containing `CAMPAIGN.json` also works. On a return to play include the optional scene presentation. Omit it during continuing conversation.
+
+```json
+{"actorId":"a","selection":{"exchange":"Did you leave my hammer at the crossing?","topics":["hammer"]},"presentation":{"panel":"scene"}}
+```
+
+The first line is private JSON from the existing play read. Only the optional complete preview below it is for the player. Check the latest observation and its age, subsequent dialogue, actual holders, earlier terms, condition warnings and current situation. A stock reply in an older receipt does not displace the later narrated account. Use `actorIds` for a known local cast. The authenticated GM can also request `gm-brief` with the same actor and selection for the private JSON. A player's credential cannot request it.
+
+Use this read in place of fetching both the whole context and a general scene. Reuse current evidence within the same exchange. Refresh on subject, participant or material changes. If evidence is missing, contradictory, listed in `moreFacts` or flagged in `privateGM.consultFullPlay`, inspect the relevant portion of the usual `scene` with `selection.factIds` or `context` with `selection.play` before relying on it. For detailed, uncertain or dangerous actions consult the appropriate live planner. The short horizon is a warning only. Long waits keep their passage baseline and review.
+
+**Respond at the right scale.** A passing joke, harmless gesture or clarification with no change of state can continue directly from the current exchange. No new roll, minute, world turn, write or panel is due solely because someone spoke. Keep the actual scene in the conversation. Preserve lasting observations, decisions and promises through ordinary narrative registration. Use actual actions for elapsed time, risk, consent, relationships, services, information gates, practice, payment and all other mechanical effects. Even a short reply may be consequential. Never suppress autonomous turns, defer a due event or substitute a narrative fact to save time.
+
+**Resolve once.** For a Library campaign, send one explicit batch on stdin to `node gm-turn.mjs SAVE.json CAMPAIGN turn NEW_DIRECTORY`. Use a fresh private scratch directory name for that revision. This command accepts the same `steps` or `attempt` as `batch`. It also accepts the compact grammar below. These illustrative IDs, actions and observations stand for the actual scene.
+
+```json
+{
+  "campaignId":"crossing","rulesVersion":"b02b","actorId":"a","expectedRevision":20,
+  "commands":[{"principal":"player","requestId":"yard-practice","intent":"practice","targetId":"stone","options":{"worldTurns":1}}]
+}
+```
+
+The envelope supplies the repeated scope. Commands name the principal, request ID, intent, target and inputs. Ordinary commands use the viewpoint unless an actor is explicit. Direct NPC decisions retain their actor, authority and locality checks. Keep `options`, `practiceWith` and `passage` alongside the intent. Preserve normal turn budgets and interruptions. Existing conditional providers and the GM gateway accept the same short batch and reconcile the same requests.
+
+For an already established shared moment use an `account` alone or after compatible commands. Use separate accounts for different audiences. For example, a ferryman may hear a public offer and miss a later aside.
+
+```json
+{
+  "campaignId":"crossing","rulesVersion":"b02b","actorId":"a","expectedRevision":21,
+  "account":{"requestId":"promise","factId":"fact-hammer","entityId":"yard","text":"The traveller offered to look for the missing hammer.","witnesses":{"a":"heard-self","ferryman":"heard-offer"}}
+}
+```
+
+An account expands to ordinary registration followed by a separate disclosure for each named witness in object enumeration order. Supply a distinct request ID for each. The existing limit of 16 steps includes these actions. Never prewrite an uncertain outcome, a response that depends on a roll or an NPC's assent. Check the actual result before authoring dependent details. A refusal, danger or other stop can leave the suffix unexecuted.
+
+**Publish once.** The original save remains untouched. The stage contains the candidate under its original filename and temporary private `request.json` and `result.json` for review. Check the first output line for status, stop, committed steps and any instruction to inspect the full result. Large turns point back to the complete report. Check important changes, activity, remaining time and private passage or practice reviews. A committed prefix can require publication even when the next action was rejected. An entirely rejected request requires none.
+
+Publish only the confirmed candidate to the same Library identity using its observed version, after checking the current snapshot. Confirm the replacement and use its tagged bytes for the next turn. The CLI itself has no Library credentials. Preserve the original request through confirmation. If acknowledgement is uncertain use `node gm-turn.mjs CURRENT.json CAMPAIGN reconcile` with that same request. Do not repeat the turn.
+
+Use the complete receipt preview after the first line only after confirmation, once. Empty means no panel. For a specialised method or renewal use the read-only panel command on that exact batch instead of displaying both. Keep all private JSON out of narration. Follow [Gameplay panels in chat](PANEL_STANDARD.md#gameplay-panels-in-chat).
+
 ### Private scene read
 
 Use the authenticated GM context before play and on a subject change. For a focused read, send `{"actorId":"a","selection":{"play":{"exchange":"What did the ferryman promise?"}}}` to `node gm-turn.mjs DIRECTORY CAMPAIGN context` or pass that selection to `gm-context`. Use `{"play":{}}` when resuming. The unfiltered GM context also includes `play`. Supply up to six distinct known local `actorIds` or six short `topics` inside `play` to narrow the subject. Omit the cast for automatic selection. An explicit empty cast suppresses speaker selection. A linked person can still appear as a private location reference.
