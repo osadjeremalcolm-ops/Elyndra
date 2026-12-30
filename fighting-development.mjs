@@ -2,7 +2,7 @@ import {unpersonified} from './species.mjs';
 // A drill is a proposal for the existing physical check owner. No private
 // training meter, fixed build, made-up opponent or new source of rank.
 import {inspectMethod} from './authored-methods.mjs';
-import {fightingStyleView,nextStylePractice,stylePreference} from './fighting-styles.mjs';
+import {fightingStyleView,nextStylePractice,stylePreference,fightingSources as personal} from './fighting-styles.mjs';
 import {heldPracticeWeapon,contextualFitting} from './crafted-equipment.mjs';
 import {weaponSkill} from './weapon-training.mjs';
 import {trainingEvidence} from './skill-practice.mjs';
@@ -16,15 +16,14 @@ import {prepareCheck} from './contextual-checks.mjs';
 import {practiceCondition} from './practice-recovery.mjs';
 import {fightingStudy} from './fighting-study.mjs';
 
-const personal={martial:'martial',arcane:'arcane',soul:'souls',runic:'runic',dimensional:'dimensional',
- transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism'};
 const bare=['unarmed','footwork','wrestling'];
 const drills={
  unarmed:'Stop a strike a finger short of a shifting mark',
  footwork:'Change direction between uneven markers without losing balance',
+ balance:'Hold the landing on a narrow board as it tips underfoot',
  wrestling:'Recover the base of a throw from a low stance'
 };
-const needsWeapon=skill=>!bare.includes(skill);
+const needsWeapon=skill=>skill!=='balance'&&!bare.includes(skill);
 const practiceId='fighting-practice-';
 const lessonDC=[0,12,15,18];
 const readiness=(s,id)=>{
@@ -55,7 +54,7 @@ function lessons(s,id,schools){
    for(const x of session.choices){
     // A partner must have their own actual, authorised session. Solo
     // work cannot claim opposition or supply someone else's turn.
-    if(x.opposition||x.system&&!s[personal[x.system]]?.[id])continue;
+    if(x.foundation?.ready===false||x.opposition||x.system&&!s[personal[x.system]]?.[id])continue;
     const move=school.moves.find(m=>m.move===x.move);
     out.push({skill:x.skill,method:x.method,description:school.name+' · '+x.name,
      seconds:x.seconds,effort:x.intensity===3?'heavy':'moderate',dc:lessonDC[x.intensity],move,school,round:session.round});
@@ -63,6 +62,20 @@ function lessons(s,id,schools){
   }
  }
  return out;
+}
+// Suggest ordinary corrective practice only for a school actually known
+// to the actor. An optional aid alone cannot create a new NPC obligation.
+function foundations(s,id,schools,weapon){
+ const skills=weapon?[weapon,...bare]:[...bare],gaps=new Set();
+ for(const school of schools)for(const move of school.moves){
+  if(!move.foundation||move.system&&!s[personal[move.system]]?.[id])continue;
+  for(const row of move.foundation.rows){
+   if(row.kind!=='skills'||row.met||row.role==='supporting'||!move.foundation.ready&&row.role!=='mandatory')continue;
+   if(row.key==='balance'&&!skills.includes('balance'))skills.push('balance');
+   if(skills.includes(row.key))gaps.add(row.key);
+  }
+ }
+ return {skills,gaps};
 }
 function fundamental(skill,rank){
  // The obstacle changes as a fighter takes on a more demanding exercise.
@@ -113,8 +126,8 @@ export function practiceOptions(s,id,hash){
  if(!readiness(s,id))return [];
  const item=s.goods?.equipment?.[id]?.weapon,weapon=weaponSkill(s,item);
  const score=assessment(s,id);
- const courses=lessons(s,id,fightingStyleView(s,id).fightingStyles??[]);
- for(const skill of weapon?[weapon,...bare]:bare)courses.push(...exercises(skill,trainingEvidence(s,id,skill),score(skill)));
+ const schools=fightingStyleView(s,id).fightingStyles??[],courses=lessons(s,id,schools);
+ for(const skill of foundations(s,id,schools,weapon).skills)courses.push(...exercises(skill,trainingEvidence(s,id,skill),score(skill)));
  return courses.concat(traditions(s,id)).map(x=>candidate(s,id,x,item,hash)).filter(Boolean);
 }
 
@@ -180,9 +193,10 @@ function usefulLesson(s,id,x,item,score){
    const a=byId.get(key);
    if(a.role!==role||a.opposition||a.system&&!s[personal[a.system]]?.[id])continue;
    if(needsWeapon(a.skill)&&(weaponSkill(s,item)!==a.skill||!heldPracticeWeapon(s,id,item,a.seconds)))continue;
-   const value=score(a.skill),needed=lessonDC[a.intensity]-value;
-   if(value===undefined||needed>20)continue;
    const m=x.school.moves.find(v=>v.move===key);
+   if(m.foundation?.ready===false)continue;
+   const value=score(a.skill),needed=lessonDC[a.intensity]-value-(m.foundation?.modifier??0);
+   if(value===undefined||needed>20)continue;
    if(!m.proven||needed>1&&m.practice<(nextStylePractice(m.rank)??0))return true;
    for(const v of a.win)next.add(v);
    if(needed>1)for(const v of a.loss)next.add(v);
@@ -242,12 +256,13 @@ export function fightingDevelopment(s,id,hash,awareness,localTargets){
    if(priority>0)offer(candidate(s,id,x,item,hash),'attempt',priority);
   }
   const practitioner=Object.values(personal).some(k=>s[k]?.[id]);
-  for(const skill of weapon?[weapon,...bare]:bare){
+  const {skills,gaps}=foundations(s,id,schools,weapon);
+  for(const skill of skills){
    const record=trainingEvidence(s,id,skill);
    if(record.count>=150)continue;
    // One corrective drill after a fright need not become a career.
    const committed=record.specialty||record.mastery||record.count>=10||weapon===skill;
-   const correcting=miss===skill||setback===skill||pressure&&skill==='footwork';
+   const correcting=gaps.has(skill)||miss===skill||setback===skill||pressure&&skill==='footwork';
    if(!correcting&&!committed&&!n.combatTactics&&!(practitioner&&skill==='footwork'&&p.caution>p.ambition))continue;
    const preference=skill==='footwork'?p.caution:skill==='wrestling'?p.diligence:p.ambition;
    const weight=(setback===skill?45:correcting?33:committed?13:4)+Math.floor(preference/15)-record.practice*2-(repeating?12:0);
@@ -265,7 +280,7 @@ export function fightingDevelopment(s,id,hash,awareness,localTargets){
 export function covenantMovement(s,id,skill){
  let best;
  for(const {fact,moves} of fightingStyleView(s,id).fightingStyles??[])for(const x of moves){
-  if(!x.proven||x.form!=='attack'||x.skill!==skill||x.system&&x.system!=='covenant')continue;
+  if(!x.proven||x.foundation?.ready===false||x.form!=='attack'||x.skill!==skill||x.system&&x.system!=='covenant')continue;
   const score=stylePreference(s.actors[id],x);
   if(score>(best?.score??0))best={style:{fact,move:x.move},score};
  }

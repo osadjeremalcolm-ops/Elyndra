@@ -1,5 +1,7 @@
 import {workGrade} from './creation-grades.mjs';
 import {newPhysicalSkills} from './weapon-training.mjs';
+import {validRequirements} from './technique-requirements.mjs';
+import {movementReader,fightingSources} from './fighting-styles.mjs';
 // A method lives on a known world entry. Its plays are actual, individual
 // skill checks. There is no parallel clock, random stream or XP counter.
 import {isDeepStrictEqual} from 'node:util';
@@ -9,13 +11,12 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!own(Object.pr
 const label=x=>typeof x==='string'&&!!x.trim()&&x.length<=80;
 const links=(x,ids)=>Array.isArray(x)&&x.length<=ids.size&&new Set(x).size===x.length&&x.every(k=>ids.has(k));
 const outcomes=['win','loss','tie'];
-const systems=new Set(['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism']);
 const strikes=new Set(['swordsmanship',...Object.keys(newPhysicalSkills)]);
 const bodily=new Set([...strikes,'wrestling','footwork']);
 const formDetails=(m,x)=>m.kind==='fighting'?{form:x.form,intensity:x.intensity,...(x.system?{system:x.system}:{})}:{};
 function fightingMove(x){
  if(!Number.isInteger(x.intensity)||x.intensity<1||x.intensity>3||
-    own(x,'system')&&!systems.has(x.system)||own(x,'opposition')&&!bodily.has(x.opposition))return false;
+    own(x,'system')&&(typeof x.system!=='string'||!own(fightingSources,x.system))||own(x,'opposition')&&!bodily.has(x.opposition))return false;
  if(x.form==='control')return x.skill==='wrestling';
  if(x.form==='evasion')return x.skill==='footwork';
  return ['attack','counter','defence'].includes(x.form)&&strikes.has(x.skill);
@@ -33,8 +34,32 @@ function structure(m){
  return [m.kind,length,list(m.starts),m.moves.map(x=>{
   if(!roles.has(x.role))roles.set(x.role,roles.size);
   return [roles.get(x.role),x.skill,x.opposition,x.seconds,...outcomes.map(k=>list(x[k])),
-   ...(m.kind==='fighting'?[x.form,x.intensity,x.system]:[])];
+   ...(m.kind==='fighting'?[x.form,x.intensity,x.system]:[]),
+   ...(x.foundations||x.requiresMoves?[x.foundations??null,list(x.requiresMoves)]:[])];
  })];
+}
+// Proof can carry between sessions. A pupil must still be able to reach
+// each lesson before earning it. This also rejects a cycle through a
+// required entrance even when the explicit prerequisite graph is acyclic.
+function reachable(m,moves){
+ const proved=new Set();
+ let count;
+ do{
+  count=proved.size;
+  const seen=new Set();
+  let pending=m.starts;
+  for(let i=0;i<m.limit&&pending.length;i++){
+   const layer=new Set(pending);pending=[];
+   for(const k of layer){
+    const x=moves.get(k);
+    if(seen.has(k)||x.requiresMoves?.some(id=>!proved.has(id)))continue;
+    seen.add(k);
+    for(const result of outcomes)pending.push(...(x[result]??[]));
+   }
+  }
+  for(const k of seen)proved.add(k);
+ }while(proved.size!==count&&proved.size!==moves.size);
+ return proved.size===moves.size;
 }
 export function validateMethod(s,f){
  const m=f.method;
@@ -45,20 +70,18 @@ export function validateMethod(s,f){
  const ids=new Set(m.moves.map(x=>x?.id));
  if(ids.size!==m.moves.length||!links(m.starts,ids)||!m.starts.length)throw Error('invalid opening moves');
  for(const x of m.moves){
-  if(!only(x,['id','name','skill','role','opposition','seconds',...outcomes,...(m.kind==='fighting'?['form','intensity','system']:[])])||
+  if(!only(x,['id','name','skill','role','opposition','seconds',...outcomes,
+     ...(['drill','fighting'].includes(m.kind)?['foundations']:[]),...(m.kind==='fighting'?['form','intensity','system','requiresMoves']:[])])||
      m.kind==='fighting'&&!fightingMove(x)||
+     own(x,'foundations')&&!validRequirements(x.foundations,x.system)||
+     own(x,'requiresMoves')&&(!links(x.requiresMoves,ids)||!x.requiresMoves.length)||
      !id(x.id)||!label(x.name)||!id(x.role)||!id(x.skill)||!Number.isSafeInteger(x.seconds)||x.seconds<1||
      !links(x.win,ids)||!links(x.loss,ids)||(own(x,'opposition')?(!id(x.opposition)||!links(x.tie,ids)):own(x,'tie')))
    throw Error('invalid method move');
  }
  // Every advertised move must be reachable inside the actual session bound.
- const seen=new Set(),moves=new Map(m.moves.map(x=>[x.id,x]));
- let pending=m.starts;
- for(let i=0;i<m.limit&&pending.length;i++){
-  const layer=[...new Set(pending)].filter(k=>!seen.has(k));pending=[];
-  for(const k of layer){seen.add(k);for(const result of outcomes)pending.push(...(moves.get(k)[result]??[]));}
- }
- if(seen.size!==ids.size||m.kind==='formation'&&new Set(m.moves.map(x=>x.role)).size<2)throw Error('unreachable method move or missing role');
+ const moves=new Map(m.moves.map(x=>[x.id,x]));
+ if(!reachable(m,moves)||m.kind==='formation'&&new Set(m.moves.map(x=>x.role)).size<2)throw Error('unreachable method move or missing role');
  if(own(m,'parent')){
   const prior=s.world.facts[m.parent],a=s.actors[m.author];
   if(!id(m.parent)||!prior?.method||prior.revision>=f.revision||!a.knowledge.includes(m.parent)||
@@ -77,6 +100,9 @@ export function draftMethod(s,author,proposal,hash){
  if(s.actors[author].knowledge.some(k=>s.world.facts[k]?.method&&isDeepStrictEqual(structure(s.world.facts[k].method),shape)))return null;
  const text=[method.name,...method.moves.map(x=>[x.name,x.role,x.skill,x.opposition,x.seconds+'s',
   ...(method.kind==='fighting'?[x.form,'intensity '+x.intensity,x.system]:[]),
+  ...(x.requiresMoves?['demonstrate '+x.requiresMoves.map(k=>method.moves.find(v=>v.id===k).name).join(', ')]:[]),
+  ...Object.entries(x.foundations??{}).flatMap(([role,groups])=>Object.entries(groups).map(([kind,levels])=>
+   role+' '+kind+' '+Object.entries(levels).map(([skill,n])=>skill+' '+n+(kind==='quality'?'%':'')).join(', '))),
   ...outcomes.filter(k=>x[k]?.length).map(k=>k+' → '+x[k].join(', '))].filter(Boolean).join(' · '))].join('\n');
  return {id,entry:{text,kind:'fact',discovery:'narrative',method}};
 }
@@ -135,8 +161,12 @@ export function prepareMethod(s,t,history){
    if(a.location!==t.location||!a.living?.health.hp||s.lifecycles?.[id]?.death)return {reason:'method-participant'};
   }
  }
+ // Live checks use present capabilities. Historical receipts keep their
+ // original costs, roll and difficulty even when proficiency changes.
+ const requirements=history?{}:movementReader(s,c.actorId,fact)(x);
+ if(requirements.foundation?.ready===false)return {reason:'technique-foundation'};
  const coordinated=rule.kind!=='formation'||new Set([...choices.roles.values(),c.actorId]).size>=2;
- return {fact,move,rule,x,round:choices.round,coordinated,...(after?{after}:{})};
+ return {fact,move,rule,x,round:choices.round,coordinated,...requirements,...(after?{after}:{})};
 }
 export function methodReceipt(plan,outcome){
  const {fact,move,rule,x,round,after}=plan;
@@ -164,12 +194,13 @@ export function inspectMethod(s,a,fact,after){
    t.context?.actorId===a&&t.context.method?.after===after&&t.context.method.fact===fact)))return unavailable;
  const x=options(s,fact,after,actor.location,history);
  if(!x)return unavailable;
+ const read=movementReader(s,a,fact);
  const choices=m.moves.filter(v=>x.moves.includes(v.id)&&canAct(x.roles,v.role,a)).map(v=>
   ({move:v.id,name:v.name,role:v.role,skill:v.skill,seconds:v.seconds,...(v.opposition?{opposition:v.opposition}:{}),
-   ...formDetails(m,v),
+   ...formDetails(m,v),...read(v),
    method:{fact,move:v.id,...(after?{after}:{})}}));
  const trials=Object.values(s.history).map(h=>h.result).filter(r=>r.check?.actorId===a&&r.check.method?.fact===fact);
- return {ready:!!choices.length,...workGrade(s,a,fact),name:m.name,kind:m.kind,round:x.round,choices,
+ return {ready:choices.some(v=>v.foundation?.ready!==false),...workGrade(s,a,fact),name:m.name,kind:m.kind,round:x.round,choices,
   practice:{attempts:trials.length,completed:trials.filter(r=>r.check.method.status==='completed').length,
    setbacks:trials.filter(r=>r.check.outcome==='loss').length}};
 }

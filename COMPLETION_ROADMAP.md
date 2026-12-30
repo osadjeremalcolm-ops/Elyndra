@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**30 December 2026 — [Technique foundations and resource practice](README.md#technique-foundations-and-resource-practice).** Fighting styles, drills and native methods can require demonstrated capabilities at the relevant phase. Forty specialised skills and seven quality indices derive from confirmed native work and live structure across the eight personal disciplines. The existing action, practice and calendar systems own settlement and replay.
+
 **30 December 2026 — [Chat turn workflow](README.md#chat-turn-workflow).** A focused GM read brings back the current scene, relevant speakers and urgent constraints. The Library staging command accepts a short form of the existing GM batch, keeps each request and its real outcome, and renders confirmed receipts through the approved template. Consecutive GM registrations and disclosures reuse the preceding validated result within one synchronous operation. The world clock, interrupts, independent actions, conditional publication and exact readback remain with their existing owners. Existing campaigns require no conversion.
 
 **30 December 2026 — [Gameplay panels in chat](PANEL_STANDARD.md#gameplay-panels-in-chat).** One read-only command serves the approved scene, personal and contextual records, and confirmed receipts across campaigns. The in-chat previews reuse the existing attainment archive and origin pages. Returning to play reads the current scene without advancing time or awarding the last turn again.

@@ -1,3 +1,4 @@
+import {resourceSkills} from './resource-mastery.mjs';
 import {beastStages} from './beast-ranks.mjs';
 import {monetaryRows} from './currency.mjs';
 import {stageReached} from './personal-manifestations.mjs';
@@ -331,7 +332,9 @@ function specialisedRecords(v,academies,structures,grouped){
  const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
  add('fighting-styles','Fighting styles',(v.fightingStyles??[]).flatMap(m=>m.moves.map(x=>
-  row(m.name,x.name+' · '+label(x.form)+' · '+(x.proven?['Proven','Practised','Skilled','Expert','Mastered'][x.rank]:'Unproven')))));
+  row(m.name,[x.name,label(x.form),x.proven?['Proven','Practised','Skilled','Expert','Mastered'][x.rank]:'Unproven',
+   ...(x.foundation?.missing??[]).map(r=>'Needs '+(r.kind==='moves'?x.foundation.requiresMoves.find(y=>y.move===r.key).name:
+    label(r.key)+' '+r.current+'/'+r.minimum+(r.kind==='quality'?'%':'')))].join(' · ')))));
  add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,list(c.skills?.filter(k=>!c.techniques?.some(t=>t.skill===k)))),...professionalSkills(c,true)])]);
  add('skill-legacy','Exceptional skill and cultural legacy',[...(v.skillAttainments??[]).map(x=>row(label(x.skill),'Beyond conventional mastery')),...(v.skillEpithets??[]).map(x=>row(x.title,label(x.skill)+' · '+x.community))]);
  add('reputation','Known reputation',[...(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...distinctionRows(c)]),...(v.audienceReputation??[]).flatMap(x=>[row(x.subject+' · '+x.audienceName,label(x.attitude)+' ('+x.kind+')'),row('Reported standing',x.text)])]);
@@ -557,6 +560,18 @@ function disciplineDetails(all,v,{noble,expanded=true,patternsOnly}){
    ...(art.tie?[row('Form',art.dismissed?'Dismissed':art.suppressed?'Suppressed':'Linked'),row('Control',balance(art.tie)),row('Reach',art.tie.reach),backlashRisk(art.tie),voluntaryRow(art.tie)]:[]),
    ...(art.aspects??[]).flatMap(x=>[row(x.name,x.dismissed?'Dismissed':(x.suppressed?'Suppressed · ':'')+balance(x)+risk(x)),backlashRisk(x),voluntaryRow(x)]),
    ...(art.evolves?[row(art.evolution==='replace'?'Replaced':'Evolved from',relative(art.evolves))]:[]),...(growth?[growth]:[]),...techniques];
+ }
+ // Keep detail inside the authorised discipline record. Never open an
+ // extra scene panel or expose an unawakened or hidden path.
+ if(expanded&&!noble)for(const x of v.resourceMastery??[]){
+  const p=all.find(y=>y.kind===x.system);
+  if(!p)continue;
+  const q=x.quality;
+  (p.sections??=[]).push(section('Resource quality',[
+   row('Purity',q.purity+'%'),row('Density',q.density+'%'),row('Stability',q.stability+'%'),row('Affinity',q.affinity+'%'),
+   row('Potency',q.potency+'%'),row('Throughput',q.throughput+'%'),row('Recovery',q.recovery+'%')]),
+   section('Specialised practice',Object.values(x.skills).map(k=>
+    row(k.label,'Tier '+k.bonus+(k.next?' · '+k.practice+' / '+k.next:' · complete')))));
  }
  for(const [path,records] of members){
   const root=records[0];
@@ -951,6 +966,8 @@ export function gameplayActionWindows(r){return actionWindows(r,{mechanicalTimin
 export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.resourceFocus)rows.push(row('Practice focus',resourceSkills[r.resourceFocus.system]?.[r.resourceFocus.skill]));
+ if(r.foundation?.modifier)rows.push(row('Technique foundations',signed(r.foundation.modifier)));
  if(r.civic&&r.success){
   const x=r.civic;
   if(x.kind==='recovery-prepare'){

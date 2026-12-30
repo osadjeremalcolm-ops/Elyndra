@@ -2969,6 +2969,66 @@ Extensions are additive. Declare talent and role names with the new skills they 
 
 For a design using the filigree technique, include both exercised skills in `creation.skills` and select `creation.specialisation`. Its precision and workmanship apply to that design. The ordinary creation rules retain materials, tools, contributors, approval for commissions and actual native requirements across the eight personal disciplines. This works for an individually developed method and for a school tradition. Other professions can use the same conditions on paid work or examinations. NPCs may seek known prerequisite lessons or certification for their own goals.
 
+### Technique foundations and resource practice
+
+Look up the practitioner's own record. Use `inspectProgression` or `nativeProgressionReport` for authorised study, `inspectMethod` for a known school, and the existing application and combat previews for use. A displayed requirement gives the current tier or percentage and the threshold. A missing mandatory foundation stops the action before payment or a roll. An available local study blocked only by foundations appears under `unmet`. Let the player try another route or train the missing capability. An NPC can choose corrective practice for a known school.
+
+Keep a distinction between understanding the method, demonstrating it, and performing it under pressure. A student might read a wind-step manual immediately, need Balance 2 to demonstrate a turn, and benefit from Footwork 3 when taking the turn on a roof. The first two steps give no right to draw on a spirit or someone else's reserves.
+
+**Authoring.** A fighting move or ordinary drill can carry `foundations`. A fighting move can also require earlier demonstrations in the same school through `requiresMoves`. The pupil must have personally proved each one. Amendments preserve compatible proofs and changes to a prerequisite follow its dependent moves. A physical drill takes ordinary skills. For resources and quality, specify the fighting move's existing `system`. An evasion without explicit requirements takes Balance 2 as optional support.
+
+```json
+{
+  "requiresMoves": ["step"],
+  "foundations": {
+    "mandatory": {"skills": {"balance": 2}},
+    "recommended": {"skills": {"footwork": 3}},
+    "supporting": {"skills": {"observation": 2}}
+  }
+}
+```
+
+For an existing named native method use a separate, authenticated `gm-register` action. The key is the ID of one registered, non-secret target for that method. This example is the inputs object for a Martial technique. Use the actual local ID and choose only the phases that need custom requirements.
+
+```json
+{
+  "techniqueRequirements": {
+    "study-wind-step": {
+      "prove": {
+        "mandatory": {"skills": {"balance": 2}, "resources": {"circulation": 1}},
+        "recommended": {"quality": {"purity": 70}}
+      },
+      "use": {
+        "recommended": {"skills": {"footwork": 3}},
+        "supporting": {"quality": {"density": 120}}
+      }
+    }
+  }
+}
+```
+
+One registration binds the underlying named subject across locations and teachers. Each specified phase replaces only its default foundation rows. Omitted phases retain their usual demands. Existing anatomy, stage, proof, materials, permissions, costs, injury and opposition checks always run. Anonymous applications get their normal difficulty and cannot be used to impose a gate on a whole discipline. Do not guess a phase for a manual that already requires a personal demonstration.
+
+**Balance.** The three phases are `learn`, `prove` and `use`. A given skill or quality has one role per phase. Skill levels are 1–5. For an ordinary skill take the strongest of existing practice, professional mastery and speciality, capped at five. A missed recommendation costs one point. Exceeding it by a tier or five percentage points adds one. Stability only penalises a shortfall. Meeting optional support adds one. The rolled ordinary skill does not earn a second positive bonus. A prerequisite sets a floor and offers no additional bonus. The combined change to a check is capped at −3 to +2. An unaffordable action remains unaffordable. No extra die, reserve, damage multiplier or progression currency is created.
+
+Basic native work can benefit from familiarity. More involved work draws on a relevant speciality and practical skill. Advanced techniques can also depend on density or purity. Demanding applications check stability and can benefit from potency in combat, throughput during ordinary delivery, recovery in sustained or restorative work, or affinity in a shared or sacred working. The indices describe handling and suitability. The discipline continues to determine actual replenishment, capacity and output.
+
+| Discipline | Available practice keys |
+| --- | --- |
+| Martial | circulation, control, purification, compression, reinforcement |
+| Arcane | circulation, weaving, purification, compression, parallel |
+| Soul | resonance, pressure, cohesion, condensation, division |
+| Runic | transfer, inscription, harmonisation, concentration, activation |
+| Dimensional | resonance, coordinates, alignment, compression, anchoring |
+| Living Transmutation | metabolism, cellular, compatibility, concentration, adaptation |
+| Spirit Covenant | resonance, synchronisation, harmony, concentration, communion |
+| Divine Mysticism | channeling, invocation, consecration, concentration, devotion |
+
+**Playing a lesson.** Choose an offered `resourceFocus` on the practitioner's existing cultivation action, for example `{"resourceFocus":"purification"}`. This directs the same paid work towards one skill. Where ordinary sustained training is legal, `{"resourceFocus":"purification","sustainedSessions":6}` requests six sessions under the usual time and world budget. Only completed sessions count. Brief drills pool their actual seconds. Ordinary work earns up to one practice per successful session, deliberate work up to two, with sixty seconds for full credit. Rolled setbacks teach within the ordinary practice cap. The five thresholds are 3, 10, 25, 60 and 150. Skills remain local even when two disciplines share a word like circulation.
+
+Read `resourceMastery` and the expanded discipline record for the quality indices. Purity spans 60–100%, density 100–240%, stability 0–100%, affinity 50–100% and potency, throughput and recovery 100–120%. Actual ceilings depend on native development. Runic practice describes handling an external charge. A covenant retains its independent spirit and all its consent checks. Godhood retains its separate law. Existing campaigns derive practice from confirmed, attributed work and current structure when available. Never backfill an assumed lesson or grant access before awakening.
+
+
 ### Learning and demonstrating a method
 
 A method can be as narrow as setting silver wire into a blade or taking soundings at a particular turn of the tide. Describe it in a resolved fact. Attach the fact to a new professional skill through `techniques`. Use existing ordinary skills for its `foundations`. The actor must meet every specified minimum. Keep achievements, protected appraisals and native proofs out of the source. An existing method cannot be attached retrospectively to change what a character already knows.

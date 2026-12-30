@@ -4,7 +4,7 @@
 const index=Symbol('history for one read');
 
 function relationshipRows(){
- return {social:[],loans:[],parties:[],rescue:[],mentorships:[],commitments:[],demonstrations:[],professional:new Map(),legacyShifts:[]};
+ return {nativeByActor:new Map(),social:[],loans:[],parties:[],rescue:[],mentorships:[],commitments:[],demonstrations:[],professional:new Map(),legacyShifts:[]};
 }
 
 export function historyView(state,arts,checks,reading){
@@ -17,6 +17,7 @@ export function historyView(state,arts,checks,reading){
 
 export function collectRelationships(rows,id,h){
  const r=h.result,x=r.social;
+ if(h.encounterAction?.intent?.startsWith('cultivate-'))group(rows.nativeByActor,h.encounterAction.actorId,h);
  if(x)rows.social.push(h);
  if(x?.loan)rows.loans.push(h);
  if(r.occupation?.actorId||r.discovery?.practice)rows.demonstrations.push(h);
@@ -98,6 +99,14 @@ export function calendarPlaces(s){
 }
 
 // Standalone planners still operate directly on their supplied history.
+// Retain actor provenance. Only the resource owner decides whether the
+// action was eligible, completed, sustained or provided any practice.
+export function nativeHistory(s,actorId){
+ const groups=rowsFor(s)?.nativeByActor;
+ if(groups)return groups.get(actorId)??[];
+ return Object.values(s.history??{}).filter(h=>h.encounterAction?.actorId===actorId&&
+  h.encounterAction.intent?.startsWith('cultivate-'));
+}
 export const socialHistory=s=>rowsFor(s)?.social??Object.values(s.history??{});
 // Household reserves need both issued and repaid loans in receipt order.
 // Status, party, success and expiry are still resolved by dialogue.

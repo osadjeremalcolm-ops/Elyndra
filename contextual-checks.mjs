@@ -259,6 +259,11 @@ export function prepareCheck(s,t){
  if(actor.score<(c.minimumAttribute??0))return {reason:'capability'};
  const method=c.method?prepareMethod(s,t):null;
  if(method?.reason)return method;
+ if(method?.foundation?.modifier){
+  actor.parts.foundation=method.foundation.modifier;
+  actor.modifier+=method.foundation.modifier;
+  if(!Number.isSafeInteger(actor.modifier+20))return {reason:'overflow'};
+ }
  if(!x.opponent)return {actor,...(method?{method}:{})};
  const opponent=participant(s,x.opponent.actorId,x.opponent,t.location,c.seconds);
  if(opponent.reason)return {reason:'opponent-unavailable'};

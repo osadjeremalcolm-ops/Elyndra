@@ -8,6 +8,7 @@ import {progress,contested,timedAction} from './skill-practice.mjs';
 import {weaponSkill} from './weapon-training.mjs';
 import {activeRecovery} from './combat-timing.mjs';
 import {heldPracticeWeapon} from './crafted-equipment.mjs';
+import {evaluateRequirements} from './technique-requirements.mjs';
 
 const own=(o,k)=>o!=null&&Object.hasOwn(o,k);
 const valid=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!own(Object.prototype,k);
@@ -15,6 +16,8 @@ export const styleReference=x=>!!x&&typeof x==='object'&&!Array.isArray(x)&&Obje
 const school=(s,fact)=>s.world?.facts[fact]?.method;
 const moveOf=(m,id)=>m?.kind==='fighting'?m.moves.find(v=>v.id===id):null;
 const forms={strike:['attack','counter'],control:['control'],brace:['defence'],evade:['evasion']};
+export const fightingSources=Object.freeze({martial:'martial',arcane:'arcane',soul:'souls',runic:'runic',dimensional:'dimensional',
+ transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism'});
 function matches(c,x){
  if(c.kind==='guard')return forms[c.mode]?.includes(x.form)&&c.repeatable===true;
  if(c.kind==='control')return ['grapple','escape','disarm','maintain','pin','capture'].includes(c.mode)&&x.form==='control';
@@ -29,12 +32,27 @@ export function validStyleTarget(s,t){
 }
 
 // Retain a person's own work on an unchanged movement across revisions.
-// A change of carrier, purpose, intensity or native source needs a new proof.
+// An amended foundation also changes any later movement that relies on
+// its demonstration. Editorial names and dependency order are immaterial.
+function unchanged(m,p,x){
+ const seen=new Set(),remaining=[x.id];
+ while(remaining.length){
+  const id=remaining.pop();
+  if(seen.has(id))continue;
+  seen.add(id);
+  const now=moveOf(m,id),old=moveOf(p,id);
+  if(!old||!now||['skill','form','intensity','system','opposition','seconds'].some(k=>old[k]!==now[k])||
+     !isDeepStrictEqual(now.foundations,old.foundations)||
+     !isDeepStrictEqual(now.requiresMoves?.toSorted(),old.requiresMoves?.toSorted()))return false;
+  if(now.requiresMoves)remaining.push(...now.requiresMoves);
+ }
+ return true;
+}
 function root(s,fact,x){
  let m=school(s,fact);
  while(m?.parent){
-  const p=school(s,m.parent),old=moveOf(p,x.id);
-  if(!old||['skill','form','intensity','system','opposition','seconds'].some(k=>old[k]!==x[k]))break;
+  const p=school(s,m.parent);
+  if(!unchanged(m,p,x))break;
   if(!(s.world.facts[m.parent].revision<s.world.facts[fact].revision))break;
   fact=m.parent;m=p;
  }
@@ -44,6 +62,36 @@ function line(book,s,a,fact,x){
  const key=JSON.stringify([a,root(s,fact,x),x.id]);
  if(!book.has(key))book.set(key,{successes:0,setbacks:0,contacts:0,proven:false});
  return book.get(key);
+}
+function priorMoves(book,s,a,fact,x){
+ const m=school(s,fact);
+ return x.requiresMoves.map(move=>{
+  const prior=moveOf(m,move);
+  return {move,name:prior.name,proven:line(book,s,a,fact,prior).proven};
+ });
+}
+// Only an actual proof in the pupil's journal counts. A known manual,
+// the author's proof or a successfully completed different branch cannot.
+const balance={supporting:{skills:{balance:2}}};
+export function movementReader(s,a,fact,book){
+ return x=>{
+  const requirements=x.foundations??(x.form==='evasion'?balance:null);
+  if(!requirements&&!x.requiresMoves)return {};
+  const foundation=requirements?evaluateRequirements(s,a,requirements,x.system,x.skill):
+   {ready:true,modifier:0,missing:[],rows:[]};
+  const require=(kind,key,met)=>{
+   const row={kind,key,current:Number(met),minimum:1,met,role:'mandatory'};
+   foundation.rows.push(row);
+   if(!met){foundation.ready=false;foundation.missing.push(row);}
+  };
+  // Earlier forms keep their original native delivery and proof laws.
+  if(x.system&&(x.foundations||x.requiresMoves))require('system',x.system,!!s[fightingSources[x.system]]?.[a]);
+  if(x.requiresMoves){
+   foundation.requiresMoves=priorMoves(book??=history(s),s,a,fact,x);
+   for(const v of foundation.requiresMoves)require('moves',v.move,v.proven);
+  }
+  return {foundation};
+ };
 }
 const styleThresholds=[[10,1],[25,3],[60,6],[150,10]];
 export const nextStylePractice=rank=>styleThresholds[rank]?.[0];
@@ -89,7 +137,7 @@ function replay(s,rows,verify=false){
   const r=h.result,c=r.combat,d=r.check?.method,q=h.encounterAction;
   if(d&&school(s,d.fact)?.kind==='fighting'){
    const m=school(s,d.fact),x=moveOf(m,d.move);
-   if(!x||x.skill!==r.check.skill)invalid();
+   if(!x||x.skill!==r.check.skill||verify&&x.requiresMoves&&priorMoves(book,s,r.check.actorId,d.fact,x).some(v=>!v.proven))invalid();
    const e=line(book,s,r.check.actorId,d.fact,x);
    if(r.elapsed>=x.seconds&&(r.roll!=null||r.dc>=10||r.check.opposed)&&r.success)e.proven=true;
    if(r.roll!=null&&r.elapsed>=x.seconds)learn(e,r.success);
@@ -145,11 +193,11 @@ export function fightingStyleView(s,a){
  if(!known.length)return {};
  const book=history(s);
  return {fightingStyles:known.map(fact=>{
-  const m=school(s,fact);
+  const m=school(s,fact),read=movementReader(s,a,fact,book);
   return {fact,name:m.name,...(known.includes(m.parent)?{parent:m.parent}:{}),moves:m.moves.map(x=>{
    const e=line(book,s,a,fact,x);
    return {move:x.id,name:x.name,skill:x.skill,form:x.form,intensity:x.intensity,...(x.system?{system:x.system}:{}),
-    ...degree(e),...(e.proven?stats(e,x):{})};
+    ...degree(e),...(e.proven?stats(e,x):{}),...read(x)};
   })};
  })};
 }
@@ -171,8 +219,10 @@ export function prepareStyle(s,q,t,p,seconds,paid){
  const a=q.actorId,ref=t.combat.style,actor=s.actors[a],h=actor.living?.health;
  const bad={reason:'fighting-style-unavailable'};
  if(!validStyleTarget(s,t)||!actor.knowledge.includes(ref.fact)||unpersonified(actor)||!h?.stamina)return bad;
- const x=moveOf(school(s,ref.fact),ref.move),e=line(history(s),s,a,ref.fact,x);
+ const x=moveOf(school(s,ref.fact),ref.move),book=history(s),e=line(book,s,a,ref.fact,x);
  if(!e.proven||h.injuries.some(i=>i.blocks?.includes(x.skill)))return bad;
+ const {foundation}=movementReader(s,a,ref.fact,book)(x);
+ if(foundation?.ready===false)return {reason:'technique-foundation'};
  if(x.system&&x.system!==(p.offense?.system??p.reinforcement?.system??paid?.system))return {reason:'fighting-style-source'};
  let weapon=p.weapon?.item;
  if(p.kind==='guard'){
@@ -186,33 +236,36 @@ export function prepareStyle(s,q,t,p,seconds,paid){
  const window=x.system&&!p.offense&&(p.reinforcement??paid)?.prepaid?actor.combatReinforcement?.revision:null;
  const style=proof(s,ref,x,e,weapon,response,window);
  if(p.kind==='guard')return {...p,style};
- return {...p,style,precision:(p.precision??0)+style.bonus};
+ return {...p,style,...(foundation?{styleFoundation:foundation}:{}),precision:(p.precision??0)+style.bonus+(foundation?.modifier??0)};
 }
 export function guardedStyle(s,b,g,seconds,paid){
  if(!g?.receipt||!s.targets[g.targetId]?.combat?.style)return null;
  const v=s.history[g.receipt]?.result.combat?.style,h=s.actors[b].living.health;
  if(!v||v.system&&(v.system!==paid?.system||v.window!==s.actors[b].combatReinforcement?.revision)||v.weapon&&v.weapon!==availableWeapon(s,b,v.skill,seconds)||
    h.injuries.some(i=>i.blocks?.some(k=>k===v.skill||k==='movement'||v.weapon&&k==='grip')))return null;
- return {revision:g.revision,bonus:v.bonus};
+ const x=moveOf(school(s,v.fact),v.move);
+ const {foundation}=movementReader(s,b,v.fact)(x);
+ if(foundation?.ready===false)return null;
+ return {revision:g.revision,bonus:Math.max(0,v.bonus+(foundation?.modifier??0))};
 }
 
 // Only add variations of an action the NPC would already consider. An
 // expensive form can lose to the ordinary action under reserve pressure.
 export function stylePreference(actor,v){
- if(!v)return 0;
+ if(!v||v.foundation?.ready===false)return 0;
  const h=actor.living.health,low=h.stamina<=Math.floor(h.maxStamina/4);
  const caution=actor.agency.personality.caution;
  // Even the lightest delivery costs two points before style effort.
  // Under strain a cheap movement can still be worth using. A flat
  // penalty discarded light forms first and favoured costly commitments.
  if(h.stamina<2+v.effort)return 0;
- return 3*v.bonus-Math.ceil(v.effort*caution/100)-(low?v.effort:0);
+ return 3*(v.bonus+(v.foundation?.modifier??0))-Math.ceil(v.effort*caution/100)-(low?v.effort:0);
 }
 export function styleChoices(s,a,options,first=false){
  const known=fightingStyleView(s,a).fightingStyles;
  if(!known)return options;
  const actor=s.actors[a],item=s.goods?.equipment?.[a]?.weapon,weapon=weaponSkill(s,item);
- const all=known.flatMap(({fact,moves})=>moves.filter(x=>x.proven).map(x=>({...x,fact})))
+ const all=known.flatMap(({fact,moves})=>moves.filter(x=>x.proven&&x.foundation?.ready!==false).map(x=>({...x,fact})))
   .sort((x,y)=>stylePreference(actor,y)-stylePreference(actor,x)||x.effort-y.effort);
  const choices=[];
  for(const option of options){
