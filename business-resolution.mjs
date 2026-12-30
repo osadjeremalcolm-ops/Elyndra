@@ -2,6 +2,7 @@
 // receivership. Stock is carried through the ordinary goods transfer owner.
 import {prepareTrade,applyTrade,marketPrice} from './goods.mjs';
 import {standingQuote} from './market-circulation.mjs';
+import {moneyText} from './currency.mjs';
 import {householdBudget} from './household-economy.mjs';
 
 const day=86400,week=7*day,period=14*day,max=Number.MAX_SAFE_INTEGER;
@@ -14,8 +15,11 @@ export const governed=s=>enterprises(s)?.governance?.version===1;
 export const closedBusiness=(s,k)=>!!k&&enterprises(s)?.firms?.[k]?.case?.stage==='closed';
 export const managedBusiness=(s,k)=>!!k&&!!enterprises(s)?.firms?.[k]?.case;
 const fields=['principal','interest','days'];
-const validTerms=x=>positive(x?.principal)&&x.principal<=1000000&&uint(x.interest)&&x.interest<=Math.ceil(x.principal/5)&&
- positive(x.days)&&x.days>=7&&x.days<=90;
+// The original small-credit ceiling stays in force unless the campaign
+// has activated economic histories. Both the note and its payoff must fit.
+const scaled=s=>s.economy?.fortunes?.version===1;
+const validTerms=(x,large=true)=>positive(x?.principal)&&uint(x.interest)&&x.interest<=Math.ceil(x.principal/5)&&
+ uint(x.principal+x.interest)&&positive(x.days)&&x.days>=7&&x.days<=(large?365:90)&&(large||x.principal<=1000000);
 const terms=x=>Object.fromEntries(fields.map(k=>[k,x[k]]));
 const controls=(f,id)=>f.holders[id]?.units===10;
 
@@ -29,7 +33,7 @@ export function installGovernance(s,config,quotes){
  if(!governed(s)||!quotes||typeof quotes!=='object'||Array.isArray(quotes))throw Error('invalid credit requests');
  for(const [k,x] of Object.entries(quotes)){
   const f=e.firms[k];
-  if(!own(e.firms,k)||!f.terms?.credit||f.request||f.note||f.case||!only(x,fields)||!validTerms(x))
+  if(!own(e.firms,k)||!f.terms?.credit||f.request||f.note||f.case||!only(x,fields)||!validTerms(x,scaled(s)))
    throw Error('invalid working capital terms');
   f.request=terms(x);
  }
@@ -37,13 +41,13 @@ export function installGovernance(s,config,quotes){
 
 export function validateResolution(s,k,f){
  const l=f.note,c=f.case;
- if(own(f,'request')&&(!governed(s)||!only(f.request,fields)||!validTerms(f.request)||
+ if(own(f,'request')&&(!governed(s)||!only(f.request,fields)||!validTerms(f.request,scaled(s))||
    !f.terms?.credit&&!Object.values(f.holders).some(h=>h.units===10)))throw Error('invalid working capital request');
  if(own(f,'note')){
   const custom=own(l,'terms'),x=custom?l.terms:{principal:10,interest:1,days:14};
   if(!only(l,['lender','issued','due','outstanding','terms','extended'])||
      !own(s.actors,l.lender)||!own(s.economy.balances,l.lender)||!uint(l.issued)||l.issued>s.time||
-     (!f.terms?.credit&&!(custom&&f.terms?.founder))||custom&&(!governed(s)||!only(x,fields)||!validTerms(x))||
+     (!f.terms?.credit&&!(custom&&f.terms?.founder))||custom&&(!governed(s)||!only(x,fields)||!validTerms(x,scaled(s)))||
      own(l,'extended')&&(!governed(s)||l.extended!==true)||
      !uint(l.due)||l.due!==l.issued+x.days*day+(l.extended?period:0)||
      !positive(l.outstanding)||l.outstanding>x.principal+x.interest)throw Error('invalid business credit');
@@ -75,6 +79,13 @@ export function validResolutionInputs(q){
 export function resolutionChoices(s,id,f){
  const result=[],l=f.note;
  if(!governed(s)||f.case?.stage==='closed')return result;
+ // A full owner may *ask* for a working-capital tranche. The suggested
+ // amount is a tenth of cash or a paid unit, never a credit entitlement.
+ if(scaled(s)&&controls(f,id)&&!l&&!f.request&&!f.case){
+  const k=s.targets[f.desk].enterprise.vendor;
+  const principal=Math.max(10,f.terms.unitPrice,Math.floor(s.economy.balances[k]/10));
+  result.push({kind:'request-credit',principal,interest:Math.ceil(principal/50),days:90});
+ }
  if(f.request&&!l){
   if(controls(f,id))result.push({kind:'withdraw-credit'});
   else result.push({kind:'fund-request',...f.request});
@@ -95,10 +106,12 @@ export function resolutionChoices(s,id,f){
 export function prepareResolution(s,q,t,f,unpledged){
  const fail={reason:'business-unavailable'},k=t.enterprise.vendor,id=q.actorId,l=f.note,x=q.inputs,kind=x.kind,b=s.economy.balances;
  if(!governed(s)||!validResolutionInputs(q)||closedBusiness(s,k))return fail;
+ if((kind==='request-credit'||kind==='fund-request')&&!validTerms(x,scaled(s)))return fail;
+ const quote=()=>moneyText(x.principal,s.economy.currencyUnit)+' for '+x.days+' days · '+moneyText(x.interest,s.economy.currencyUnit)+' interest';
  const plan={kind,vendor:k,coinDelta:0,action:{cost:0,seconds:300,dc:0}};
  if(kind==='request-credit'||kind==='withdraw-credit'){
   if(l||!controls(f,id)||kind==='withdraw-credit'&&!f.request||kind==='request-credit'&&f.request)return fail;
-  return {...plan,...(kind==='request-credit'?{terms:terms(x)}:{}),summary:kind==='request-credit'?'Seek working capital':'Withdraw request'};
+  return {...plan,...(kind==='request-credit'?{terms:terms(x)}:{}),summary:kind==='request-credit'?'Seek working capital'+(scaled(s)?' · '+quote():''):'Withdraw request'};
  }
  if(kind==='fund-request'){
   // Bind acceptance to the displayed terms. A different price or term
@@ -108,7 +121,7 @@ export function prepareResolution(s,q,t,f,unpledged){
      owner&&(!s.actors[owner]?.living?.health.hp||s.lifecycles?.[owner]?.death)||
      !owner&&unpledged(s,k)>=x.principal||b[id]<x.principal||b[k]>max-x.principal)return fail;
   if(s.actors[id].agency&&(householdBudget(s,id)?.disposable??0)<x.principal)return fail;
-  return {...plan,terms:terms(x),coinDelta:-x.principal,summary:'Lend for '+x.days+' days · '+x.interest+' copper interest'};
+  return {...plan,terms:terms(x),coinDelta:-x.principal,summary:scaled(s)?'Lend '+quote():'Lend for '+x.days+' days · '+x.interest+' copper interest'};
  }
  if(!l||l.lender!==id||s.time<l.due)return fail;
  if(kind==='extend-credit'){

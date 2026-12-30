@@ -139,7 +139,7 @@ function creatureBatch(s,p,kind){
 }
 export function developSubject(s,d,register,attain){
  const es=s.world.entities,fs=s.world.facts;
- if(!only(d,['subject','actorId','character','creature','dismissed','account','sources','createClan'])||
+ if(!only(d,['subject','actorId','character','creature','dismissed','account','sources','createClan','economicHistory'])||
    !id(d.subject)||!reported(es[d.subject])||has(es,'identity-'+d.subject)||!text(d.account)||
    !list(d.sources,k=>has(fs,k)&&citesSubject(s,fs[k],d.subject))||!d.sources.length||
    ['actorId','character','creature','dismissed'].filter(k=>Object.hasOwn(d,k)).length!==1||
@@ -168,6 +168,15 @@ export function developSubject(s,d,register,attain){
   combineRecords(world,life);
   const profiles=(world.registered.actors??[]).filter(k=>!s.checkProfiles?.[k]);
   if(profiles.length)combineRecords(world,register(s,{checkProfiles:Object.fromEntries(profiles.map(k=>[k,vocationalHistory(s,k).profile]))}));
+ }
+ if(has(d,'economicHistory')){
+  if(!d.character)throw Error('only a newly established person can introduce prior holdings here');
+  const accounts=new Set([a,d.createClan?.id,d.createClan?.chief?.id,...(d.createClan?.kin??[]).map(k=>k.id)]);
+  if(!only(d.economicHistory,['profiles','streams'])||
+     Object.values(d.economicHistory.streams??{}).some(row=>!accounts.has(row?.from)&&!accounts.has(row?.to)))
+   throw Error('unrelated agreements');
+  if(Object.keys(d.economicHistory?.profiles??{}).some(k=>!accounts.has(k)))throw Error('unrelated history');
+  world.economicHistory=register(s,{economicHistory:d.economicHistory}).economicHistory;
  }
  if(!d.dismissed){
   const actor=s.actors[a];

@@ -1,3 +1,5 @@
+import {validateFortunes} from './economic-history.mjs';
+import {advanceStreams} from './income-streams.mjs';
 import {maximumProfessionalWage} from './economic-funding.mjs';
 import {economicPolicyView,validateDecisions} from './economic-decisions.mjs';
 import {dutyPercent} from './fiscal-policy.mjs';
@@ -87,6 +89,7 @@ function validateOrder(s,id,x){
 }
 
 export function validateCirculation(s){
+ validateFortunes(s);
  const x=s.economy?.circulation;
  if(x===undefined)return;
  if(!only(x,['version','stallDutyPercent','retail','orders','books','enterprises'])||s.economy.currencyUnit!=='copper'||
@@ -175,7 +178,7 @@ export function settleCirculation(s,n,q,t,success,inventory,occupation){
  if(success&&t?.enterprise&&q.inputs?.kind==='found'&&n.economy.circulation.enterprises?.mobility?.ventures?.[t.enterprise.vendor])
   restock(n,q.actorId,t.enterprise.vendor);
  settleBusinesses(s,n,q);
- if(Math.floor(n.time/86400)>Math.floor(s.time/86400))advanceHouseholds(s,n);
+ if(Math.floor(n.time/86400)>Math.floor(s.time/86400)){advanceHouseholds(s,n);advanceStreams(s,n);}
  if(produced&&n.economy.circulation.enterprises?.networks)return {name:n.goods.items[produced.item].name,quantity:produced.quantity};
 }
 

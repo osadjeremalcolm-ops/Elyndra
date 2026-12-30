@@ -1,3 +1,4 @@
+import {moneyText} from './currency.mjs';
 import {maximumProfessionalWage} from './economic-funding.mjs';
 import {validPolicyInputs,policyChoices,preparePolicy,applyPolicy} from './economic-decisions.mjs';
 import {validSavingsInputs,prepareSavings,applySavings,savingsChoices} from './economic-mobility.mjs';
@@ -66,6 +67,23 @@ function subscriptionPrice(s,k){
  let value=BigInt(s.economy.balances[k])*2n;
  for(const [item,{cost,count}] of prices)value+=BigInt(s.goods?.stocks?.[k]?.[item]??0)*cost/count;
  return Math.max(1,Number((value+19n)/20n));
+}
+// Apply a floor to fresh subscriptions in silver-scale firms with uncovered
+// equity. Existing holders and bilateral offers keep their original terms.
+// Round large offers up by silver. Only the quote is public.
+function stakeQuote(s,k,f){
+ const unit=f.terms.unitPrice;
+ if(s.economy?.fortunes?.version!==1)return unit;
+ const free=s.economy.balances[k]-(f.note?.outstanding??0);
+ if(free<100)return unit;
+ const tick=free>=10000?100n:1n,lot=10n*tick;
+ return Math.max(unit,Number((BigInt(free)+lot-1n)/lot*tick));
+}
+function subscriptions(s,k,f){
+ if(!f.terms.equity)return [];
+ const unitPrice=stakeQuote(s,k,f);
+ if(s.economy?.fortunes?.version!==1||unitPrice===f.terms.unitPrice&&unitPrice<1000)return [{kind:'invest'}];
+ return Array.from({length:4-shares(f)},(_,i)=>({kind:'invest',units:i+1,unitPrice}));
 }
 // All independent employers get operating accounts. A public subscription
 // or a private founding mandate needs specific terms at registration.
@@ -141,6 +159,10 @@ export function businessCanBuy(s,k,cost,importOrder=false){
 export function validEnterpriseInputs(q){
  if(validPolicyInputs(q)||validSavingsInputs(q)||validSupportInputs(q)||validAuctionInputs(q)||validTransferInputs(q)||validResolutionInputs(q))return true;
  const x=q.inputs;
+ if(q.intent==='enterprise'&&x?.kind==='recapitalise'&&own(x,'amount'))
+  return only(x,['kind','amount'])&&natural(x.amount)&&x.amount>0;
+ if(q.intent==='enterprise'&&x?.kind==='invest'&&own(x,'units'))
+  return only(x,['kind','units','unitPrice'])&&natural(x.units)&&x.units>=1&&x.units<=4&&natural(x.unitPrice)&&x.unitPrice>0;
  if(q.intent==='enterprise'&&x?.kind==='stock')return only(x,['kind','listing'])&&typeof x.listing==='string';
  return q.intent==='enterprise'&&only(x,['kind'])&&['found','invest','lend','claim','recapitalise'].includes(x.kind);
 }
@@ -152,7 +174,11 @@ export function businessChoices(s,t,id){
   return choices;
  }
  if(f.case?.stage==='closed')return [...choices,...auctionChoices(s,id,f)];
- choices.push(...['found','invest','lend','claim','recapitalise'].map(kind=>({kind})));
+ choices.push({kind:'found'},...subscriptions(s,t.enterprise.vendor,f),{kind:'lend'},{kind:'claim'},{kind:'recapitalise'});
+ if(f.holders[id]&&s.economy.fortunes?.version===1){
+  const amount=f.note?.outstanding??stakeQuote(s,t.enterprise.vendor,f);
+  if(amount!==f.terms.unitPrice)choices.push({kind:'recapitalise',amount});
+ }
  if(governed(s))choices.push(...transferChoices(s,id,f),...resolutionChoices(s,id,f));
  if(f.holders[id]?.units===10)for(const listing of Object.keys(s.economy.circulation.retail)){
   if(s.targets[listing].goods.vendor===t.enterprise.vendor)choices.push({kind:'stock',listing});
@@ -189,13 +215,17 @@ export function prepareEnterprise(s,q,t){
   if(x.founder!==id||shares(f)||b[k]||Object.keys(s.goods?.stocks?.[k]??{}).length)return fail;
   amount=x.unitPrice*10;
  }else if(kind==='invest'){
-  if(!x.equity||shares(f)>=4||governed(s)&&inArrears(s,k))return fail;
-  amount=x.unitPrice;
+  const {units=1,unitPrice}=q.inputs;
+  if(!x.equity||shares(f)+units>4||governed(s)&&inArrears(s,k))return fail;
+  const quote=stakeQuote(s,k,f);
+  // Bare legacy orders can only execute at the posted fixed price.
+  if(unitPrice===undefined?quote!==x.unitPrice:s.economy.fortunes?.version!==1||quote!==unitPrice)return fail;
+  amount=quote*units;
  }else if(kind==='recapitalise'){
-  if(!h)return fail;
-  amount=x.unitPrice;
+  if(!h||own(q.inputs,'amount')&&s.economy.fortunes?.version!==1)return fail;
+  amount=q.inputs.amount??x.unitPrice;
  }else if(kind==='lend'){
-  if(!x.credit||f.note||b[id]<principal||s.time>max-term-300||unpledged(s,k)>=principal)return fail;
+  if(!x.credit||f.note||f.request&&s.economy.fortunes?.version===1||b[id]<principal||s.time>max-term-300||unpledged(s,k)>=principal)return fail;
   amount=principal;
  }else{
   if(!h||f.note)return fail;
@@ -203,8 +233,11 @@ export function prepareEnterprise(s,q,t){
   if(!available||!earned)return fail;
   amount=-Math.min(available,Number(earned));
  }
- if(b[id]<amount||!natural(b[k]+amount)||!natural(b[id]-amount))return {reason:'funds'};
- return {kind,vendor:k,coinDelta:-amount,action:{cost:0,dc:0,seconds:300}};
+ if(s.economy.fortunes?.version===1&&s.actors[id].agency&&amount>0&&(householdBudget(s,id)?.disposable??0)<amount)return {reason:'funds'};
+ if(!natural(Math.abs(amount))||b[id]<amount||!natural(b[k]+amount)||!natural(b[id]-amount))return {reason:'funds'};
+ const summary=kind==='invest'&&q.inputs.units?'Buy '+q.inputs.units*10+'% stake · '+moneyText(amount,s.economy.currencyUnit):
+  kind==='recapitalise'&&q.inputs.amount?'Contribute '+moneyText(amount,s.economy.currencyUnit):undefined;
+ return {kind,vendor:k,coinDelta:-amount,...(summary?{summary}:{}),action:{cost:0,dc:0,seconds:300}};
 }
 export function applyEnterprise(n,q,p){
  if(validPolicyInputs(q))return applyPolicy(n,q,p);
@@ -219,7 +252,7 @@ export function applyEnterprise(n,q,p){
  else if(kind==='invest'||kind==='found'){
   if(kind==='found'&&p.openingLot)f.terms={founder:id,unitPrice:1};
   const h=f.holders[id]??={units:0,due:'0'};
-  h.units+=kind==='found'?10:1;
+  h.units+=kind==='found'?10:(q.inputs.units??1);
  }else if(kind==='lend'){
   delete f.request;
   f.note={lender:id,issued:n.time,due:n.time+term,outstanding:principal+interest};
@@ -279,7 +312,7 @@ export function enterpriseGoals(s,id){
   if(!claim&&!investor)continue;
   const kind=claim?'claim':p.caution>p.ambition?'lend':'invest';
   if(!claim&&(net(s,k,f)<=0n||f.note||p.ambition<40))continue;
-  const inputs=kind==='lend'&&f.request?{kind:'fund-request',...f.request}:{kind},plan=prepareEnterprise(s,{actorId:id,targetId:f.desk,intent:'enterprise',inputs},t);
+  const inputs=kind==='invest'?subscriptions(s,k,f)[0]??{kind}:kind==='lend'&&f.request?{kind:'fund-request',...f.request}:{kind},plan=prepareEnterprise(s,{actorId:id,targetId:f.desk,intent:'enterprise',inputs},t);
   if(plan.reason)continue;
   budget??=householdBudget(s,id);
   if(!claim&&(!budget||budget.disposable< -plan.coinDelta*2||budget.shortfall))continue;

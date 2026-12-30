@@ -1,3 +1,4 @@
+import {householdBudget} from './household-economy.mjs';
 import {otherworldAccord} from './otherworld-society.mjs';
 import {handleableBeast,speakingBeast,willingBeast} from './beast-speech.mjs';
 import {unpersonified} from './species.mjs';
@@ -44,7 +45,7 @@ export function validDialogue(p){
  if(p.purpose==='withdraw-family-plan')return id(p.plan);
  if(p.purpose==='request-household-aid')return bounded(p.amount,1,1000);
  if(['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose))return id(p.bond);
- if(p.purpose==='request-loan')return bounded(p.amount,1,1000)&&bounded(p.days,1,30);
+ if(p.purpose==='request-loan')return bounded(p.amount,1,Number.MAX_SAFE_INTEGER)&&bounded(p.days,1,365);
  if(p.purpose==='repay-loan')return id(p.loan);
  if(['promise-service','request-service'].includes(p.purpose))return id(p.target)&&id(p.fact)&&bounded(p.days,1,30)&&(!own(p,'fee')||bounded(p.fee,0,Number.MAX_SAFE_INTEGER));
  if(['withdraw-promise','release-promise'].includes(p.purpose))return id(p.promise);
@@ -60,6 +61,10 @@ function loans(s,a){
  return records.flatMap(h=>{const l=h.result.social.loan;return l.kind==='issued'&&(l.borrower===a||l.lender===a)&&!paid.has(l.id)?[{...l,status:s.time>l.due?'overdue':'outstanding'}]:[];});
 }
 const account=(s,a)=>own(s.economy?.balances,a)&&!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death;
+function cashReserve(s,id){
+ const reserve=s.actors[id].agency?.livelihood?.coinReserve??0;
+ return s.economy?.fortunes?.version===1&&s.actors[id].agency?householdBudget(s,id)?.reserve??reserve:reserve;
+}
 function canTransfer(s,from,to,amount,reserve=0){
  return account(s,from)&&account(s,to)&&s.economy.balances[from]-amount>=reserve&&Number.isSafeInteger(s.economy.balances[to]+amount);
 }
@@ -71,15 +76,19 @@ export function prepareLoanDialogue(s,q,npcId,disposition,seconds){
  const dialogue=(outcome,reply,loan,delta)=>({outcome,dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply},...(loan?{loan}:{}),...(delta?{delta}:{})});
  if(p.purpose==='request-household-aid'){
   if(!householdPartners(s,a,npcId))return {reason:'household-capability'};
-  if(!(p.npcDecision??(disposition>=35&&person.compassion>=50))||!canTransfer(s,npcId,a,p.amount,n.livelihood?.coinReserve??0))return dialogue('declined','I cannot spare that amount.');
+  if(!(p.npcDecision??(disposition>=35&&person.compassion>=50))||!canTransfer(s,npcId,a,p.amount,cashReserve(s,npcId)))return dialogue('declined','I cannot spare that amount.');
   return {...dialogue('accepted','I can spare that. You need not repay me.'),support:{from:npcId,to:a,amount:p.amount}};
  }
  if(p.purpose==='request-loan'){
+  // A large or long personal loan needs the authenticated GM's individual
+  // judgement. General friendliness alone never releases a family fortune.
+  const exceptional=p.amount>1000||p.days>30;
+  if(exceptional&&s.economy.fortunes?.version!==1)return {reason:'request'};
   const due=s.time+seconds+p.days*86400;
   if(!Number.isSafeInteger(due))return {reason:'overflow'};
   if(outstanding.some(l=>l.borrower===a&&l.lender===npcId))return dialogue('declined','We still have an outstanding agreement. Settle that first.');
-  const reserve=n.livelihood?.coinReserve??0;
-  if(!(p.npcDecision??(disposition>=25+Math.floor(person.caution/4)&&person.compassion+person.sociability>=70))||!canTransfer(s,npcId,a,p.amount,reserve))return dialogue('declined','I cannot agree to those terms.');
+  const reserve=cashReserve(s,npcId);
+  if(exceptional&&p.npcDecision!==true||!(p.npcDecision??(disposition>=25+Math.floor(person.caution/4)&&person.compassion+person.sociability>=70))||!canTransfer(s,npcId,a,p.amount,reserve))return dialogue('declined','I cannot agree to those terms.');
   return dialogue('accepted','Agreed. Return the full amount by the agreed day.',{kind:'issued',id:q.requestId,borrower:a,lender:npcId,amount:p.amount,due});
  }
  const l=outstanding.find(x=>x.id===p.loan&&x.borrower===a&&x.lender===npcId);
@@ -109,7 +118,11 @@ export function prepareExchangeDialogue(s,q,npcId,disposition){
  // interpretation can vary by individual, situation and local custom.
  const willing=p.npcDecision??(willingBeast(s,npcId,a)&&(giving&&p.price===0?disposition>=-Math.floor(person.sociability/2):p.price===0?disposition+person.compassion>=100:disposition>=0));
  const terms={from,to,item:p.item,quantity:p.quantity,price:p.price};
- if(!willing||preparePersonalTrade(s,terms).reason)return reply('declined','I cannot agree to that exchange.');
+ // Friendship does not mean accepting a stranger's self-quoted fortune
+ // for one small good. Exact GM terms still have to clear the buyer's reserve.
+ const protectedSale=giving&&p.price>0&&s.economy?.fortunes?.version===1&&
+  (p.price>1000&&p.npcDecision!==true||!canTransfer(s,npcId,a,p.price,cashReserve(s,npcId)));
+ if(!willing||protectedSale||preparePersonalTrade(s,terms).reason)return reply('declined','I cannot agree to that exchange.');
  return reply('accepted','Agreed.',terms);
 }
 export function applyExchangeDialogue(s,x){if(x)applyPersonalTrade(s,x);}
@@ -178,7 +191,8 @@ export function prepareServiceDialogue(s,q,npcId,disposition,seconds){
  if(!(p.npcDecision??(disposition>=15+Math.floor(person.caution/4)&&(!requesting||person.compassion+person.diligence>=80))))return reply('declined','I cannot agree to that commitment.');
  const fee=p.fee??0;
  if(fee&&(!['spirit-sense','spirit-work','spirit-ward','spirit-restoration'].includes(s.targets[p.target]?.covenantUse?.mode)||terms.intent!=='attempt'))return {reason:'service-fee-capability'};
- if(fee&&!canTransfer(s,beneficiary,promisor,fee,s.actors[beneficiary].agency?.livelihood?.coinReserve??0))return reply('declined','The agreed payment is not available.');
+ if(!requesting&&fee>1000&&s.economy?.fortunes?.version===1&&p.npcDecision!==true)return reply('declined','I cannot agree to that fee.');
+ if(fee&&!canTransfer(s,beneficiary,promisor,fee,cashReserve(s,beneficiary)))return reply('declined','The agreed payment is not available.');
  const due=s.time+seconds+p.days*86400;
  if(!Number.isSafeInteger(due))return {reason:'overflow'};
  return reply('accepted',requesting?'I will undertake the agreed work.':'I accept your offer of assistance.',{kind:'promised',id:q.requestId,promisor,beneficiary,target:p.target,fact:p.fact,due,...terms,...(fee?{fee}:{})});
@@ -188,7 +202,7 @@ export function prepareServiceDialogue(s,q,npcId,disposition,seconds){
 export function spiritSupportPermission(s,q,t){return promises(s,q.actorId).some(l=>l.promisor===q.actorId&&l.beneficiary===t.covenantUse.recipient&&l.target===q.targetId&&l.intent==='attempt'&&l.due>=s.time+t.context.seconds&&serviceTerms(s,l,l.promisor,l.beneficiary));}
 // Paid native services use the existing balance owner, not a new account.
 // Check funds at execution, and settle only a successfully fulfilled promise.
-export function spiritServiceFunding(s,q){const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent&&x.fee);return !l||canTransfer(s,l.beneficiary,l.promisor,l.fee,s.actors[l.beneficiary].agency?.livelihood?.coinReserve??0);}
+export function spiritServiceFunding(s,q){const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent&&x.fee);return !l||canTransfer(s,l.beneficiary,l.promisor,l.fee,cashReserve(s,l.beneficiary));}
 export function fulfilledService(s,q,result){
  if(!result.success)return null;
  const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent);
@@ -202,7 +216,7 @@ export function fulfilledService(s,q,result){
   else if(mode!=='spirit-sense'||result.covenant?.kind!==mode||!result.discovery?.learned.includes(t.context.successFacts[0]))return null;
  }
  if(l.intent==='work'&&!result.occupation||l.intent==='treat'&&result.health?.patientId!==l.beneficiary||['craft','repair','gather'].includes(l.intent)&&result.inventory?.institution!==l.organisation)return null;
- if(l.fee&&!canTransfer(s,l.beneficiary,l.promisor,l.fee,s.actors[l.beneficiary].agency?.livelihood?.coinReserve??0))return null;
+ if(l.fee&&!canTransfer(s,l.beneficiary,l.promisor,l.fee,cashReserve(s,l.beneficiary)))return null;
  const {status,...record}=l;
  const late=s.time>l.due;
  const prior=commitmentHistory(s).some(h=>{const x=h.result.commitment;return x?.kind==='fulfilled'&&x.promisor===l.promisor&&x.beneficiary===l.beneficiary&&x.target===l.target&&!x.late;});

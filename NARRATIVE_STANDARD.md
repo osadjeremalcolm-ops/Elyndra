@@ -92,6 +92,16 @@ Use the normal GM authoring actions for durable facts and links. Connect a place
 
 Check live local pressures, independent goals and elapsed time when the scene shifts. A cause can continue out of sight. Show its effects through credible witnesses, work or physical changes. An old plan, a future deadline, a personal hope and a completed event have different evidentiary weight. Never invent an outcome to catch the world up. Do not turn a discussion, a preview or a question about price into an approach, a purchase or a promise. During preparation keep the existing scene, time and viewpoint knowledge intact.
 
+### Who can pay
+
+Give both new and returning people economic lives. Consider what they own, earn, spend, owe, can obtain through others and control personally. Distinguish cash from a livelihood. The child of a rich family might have an empty purse. A boatswain with a steady wage may be supporting three households. A bankrupt count may have a house full of portraits that no creditor wants. Let the character act accordingly. Wealth is allowed to rise and fall.
+
+Use the entire range in [Economic histories](README.md#economic-histories). Most purses belong in the local economy. Some individuals own several platinum or much more. Great merchant houses, clearing exchanges, realms, wealthy sects and old dynasties can operate at hundreds or thousands of platinum. In a poorer region one prosperous mill can dominate the district. Honour actual terms. Keep the common price of bread independent of a visitor’s private wealth.
+
+When a rumour turns into a person, check their family, trading partners, employment, earlier successes and setbacks. Establish who has a key to the strongroom, who must countersign, which payments are due and what the character would risk. A ship owner may be short of coin when their fleet is late. A practitioner may refuse gold for a single season at a spring. Use high prices, barter or refusal where the circumstances warrant it. A high grade never proves the work can be done. Check possession, access, witnesses and consent before resolving a transfer.
+
+A long passage can include rent, royalties, wages and losses. Let existing jobs, shops, credit, duties and agreed payments run once. Use the GM for changes of circumstances like an expiring licence, a new rival or a family disagreement. Trace substantial new obligations to real counterparties and register only agreed future terms. Keep private accounts and comparative bands out of ordinary narration.
+
 ### Local prices and availability
 
 Whenever price, supply or access matters, decide it on the first pass. Apply this to every place, era, profession, player, independent character and institution, including older campaigns. The player need only say what they want to do. A meal, a room for the night, a private lesson, an expedition, a loan, a rare technique, a beast’s care, a commissioned artifact and a city all follow this rule. Keep ordinary exchanges short. Leave prices out of unrelated narration.

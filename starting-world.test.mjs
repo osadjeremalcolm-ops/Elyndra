@@ -1,3 +1,4 @@
+import {prepareAffiliation} from './organisations.mjs';
 import {prepareGodhood as planLegacyDivine} from './godhood.mjs';
 import {test} from 'node:test';
 import {scopeLeaves} from './world-scope.mjs';
@@ -264,7 +265,15 @@ test('institutional honours training requires earned standing without inventing 
  let s=start('lythria');const actorId='lythria-student-4',academy='lythria-academy';s.time=3600;
  const turn=targetId=>{s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);isolateRecruitment(s,actorId);s.actors[actorId].agency.goals=[{id:'honours-test',intent:'cultivate-arcane',targetId,motive:'growth',priority:100,repeat:false,done:false}];const r=resolve(s,{...req(s,'npc-turn',actorId),actorId},'world');s=r.state;validate(s);return r.result;};
  assert.equal(turn('lythria-arcane-ignite').success,true);
- assert.equal(turn('lythria-honours-arcane').reason,'no-feasible-goal');
+ // The pupil has an independent, lawful circulation exercise after ignition.
+ // Check the denied course directly and distinguish the two real activities.
+ const target='lythria-honours-arcane',prior=s.targets[target].progress;
+ assert.equal(prepareAffiliation(s,s.targets[target],actorId).reason,'organisation-standing');
+ const fallback=turn(target);
+ assert.equal(fallback.arcaneCultivation.kind,'circulate');
+ assert.notEqual(fallback.npcAction.targetId,target);
+ assert.equal(s.targets[target].progress,prior);
+ assert.equal(s.organisations[academy].members[actorId].standing,1);
  for(let i=0;i<4;i++){s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);isolateRecruitment(s,actorId);s.actors[actorId].agency.goals=[{id:'honours-service',intent:'work',targetId:'lythria-study-duty',motive:'duty',priority:100,repeat:false,done:false}];const r=resolve(s,{...req(s,'npc-turn',actorId),actorId},'world');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);}
  assert.equal(s.organisations[academy].members[actorId].standing,5);
  const learned=turn('lythria-honours-arcane');assert.equal(learned.success,true,JSON.stringify(learned));assert.equal(learned.npcAction.targetId,'lythria-honours-arcane');assert.equal(s.arcane[actorId].circle,0);
@@ -368,7 +377,8 @@ import {regionalPowers} from './starting-world-powers.mjs';
 test('regional powers have distinct institutional membership, finite treasuries, local charters and private personal records',()=>{
  const s=start();for(const [slug,region,kind,,,,profession,skill,,,,,partner] of regionalPowers){
   const id='power-'+slug,o=s.organisations[id];assert.equal(s.world.entities[id].kind,kind);assert.ok(s.world.entities[id].links.some(l=>l.id===partner));
-  assert.equal(o.members[id+'-leader'].role,'leader');assert.equal(o.members[id+'-worker'].role,'member');assert.equal(s.economy.balances[id],500);
+  assert.equal(o.members[id+'-leader'].role,'leader');assert.equal(o.members[id+'-worker'].role,'member');const reserves={graincompact:754,tidecompact:1490,mirror:35,lattice:202,asharchive:4};
+  assert.equal(s.economy.balances[id],500+(reserves[slug]??0)*1_000_000);
   assert.equal(s.actors[id+'-worker'].location,region+'-capital');assert.ok(s.actors[id+'-worker'].career[profession].skills.includes(skill));
   assert.equal(o.objectives.charter.progress,0);assert.equal(s.targets[id+'-assignment'].profession.requiresQualifications[0],profession+'-competency');
   assert.ok(!s.actors.a.knowledge.includes('fact-'+id));
@@ -422,7 +432,7 @@ test('independent merchant buys finite goods, travels on actual road, and sells 
  const act=()=>{s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);const q={...req(s,'npc-turn',actorId),actorId},r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'world').result,r.result);return r.result;};
  const buy=act();assert.equal(buy.npcAction.targetId,x.id+'-buy');assert.equal(s.goods.stocks[actorId][x.item],2);assert.equal(s.goods.stocks[source][x.item],22);
  const move=act();assert.equal(move.npcAction.targetId,'road-valedorn-dravaryn');assert.equal(move.elapsed,259200);assert.equal(s.actors[actorId].location,'dravaryn-capital');
- const sell=act();assert.equal(sell.npcAction.targetId,x.id+'-sell');assert.equal(s.goods.stocks[actorId][x.item],undefined);assert.equal(s.goods.stocks[dest][x.item],2);assert.equal(s.economy.balances[actorId],14);
+ const sell=act();assert.equal(sell.npcAction.targetId,x.id+'-sell');assert.equal(s.goods.stocks[actorId][x.item],undefined);assert.equal(s.goods.stocks[dest][x.item],2);assert.equal(s.economy.balances[actorId],157+14);
 });
 
 import {faiths,independentOrders} from './starting-world-faiths.mjs';
@@ -1175,8 +1185,13 @@ test('world-first opening retains a GM-filled history before any character ident
 
 test('copper genesis separates ordinary purchasing power from institutional capital and premium goods',()=>{
  const s=start();assert.equal(s.economy.currencyUnit,'copper');assert.equal(s.economy.balances.a,12);
- assert.equal(s.economy.balances.valedorn+(s.economy.militaryFunds?.valedorn??0),100000);assert.equal(s.economy.balances['valedorn-academy'],2000);
- const houses=Object.keys(s.organisations).filter(id=>s.world.entities[id]?.kind==='noble-house');assert.ok(houses.length);for(const id of houses)assert.equal(s.economy.balances[id],10000);
+ assert.equal(s.economy.balances.valedorn+(s.economy.militaryFunds?.valedorn??0),4_600_100_000);
+ assert.equal(s.economy.balances['valedorn-academy'],94_002_000);
+ assert.equal(s.economy.balances['solmere-head'],135_000_010);
+ assert.equal(s.economy.balances['market-lythria'],3_120_000_100);
+ assert.equal(s.economy.balances['house-solmere'],2_160_010_000);
+ assert.equal(s.economy.balances['house-veyr'],3_810_000);
+ const houses=Object.keys(s.organisations).filter(id=>s.world.entities[id]?.kind==='noble-house');assert.ok(houses.length);for(const id of houses)assert.equal(s.economy.balances[id]-s.economy.fortunes.profiles[id].capital,10000);
  assert.equal(s.targets['buy-iron-training-weights'].goods.price,30);assert.equal(s.targets['buy-fine-steel-sword'].goods.price,250);assert.equal(s.targets['buy-exceptional-aether-crystal'].goods.price,15000);
  const q=req(s,'buy','buy-iron-training-weights');assert.equal(resolve(s,q,'player').result.reason,'funds');
  assert.deepEqual(s.targets['grain-road-buy'].goods.market.seasonPercent,{winter:125,autumn:80});

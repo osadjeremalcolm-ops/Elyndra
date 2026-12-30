@@ -1,3 +1,4 @@
+import {economicLeads} from './economic-history.mjs';
 // Trusted GM only. The caller supplies a decoded current campaign. Never add
 // this projection to a player response, a receipt or a saved fact.
 import {currentRulesReason,passageOutlook,nativeProgressionReport} from './engine.mjs';
@@ -125,7 +126,7 @@ export function turnBrief(s,actorId,selection={}){
  if(obsolete)throw Error(obsolete);
  if(s.actors[actorId]?.agency)throw Error('unauthorized');
  if(!selection||typeof selection!=='object'||Array.isArray(selection))throw Error('invalid play selection');
- const {trainingTarget,worldbuilding,...query}=selection;
+ const {trainingTarget,worldbuilding,wealth,nativeQuote,...query}=selection;
  const {campaignId,rulesVersion,revision,time,play}=gmContext(s,'gm',actorId,{play:query});
  const {location,date,grounding,events,settlements,surroundings,places,leads,sources}=play;
  const evidenceView=evidence(s,actorId,grounding??{people:[],facts:[]},selection.topics);
@@ -143,6 +144,12 @@ export function turnBrief(s,actorId,selection={}){
   sources:sources.map(({fact,knownBy})=>({fact,knownBy})),
   limits:'Private leads only. Check attendance, current conditions and consent. Retrieve missing evidence via scene factIds and full play context before relying on it.'};
  limitDetails(evidenceView.grounding,privateGM);
+ if(s.economy?.fortunes)privateGM.cashClues=economicLeads(s,[actorId,...cast,worldbuilding?.subject].filter(Boolean));
+ if(wealth!==undefined||nativeQuote!==undefined){
+  const request={...(wealth!==undefined?{wealth}:{}),...(nativeQuote!==undefined?{nativeQuote}:{})};
+  const view=gmContext(s,'gm',actorId,request);
+  for(const k of Object.keys(request))privateGM[k]=view[k];
+ }
  if(worldbuilding!==undefined)privateGM.worldbuilding=gmContext(s,'gm',actorId,{worldbuilding}).worldbuilding;
  return {campaignId,rulesVersion,actorId,revision,time,location,date,conditions:conditions(s,actorId),...evidenceView,privateGM};
 }
