@@ -44,7 +44,7 @@ function shift(s,id,uses){
 // account funds a shift, even if a different worker took the last coin.
 function capacity(s,vendor){
  const balance=s.economy.balances[vendor];let pledged=0;
- for(const [,t] of targetEntries(s)){
+ for(const [,t] of targetEntries(s,'profession')){
   const p=t.profession;
   if(p?.employer===vendor&&p.wage&&p.uses&&!support(p))pledged+=p.uses*maximumProfessionalWage(p);
  }
@@ -75,7 +75,7 @@ export function installWork(s){
 }
 export function replenishWork(s,vendor,salesCoins){
  if(!enabled(s)||managedBusiness(s,vendor)||!Number.isSafeInteger(salesCoins)||salesCoins<=0)return 0;
- for(const [,t] of targetEntries(s)){
+ for(const [,t] of targetEntries(s,'profession')){
   const p=t.profession;
   if(!support(p)||p.employer!==vendor)continue;
   const extra=Math.max(0,Math.min(salesCoins,capacity(s,vendor)-p.uses));
@@ -86,7 +86,7 @@ export function replenishWork(s,vendor,salesCoins){
 export function validateWork(s){
  if(!enabled(s))return;
  const seen=new Set();
- for(const [,t] of targetEntries(s)){
+ for(const [,t] of targetEntries(s,'profession')){
   const p=t.profession;if(!p||!own(p,'supportFor')&&!own(p,'effort'))continue;
   if(!support(p)||!plain(t)||!isDeepStrictEqual(s.economy.professions[job],definition)||
      seen.has(p.employer)||p.uses>8||t.location!==s.targets[p.supportFor]?.location||
@@ -132,7 +132,7 @@ export function subsistenceGoals(s,id){
  const clock=localCalendarDate(s,a.location);
  if(clock&&(clock.hour<7||clock.hour>=19))return [];
  const goals=[];
- for(const [targetId,t] of targetEntries(s)){
+ for(const [targetId,t] of targetEntries(s,'profession')){
   const p=t.profession;
   if(t.location!==a.location||p?.kind!=='work'||!plain(t)||!p.uses||p.fee||!p.wage||s.justiceActions?.[targetId]||
      n.goals.some(g=>g.targetId===targetId)||p.beastTraining||p.surveyReport||p.huntReport||p.legacyHall||

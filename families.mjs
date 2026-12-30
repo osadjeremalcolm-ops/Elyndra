@@ -388,7 +388,7 @@ export function prepareOwnBondExit(s,q,t){
 }
 export function familyBondGoals(s,a){
  const n=s.actors[a]?.agency;if(!n)return [];
- const targetId=targetEntries(s).find(([,t])=>t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity)?.[0];
+ const targetId=targetEntries(s,'social').find(([,t])=>t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity)?.[0];
  if(!targetId)return [];
  // A willing parent may establish a small initial provision once per child.
  // Further gifts remain voluntary; no repeated compulsory upkeep tax.

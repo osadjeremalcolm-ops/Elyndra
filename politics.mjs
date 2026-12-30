@@ -162,7 +162,7 @@ export function publishHouseVacancies(s,previousRevision){
 export function houseSuccessionGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!n||!actor.living?.health.hp||deceased(s,a))return [];
  const willing=n.personality.ambition+n.personality.diligence>=n.personality.caution+40,intent=willing?'accept-succession':'reject-succession';
- const out=targetEntries(s).filter(([id,t])=>{
+ const out=targetEntries(s,'political').filter(([id,t])=>{
   const p=t.political;
   if(!id.startsWith('house-vacancy-')||t.secret||t.location!==actor.location||p?.kind!==intent||!p.uses||
      !actor.knowledge.includes(p.knowledge)||vacancySuccessor(s,p)!==a)return false;

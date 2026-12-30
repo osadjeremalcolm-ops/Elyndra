@@ -94,7 +94,7 @@ function voluntaryAidGoals(s,a){
  const actor=s.actors[a],p=actor.agency.personality,h=actor.living.health;
  const reluctance=Math.floor(p.caution/2)+Math.floor(p.ambition/4)+Math.floor(50*(h.maxHp-h.hp)/h.maxHp);
  if(!h.hp||p.compassion<Math.max(25,reluctance))return [];
- return targetEntries(s).flatMap(([targetId,t])=>{
+ return targetEntries(s,'combat').flatMap(([targetId,t])=>{
   const c=t.combat;
   if(c?.kind!=='battlefield'||!c.independent||!['protect','empower'].includes(c.mode)||c.mode==='empower'&&s.militaryCampaigns?.[c.campaign]?.status==='ended'||!c.consent||t.secret||t.location!==actor.location||t.context.uses!==1||!known(s,a,t)||c.consent.until-s.time<t.context.seconds||actor.agency.goals.some(g=>g.targetId===targetId&&g.intent==='attempt'&&!g.done))return [];
   return [{id:targetId,source:'voluntary-aid',targetId,intent:'attempt',motive:'aid',priority:15,repeat:false,done:false}];

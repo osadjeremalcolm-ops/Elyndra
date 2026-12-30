@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 import {opportunityAvailable} from './world-routines.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {civicGoals} from './economic-decisions.mjs';
@@ -134,7 +135,7 @@ function policyGoals(s,a,owner,p){
  };
  if(!institutional){
   const goals=Object.entries(p.opportunities).flatMap(([id,fact])=>{const t=s.targets[id],x=t.profession;return actor.knowledge.includes(fact)&&!t.secret&&!t.opportunity&&!annihilatedLocation(s,t.location)&&knownGoal(x)?[x]:[];});
-  for(const [id,t] of Object.entries(s.targets)){
+  for(const [id,t] of targetEntries(s,'profession')){
    const x=t.profession,knowledge=x?.requiresKnowledge;
    if(own(opportunities,id)||!x?.legacyHall||!x.uses||t.secret||t.opportunity||t.location!==actor.location||!knowledge?.length||!knowledge.every(k=>actor.knowledge.includes(k))||!goals.some(g=>professionalGoalDependency(actor.career?.[x.profession],x,g,s,a)))continue;
    if(prepareProfession(s,actor,t,{actorId:a,intent:x.kind,targetId:id}).reason)continue;

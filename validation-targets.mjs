@@ -11,8 +11,39 @@ export function validationView(state){
  return Object.create(Object.getPrototypeOf(state),descriptors);
 }
 
-export const targetEntries=s=>s[lists]?.entries??Object.entries(s.targets);
-export const targetValues=s=>s[lists]?.values??Object.values(s.targets);
+// A planner often needs a handful of targets of one type. Only group
+// references for the lifetime of the read, in the same registry order.
+// The live target still supplies all costs, knowledge and availability.
+function byField(s,field){
+ const view=s[lists];
+ if(!view)return Object.entries(s.targets).filter(([,t])=>t[field]!=null);
+ const groups=view.fields??=new Map();
+ if(!groups.has(field))groups.set(field,{entries:view.entries.filter(([,t])=>t[field]!=null)});
+ return groups.get(field).entries;
+}
+export const targetEntries=(s,field)=>field===undefined?s[lists]?.entries??Object.entries(s.targets):byField(s,field);
+export function targetValues(s,field){
+ if(field===undefined)return s[lists]?.values??Object.values(s.targets);
+ if(!s[lists])return Object.values(s.targets).filter(t=>t[field]!=null);
+ const entries=byField(s,field);
+ return s[lists].fields.get(field).values??=entries.map(([,t])=>t);
+}
+
+// Many people at the same site choose at a single instant. Their options
+// remain private, but filtering the ordered registry by place is identical.
+export function targetsAt(s,location){
+ const view=s[lists];
+ if(!view)return targetEntries(s).filter(([,t])=>t.location===location);
+ if(!view.places){
+  view.places=new Map();
+  for(const entry of view.entries){
+   const site=entry[1].location;
+   if(!view.places.has(site))view.places.set(site,[]);
+   view.places.get(site).push(entry);
+  }
+ }
+ return view.places.get(location)??[];
+}
 
 // Only campaigns with evidence addressed by revision need this lookup.
 // Preserve the original first match, including numeric request key order.

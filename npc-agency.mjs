@@ -1,7 +1,7 @@
 import {validateCompanyPractice} from './company-practice.mjs';
 import {otherworldAccord} from './otherworld-society.mjs';
 import {speakingBeast,willingBeast} from './beast-speech.mjs';
-import {targetEntries,targetValues} from './validation-targets.mjs';
+import {targetsAt,targetEntries,targetValues} from './validation-targets.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {regionAt,untrackedPopulation} from './world-scope.mjs';
 import {expeditionWitnesses,publicPartyStrike} from './combat-team.mjs';
@@ -247,7 +247,7 @@ function rehabilitationGoals(s,a){
  if(!follow&&n.personality.caution<40&&(!recent||h.hp>h.maxHp/2&&!h.injuries.some(i=>i.blocks?.length)))return [];
  if(!freeToTend(s,a))return [];
  const choices=[];
- for(const [id,t] of targetEntries(s)){
+ for(const [id,t] of targetEntries(s,'healthCare')){
   const c=t.healthCare;
   if(!c||c.clinic||t.secret||t.opportunity||t.location!==actor.location||!c.uses||c.patient&&c.patient!==a||
      c.knowledge&&!actor.knowledge.includes(c.knowledge)||c.credential&&!hasCredential(actor,c.credential)||
@@ -278,7 +278,7 @@ function healerGoals(s,a){
  const actor=s.actors[a],n=actor.agency;
  if(!actor.living.health.hp)return [];
  const goals=[];
- for(const [targetId,t] of targetEntries(s)){
+ for(const [targetId,t] of targetEntries(s,'healthCare')){
   const c=t.healthCare;
   if(c?.kind!=='treat'||c.clinic||!c.patient||c.patient===a||t.secret||t.opportunity||t.location!==actor.location||
      !c.knowledge||!actor.knowledge.includes(c.knowledge)||!c.uses||!c.consentWindow||
@@ -304,8 +304,7 @@ function healerGoals(s,a){
 function sacredResponseGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!actor.living.health.hp)return [];
  const candidates=[],add=(targetId,motive,priority,intent='cultivate-mysticism')=>{if(!n.goals.some(g=>!g.done&&g.targetId===targetId))candidates.push({id:targetId,source:'rehabilitation',targetId,intent,motive,priority,repeat:false,done:false});};
- for(const [id,t] of targetEntries(s)){
-  if(t.location!==actor.location)continue;
+ for(const [id,t] of targetsAt(s,actor.location)){
   const p=t.mysticism;
   if(t.context?.actorId===a&&id.startsWith('sacred-service-')&&t.context.uses===1){
    const z=Object.values(s.mysticismServices??{}).find(z=>t.context.successFacts.includes(z.fact));

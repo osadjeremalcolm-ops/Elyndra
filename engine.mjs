@@ -55,8 +55,8 @@ import {knownAppraisals,knownWorkGrades,finishedGradeView,designGrade} from './c
 import {fundedPersonalPreparation} from './npc-fold.mjs';
 import {styleChoices,stylePreference,collectStyleHistory,validateStyleHistory,styleReference,validStyleTarget,fightingStyleView} from './fighting-styles.mjs';
 import {contested} from './skill-practice.mjs';
-import {historyView,hasSkillReceipt,collectRelationships,actionDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
-import {medicalResponder,attendingClinics,localClinics,validationView,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
+import {historyView,withCalendarHistory,hasSkillReceipt,collectRelationships,actionDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
+import {medicalResponder,attendingClinics,localClinics,validationView,targetsAt,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,drawIndex,interpretationOnly,needsSkill,ordinarySkillView,physicalTask,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
@@ -243,7 +243,7 @@ export function waitDuration(q){
 function localOpportunityBoundary(s,a,end){
  const actor=s.actors[a],known=new Set(actor.knowledge);
  let first=Infinity;
- for(const t of targetValues(s)){
+ for(const t of targetValues(s,'opportunity')){
   const o=t.opportunity;
   if(!o?.uses||t.secret||t.location!==actor.location||!known.has(o.knowledge))continue;
   if(o.opensAt>s.time&&o.opensAt<=end)first=Math.min(first,o.opensAt);
@@ -725,7 +725,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  // transaction. No new building, affiliation, contract or permission is
  // manufactured by exposing these choices. Preserve authored restrictions.
  const serviceAction=(key,m,kind,fields,seconds,prepare)=>{
-  if(targetValues(s).some(t=>t.location===actor.location&&t[key]?.law===m.law&&t[key].kind===kind&&Object.entries(fields).every(([k,v])=>t[key][k]===v)))return;
+  if(targetValues(s,key).some(t=>t.location===actor.location&&t[key]?.law===m.law&&t[key].kind===kind&&Object.entries(fields).every(([k,v])=>t[key][k]===v)))return;
   const target={location:actor.location,progress:0,[key]:{law:m.law,kind,seconds,dc:8,...fields}};
   if(!prepare(s,{actorId,intent:'cultivate-'+key},target).reason)add(key,target);
  };
@@ -795,13 +795,13 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   const implanted=s.genesisImplants?.[actorId],origin=s.targets[implanted?.target]?.transmutation;
   if(implanted?.status==='active'&&origin){
    const fields={law:origin.law,kind:'discard-genesis-reserve',subject:implanted.target,healer:implanted.healer,seconds:2,dc:0};
-   if(!targetValues(s).some(t=>t.location===actor.location&&t.transmutation?.kind===fields.kind&&t.transmutation.subject===fields.subject&&t.transmutation.healer===fields.healer))add('transmutation',{location:actor.location,progress:0,transmutation:fields});
+   if(!targetValues(s,'transmutation').some(t=>t.location===actor.location&&t.transmutation?.kind===fields.kind&&t.transmutation.subject===fields.subject&&t.transmutation.healer===fields.healer))add('transmutation',{location:actor.location,progress:0,transmutation:fields});
   }
   const offer=(key,kind,fields,seconds=30)=>{
    const m=s[trainingOwners[key]]?.[actorId];if(!m)return;
    // A previously grown personal anatomy may need substrate or be a
    // graft nursery. Its record cannot replace the ordinary combat body.
-   if(targetValues(s).some(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind===kind&&
+   if(targetValues(s,key).some(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind===kind&&
     (kind!=='activate-metamorphosis'||!t[key].expression)&&(fields.subject===undefined||t[key].subject===fields.subject)&&(fields.site===undefined||t[key].site===fields.site)))return;
    add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,seconds,dc:8,...fields}});
   };
@@ -809,7 +809,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   // authored target (including its restrictions) always takes precedence.
   const established=(key,kind,fields,seconds)=>{
    const m=s[trainingOwners[key]]?.[actorId];if(!m)return;
-   if(targetEntries(s).some(([id,t])=>!expressionReceipt(id)&&t.location===actor.location&&t[key]?.law===m.law&&t[key].kind===kind&&t[key].reserve===fields.reserve&&Object.entries(fields).every(([k,v])=>k==='expression'?!!t[key].expression&&hash(t[key].expression)===hash(v):t[key][k]===v)))return;
+   if(targetEntries(s,key).some(([id,t])=>!expressionReceipt(id)&&t.location===actor.location&&t[key]?.law===m.law&&t[key].kind===kind&&t[key].reserve===fields.reserve&&Object.entries(fields).every(([k,v])=>k==='expression'?!!t[key].expression&&hash(t[key].expression)===hash(v):t[key][k]===v)))return;
    add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,seconds,dc:8,...fields}});
   };
   // Reconstruction is a personal action on an existing exact wound.
@@ -1005,7 +1005,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
     if(proof.bladeDevelopment==='developed')established('martial','mature-personal-blades',{subject,cost:0,vitalCost:160},60);
    }
    for(const p of mcCompletionCandidates(s,actorId)){
-    if(targetValues(s).some(t=>t.location===actor.location&&t.martial?.law===martial.law&&t.martial.kind===p.kind&&t.martial.subject===p.subject))continue;
+    if(targetValues(s,'martial').some(t=>t.location===actor.location&&t.martial?.law===martial.law&&t.martial.kind===p.kind&&t.martial.subject===p.subject))continue;
     const target={location:actor.location,progress:0,martial:{law:martial.law,seconds:30,dc:8,cost:0,...p}};
     const plan=prepareMartial(s,{actorId},target);
     // Preserve a real but temporarily unfunded completion for independent
@@ -1021,7 +1021,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    // ordinary local self-study takes precedence. Restricted instruction
    // remains a separate opportunity and cannot forbid personal practice.
    const soulLaw=s.soulLaws[soul.law],study=pendingSoulStudy(soulLaw,soul);
-   if(study&&!targetValues(s).some(t=>t.location===actor.location&&plainTraining(t,'soul')&&t.soul.law===soul.law&&t.soul.kind==='study-'+study)){
+   if(study&&!targetValues(s,'soul').some(t=>t.location===actor.location&&plainTraining(t,'soul')&&t.soul.law===soul.law&&t.soul.kind==='study-'+study)){
     const target={location:actor.location,progress:0,soul:{law:soul.law,kind:'study-'+study,seconds:120,dc:8,cost:0,su:1,effort:4}};
     const plan=prepareSoul(s,{actorId},target);
     // An unfunded internal exercise may motivate an independent actor to
@@ -1061,7 +1061,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    if(chorus?.location===actor.location&&chorus.until>s.time){
     for(const link of [undefined,...chorus.links]){
      const expression={id:chorus.id,owner:actorId,...(link?{link}:{})};
-     if(targetValues(s).some(t=>t.location===actor.location&&t.soul?.kind==='release-soul-chorus'&&t.soul.law===soul.law&&t.soul.expression?.id===chorus.id&&t.soul.expression?.owner===actorId&&t.soul.expression?.link===link))continue;
+     if(targetValues(s,'soul').some(t=>t.location===actor.location&&t.soul?.kind==='release-soul-chorus'&&t.soul.law===soul.law&&t.soul.expression?.id===chorus.id&&t.soul.expression?.owner===actorId&&t.soul.expression?.link===link))continue;
      const target={location:actor.location,progress:0,soul:{law:soul.law,kind:'release-soul-chorus',seconds:3,dc:1,cost:0,su:2,expression}};
      if(!prepareSoul(s,{actorId},target).reason)add('soul',target);
     }
@@ -1228,7 +1228,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    // smaller native exercise is still meaningful. Do not replace a
    // registered lesson or its restrictions. Keep the normal blocked
    // candidate when even one unit is unfunded, for recovery planning.
-   if(!targetEntries(s).some(([id,t])=>!id.startsWith('native-training-')&&t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='refine-firmament')){
+   if(!targetEntries(s,'godhood').some(([id,t])=>!id.startsWith('native-training-')&&t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='refine-firmament')){
     let chosen;
     for(let amount=4;amount>=1;amount--){
      const target={location:actor.location,progress:0,godhood:{law:divine.law,kind:'refine-firmament',amount,seconds:30*amount,dc:8}};
@@ -1241,7 +1241,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    // A known finite local source can be drawn through its native owner.
    // Do not copy a remote source or bypass an existing authored restriction.
    for(const [subject,z] of Object.entries(s.divineEssenceSources??{})){
-    if(z.law!==divine.law||z.location!==actor.location||!z.remaining||!actor.knowledge.includes(z.fact)||targetValues(s).some(t=>t.location===actor.location&&t.godhood?.kind==='draw-essence'&&t.godhood.subject===subject))continue;
+    if(z.law!==divine.law||z.location!==actor.location||!z.remaining||!actor.knowledge.includes(z.fact)||targetValues(s,'godhood').some(t=>t.location===actor.location&&t.godhood?.kind==='draw-essence'&&t.godhood.subject===subject))continue;
     const fields={subject,amount:Math.min(100000,firmamentLaw.sourceDrawMax,z.remaining)},target={location:actor.location,progress:0,godhood:{law:divine.law,kind:'draw-essence',seconds:30,dc:8,...fields}};
     if(!prepareGodhood(s,{actorId},target).reason)established('godhood','draw-essence',fields,30);
    }
@@ -1268,7 +1268,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   }
   if(divine?.reservoir?.balance>0&&domain?.location===actor.location&&actor.knowledge.includes(domain.fact)&&divine.proofs.length>=5){
    const cap=godhoodView(s,actorId).godhood.essence.capacity,amount=Math.min(1000000,divine.reservoir.balance,cap-divine.deu);
-   if(amount>0&&!targetValues(s).some(t=>t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='withdraw-domain'&&t.godhood.subject===divine.domain))established('godhood','withdraw-domain',{subject:divine.domain,amount},5);
+   if(amount>0&&!targetValues(s,'godhood').some(t=>t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='withdraw-domain'&&t.godhood.subject===divine.domain))established('godhood','withdraw-domain',{subject:divine.domain,amount},5);
   }
   // A previously formed network is a personal finite store. It is
   // accessible at its actual satellite, not wherever the deity travels.
@@ -1277,7 +1277,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   const satellite=s.divineDomains?.[divine?.satellite];
   if(firmamentLaw?.alignmentRequirements?.[0]>=4800&&divine?.proofs.length>=9&&divine.network?.balance>0&&satellite?.location===actor.location&&actor.knowledge.includes(satellite.fact)){
    const cap=godhoodView(s,actorId).godhood.essence.capacity,amount=Math.min(100000000,divine.network.balance,cap-divine.deu);
-   if(amount>0&&!targetValues(s).some(t=>t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='withdraw-network'&&t.godhood.subject===divine.satellite)){
+   if(amount>0&&!targetValues(s,'godhood').some(t=>t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='withdraw-network'&&t.godhood.subject===divine.satellite)){
     const fields={subject:divine.satellite,amount};
     const target={location:actor.location,progress:0,godhood:{law:divine.law,kind:'withdraw-network',seconds:5,dc:8,...fields}};
     if(!prepareGodhood(s,{actorId},target).reason)established('godhood','withdraw-network',fields,5);
@@ -1291,7 +1291,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   if(s.mysticismLaws?.[sacred?.law]?.liturgyRequirements)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&(!sacred.patron||d.patron===sacred.patron)&&d.location===actor.location&&actor.knowledge.includes(d.fact)){
    const law=s.mysticismLaws[sacred.law];
    if(law.liturgyRequirements[0]<3600){offer('mysticism','study-liturgy',{site,amount:6},300);continue;}
-   if(targetEntries(s).some(([id,t])=>!id.startsWith('native-training-')&&t.location===actor.location&&plainTraining(t,'mysticism')&&t.mysticism.law===sacred.law&&t.mysticism.kind==='study-liturgy'&&t.mysticism.site===site))continue;
+   if(targetEntries(s,'mysticism').some(([id,t])=>!id.startsWith('native-training-')&&t.location===actor.location&&plainTraining(t,'mysticism')&&t.mysticism.law===sacred.law&&t.mysticism.kind==='study-liturgy'&&t.mysticism.site===site))continue;
    const amount=actor.mana>=2?Math.min(6,Math.floor(actor.mana/2)):6;
    // Preserve the ordinary 300-second six-unit lesson; a shortened
    // personal exercise pays the same per-unit interval and native cost.
@@ -1321,11 +1321,11 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  for(const [key,{recovery,kinds}] of Object.entries(internalTraining)){
   const m=s[trainingOwners[key]]?.[actorId];if(!m)continue;
   if(m.law!=='foundation-'+key)continue;
-  const local=targetValues(s).filter(t=>plainTraining(t,key)&&t[key].law===m.law&&t.location===actor.location);
+  const local=targetValues(s,key).filter(t=>plainTraining(t,key)&&t[key].law===m.law&&t.location===actor.location);
   if(!local.some(t=>t[key].kind===recovery))continue;
   const portable=new Set(kinds);
   const known=new Set(local.map(t=>JSON.stringify(t[key])));
-  for(const t of targetValues(s)){
+  for(const t of targetValues(s,key)){
    if(!plainTraining(t,key)||t[key].law!==m.law||!portable.has(t[key].kind)||known.has(JSON.stringify(t[key])))continue;
    // Conventional anatomy only. Inherited routes retain their own disclosure.
    const p=t[key];
@@ -1350,7 +1350,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   // modest exercise is defined by the law, not by copying a remote lesson
   // or requiring membership in a nearby academy. Earlier eligible
   // incomplete principles remain discoverable for unusual histories.
-  const local=new Set(targetValues(s).filter(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind==='study').map(t=>t[key].subject));
+  const local=new Set(targetValues(s,key).filter(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind==='study').map(t=>t[key].subject));
   for(const subject of principles.slice(0,m.proofs.length)){
    if(local.has(subject)||!((m.study[subject]??0)<l.studyRequirements[subject]))continue;
    const target={location:actor.location,progress:0,[key]:{law:m.law,kind:'study',subject,effort:4,seconds:120,dc:8}};
@@ -1367,8 +1367,8 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  for(const [key,{kinds}] of Object.entries(manualPractice)){
   const m=s[trainingOwners[key]]?.[actorId];if(!m)continue;
   const signature=p=>JSON.stringify([p.kind,p.subject]);
-  const local=new Set(targetValues(s).filter(t=>t.location===actor.location&&t[key]?.law===m.law&&kinds.includes(t[key].kind)&&plainTraining(t,key)).map(t=>signature(t[key])));
-  for(const t of targetValues(s)){
+  const local=new Set(targetValues(s,key).filter(t=>t.location===actor.location&&t[key]?.law===m.law&&kinds.includes(t[key].kind)&&plainTraining(t,key)).map(t=>signature(t[key])));
+  for(const t of targetValues(s,key)){
    if(!knownManualPractice(s,actorId,key,t)||local.has(signature(t[key])))continue;
    add(key,{location:actor.location,progress:0,[key]:structuredClone(t[key])});
    local.add(signature(t[key]));
@@ -1380,7 +1380,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  if(s.embodiedAscension===true)for(const key of ['arcane','runic']){
   const m=s[trainingOwners[key]]?.[actorId],kind=key==='arcane'?'study-principle':'study-glyph',subjects=nativeGrammarSubjects(s,actorId,key);
   for(const subject of subjects){
-   if(targetValues(s).some(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind===kind&&t[key].subject===subject))continue;
+   if(targetValues(s,key).some(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind===kind&&t[key].subject===subject))continue;
    add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,subject,effort:4,seconds:120,dc:8}});
   }
  }
@@ -1389,7 +1389,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  // Its existing duration, difficulty and amount also bound the conversion.
  const genesis=s.transmutation?.[actorId];
  if(genesis?.proofs.includes('perception')&&s.martial?.[actorId]?.awake){
-  const local=targetValues(s).filter(t=>t.location===actor.location&&plainTraining(t,'transmutation')&&t.transmutation.law===genesis.law);
+  const local=targetValues(s,'transmutation').filter(t=>t.location===actor.location&&plainTraining(t,'transmutation')&&t.transmutation.law===genesis.law);
   for(const t of local){
    const p=t.transmutation;
    if(p.kind!=='generate-charge'||local.some(x=>x.transmutation.kind==='convert-vital'&&x.transmutation.amount===p.amount))continue;
@@ -1415,14 +1415,14 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  // Public intrinsic next-realm arts can be studied at a real local
  // circulation site. Never copy secret or knowledge-restricted manuals.
  const mc=s.martial?.[actorId],ml=s.martialLaws?.[mc?.law];
- if(mc?.awake&&ml?.mc01&&(targetValues(s).some(t=>t.location===actor.location&&plainTraining(t,'martial')&&t.martial.law===mc.law&&t.martial.kind==='circulate')||ml.mc01.refinementDepthPercent&&Object.values(result).some(x=>x.key==='martial'&&x.target.martial.kind==='circulate'))){
+ if(mc?.awake&&ml?.mc01&&(targetValues(s,'martial').some(t=>t.location===actor.location&&plainTraining(t,'martial')&&t.martial.law===mc.law&&t.martial.kind==='circulate')||ml.mc01.refinementDepthPercent&&Object.values(result).some(x=>x.key==='martial'&&x.target.martial.kind==='circulate'))){
   const next=mcCompletionCandidates(s,actorId).find(p=>p.kind==='advance-embodiment'||p.kind==='advance-apex');
   const art=next&&(ml.mc01.embodiment?.[next.subject]??ml.mc01.apex?.[next.subject])?.technique;
   if(art&&s.martialTechniques?.[art]&&!s.martialTechniques[art].knowledge){
    for(const kind of ['study-technique','prove-technique']){
     const matches=t=>plainTraining(t,'martial')&&t.martial.law===mc.law&&t.martial.kind===kind&&t.martial.subject===art;
-    if(targetValues(s).some(t=>t.location===actor.location&&(ml.mc01.refinementDepthPercent?t.martial?.law===mc.law&&t.martial.kind===kind&&t.martial.subject===art:matches(t))))continue;
-    const source=targetValues(s).find(matches);
+    if(targetValues(s,'martial').some(t=>t.location===actor.location&&(ml.mc01.refinementDepthPercent?t.martial?.law===mc.law&&t.martial.kind===kind&&t.martial.subject===art:matches(t))))continue;
+    const source=targetValues(s,'martial').find(matches);
     if(source)add('martial',{location:actor.location,progress:0,martial:structuredClone(source.martial)});
    }
   }
@@ -1949,6 +1949,17 @@ function localReproductions(s,a){
  });
 }
 function validOriginalFormula(x){return record(x)&&Object.keys(x).every(k=>['name','components','evolves','sustained'].includes(k))&&(!Object.hasOwn(x,'sustained')||x.sustained===true)&&(!Object.hasOwn(x,'evolves')||validId(x.evolves)&&x.evolves.startsWith('original-spell-'))&&typeof x.name==='string'&&x.name.length<=80&&Array.isArray(x.components)&&x.components.length>=2&&x.components.length<=24&&x.components.every(validId);}
+// Calendar candidates are read-only until selected. Newly invented work
+// goes back to the encounter scheduler. Its proposal only appends manual
+// definitions and reveals the text to its author. Detach every destination
+// of registration, including the author's knowledge and testament offers.
+function manualDraft(s,actorId,book){
+ if(!calendarPlanning.has(s))return planningDraft(s);
+ const actor=s.actors[actorId];
+ return {...s,actors:{...s.actors,[actorId]:{...actor,knowledge:[...actor.knowledge]}},
+  world:{...s.world,entities:{...s.world.entities},facts:{...s.world.facts}},
+  targets:{...s.targets},[book]:{...s[book]}};
+}
 function originalFormulaPlan(s,actorId,x){
  if(!validOriginalFormula(x)||!s.world||!s.actors[actorId]?.living?.health.hp)return null;
  const formula=originalFormula(s,actorId,x.name,x.components,x.sustained===true);if(!formula)return null;
@@ -1963,7 +1974,7 @@ function originalFormulaPlan(s,actorId,x){
  // unknown formulation remains possible; already known grammar does not.
  const m=s.arcane[actorId],known=s.actors[actorId].knowledge;
  if(Object.entries(s.arcaneSpells??{}).some(([k,p])=>p.law===formula.law&&(m.spells[k]||p.manual&&known.includes(p.manual))&&!!p.sustained===!!formula.sustained&&JSON.stringify([...p.components].sort())===JSON.stringify(formula.components)))return null;
- const n=planningDraft(s),targets={};formula.manual=manual;
+ const n=manualDraft(s,actorId,'arcaneSpells'),targets={};formula.manual=manual;
  for(const kind of ['weave','practice','prove'])targets[id+'-'+kind]={location:s.actors[actorId].location,progress:0,arcane:{law:formula.law,kind:kind+'-spell',subject:id,seconds:Math.max(formula.seconds,8),dc:8,...(kind==='practice'?{effort:6}:{})}};
  if(formula.sustained)targets[id+'-sustain']={location:s.actors[actorId].location,progress:0,arcane:{law:formula.law,kind:'sustain-spell',subject:id,seconds:Math.max(formula.seconds,8),dc:8}};
  try{applyRegistration(n,{entities:{[id]:{kind:'manual',name:formula.name,summary:'Original Arcane formula devised by '+s.actors[actorId].living.name+'.',links:[{kind:'actor',id:actorId},...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original formula '+formula.name+': '+formula.components.join(', ')+'.'}},arcaneSpells:{[id]:formula},targets});applyReveal(n,{actorId,facts:[manual]});validateArcane(n);validateRegistry(n);}catch{return null;}
@@ -2370,7 +2381,7 @@ function originalTechniquePlan(s,a,x){
  const id='original-technique-'+hash([a,technique.law,technique.name,pathways,x.application,...(x.bodyForm?[x.bodyForm]:[]),...(x.form?[x.form]:[]),...(x.manifestation==='application'?['shared',x.template]:[])]).slice(0,32),manual='fact-'+id,targetId=id+'-study';
  if(s.martialTechniques?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]&&(!conceptual||JSON.stringify(s.martialTechniques[id].bladeConcept)===JSON.stringify(technique.bladeConcept))?{id,targetId,state:s}:null;
  if(Object.entries(s.martialTechniques??{}).some(([k,p])=>conceptual?p.personalBlade===a&&p.bladeConcept?.parent===x.template&&p.bladeConcept.effect===x.application&&!!p.bladeConcept.shared===(x.manifestation==='application')&&(x.application!=='concord'||JSON.stringify(p.bladeConcept.components)===JSON.stringify([...x.components].sort())&&p.bladeConcept.form?.kind===x.form?.kind):personal?p.personalBlade===a&&!p.bladeConcept&&p.bodyForm?.focus===x.bodyForm?.focus&&p.bodyForm?.evolves===x.bodyForm?.evolves:p.law===m.law&&(m.depth?.techniques[k]||p.knowledge&&actor.knowledge.includes(p.knowledge))&&p.applications.includes(x.application)&&JSON.stringify([...p.pathways].sort())===JSON.stringify(pathways)))return null;
- const n=planningDraft(s),targets={};technique.knowledge=manual;
+ const n=manualDraft(s,a,'martialTechniques'),targets={};technique.knowledge=manual;
  for(const kind of ['study','prove'])targets[id+'-'+kind]={location:actor.location,progress:0,martial:{law:m.law,kind:kind+'-technique',subject:id,seconds:8,cost:0,dc:8,vitalCost:technique.vitalCost,...(kind==='study'?{effort:2}:{})}};
  try{
   applyRegistration(n,{entities:{[id]:{kind:'manual',name:technique.name,summary:(personal?'Personal Martial manifestation foundation developed by ':'Personal Martial routing developed by ')+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:(personal?'Personal blade manifestation foundation ':'Personal technique ')+technique.name+': '+(conceptual?(x.manifestation==='application'?'developed application ':'conceptual ')+x.application+' of '+source.name:personal?'contact-bound Vital Force shaping':pathways.join(', '))+'; '+x.application+'.'}},martialTechniques:{[id]:technique},targets});
@@ -5350,7 +5361,11 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(!planned.practice&&!historical&&!interrupted)planned=singleStudy(s,q,planned,studyStart);
  const {a,t,action,care,physical,native,social,travel,enterprise,enterpriseIntent,profession,goods,goodsIntent,organisation,organisationIntent,politics,politicsIntent,estate,estateIntent,ascension,ascensionIntent,martial,martialAction,martialFeat,martialTrial,soul,soulAction,soulAccess,soulInsight,arcane,arcaneAction,arcaneUse,arcaneExperiment,runic,runicAction,runicUse,runicTrial,dimensional,dimensionalAction,transmutation,transmutationAction,covenant,covenantAction,mysticism,mysticismAction,godhood,godhoodAction,patronage,patronageAction,patronageEffect,technique,affiliation,context,contextIntent,professionIntent,challengeIntent,careIntent,socialIntent,moveIntent,modifier,certain,utility,grand,support,dimensionalWard,gateTravel,biologicalProtection,combat,warfare,screen,interception,arena,sponsorship,circlePrize,exertion}=planned;
  const n=historical?planningDraft(s):actionDraft(creationState??s,q.requestId,
-  calendar?.continuing?{actorId:q.actorId,targetId:q.targetId,partner:social?.npcId??care?.patientId}:undefined);
+  calendar?.continuing?{actorId:q.actorId,targetId:q.targetId,partner:social?.npcId??care?.patientId,
+   // Only ordinary solo drills and quiet time can take the narrow path.
+   // Rebuild the full comparison state on a new day or cross-owner work.
+   simple:waiting?Math.floor(s.time/86400)===Math.floor((s.time+action.seconds)/86400):
+    q.intent.startsWith('cultivate-')&&plainTraining(t,q.intent.slice(10))}:undefined);
  // A voluntary surrender is revocable by the actor's next consequential
  // non-surrender action, not an irrevocable promise or automatic consent.
  if(!direction&&combat?.mode!=='surrender'&&!socialIntent&&q.intent!=='rest')delete n.actors[q.actorId].combatSurrender;
@@ -5704,7 +5719,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  }
  const backlash=(id,damage)=>applyPhysical(n.actors[id],{onSuccess:{damage,damageKind:'backlash'}},true);
  // All three checks observe the same registered targets at settlement.
- const definitions=Object.values(n.targets);
+ const definitions=calendar?.manifestationIds?.map(id=>n.targets[id])??Object.values(n.targets);
  settleManifestations(n,entry,backlash,definitions);
  settleAnchors(n,entry,q.actorId,backlash,definitions);
  if(entry.manifestationBacklash||entry.manifestationFractures)reconcileControl(n);
@@ -5718,6 +5733,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  }
  settleHeldItems(s,n,entry,q.actorId,false,definitions);
  clearSeedHolds(n,result.possessedAction);
+ // The receipt is complete enough for this cut's own household queries.
+ calendar?.appendReceipt?.(n,q.requestId);
  if(!historical)settleMobility(s,n,q,result);
  if(n.geopolitics)recordAnnals(s,n,q,result);
  return {state:n,result,...(requiresEncounter?{requiresEncounter:true}:{}),...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
@@ -7320,7 +7337,7 @@ function npcWorkshopInvention(s,a,principal){
  if(!stock||!actor.career||!s.world)return null;
  const known=k=>actor.knowledge.includes(k),recipes=s.goods.recipes,items=s.goods.items;
  const proofs=new Set(Object.values(items).filter(i=>i.creationRecord?.maker===a).map(i=>i.creationRecord.design));
- const local=Object.entries(s.targets).filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.goods.order&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
+ const local=targetEntries(s,'goods').filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.goods.order&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
  const materialSelection=r=>{
   const selection=chooseNpcCreationMaterials(s,r,a,a,{reserve}),selected=selection&&resolveCreationMaterials(s,r,selection);
   return selected&&Object.entries(selected.recipe.inputs).every(([k,n])=>(stock[k]??0)-n>=(reserve[k]??0))?selection:null;
@@ -7897,7 +7914,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   if(!a.mana&&s.runic?.[actorId])for(const t of portableChargeCandidates(s,actorId,true))
    offers.push(['native-training-'+hash(['runic',t]).slice(0,32),t]);
   const candidates=offers.filter(([id,t])=>!authored.has(id)&&(t.healthCare?.manaRecovery?Object.keys(t).every(k=>['location','progress','healthCare'].includes(k)):personalOwners.some(([key])=>plainTraining(t,key))));
-  const option=peacefulReadiness(s,actorId,candidates,(id,t,intent)=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal));
+  const option=peacefulReadiness(s,actorId,candidates,(id,t,intent)=>previewExercise(s,actorId,id,t,intent,principal));
   if(option){
    const {id,t,intent,priority}=option;
    if(!s.targets[id])targets[id]=t;
@@ -8037,18 +8054,10 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   });
   const local=localTargets.flatMap(([id,t])=>nativeRules.filter(({key,rule,law,recovery})=>plainTraining(t,key)&&t[key].law===law&&rule.kinds.includes(t[key].kind)&&(id.startsWith('native-training-')||recovery)).map(({key})=>[id,{key,target:t}]));
   const funding={resource:'mana','vital-force':'vital','soul-units':'SU','spatial-resonance':'SRU','dimensional-strain':'spatial-strain','genesis-charge':'GCU','metabolic-reserve':'metabolic','regulatory-strain':'regulatory-strain','covenant-resonance':'CRU','covenant-strain':'covenant-strain'};
-  const blocked=[];let ready=false,preview;
+  const blocked=[];let ready=false;
   for(const [id,{key,target:t}] of [...local,...Object.entries(portable)]){
    if(!internalTraining[key]?.kinds.includes(t[key].kind)||authored.has(id))continue;
-   // A candidate sees only its own portable target. Reuse a private
-   // registry for this decision instead of copying the world per route.
-   let planning=s;
-   if(!s.targets[id]){
-    planning=preview??={...s,targets:{...s.targets}};
-    planning.targets[id]=t;
-   }
-   const p=planAction(planning,{actorId,targetId:id,intent:'cultivate-'+key},principal);
-   if(planning===preview)delete preview.targets[id];
+   const p=previewExercise(s,actorId,id,t,'cultivate-'+key,principal);
    if(!p.reason){add(key,t,id,'growth',10);ready=true;break;}
    if(funding[p.reason])blocked.push({key,resource:funding[p.reason]});
   }
@@ -8071,7 +8080,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   const m=s[trainingOwners[key]]?.[actorId],l=s[key+'Laws']?.[m?.law];
   if(!m?.proofs.length||!(l?.studyRequirements?.[first]>=floor))continue;
   const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key===key).map(([id,x])=>[id,x.target])];
-  const plan=(id,t,intent='cultivate-'+key)=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal);
+  const plan=(id,t,intent='cultivate-'+key)=>previewExercise(s,actorId,id,t,intent,principal);
   const resources={'spatial-resonance':'SRU','dimensional-strain':'spatial-strain','genesis-charge':'GCU','metabolic-reserve':'metabolic','regulatory-strain':'regulatory-strain','covenant-resonance':'CRU','covenant-strain':'covenant-strain',resource:'mana'};
   const blocked=new Set();let ready=false;
   for(const [id,t] of candidates){
@@ -8124,7 +8133,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   const m=s[trainingOwners[key]]?.[actorId],l=s[key+'Laws']?.[m?.law];if(!l?.masteryGrowth)continue;
   const kind=key==='arcane'?'study-principle':'study-glyph',subjects=new Set(nativeGrammarSubjects(s,actorId,key));
   const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>['arcane','runic'].includes(x.key)).map(([id,x])=>[id,x.target])];
-  const plan=(id,t,intent='cultivate-'+key)=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal);
+  const plan=(id,t,intent='cultivate-'+key)=>previewExercise(s,actorId,id,t,intent,principal);
   let blocked=false,ready=false,unstable=false;
   for(const [id,t] of candidates){
    if(authored.has(id)||!plainTraining(t,key)||t[key].law!==m.law)continue;
@@ -8184,7 +8193,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   const matches=t=>plainTraining(t,'runic')&&t.runic.law===m.law&&t.runic.kind==='advance-order'&&t.runic.subject===next;
   const candidates=[...localTargets.filter(([,t])=>matches(t)),...Object.entries(portable).filter(([,x])=>x.key==='runic'&&matches(x.target)).map(([id,x])=>[id,x.target])];
   const steep=!!s.runicLaws[m.law].masteryGrowth;
-  const plan=(id,t,intent='cultivate-runic')=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal);
+  const plan=(id,t,intent='cultivate-runic')=>previewExercise(s,actorId,id,t,intent,principal);
   let needed=0,ready=false;
   for(const [id,t] of candidates){
    if(authored.has(id)&&!steep)continue;
@@ -8313,7 +8322,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  if(firmament&&firmament.proofs.length<s.divineFirmamentLaws[firmament.law].maxRank){
   const structural=new Set(['refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence']);
   const candidates=[...localTargets.filter(([,t])=>plainTraining(t,'godhood')&&t.godhood.law===firmament.law),...Object.entries(portable).filter(([,x])=>x.key==='godhood').map(([id,x])=>[id,x.target])];
-  const plan=(id,t)=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent:'cultivate-godhood'},principal);
+  const plan=(id,t)=>previewExercise(s,actorId,id,t,'cultivate-godhood',principal);
   const feasible=(id,t)=>!authored.has(id)&&!plan(id,t).reason;
   const steep=s.divineFirmamentLaws[firmament.law].alignmentRequirements?.[0]>=4800;
   const blocked=steep&&candidates.some(([id,t])=>t.godhood.kind==='refine-firmament'&&plan(id,t).reason==='divine-essence');
@@ -8357,7 +8366,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  if(sacredLaw?.liturgyRequirements&&sacredStudent.proofs.length<sacredLaw.maxConsecration){
   const r=sacredStudent.proofs.length;
   const lessons=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='mysticism').map(([id,x])=>[id,x.target])];
-  const plan=(id,t,intent='cultivate-mysticism')=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal);
+  const plan=(id,t,intent='cultivate-mysticism')=>previewExercise(s,actorId,id,t,intent,principal);
   const steep=sacredLaw.liturgyRequirements[0]>=3600,unfinished=(sacredStudent.liturgy?.[r]??0)<sacredLaw.liturgyRequirements[r];
   let needsMana=false;
   if(unfinished){
@@ -9215,7 +9224,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
  // livelihood-linked learning and teaching between encounters. Do not
  // initiate peaceful study during recovery, pursuit or a live combat goal.
  // Both native study and physical learning use the same local offers.
- const localStudy=ordinaryDecision&&!strategic?targetEntries(s).filter(([,t])=>t.location===a.location):undefined;
+ const localStudy=ordinaryDecision&&!strategic?targetsAt(s,a.location):undefined;
  const growth=localStudy?npcDevelopmentChoices(s,q.actorId,principal,applicationMethods,localStudy):{choices:[],targets:{}};
  if(openCombat&&!pending&&!contactAwareness)
   growth.choices.push(...positionResponses(s,id,awareness,responseOpponents(s,id,awareness)));
@@ -10268,11 +10277,30 @@ function calendarStudy(s,selected,span,carried){
 // weather, ecological pressure, machinery or event status has a real clock
 // and revision. Only the outer request is a player decision. No queued
 // choices survive the transaction, only checked unfinished routine time.
+// Never expose a speculative exercise to a neighbouring candidate. A
+// private selection view only needs one spare dictionary per instant.
+const calendarPlanning=new WeakMap();
+function previewExercise(s,actorId,targetId,t,intent,principal){
+ const q={actorId,targetId,intent};
+ if(s.targets[targetId])return planAction(s,q,principal);
+ const scratch=calendarPlanning.get(s);
+ if(!scratch)return planAction({...s,targets:{...s.targets,[targetId]:t}},q,principal);
+ const preview=scratch.preview??={...s,targets:{...s.targets}};
+ preview.targets[targetId]=t;
+ try{return planAction(preview,q,principal);}
+ finally{delete preview.targets[targetId];}
+}
 function runCalendar(start,request,principal,action,completeBy){
+ return withCalendarHistory(start,appendReceipt=>advanceCalendar(start,request,principal,action,completeBy,appendReceipt));
+}
+function advanceCalendar(start,request,principal,action,completeBy,appendReceipt){
  const end=start.time+action.seconds,ready=new Map(),running=new Map(),managed=new Set(),reserved=new Map(),idle=new Set();
  let s=start,interruption,finished=0;
  // Keep only target identities for the duration of this wait. Terms,
  // funds, uses and each observer's knowledge are re-read on every notice.
+ // The calendar cannot compose manifestations. All such definitions
+ // precede this wait. Read current progress by ID, never snapshot a hold.
+ const manifestationIds=targetEntries(s).filter(([,t])=>t.context?.manifestation||t.context?.manifestationLink).map(([id])=>id);
  const openings=new Map();
  for(const [key,t] of targetEntries(s))if(t.opportunity&&t.profession&&!t.secret){
   const vendor=t.profession.employer;
@@ -10297,7 +10325,7 @@ function runCalendar(start,request,principal,action,completeBy){
    idle.delete(id);
    const a=s.actors[id],routine=a.agency.routine;
    if(!due(a,s.time)||absentBody(a)||a.possession||activeControl(s,id)||activeRecovery(s,id))continue;
-   view??=calendarView(s);
+   if(!view){view=validationView(s);calendarPlanning.set(view,{});}
    const chosen=selectNpc(view,calendarRequest(s,id),'world',undefined,undefined,undefined,undefined,routine.pending);
    // Between encounters even a combat-trained practitioner can tend
    // their own depleted reserves. All other tactical choices stay on
@@ -10348,7 +10376,7 @@ function runCalendar(start,request,principal,action,completeBy){
   for(const slot of running.values())next=Math.min(next,slot.until);
   const remaining=next-s.time;
   const q=s===start?request:{...calendarRequest(s,request.actorId,true),intent:'wait',targetId:'wait-'+(remaining>3600?'period-':'')+remaining};
-  const tick=resolveAction(s,q,principal,true,undefined,true,completeBy,undefined,undefined,false,false,undefined,undefined,{until:next,continuing:s!==start});
+  const tick=resolveAction(s,q,principal,true,undefined,true,completeBy,undefined,undefined,false,false,undefined,undefined,{until:next,continuing:s!==start,appendReceipt,manifestationIds});
   if(tick.state===s){
    if(s===start)return tick;
    interruption=tick.result.reason;break;
@@ -10390,7 +10418,7 @@ function runCalendar(start,request,principal,action,completeBy){
     ready.set(id,s.time);continue;
    }
    const selected=fresh??{goal:slot.goal,q:work,traveling:slot.traveling,contextualTarget,planned:slot.plan.action.sustained?{...slot.plan,a:p.a,t:p.t}:p};
-   const out=resolveAction(s,q,'world',false,selected,true,undefined,slot.from,s.time,false,false,undefined,undefined,{continuing:true});
+   const out=resolveAction(s,q,'world',false,selected,true,undefined,slot.from,s.time,false,false,undefined,undefined,{continuing:true,appendReceipt,manifestationIds});
    if(out.state===s)throw Error('calendar work rejected: '+out.result.reason);
    s=out.state;finished++;
    // Idle workers can respond to new local demand within this same wait.
@@ -10429,11 +10457,6 @@ function runCalendar(start,request,principal,action,completeBy){
   result.waiting.period={requested:waitDuration(request),boundary:true};interruption='period-boundary';
  }
  return {state:s,result,calendarActors:managed,interruption};
-}
-function calendarView(s){
- const view=validationView(s),rows=historyView(view,undefined,undefined,true);
- for(const [id,h] of Object.entries(s.history))collectRelationships(rows,id,h);
- return view;
 }
 function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied){
  if(!before||!focusActor||s.time<=before.time)return undefined;

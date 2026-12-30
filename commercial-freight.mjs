@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {importAllowed,freightPermitted} from './trade-policy.mjs';
 import {householdBudget} from './household-economy.mjs';
 import {procurementOpen} from './production-networks.mjs';
@@ -19,15 +20,29 @@ const network=s=>s.economy?.circulation?.enterprises;
 const eligible=['market','shop','site','business'];
 const resaleKey=key=>key+'-retail';
 
-function publicCounter(s,key){
+// A single invocation checks many pairs of counters against the same
+// registry. Installations add their listings only after every pair passes.
+// Keep the exclusions local to this pass so later orders see new reservations.
+function reservedCounters(s){
+ let keys;
+ return key=>{
+  if(!keys){
+   keys=new Set();
+   for(const rule of Object.values(s.worldEventLaws??{}))keys.add(rule.response);
+   for(const t of targetValues(s))if(t.warfare)keys.add(t.warfare.purchase);
+  }
+  return keys.has(key);
+ };
+}
+
+function publicCounter(s,key,reserved){
  const t=s.targets[key],p=t?.goods,f=network(s).firms,entity=s.world?.entities?.[p?.vendor];
  if(!own(s.targets,key)||!only(t,['location','progress','goods'])||
     !only(p,['kind','cost','seconds','uses','quantity','item','vendor','dc','price','tradeStudy','retail','market'])||
     p.kind!=='buy'||p.cost!==0||p.dc!==0||p.retail===false||!positive(p.price)||!positive(p.quantity)||
     !own(f,p.vendor)||!eligible.includes(entity?.kind)||!own(s.goods.stocks,p.vendor)||!own(s.economy.balances,p.vendor)||
     own(s.actors,p.vendor)||own(s.organisations,p.vendor)||own(s.militaryDepots,p.vendor)||own(s.civilianSettlements,p.vendor)||
-    s.justiceActions?.[key]||Object.values(s.worldEventLaws??{}).some(x=>x.response===key)||
-    Object.values(s.targets).some(x=>x.warfare?.purchase===key))return false;
+    s.justiceActions?.[key]||reserved(key))return false;
  // A guild shop may be registered through its public guildhall.
  const local=l=>l.kind==='entity'&&l.id===t.location;
  return entity.links?.some(l=>local(l)||l.kind==='entity'&&s.world.entities[l.id]?.kind==='guild'&&s.world.entities[l.id].links.some(local));
@@ -53,9 +68,9 @@ function connected(s,from,to){
  return false;
 }
 
-function terms(s,key,r){
+function terms(s,key,r,reserved){
  if(!id(key)||!only(r,['source','outlet','limit','price','resale'])||!id(r.source)||!id(r.outlet)||
-    !publicCounter(s,r.source)||!publicCounter(s,r.outlet)||!positive(r.limit)||!positive(r.price)||
+    !publicCounter(s,r.source,reserved)||!publicCounter(s,r.outlet,reserved)||!positive(r.limit)||!positive(r.price)||
     own(r,'resale')&&(!id(resaleKey(key))||!positive(r.resale)||r.resale<=r.price||
      r.resale>Math.floor(Number.MAX_SAFE_INTEGER/2)||r.limit>Math.floor(Number.MAX_SAFE_INTEGER/2)))throw Error('invalid commercial route');
  const source=s.targets[r.source],outlet=s.targets[r.outlet],{item,quantity}=source.goods;
@@ -75,9 +90,9 @@ export function installRoutes(s,orders){
  if(orders===undefined)return [];
  const e=network(s);
  if(!record(e?.routes)||!record(orders))throw Error('invalid commercial routes');
- const added=[],demand=new Set();
+ const added=[],demand=new Set(),reserved=reservedCounters(s);
  for(const [key,r] of Object.entries(orders)){
-  const listings=terms(s,key,r),{location,goods:p}=listings[key],source=s.targets[r.source];
+  const listings=terms(s,key,r,reserved),{location,goods:p}=listings[key],source=s.targets[r.source];
   const pair=location+'/'+p.item;
   if(own(e.routes,key)||demand.has(pair)||Object.keys(listings).some(k=>own(s.targets,k)||added.some(([other])=>other===k))||!source.goods.uses||!s.targets[r.outlet].goods.uses||
      !connected(s,source.location,location)||Object.values(s.targets).some(t=>t.location===location&&
@@ -92,9 +107,9 @@ export function installRoutes(s,orders){
 export function validateRoutes(s){
  const e=network(s);if(!e)return;
  if(!record(e.routes))throw Error('invalid commercial routes');
- const demand=new Set();
+ const demand=new Set(),reserved=reservedCounters(s);
  for(const [key,r] of Object.entries(e.routes)){
-  const listings=terms(s,key,r),bid=listings[key],pair=bid.location+'/'+bid.goods.item;
+  const listings=terms(s,key,r,reserved),bid=listings[key],pair=bid.location+'/'+bid.goods.item;
   if(demand.has(pair))throw Error('duplicate destination order');
   demand.add(pair);
   for(const [k,t] of Object.entries(listings)){

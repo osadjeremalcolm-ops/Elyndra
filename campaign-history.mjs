@@ -3,8 +3,12 @@
 // and visibility still belong to the individual rules on every query.
 const index=Symbol('history for one read');
 
+function relationshipRows(){
+ return {social:[],parties:[],rescue:[],mentorships:[],commitments:[],demonstrations:[],professional:new Map(),legacyShifts:[]};
+}
+
 export function historyView(state,arts,checks,reading){
- const rows=reading?{social:[],parties:[],rescue:[],mentorships:[],commitments:[],demonstrations:[],professional:new Map(),legacyShifts:[]}:null;
+ const rows=reading?relationshipRows():null;
  // The view is private to this synchronous read. Neither a new draft nor a
  // spread of the state carries the index into a changed campaign.
  Object.defineProperty(state,index,{value:{arts,checks,...rows}});
@@ -27,18 +31,54 @@ export function collectRelationships(rows,id,h){
  if(r.commitment||x?.commitment||r.gameplayService?.length||x?.dialogue?.completedServices?.length)rows.commitments.push(h);
 }
 
+// One synchronous wait. Keep the opening journal and the first detached
+// draft distinct: an ordinary caller may own the former, and the first
+// request can have a numeric key that precedes older entries. Subsequent
+// cuts append only passage-* and routine-* keys to the private journal.
+// Use journal identity so plans with a contextual target see the same
+// completed work. No decisions, availability or remaining uses are cached.
+const calendarRows=new WeakMap();
+function collectCalendar(rows,id,h){
+ collectRelationships(rows,id,h);
+ if(hasSkillReceipt(h))rows.checks.push(h);
+}
+export function withCalendarHistory(start,run){
+ const previous=new Map();
+ function attach(history){
+  if(!previous.has(history))previous.set(history,calendarRows.get(history));
+  const rows={...relationshipRows(),checks:[]};
+  for(const id of Object.keys(history))collectCalendar(rows,id,history[id]);
+  calendarRows.set(history,rows);
+ }
+ function appendReceipt(state,id){
+  const journal=state.history;
+  if(!previous.has(journal))attach(journal);
+  else collectCalendar(calendarRows.get(journal),id,journal[id]);
+ }
+ try{
+  attach(start.history);
+  return run(appendReceipt);
+ }finally{
+  for(const [history,prior] of previous){
+   if(prior)calendarRows.set(history,prior);
+   else calendarRows.delete(history);
+  }
+ }
+}
+const rowsFor=s=>s[index]??calendarRows.get(s.history);
+
 // Standalone planners still operate directly on their supplied history.
-export const socialHistory=s=>s[index]?.social??Object.values(s.history??{});
+export const socialHistory=s=>rowsFor(s)?.social??Object.values(s.history??{});
 // Rescue permissions need only completed treatment and departure receipts.
-export const rescueHistory=s=>s[index]?.rescue??Object.values(s.history??{});
-export const partyHistory=s=>s[index]?.parties??Object.entries(s.history??{});
-export const demonstrationHistory=s=>s[index]?.demonstrations??Object.values(s.history??{});
-export const mentorshipHistory=s=>s[index]?.mentorships??Object.values(s.history??{});
-export const commitmentHistory=s=>s[index]?.commitments??Object.values(s.history??{});
+export const rescueHistory=s=>rowsFor(s)?.rescue??Object.values(s.history??{});
+export const partyHistory=s=>rowsFor(s)?.parties??Object.entries(s.history??{});
+export const demonstrationHistory=s=>rowsFor(s)?.demonstrations??Object.values(s.history??{});
+export const mentorshipHistory=s=>rowsFor(s)?.mentorships??Object.values(s.history??{});
+export const commitmentHistory=s=>rowsFor(s)?.commitments??Object.values(s.history??{});
 export const artHistory=s=>s[index]?.arts??Object.values(s.history??{});
 export const hasSkillReceipt=h=>Object.hasOwn(h.result,'check')||Object.hasOwn(h,'resistance')||
  Object.hasOwn(h,'priorPractice')||Object.hasOwn(h.result.combat??{},'fighting');
-export const checkHistory=s=>s[index]?.checks??Object.values(s.history??{}).filter(hasSkillReceipt);
+export const checkHistory=s=>rowsFor(s)?.checks??Object.values(s.history??{}).filter(hasSkillReceipt);
 
 // A customer who ordered a piece, a teacher, an expedition partner and a
 // trainee in the same guild are not the practitioner named on this receipt.
@@ -59,8 +99,8 @@ function legacyShift(id,r){
   (!!r.gameplaySpan||r.gameplayActivity?.steps?.[0]===id);
 }
 function* personalReceipts(s,actorId){
- const byActor=s[index]?.professional;
- const legacy=byActor?s[index].legacyShifts:[];
+ const rows=rowsFor(s),byActor=rows?.professional;
+ const legacy=byActor?rows.legacyShifts:[];
  if(byActor)yield* byActor.get(actorId)??[];
  else for(const id in s.history){
   const r=s.history[id].result;
@@ -182,6 +222,14 @@ export function withParsedHistory(s,run){
   scope.base=null;
  }
 }
+// Definitions below do not own passage-of-time effects. During a solo
+// exercise only the practitioner's own native records are compared for
+// changes to embodied capacity. Shared supplies and the economy retain
+// their separate before/after snapshots, even for a simultaneous draw.
+const fixedBooks=new Set(['checkProfiles','culturalHomelands','dynasticChronicles','legacyRecords',
+ 'kinship','families','academySponsorships','martialTechniques','arcaneSpells','runicPatterns']);
+const personalBooks=new Set(['martial','souls','arcane','runic','dimensional','transmutation',
+ 'covenant','mysticism','divineFirmaments']);
 export function actionDraft(s,id,continuation){
  const working=transactions.get(s.history);
  // After the first wait owns a fully detached draft, the remaining cuts
@@ -196,7 +244,21 @@ export function actionDraft(s,id,continuation){
   }
   // Only the independently prepared participants have an action here.
   // The rest of the private draft stays in place between consecutive cuts.
-  const n=Object.assign(structuredClone(dynamic),shared,{history,targets,actors:{...actors}});
+  // Keep key order stable. These snapshots never escape a calendar cut.
+  const reuse={};
+  if(continuation.simple)for(const key of Object.keys(dynamic)){
+   const book=dynamic[key];
+   // Quiet cuts still settle loan arrears, and the purse ledger must
+   // see the exact old balances. Savings and equity trades can only
+   // change on the full path. A change of day also takes that path.
+   if(key==='economy'&&book?.balances)reuse[key]={...book,balances:{...book.balances}};
+   else if(fixedBooks.has(key))reuse[key]=book;
+   else if(personalBooks.has(key)){
+    reuse[key]=book?.[actorId]?{...book,[actorId]:structuredClone(book[actorId])}:book;
+   }else continue;
+   dynamic[key]=undefined;
+  }
+  const n=Object.assign(structuredClone(dynamic),reuse,shared,{history,targets,actors:{...actors}});
   for(const who of [actorId,partner])if(who)n.actors[who]=structuredClone(actors[who]);
   if(targets[targetId])targets[targetId]=structuredClone(targets[targetId]);
   if(world!==undefined)n.world=world;

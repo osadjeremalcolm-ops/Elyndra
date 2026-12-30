@@ -157,7 +157,7 @@ function willingFieldwork(s,a,leader){
 export function expeditionGoals(s,actorId,allowSurvey=true){
  const a=s.actors[actorId];if(!a?.agency)return [];
  const goals=partyGoals(s,actorId,allowSurvey);
- for(const [agreementId,t] of targetEntries(s)){
+ for(const [agreementId,t] of targetEntries(s,'social')){
   const p=t.social;if(p?.kind!=='expedition-agreement'||p.npc!==actorId)continue;
   if(expeditionWithdrawalWilling(s,agreementId)){
    goals.push({id:agreementId,source:'expedition',targetId:agreementId,intent:'interact',motive:'survival',priority:100,repeat:false,done:false});continue;

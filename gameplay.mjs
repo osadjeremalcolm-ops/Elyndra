@@ -446,13 +446,25 @@ export function localContextualChange(before,after,actorId,chosenTarget){
  const actor=before.actors[actorId],current=after.actors[actorId];
  if(actor.location!==current.location)return false;
  const known=new Set(actor.knowledge);
- let available,oldMarket,newMarket;
+ // Reuse only within this comparison. Keep controller changes distinct
+ // and let the existing planner decide availability, costs and disclosure.
+ let available,oldMarket,newMarket,currentOptions,stocks;
+ const currentOffers=principal=>{
+  if(principal!==current.controller)return inspectLocalActions(after,actorId,principal).options;
+  return currentOptions??=inspectLocalActions(after,actorId,principal).options;
+ };
+ const stockChanged=vendor=>{
+  stocks??=new Map();
+  if(!stocks.has(vendor))stocks.set(vendor,JSON.stringify(before.goods?.stocks?.[vendor])!==JSON.stringify(after.goods?.stocks?.[vendor]));
+  return stocks.get(vendor);
+ };
  // A real local opportunity can disappear or become affordable when
  // another actor works or trades. Compare only disclosed feasible offers,
  // never reveal remote inventory or private employer balances.
  const marketChanged=(id)=>{
-  const offers=state=>new Map(inspectLocalActions(state,actorId,actor.controller).options.filter(x=>['work','apprentice','qualify','buy','sell'].includes(x.intent)).map(x=>[x.targetId,[x.intent,x.price,x.quantity,x.wage,x.fee,x.lot?.item]]));
-  oldMarket??=offers(before);newMarket??=offers(after);
+  const offers=options=>new Map(options.filter(x=>['work','apprentice','qualify','buy','sell'].includes(x.intent)).map(x=>[x.targetId,[x.intent,x.price,x.quantity,x.wage,x.fee,x.lot?.item]]));
+  oldMarket??=offers(inspectLocalActions(before,actorId,actor.controller).options);
+  newMarket??=offers(currentOffers(actor.controller));
   return JSON.stringify(oldMarket.get(id))!==JSON.stringify(newMarket.get(id));
  };
  for(const [id,t] of Object.entries(before.targets)){
@@ -466,13 +478,13 @@ export function localContextualChange(before,after,actorId,chosenTarget){
   const p=t.profession,g=t.goods;
   if((p||['buy','sell'].includes(g?.kind))&&(!t.opportunity||known.has(t.opportunity.knowledge))&&
    (p&&(p.uses!==next.profession?.uses||t.opportunity?.uses!==next.opportunity?.uses||before.economy?.balances?.[p.employer]!==after.economy?.balances?.[p.employer])||
-    g&&(g.uses!==next.goods?.uses||JSON.stringify(before.goods?.stocks?.[g.vendor])!==JSON.stringify(after.goods?.stocks?.[g.vendor])||before.economy?.balances?.[g.vendor]!==after.economy?.balances?.[g.vendor]))&&marketChanged(id))return true;
+    g&&(g.uses!==next.goods?.uses||stockChanged(g.vendor)||before.economy?.balances?.[g.vendor]!==after.economy?.balances?.[g.vendor]))&&marketChanged(id))return true;
   const c=t.context,o=t.opportunity,dependency=c?.requiresCompletion;
   // Independent work can unlock a disclosed personal task without opening a
   // road. Reuse the ordinary local-action planner to avoid interrupting for
   // private, expired, unaffordable or otherwise infeasible opportunities.
   if(dependency&&dependency!==chosenTarget&&(!own(c,'actorId')||c.actorId===actorId)&&c.uses>0&&next.context?.uses>0&&c.requiresKnowledge.every(k=>known.has(k))&&(!o||o.intent==='attempt'&&known.has(o.knowledge)&&next.opportunity?.uses>0)&&before.targets[dependency]?.progress===0&&after.targets[dependency]?.progress>0){
-   available??=new Set(inspectLocalActions(after,actorId,current.controller).options.filter(x=>x.intent==='attempt').map(x=>x.targetId));
+   available??=new Set(currentOffers(current.controller).filter(x=>x.intent==='attempt').map(x=>x.targetId));
    if(available.has(id))return true;
   }
   if(c&&o?.intent==='attempt'&&!own(c,'actorId')&&known.has(o.knowledge)&&c.requiresKnowledge.every(k=>known.has(k))&&o.uses>0&&next.opportunity.uses===0)return true;

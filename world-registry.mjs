@@ -996,7 +996,7 @@ export function applyContext(s,q,plan,success,resolution={}){
 // Local known methods only: outcome facts remain private until resolved.
 export function researchOptions(s,actorId){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
- return targetEntries(s).filter(([,t])=>t.context?.research&&t.location===a.location&&(!own(t.context,'actorId')||t.context.actorId===actorId)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k))&&t.context.successFacts.some(k=>!a.knowledge.includes(k))).map(([targetId,t])=>{
+ return targetEntries(s,'context').filter(([,t])=>t.context?.research&&t.location===a.location&&(!own(t.context,'actorId')||t.context.actorId===actorId)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k))&&t.context.successFacts.some(k=>!a.knowledge.includes(k))).map(([targetId,t])=>{
   const c=t.context,p=c.research.practice;
   const knownSkill=k=>{const x=s.economy.professions[p.profession].techniques?.[k];return !x||a.knowledge.includes(x.source);};
   const training=p?{practice:{profession:p.profession,skills:p.skills.filter(knownSkill),challenge:p.challenge},

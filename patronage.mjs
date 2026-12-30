@@ -37,7 +37,7 @@ export function incomeRate(s,p){if(!active(s,p))return {lineage:0,territory:0,fa
 const room=p=>MAX-p.opening-p.passive-p.events;
 function credit(s,a,kind,n){const p=acct(s,a),v=Math.min(room(p),n);p[kind]+=v;s.divinities[a].dp+=v;return v;}
 // Pay elapsed boundaries using the pre-action state; changes at completion affect later days only.
-export function advancePatronage(before,s){for(const [a,p] of Object.entries(s.patronages??{})){const day=Math.floor(s.time/DAY),days=day-p.day,rate=incomeRate(before,a).total;if(days<0)throw Error('patronage chronology');if(days&&rate){const amount=Number(BigInt(days)*BigInt(rate)>BigInt(room(p))?BigInt(room(p)):BigInt(days)*BigInt(rate));credit(s,a,'passive',amount);}p.day=day;}}
+export function advancePatronage(before,s){for(const [a,p] of Object.entries(s.patronages??{})){const day=Math.floor(s.time/DAY),days=day-p.day,rate=days>0?incomeRate(before,a).total:0;if(days<0)throw Error('patronage chronology');if(days&&rate){const amount=Number(BigInt(days)*BigInt(rate)>BigInt(room(p))?BigInt(room(p)):BigInt(days)*BigInt(rate));credit(s,a,'passive',amount);}p.day=day;}}
 // A named accomplishment is a single authored opportunity, not an
 // unlimited conversion of professional CP, goods or practice into DP.
 function achievementIntent(t){
@@ -140,7 +140,7 @@ export function seaContinuityGoals(s,a){
   if(!acceptedSeaAscension(s,a,id)||t.secret||p.ambition<65||p.caution>60||disposition(offer.patron)<20||n.goals.some(g=>!g.done&&g.targetId===targetId))continue;
   goals.push({id:targetId,targetId,intent:'ascend',source:'sea-continuity',motive:'survival',priority:85,repeat:false,done:false});
  }
- for(const [targetId,t] of targetEntries(s)){
+ for(const [targetId,t] of targetEntries(s,'patronage')){
   const k=t.patronage?.kind,q={actorId:a,targetId,intent:patronageIntent};
   if(!k||t.secret||t.location!==actor.location||n.goals.some(g=>!g.done&&g.targetId===targetId)||!seaSoulAction(s,q,t))continue;
   let priority=0,motive='growth';
@@ -170,7 +170,7 @@ export function seaContinuityGoals(s,a){
 export function patronageGoals(s,a){
  const actor=s.actors[a],n=actor?.agency;if(!n||!live(s,a))return [];
  const out=[];
- for(const [targetId,t] of targetEntries(s)){
+ for(const [targetId,t] of targetEntries(s,'patronage')){
   const p=t.patronage,d=acct(s,p?.patron);
   if(!d||t.secret||t.location!==actor.location||n.goals.some(g=>!g.done&&g.targetId===targetId))continue;
   const god=a===p.patron,kind=p.kind,personality=n.personality;
