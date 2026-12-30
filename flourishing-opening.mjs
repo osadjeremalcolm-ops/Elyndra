@@ -1,3 +1,6 @@
+import {regionalBatches} from './regional-networks.mjs';
+import {rankingBatches} from './ranking-lists.mjs';
+import {combineRecords} from './story-subjects.mjs';
 // One GM registration. Existing campaigns choose the opening explicitly.
 // Preserve the normal validation, source facts and historical skill receipts.
 import {vocationalHistory} from './vocational-history.mjs';
@@ -29,6 +32,7 @@ export function registerFlourishing(n,request,register,attain){
  }
  world??={registered:{facts:[],targets:[]}};
  if(historicalAttainment)linkPublicLives(n,world);
+ registerNetworks(n,register,world);
  world.greatFlourishing=opening;
  return {world,historicalAttainment};
 }
@@ -57,4 +61,15 @@ function linkPublicLives(s,world){
   if(targetId)a.agency.goals.push({id:'follow-coverage',intent:'attempt',targetId,motive:'social',
    priority:Math.floor(a.agency.personality.sociability/2),repeat:false,done:false});
  }
+}
+
+// Keep each district inside ordinary registration bounds. Editions may cite
+// the resulting companies and people. Existing worlds can opt in separately.
+export function registerNetworks(n,register,opening){
+ const world=opening??{registered:{}};
+ for(const author of [regionalBatches,rankingBatches]){
+  for(const batch of author(n))combineRecords(world,register(n,batch));
+ }
+ if(!opening&&!world.registered.entities?.length)throw Error('no applicable regional additions');
+ return world;
 }

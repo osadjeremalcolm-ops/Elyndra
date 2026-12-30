@@ -1,4 +1,6 @@
-import {registerFlourishing} from './flourishing-opening.mjs';
+import {recordReport,developSubject} from './story-subjects.mjs';
+import {rankingBatch} from './ranking-lists.mjs';
+import {registerFlourishing,registerNetworks} from './flourishing-opening.mjs';
 import {publicNoticeBatch} from './public-life.mjs';
 import {localSource,sourceAt,registerSources,validateSources,advanceSources,recordDraw,endResidences} from './world-source.mjs';
 import {prepareAetherWork,settleAetherWork} from './aether-works.mjs';
@@ -6695,6 +6697,21 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,cont
    const prior=new Set(Object.keys(s.actors));
    ({world,historicalAttainment:openingAttainment}=registerFlourishing(n,q.inputs.greatFlourishing,register,
     (plans,receipt)=>applyHistoricalAttainment(n,plans,receipt,prior,false,false,unpublished)));
+  }
+  else if(q.intent==='gm-register'&&['report','developSubject','regionalNetworks','rankingIssue'].some(k=>Object.hasOwn(q.inputs,k))){
+   if(Object.keys(q.inputs).length!==1)throw Error('separate world registration required');
+   const [kind]=Object.keys(q.inputs),input=q.inputs[kind];
+   if(!record(input))throw Error('invalid world registration');
+   if(kind==='rankingIssue')world=register(n,rankingBatch(n,input));
+   else if(kind==='regionalNetworks'){
+    if(Object.keys(input).length)throw Error('invalid regional request');
+    world=registerNetworks(n,register);
+   }else if(kind==='report')world=recordReport(n,input,register,applyReveal);
+   else{
+    const prior=new Set(Object.keys(s.actors));
+    ({world,historicalAttainment:openingAttainment}=developSubject(n,input,register,
+     (plans,receipt)=>applyHistoricalAttainment(n,plans,receipt,prior,false,false,unpublished)));
+   }
   }
   else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'publicIssue')){
    if(Object.keys(q.inputs).length!==1||!record(q.inputs.publicIssue))throw Error('separate issue required');

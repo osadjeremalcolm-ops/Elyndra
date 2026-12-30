@@ -8,6 +8,12 @@ Follow [Chat turn workflow](README.md#chat-turn-workflow) and [Gameplay panels i
 
 For consequential play, prefer `node gm-turn.mjs SAVE.json CAMPAIGN turn NEW_DIRECTORY` with the actual batch over writing a new runner. Keep normal time, budgets, independent decisions, consent, costs, interruptions and knowledge boundaries. Read the committed prefix. Use the same version-checked Library publication below. Never put the private first line in chat. Show only confirmed player previews and narration. This applies to existing campaigns as well as new ones.
 
+## People behind the stories — 30 December 2026
+
+Use [People behind the stories](README.md#people-behind-the-stories) and [Following a name](NARRATIVE_STANDARD.md#following-a-name) in ordinary play as well as after a passage of years. Read the private connections alongside the current scene. When someone asks about a place, public name, ranked talent, patron, danger or new acquaintance, follow the local people and organisations first. Look for an existing person or earlier account under another name. Use the focused `worldbuilding` selection to do this in the same brief. Give people and communities interests outside the player's story. Bring those interests back when relevant.
+
+Keep the accounts distinct. Register an important new story when it is heard. A name can persist for years without an individual turn. If the figure starts to matter, resolve the identity once against dated evidence and previous play. Ground an omitted life in actual native skills, work, family and access. Check the person's present situation and goals before a meeting. Preserve the possible friend, rival, bystander, deceiver or enemy. Grant neither a meeting nor a relationship by registration.
+
 ## The Great Flourishing and public life — 30 December 2026
 
 Read [The Great Flourishing](README.md#the-great-flourishing) and [What the town remembers](NARRATIVE_STANDARD.md#what-the-town-remembers) for the Golden Age, public figures, sport, popular culture and historical enquiry. In year 316 the Great Flourishing is beginning. Read the actual local field, phase and date. Treat the era as a change to conditions, not a personal promotion. Use the same guidance for new characters, returning people, beasts, spirits and the eight personal disciplines. An active site can become poorer. Inspect the habitat, working, actual lesson or resource quote before announcing benefits.
