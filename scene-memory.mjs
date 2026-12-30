@@ -1,3 +1,4 @@
+import {meansGuide} from './economic-history.mjs';
 import {disclosedPeople} from './character-presentation.mjs';
 import {socialHistory} from './campaign-history.mjs';
 import {learningContext} from './learning-context.mjs';
@@ -10,7 +11,7 @@ const economyGuide=[
  "Distinguish estimates from confirmed offers. A quote spends nothing and grants no stock, rights or consent. Recheck before commitment."
 ].join(' ');
 // Share this direction with the compact brief, which omits the full guide.
-export const gmJudgement='Invent freely where the record is open. Let people act from their own motives, including off screen. Let rumours change with time, tellers and evidence. Remember who heard which version. Narrate passing details freely. Record what matters. For unlisted ideas, author what is missing and resolve real consequences once through existing rules. Respect history, ability, consent and player choices.';
+export const gmJudgement='Invent freely where the record is open. Let people act from their own motives, including off screen. Let rumours change with time, tellers and evidence. Remember who heard which version. Narrate passing details freely. Record what matters. For unlisted ideas, author what is missing and resolve real consequences once through existing rules. Respect history, ability, consent and player choices. '+meansGuide;
 export const gmGuide=[
  "LC-01. On opening or resuming use the approved scene panel. For every gameplay panel use renderChatPanel from gameplay-renderer.mjs or gm-turn.mjs panel. Send its complete html preview block unchanged, with narration outside. No Markdown substitute or decorative character borders. Follow PANEL_STANDARD.md for selected records, method, renewal and confirmed receipts. Never repeat a shown gain. Empty results and ordinary dialogue need no panel.",
  gmJudgement,

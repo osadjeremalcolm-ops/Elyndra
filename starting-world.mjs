@@ -808,6 +808,8 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  initialiseMilitaryFunds(s);
  if(s.economy.currencyUnit==='copper'&&!s.economy.circulation)installCirculation(s,{version:1});
  if(s.economy.circulation&&!s.economy.circulation.enterprises)installEnterprises(s,{version:1});
+ if(!s.economy.fortunes&&s.economy.currencyUnit==='copper')
+  s=register(s,{economicHistory:{version:1,...(s.world.entities['valedorn']?.kind==='kingdom'?{continental:true}:{})}},'economic-history');
  // Local treasury controls use the existing organisation action gateway.
  for(const [id,u] of Object.entries(s.militaryUnits??{}))ensureMilitaryControls(s,id,u);
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;

@@ -34,7 +34,7 @@ Only named listeners who are there receive `fact-report-bank-witness` as a rumou
 {"developSubject":{"subject":"ash-guide","sources":["fact-report-bank-witness"],"account":"The pilot saw a path retainer return for two stranded walkers.","character":{"id":"sorel-ash","name":"Sorel Ash","race":"beastfolk","age":42,"location":"reach-elaris-wilds","story":"Sorel spent twenty seasons guarding the outer paths. She wants the council to hear her before it names a new keeper.","gender":"woman","context":["fact-public-reach-elaris-clan"],"memberships":{"reach-elaris-clan":{"event":"biography","role":"affiliate","standing":9}},"relationships":{"reach-elaris-speaker":{"respect":54}},"training":{"discipline":"martial","years":20,"talent":"B"}}}}
 ```
 
-A rank, nickname or rumour grants no powers. Distinguish established factual context from claims. Apply normal contextual household fields for earlier events, parents, birth order, personal attitudes, work, legitimate memberships, known facts and independent goals. Confirm house descent separately through `houses`. The biography is private by default. Share only justified history. An NPC's attitude gives no reciprocal opinion. Use existing appointment and succession rules for offices. If a missing clan matters, `createClan` alongside `character` accepts `id`, `name`, `seat`, `history`, optional `anchors`, a new `chief` and up to four new `kin` in contextual household form. This creates a family, a closed institution and an empty treasury. The subject joins its family and ordinary membership. Name actual parents explicitly. A failed late check leaves no partial clan.
+A rank, nickname or rumour grants no powers. Distinguish established factual context from claims. Apply normal contextual household fields for earlier events, parents, birth order, personal attitudes, work, legitimate memberships, known facts and independent goals. Confirm house descent separately through `houses`. The biography is private by default. Share only justified history. An NPC's attitude gives no reciprocal opinion. Use existing appointment and succession rules for offices. If a missing clan matters, `createClan` alongside `character` accepts `id`, `name`, `seat`, `history`, optional `anchors`, a new `chief` and up to four new `kin` in contextual household form. This creates a family and a closed institution. Its treasury begins empty unless a separate, supported [economic history](#economic-histories) establishes earlier holdings. The subject joins its family and ordinary membership. Name actual parents explicitly. A failed late check leaves no partial clan.
 
 **Prior ability.** Omit `training` for an ordinary life. Otherwise use years of actual practice and grouped talent. Optional `hours` can lower that budget. Martial, Arcane, Soul, Runic, Dimensional, Living Transmutation, Spirit Covenant and Divine Mysticism use their own historical curricula, evidence, resources and proof. A traveller can supply an earlier Dimensional `school`. Mysticism requires the local `site` and completed `consecration`. Covenant requires the appropriate grade and shared evidence with the spirit. A more advanced former partnership can be authored between two new parties with individual biographies, spirit nature, axis, talent, communion, pact and the applicable refinement and coordination records. See `linked-character.test.mjs` for worked declarations. Read `development.actorId` after registration. Use actual combat options and expression costs. Never tune a stranger to the player's stage.
 
@@ -1367,6 +1367,59 @@ Trade protection follows active trade and alliance treaties. A local staple shor
 
 The optional economy record shows local terms and the viewer's own opportunities. Other households' means, private offers and unaudited kickbacks stay outside public notices. Decisions and effects are prospective. Existing worlds can continue without activation.
 
+## Economic histories
+
+### Read the means of a person or institution
+
+Use the same private selection with `gm-context` or in the `brief` command’s `selection`. An example for a continental opening follows.
+
+```json
+{"wealth":{"ids":["solmere-head","house-solmere","market-lythria","lythria"],"newKind":"business"},"nativeQuote":{"system":"arcane","kind":"site","hours":3}}
+```
+
+Either key works independently. `wealth.ids` takes up to 20 actual account IDs. `newKind` can be `person`, `organisation` or `business`. The focused development read carries the same guidance for new and returning practitioners. In an ordinary turn, `privateGM.cashClues` compares only the purse and savings of the current participants. A focused read adds debt, agreements, known accounts, private biography, sites, stock, stakes, affiliations and reserves as available. An unrecorded account is unknown. The GM uses this information privately. Player disclosures and the economy window retain their existing knowledge and access checks.
+
+The following are comparison points for liquid funds after recorded debt in a copper economy. Household support, hardship, local prices, productive assets and arrears matter independently. A cash band carries no social title, family authority, cultivation benefit or spending permission. Leave unpriced sites, future receipts, restricted money and unique relics out of cash.
+
+| Comparison | Lower bound | Comparison | Lower bound |
+| --- | ---: | --- | ---: |
+| Destitute | Zero or less | Affluent | 1 gold |
+| Impoverished | 1 copper | Wealthy | 10 gold |
+| Subsistence | 4 copper | Extremely wealthy | 1 platinum |
+| Working | 10 copper | Magnate | 10 platinum |
+| Comfortable | 1 silver | Sovereign-scale | 100 platinum |
+| Prosperous | 10 silver | Transcendent | 1,000 platinum |
+
+One platinum is one million copper. The upper comparison has no design ceiling. Currency amounts, totals and transfers must stay within safe whole copper arithmetic.
+
+### Establishing older holdings
+
+A new continental world recognises the earlier trading seasons, estates and institutional endowments at opening. A separately authored world retains its own setting. An existing compatible continental campaign needs explicit approval and a single trusted `gm-register` with `{"economicHistory":{"version":1,"continental":true}}`. Omit `continental` for an empty enrolment. Only the initial activation accepts either flag. A later household, organisation, business or new discovery can include the following alongside its ordinary registration. Use a standalone registration for existing people. For new businesses, recognise earlier holdings before taking on investors or lenders. Under `developSubject`, include `economicHistory` inside the development for a new person and their new clan after activation. Older accounts are never filled merely by a rumour, new name or promotion.
+
+```json
+{
+  "economicHistory": {
+    "profiles": {
+      "pilot": {"basis":"Private sale of a chart press before the story began","capital":2300000,"income":"Chart licences","assets":"The plates are held in trust","obligations":"Two apprentices depend on the household"},
+      "pilot-guild": {"basis":"Clearing fees retained over three generations","capital":850000000,"access":"Two officers hold the keys","influence":"The guild certifies new pilots","resources":"A limited tide-sensing workshop"}
+    },
+    "streams": {
+      "chart-rights": {"from":"pilot-guild","to":"pilot","amount":500,"everyDays":30,"periods":12,"basis":"Annual agreement for access to the route plates"}
+    }
+  }
+}
+```
+
+The account and parties must exist when the declaration resolves. A profile is unique per account. `capital` is the additional, previously unrecorded historical amount in copper. Supply a specific `basis` and omit capital for descriptive history alone. The other optional text fields describe background and grant no goods, title or legal access. Never count previously recorded wealth or earnings again. Never use history to cure a played loss or invent a player's funds. Historical amounts enter the account once. They adjust the initial comparison on enrolled purses, leaving subsequent earnings, gains, savings and existing receipts intact. Normal acquisitions, inheritance, loans, sales, gifts, construction and losses continue through their existing owners.
+
+Recurring agreements cover off-screen rights, rent, maintenance and licences between independently consenting NPCs, organisations and operating businesses. Each unique agreement begins prospectively and charges after the specified number of dawns. For a year of monthly terms use 12 periods of 30 days if that is the agreement. The payer's free funds and the recipient's capacity limit settlement. Existing household, wage, freight, credit and organisational reserves take priority. Shortfalls remain due. A party's death or business closure stops further collection. No agreement can debit or credit a player directly. Use the player's own actions for personal deals. These transfers confer no experience, output, tax credit or distribution rights. Never repeat a cost settled by another mechanic.
+
+### Private supernatural quotations
+
+Use `nativeQuote.system` with `martial`, `arcane`, `soul`, `runic`, `dimensional`, `transmutation`, `covenant` or `mysticism`. An estimate can use `kind` of `site` or `service`, an optional local `actorId` and `hours` from 1 to 720. A new service may include `providerId`, an existing effect `grade` and `inputs` listing distinct local lots to buy. Density affects access value and recovery cost differently. Use earned release proficiency where a provider is identified. The effect premium applies once. Compare with real wages, materials and scarcity. A rare working may be unavailable at any price.
+
+For an existing offer provide its `targetId` with `kind` of `supply`, `commission` or `service`. The actor is the worker for an existing native job. The quote honours the live target and cannot create an offer or reserve access. Recheck actual delivery, practitioner capability, consent, conditions and payment. Use the normal trade, commission or reward action. Never buy a spirit's assent, patron approval, an awakening or an unproven capability.
+
 ## Economic mobility
 
 After [enterprise networks](#regional-production-and-liquidation-auctions), an authenticated `gm-register` may add `economicMobility` once. Existing purses, skills, jobs, property, family decisions and time remain intact. Opening balances include personal coins declared through historical attainment for a newly registered person. Opening cash sets the initial peak and determines whether the purse starts below its household reserve. Earnings, transfers, recoveries and changes in wealth count subsequent play only. Each eligible actor with a purse participates, including new arrivals. Individual opportunities still depend on local conditions, capability and personal knowledge.
@@ -1391,6 +1444,8 @@ Employers may post junior and skilled work in trades they support. A sale or qua
 A shortfall below the household reserve starts a clock. Savings count towards that reserve. Recovery ends the current shortfall. After a week of hardship, a skilled person without suitable work may consider ordinary helper shifts without losing their trade. NPCs weigh obligations, income, caution, ambition and family circumstances when acting. No automatic wages, promotions, crisis fees or family payments follow from the passage of time alone.
 
 ### Personal money and family
+
+When economic histories are active, a personal loan over 1,000 copper or longer than 30 days requires the authenticated GM's affirmative decision for the individual lender. The maximum term is 365 days. Large self-priced sales and NPC-paid services also need express willingness. Check the real reserve and actual repayment. Retain the character's freedom to refuse.
 
 Use the actor's local private purse target from the existing action list. Use `enterprise` with one of the following inputs. A personal action takes a minute and needs no shop or skill roll.
 
@@ -1436,7 +1491,7 @@ The optional `creditRequests` map can be supplied later. Registration creates op
 
 - **Resale.** At the enterprise desk the holder can submit `{"kind":"offer-stake","buyer":"known-actor","units":1,"price":4}` as `enterprise` inputs. Each unit represents 10%. A sole proprietorship sells as a whole. Both parties must be present and know one another. The buyer may choose `accept-stake` or `decline-stake`, and the seller can choose `withdraw-stake`. Offers last seven days. Acceptance transfers the price to the seller and the stake with its proportional unpaid earnings to the buyer. The business retains its debt.
 - **Succession.** Eligible people who meet and know each other or have established parentage can choose `bequeath`. The engine updates options on contact. A GM may also use `{"refreshTestaments":true}`. An election privately informs its two participants. Only the current beneficiary with a valid notice may claim through `inherit` after a recorded death. Shares, accrued distributions and outstanding lender rights follow that claim. Pending deals cannot bind an heir. Unclaimed assets stay in the estate.
-- **Working capital.** A sole owner may use `request-credit` with principal, total interest and days, or `withdraw-credit`. Principal ranges from 1 to 1,000,000 copper. Interest ranges from zero to a fifth of principal rounded up. Terms run 7–90 days. The lender submits `fund-request` with the exact quoted figures. Funding transfers real copper and allows one outstanding note per firm. The original `lend` terms remain available where authorised.
+- **Working capital.** A sole owner may use `request-credit` with principal, total interest and days, or `withdraw-credit`. With economic histories, the principal and total due can reach the safe integer limit and the term is 7–365 days. Other worlds retain 1–1,000,000 copper and 7–90 days. Interest ranges from zero to a fifth of principal rounded up. A proposed amount is only an opening for negotiation. The lender submits `fund-request` with the exact quoted figures. Funding transfers real copper and allows one outstanding note per firm. The original `lend` terms remain available where authorised.
 - **Overdue debt.** Receipts can cure arrears. The lender can use `extend-credit` once to move the original deadline forward 14 days. After seven days overdue, with no spare cash for repayment, the lender may choose `file-insolvency`. Administration blocks new commitments, stake sales and payouts. Existing wage claims remain protected. Owners may recapitalise. A creditor may use `recover-stock` with an accessible standing listing for food or material worth at most the outstanding debt. The creditor receives the actual lot at its current market value. Full repayment ends administration.
 - **Closure.** After a further week in administration with an empty till, the creditor may deliberately choose `close-business` and absorb the recorded loss. Closure stops trading and hiring. Remaining goods and ownership records stay with the closed firm. There is no automatic asset auction.
 
@@ -1468,7 +1523,7 @@ The following example uses previously registered identifiers. Each map is option
 
 Use the local action's actual `targetId`, `intent: "enterprise"` and quoted `inputs`. These are single decisions with normal location and access checks. Each finance action takes five minutes. A physical contribution uses the listing time with a one-minute minimum.
 
-- `{"kind":"invest"}` buys one 10% stake from a willing business, up to 40% outside ownership in total. The default subscription price is one tenth of cash plus half the value of quoted stock, rounded up to a whole copper with a one-copper minimum. Each item uses its least expensive posted unit price once. The agreed price stays fixed.
+- `{"kind":"invest"}` buys one 10% stake from a willing business, up to 40% outside ownership in total. The default subscription price is one tenth of cash plus half the value of quoted stock, rounded up to a whole copper with a one-copper minimum. Each item uses its least expensive posted unit price once. With economic histories, the original subscription price is a minimum. From one silver in net cash after credit, the current floor is 10% of that cash, rounded up to silver at one gold. Use the actual offer’s `units` and `unitPrice`. One to four units together must fit the outside ownership limit. A changed price requires a new decision. Existing bilateral transfer offers keep their terms. A holder can also `recapitalise` with an explicit positive `amount` without acquiring another share.
 - `{"kind":"found"}` requires the named founder to contribute ten units of capital to a new empty firm. That person acquires full ownership on payment. The founder can supply a listed lot of ordinary food or materials from their own inventory through `{"kind":"stock","listing":"retail-target"}`. A holder can put another unit of cash into a firm using `{"kind":"recapitalise"}` without receiving another stake.
 - `{"kind":"claim"}` pays whole earned copper within free cash, after protecting posted wages and settling credit. Half of each increase in the firm's highest cumulative operating surplus is available proportionally to recorded owners. Sales less purchases, payroll, duties and financing costs determine the surplus. A loss has to be recovered first. Neither previous profits nor capital contributions generate a new entitlement.
 - `{"kind":"lend"}` advances ten copper from an actual purse to a participating firm with less than ten copper free. Only one note can be outstanding. Eleven copper is due after fourteen days. The normal clock services the debt from available cash after contracted wages. Any unpaid portion stays in arrears, blocking new helper shifts, ordinary procurement and distributions. New receipts or capital can cure arrears. There is no automatic refinancing, punitive compounding or seizure of private belongings.

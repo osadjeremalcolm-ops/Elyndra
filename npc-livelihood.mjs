@@ -1,3 +1,4 @@
+import {nextStreamBoundary} from './income-streams.mjs';
 import {clockPreview,targetsAt} from './validation-targets.mjs';
 import {opportunityAvailable} from './world-routines.mjs';
 import {localCalendarDate} from './immersion.mjs';
@@ -395,6 +396,11 @@ function policyGoals(s,a,owner,p){
 // owners could actually propose it at the next working instant. The preview
 // never advances the state, reserves a shift or promises work in the future.
 export function nextEmploymentBoundary(s,id,end){
+ // An idle party can reconsider their actual options after an agreed
+ // payment. The calendar still rechecks authority and live balances.
+ return Math.min(nextStreamBoundary(s,id),nextWorkBoundary(s,id,end));
+}
+function nextWorkBoundary(s,id,end){
  const a=s.actors[id],n=a.agency;
  if(!s.economy?.circulation||!s.lifecycles?.[id]||a.wildlife||n.militaryStrategy||n.politicalStrategy||n.civilianStewardship)return Infinity;
  let at=s.time;

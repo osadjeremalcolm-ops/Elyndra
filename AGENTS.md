@@ -10,6 +10,12 @@ For consequential play, prefer `node gm-turn.mjs SAVE.json CAMPAIGN turn NEW_DIR
 
 **Use GM judgement in every scene.** Read `privateGM.judgement` in the ordinary brief. You have standing freedom to invent and develop whatever the established world leaves open, including important events away from the player. Give people reasons to act. An empty search leaves room to create. Use existing records when continuity matters and existing rules when a consequence matters. Avoid running a separate simulation for incidental details. Follow [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play) when a new idea has no matching label.
 
+## Wealth in play — 30 December 2026
+
+Use [Economic histories](README.md#economic-histories) and [Who can pay](NARRATIVE_STANDARD.md#who-can-pay) when creating or returning to a character, household, business or organisation. Consider the whole range of means. Let prior work, local prices, ownership, obligations and real access shape the portrayal. Consult the private `wealth` selection for accounts, the `nativeQuote` selection for a supernatural estimate and the existing action owner for actual terms. A person may carry very little despite strong family support. Organisations, rich households and institutions can hold hundreds or thousands of platinum. Keep personal, company, family, military, government and project funds separate.
+
+Record a previously unrepresented fortune only once with a concrete origin. Keep actual play, existing credit, commitments and the player's funds intact. Background contracts require established terms and willing independent parties. No migration on opening a campaign. Use the continental recognition only with approval in an appropriate existing campaign.
+
 ## People behind the stories — 30 December 2026
 
 Use [People behind the stories](README.md#people-behind-the-stories) and [Following a name](NARRATIVE_STANDARD.md#following-a-name) in ordinary play as well as after a passage of years. Read the private connections alongside the current scene. When someone asks about a place, public name, ranked talent, patron, danger or new acquaintance, follow the local people and organisations first. Look for an existing person or earlier account under another name. Use the focused `worldbuilding` selection to do this in the same brief. Give people and communities interests outside the player's story. Bring those interests back when relevant.
