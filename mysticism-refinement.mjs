@@ -1,3 +1,4 @@
+import {recovered} from './resource-yield.mjs';
 import {innateMystic} from './mysticism-identity.mjs';
 // Divine Mysticism refinement: sacred charge is personal; divine assent and shared fields remain independently owned.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -21,8 +22,8 @@ export function ritePreparation(s,a,l,m,base,capacity){
  // A formed, evolved congenital reliquary conducts more personal charge
  // per paid rite. This never amplifies liturgy study, blessings or grants.
  const evolution=rank(m)>=2&&l.liturgyRequirements?.[0]>=3600&&innateMystic(s,a,l,'heart-of-the-living-reliquary','vessel')?(m.evolutions?.['heart-of-the-living-reliquary']??0):0;
- const prepared=Math.floor(n*(2+evolution)/2);
- return rank(m)>=9?Math.min(prepared,Math.max(1,Math.floor(capacity/6))):prepared;
+ const raw=Math.floor(n*(2+evolution)/2);
+ return recovered(s,a,'mysticism',l,raw,capacity,rank(m)>=9?Math.max(1,Math.floor(capacity/6)):capacity);
 }
 // Each finite grant has exactly one owner and one counter. A higher rank raises
 // the ceiling for subsequent approved grants, never replenishes an active grant.

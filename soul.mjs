@@ -1,3 +1,4 @@
+import {recovered,efficientCost} from './resource-yield.mjs';
 import {targetValues,targetsAt} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit} from './native-development.mjs';
 import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
@@ -321,7 +322,11 @@ export function prepareSoul(s,q,t){const a=q.actorId,m=s.souls?.[a],p={...t.soul
  else if(p.kind==='open-structure'){const d=anatomy[p.subject];if(r<d.minimum||m.open.includes(p.subject)||!d.requires.every(k=>m.open.includes(k)))return fail;}
  else if(p.kind==='assess'){if(m.assessed)return fail;}
  else if(p.kind==='awaken-trait'){if(trait(s,a,p.subject)?.expression!=='dormant'||r<l.traits[p.subject].minimum)return fail;}
- else if(p.kind==='meditate')gain=Math.min(capacity(s,a,l,m)-m.su,refinedRecoveryLimit(l,m,capacity(s,a,l,m)),p.effort*(learning+b.learning+specialty)*recoveryScale(l,m)*inheritedSoulRecovery(s,a,l,m)*Math.floor(Math.sqrt(soulAscension(s,l,m))));
+ else if(p.kind==='meditate'){
+  const cap=capacity(s,a,l,m);
+  const raw=p.effort*(learning+b.learning+specialty)*recoveryScale(l,m)*inheritedSoulRecovery(s,a,l,m)*Math.floor(Math.sqrt(soulAscension(s,l,m)));
+  gain=Math.min(cap-m.su,recovered(s,a,'soul',l,raw,cap,refinedRecoveryLimit(l,m,cap)));
+ }
  else if(p.kind==='gather-essence')gain=Math.min(p.stock,essenceCapacity(s,a,l)-m.essence,supremeEssenceIntake(s,a,l,m,p.effort+(l.aptitudes?learning-1:0)+specialty));
  else if(p.kind==='restore-soul-anchor'){if(!l.refinementLaw||r<9||m.refinement<l.refinement||m.coherence<Math.ceil(maxCoherence(s,a,l,m)/2)||!nativeWound(s,a,'soul',p.subject))return fail;p.su=soulReconstructionCost(s,a,l,m,p.su);gain=1;}
  else if(p.kind==='stabilize')gain=Math.min(maxCoherence(s,a,l,m)-m.coherence,refinedRecoveryLimit(l,m,maxCoherence(s,a,l,m)),p.effort*(learning+b.learning+specialty)*recoveryScale(l,m));
@@ -355,7 +360,8 @@ export function prepareSoulAccess(s,q,t){const r=t.soulAccess;if(!r)return null;
  // Later integrated identities can conduct a greater paid contact through
  // the same deployed domain. Echoes still divide that single pressure.
  const native=t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind),direct=native&&!r.trait&&(!r.chorus||rank(m)>12)&&!access.consume&&['projection','incarnation','split','domain','world','primordial'].includes(r.form);
- const flow=soulAscension(s,l,m),factor=direct?1+Math.floor(Math.max(0,flow-16)**2/(['world','primordial'].includes(r.form)?80:20)):1,su=baseSU*factor;
+ const flow=soulAscension(s,l,m),factor=direct?1+Math.floor(Math.max(0,flow-16)**2/(['world','primordial'].includes(r.form)?80:20)):1,su=r.chorus||r.trait||access.consume?baseSU*factor:
+  efficientCost(s,q.actorId,'soul',l,t,baseSU*factor);
  if(!Number.isSafeInteger(su))return {reason:'overflow'};const perception={kind:'study-perception'},precision=!r.form&&l.aptitudes?profiles[aptitudeGrade(s,q.actorId,l,perception)][1]+Math.ceil(soulSpecialty(s,q.actorId,l,perception)/3):0;const presence=(!native||r.chorus)?soulManifestationPresence(s,q.actorId,t.context.seconds,r.chorus?r.chorusApplication:undefined):null;return m.su<su?{reason:'soul-units'}:{su,...(factor>1?{baseSU}:{}),...(presence?{presence}:{}),modifier:Math.max(access.modifier,fieldAuthority(s,q.actorId,lawFor(s,q.actorId),m,t),presence?.control??0)+(r.focus?2*r.focus.length:0)+precision,consume:access.consume,coherence:access.coherence??0};}
 export function applySoulAccess(s,q,p){const m=s.souls[q.actorId];m.su-=p.su;if(p.coherence)m.coherence-=p.coherence;if(p.consume){const v=m.origins[p.consume];if(v.remaining>1)v.remaining--;else delete m.origins[p.consume];}return {suDelta:p.su?-p.su:0,...(p.presence?{manifestationPresence:p.presence}:{}),...(p.coherence?{coherenceDelta:-p.coherence}:{})};}
 export function soulAfter(s,a,t,plan,success,health){const m=s.souls?.[a],e=success?plan?.onSuccess:plan?.onFailure;if(!m||!rank(m)||e?.damageKind!=='spiritual'||!health||health.hpDelta>=0)return null;

@@ -1,3 +1,4 @@
+import {efficientCost} from './resource-yield.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,studySteps} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
@@ -304,7 +305,8 @@ function prepareDimensionalBase(s,q,t){
  const k0=use?p.application:p.kind,effects=dimensionalIdentityEffects(s,a,l,m,k0,p);
  const presence=use&&!p.returnMark&&!p.authority&&p.application!=='orient'?spatialManifestationPresence(s,a,action.seconds,p.anchor):null;
  const plan={p,kind:k0,sru:0,strain:0,gain:0,modifier:modifier+effects.modifier+(presence?.control??0),action,...(presence?{presence}:{})};
- const spend=(sru,strain,extra={})=>{const nativeCost=Math.max(sru?1:0,sru+spatialUpkeep(s,l,m,extra,strain)-effects.sru),cost=refinedPassage(s,a,l,m,k0,nativeCost,extra.proof),stress=Math.max(0,strain-effects.strain-(presence?.strainRelief??0));return m.sru<cost?{reason:'spatial-resonance'}:!operational(m,l,stress)?{reason:'dimensional-strain'}:{...plan,...extra,sru:cost,strain:stress,...(extra.wear?{wear:Math.max(0,extra.wear-effects.wear)}:{})};};
+ const spend=(sru,strain,extra={})=>{const nativeCost=Math.max(sru?1:0,sru+spatialUpkeep(s,l,m,extra,strain)-effects.sru),price=refinedPassage(s,a,l,m,k0,nativeCost,extra.proof),
+  cost=use&&!extra.proof&&!extra.travel&&!extra.spatialMark&&!p.returnMark&&!p.authority?efficientCost(s,a,'dimensional',l,t,price):price,stress=Math.max(0,strain-effects.strain-(presence?.strainRelief??0));return m.sru<cost?{reason:'spatial-resonance'}:!operational(m,l,stress)?{reason:'dimensional-strain'}:{...plan,...extra,sru:cost,strain:stress,...(extra.wear?{wear:Math.max(0,extra.wear-effects.wear)}:{})};};
  // Mature inner-world lattices can conduct a substantially larger paid
  // local spatial contact. Strain continues to count the geometry being
  // maintained; no extra energy is created by a passage, proof or movement.

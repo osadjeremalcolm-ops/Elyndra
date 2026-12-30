@@ -981,7 +981,7 @@ A Windholm mage can learn the sword from a guard, fence with a paid bodily encha
 - Use an ordinary contextual check for a demanding lesson, including a willing partner or independently resolved opponent where appropriate. Routine movements still use time and effort without a check. Use `unarmed`, `wrestling`, `swordsmanship`, `polearms`, `axes`, `blunt-weapons`, `short-blades` or `close-weapons`. Footwork is a separate practical skill for mobile defence.
 - A close strike adds the matching skill to the existing roll. A physical grapple, pin, hold, escape, disarm or contested capture uses wrestling against wrestling. Being held, recovering, exhausted or unable to move prevents footwork. An offer of surrender, granting quarter or escaping a magical binding uses its own rules.
 - The attack keeps general proficiency and its existing equipment and native contributions. The matching background uses the stronger of a specialty and an occupational degree. Add the existing practical bonus, with the combined learned contribution capped at +8. This first balance choice changes accuracy or defence only. Body, injury, weapon integrity, armour and actual native effects continue to decide impact.
-- Contested contact and drills use one practical history. A success earns two practice points. Setbacks contribute one each, up to one more setback than successes. The existing bonus thresholds are 3, 10, 25, 60 and 150. Previews, impossible or guaranteed attacks, interruptions, rejected requests and repeated delivery of a request add nothing. Earlier combat without skill evidence stays unchanged.
+- Contested contact and drills use one practical history. A success earns two practice points. Setbacks contribute one each, up to one more setback than successes. The check bonus thresholds are 3, 10, 25, 60 and 150. [Higher skill stages](#technique-foundations-and-resource-practice) continue after the bonus caps. Previews, impossible or guaranteed attacks, interruptions, rejected requests and repeated delivery of a request add nothing. Earlier combat without skill evidence stays unchanged.
 - Identity comes from the delivered weapon. Positive functional properties such as `weapon-sword`, `weapon-polearm`, `weapon-short-blade` or `weapon-ranged` can identify a family. Older equipment uses conservative whole words in the item name. Unknown and mixed close weapons use general close-weapons practice. Recognised ranged weapons, non-contact powers, area attacks and projected blades receive no close bonus. Fusion respects the source items.
 
 ### Paid enhancements
@@ -2968,6 +2968,144 @@ A trusted `gm-register` batch can add a new profession with `skills` and `qualif
 Extensions are additive. Declare talent and role names with the new skills they describe. Existing subjects and methods cannot be overwritten. A new definition teaches nobody. A practitioner who already meets the evidence requirements can qualify for the corresponding recognition immediately. Skill mastery, qualifications, usable specialisations, reputation and independently certified works can be combined in each recognition. Evaluate each recognition independently, including older named requirements. A specific language still matters to reading a text.
 
 For a design using the filigree technique, include both exercised skills in `creation.skills` and select `creation.specialisation`. Its precision and workmanship apply to that design. The ordinary creation rules retain materials, tools, contributors, approval for commissions and actual native requirements across the eight personal disciplines. This works for an individually developed method and for a school tradition. Other professions can use the same conditions on paid work or examinations. NPCs may seek known prerequisite lessons or certification for their own goals.
+
+### Technique foundations and resource practice
+
+**Focused GM read.** In `gm-turn.mjs brief`, name the known school, movement or resource in `selection.topics` or `exchange`. For a specific path, use a learning hint such as `{"actorId":"a","selection":{"learning":{"discipline":"arcane"},"trainingTarget":"study-wind"}}`. Substitute the actual local study ID. Omit `trainingTarget` on ordinary turns. It alone requests an exact study quote from the native planner. The brief returns the visible offer with its actual costs and eligible focus choices, a visible unmet foundation, or simply unavailable in `privateGM.training`. A quote has no effect on play.
+
+The brief, full play context, recall and training scene use the same `learning.foundations` within the selected grounding or recall. Check ordinary practice and next stage, the named movement’s personal proof and contacts, mandatory requirements and optional help. If the brief marks a partial result, read the full play context before deciding. Compare personal quality with usable stability and flow. Check any demonstrated floor and reduced routine rate separately from the practice tally. An inactive path has no personal quality. Local Aether is a condition of the place. Never treat it as a held reserve, sighting, invitation, proof or automatic discovery.
+
+A fighter encountering a foundation gap or reaching 150 practice can try harder variations with fixed difficulties of 26, 30, 34 and 38. Each adds a physical constraint and takes more time. The original exercises keep their difficulties. An independent pupil seeking practice skips automatic checks that can teach nothing. The extra variations grant no free practice and leave all upper thresholds intact.
+
+Look up the practitioner's own record. Use `inspectProgression` or `nativeProgressionReport` for authorised study, `inspectMethod` for a known school, and the existing application and combat previews for use. A displayed requirement gives the current tier or percentage and the threshold. A missing mandatory foundation stops the action before payment or a roll. An available local study blocked only by foundations appears under `unmet`. Let the player try another route or train the missing capability. An NPC can choose corrective practice for a known school.
+
+Keep a distinction between understanding the method, demonstrating it, and performing it under pressure. A student might read a wind-step manual immediately, need Apprentice Balance to demonstrate a turn, and benefit from Adept Footwork when taking the turn on a roof. The first two steps give no right to draw on a spirit or someone else's reserves.
+
+**Authoring.** A fighting move or ordinary drill can carry `foundations`. A fighting move can also require earlier demonstrations in the same school through `requiresMoves`. The pupil must have personally proved each one. Amendments preserve compatible proofs and changes to a prerequisite follow its dependent moves. A physical drill takes ordinary skills. For resources and quality, specify the fighting move's existing `system`. An evasion without explicit requirements takes Balance 2 as optional support.
+
+```json
+{
+  "requiresMoves": ["step"],
+  "foundations": {
+    "mandatory": {"skills": {"balance": 2}},
+    "recommended": {"skills": {"footwork": 3}},
+    "supporting": {"skills": {"observation": 2}}
+  }
+}
+```
+
+For an existing named native method use a separate, authenticated `gm-register` action. The key is the ID of one registered, non-secret target for that method. This example is the inputs object for a Martial technique. Use the actual local ID and choose only the phases that need custom requirements.
+
+```json
+{
+  "techniqueRequirements": {
+    "study-wind-step": {
+      "prove": {
+        "mandatory": {"skills": {"balance": 2}, "resources": {"circulation": 1}},
+        "recommended": {"quality": {"purity": 70}}
+      },
+      "use": {
+        "recommended": {"skills": {"footwork": 3}},
+        "supporting": {"quality": {"density": 120}}
+      }
+    }
+  }
+}
+```
+
+One registration binds the underlying named subject across locations and teachers. Each specified phase replaces only its default foundation rows. Omitted phases retain their usual demands. Existing anatomy, stage, proof, materials, permissions, costs, injury and opposition checks always run. Anonymous applications get their normal difficulty and cannot be used to impose a gate on a whole discipline. Do not guess a phase for a manual that already requires a personal demonstration.
+
+**Balance.** The three phases are `learn`, `prove` and `use`. A given skill or quality has one role per phase. Requirements accept tiers 1–10. Ordinary practice can meet any tier. A profession or speciality can support a requirement up to tier 5. Use the strongest applicable evidence once. The ordinary practice modifier stays capped at +5. A missed recommendation costs one point. Exceeding it by a tier or five percentage points adds one. Stability only penalises a shortfall. Meeting optional support adds one. The rolled ordinary skill does not earn a second positive bonus. A prerequisite sets a floor and offers no additional bonus. The combined change to a check is capped at −3 to +2. An unaffordable action remains unaffordable. Foundations add no extra die or reserve.
+
+Basic native work can benefit from familiarity. More involved work draws on a relevant speciality and practical skill. Advanced techniques can also depend on density or purity. Demanding applications check stability and can benefit from potency in combat, throughput during ordinary delivery, recovery in sustained or restorative work, or affinity in a shared or sacred working. The native discipline determines how much of the local supply can be converted and released.
+
+| Discipline | Available practice keys |
+| --- | --- |
+| Martial | circulation, control, purification, compression, reinforcement |
+| Arcane | circulation, weaving, purification, compression, parallel |
+| Soul | resonance, pressure, cohesion, condensation, division |
+| Runic | transfer, inscription, harmonisation, concentration, activation |
+| Dimensional | resonance, coordinates, alignment, compression, anchoring |
+| Living Transmutation | metabolism, cellular, compatibility, concentration, adaptation |
+| Spirit Covenant | resonance, synchronisation, harmony, concentration, communion |
+| Divine Mysticism | channeling, invocation, consecration, concentration, devotion |
+
+**Named proficiency.** A teacher can ask for Apprentice Balance or Adept Footwork. Use the names in dialogue and on the expanded record. A requirement accepts the exact stage name or its existing numeric tier. The two representations describe the same evidence. Ordinary professions retain their own qualifications and each discipline retains its realms.
+
+| Proficiency | Tier | Ordinary practice | Specialised resource practice |
+| --- | ---: | ---: | ---: |
+| Novice | 0 | 0 | 0 |
+| Initiate | 1 | 3 | 60 |
+| Apprentice | 2 | 10 | 240 |
+| Adept | 3 | 25 | 960 |
+| Expert | 4 | 60 | 3,840 |
+| Virtuoso | 5 | 150 | 15,360 |
+| Master | 6 | 900 | 61,440 |
+| Grandmaster | 7 | 4,500 | 245,760 |
+| Sage | 8 | 18,000 | 983,040 |
+| Transcendent | 9 | 72,000 | 3,932,160 |
+| Pinnacle | 10 | 288,000 | 15,728,640 |
+
+**High mastery.** Read each column as the total earned for that specific skill. The first five ordinary thresholds keep their original check bonuses. The upper stages can qualify someone for a more demanding movement or method. A teacher can require Master Balance even though a Virtuoso and a Master both have a +5 practice modifier. Terms such as Grandmaster here apply to an individual skill. They confer no office, school title, professional licence or cultivation realm.
+
+**Demonstrated skill and practice.** The existing record can demonstrate competence directly. For example, a sequence of finished meridians supports Vital circulation and a personally proven repertoire supports Spell weaving. The stronger of recorded practice and specific demonstrations sets proficiency. An earlier demonstration can establish up to Adept. It does not create practice points. Expert and every higher resource stage require earned practice. The upper stages divide the existing range of resource quality into finer steps. Pinnacle reaches the original maximum for each handling contribution. The expanded record identifies a stage supported by demonstrations. A movement retains its own history from Unproven through Proven, Practised, Skilled, Expert and Mastered. Expertise in footwork never supplies a missing demonstration.
+
+**Playing a lesson.** Choose an offered `resourceFocus` on the existing cultivation action, for example `{"resourceFocus":"purification"}`. Where ordinary sustained training is legal, `{"resourceFocus":"purification","sustainedSessions":6}` requests six sessions under the normal time and world budget. Each payment can teach one handling skill. Short exercises pool before rounding. Practice at the ordinary reference density follows these rates.
+
+| Activity | Incidental | Deliberate focus |
+| --- | ---: | ---: |
+| Gathering and routine regulation | 1 per active minute, up to 1 per session | Up to 2 per session |
+| Theory and ordinary study | 1 per active minute, up to 5 | Up to 10 |
+| Integrated practical work | 2 per active minute, up to 10 | Up to 20 |
+| A designated, individual proof or breakthrough | 6–15 on success | 12–30 on success |
+
+**Diminishing returns.** The first 3,840 points of routine gathering, regulation and theory for a given skill earn full credit. Further drills and theory for that skill earn 25%. A different classroom, repeated short sessions or a change of teacher cannot reset that allowance. Integrated practice, successful releases and individual proofs retain their normal value. Their credit leaves the drill allowance intact. A sustained session crossing the limit splits the credit exactly. The expanded record shows when drills are at the reduced rate.
+
+For example, at ordinary density a pupil practising Arcane weaving for an hour in eligible focused spell exercises earns up to 240 points. The same hour of focused theory earns up to 120 points at first and 30 after the allowance. At these rates, reaching Master from zero takes 256 productive hours of integrated exercises or 1,952 hours of routine work alone. These are comparisons at the stated rates. No time gate, payable shortcut or automatic progress during a wait applies. Actual results depend on what the student can practise and pay for.
+
+Local Aether scales productive cultivation credit from 80% to 125%. Each receipt preserves the original conditions. Moving cannot reprice an earlier lesson. Rolled setbacks contribute limited credit after successful practice. No gain from waiting, gaps, a full vessel, uncompleted sessions or a failed release. When an eligible personal application succeeds, credit up to a minute of real use plus up to two minutes weighted by the share spent. Cap the extra credit at four seconds per unit paid. A borrowed contribution, prepaid hit or mixed order cannot teach the same release again.
+
+| Path | Practice from a successful personal release | Source |
+| --- | --- | --- |
+| Martial | Meridian control | Vital Force |
+| Arcane | Spell weaving | Mana |
+| Soul | Soul pressure | Soul units |
+| Runic | Coordinated activation | Own apparatus charge or personal mana |
+| Dimensional | Coordinate control | Spatial resonance |
+| Living Transmutation | Cellular precision | Genesis charge |
+| Spirit Covenant | Spirit synchronisation | Practitioner's resonance in an authorised channel |
+| Divine Mysticism | Invocation precision | Own sacred charge |
+
+**Energy in motion.** Use the expanded record or `resourceMastery` for the practitioner's quality, demonstrated stage and current flow. A major discharge leaves a short disturbance in that path. It depends on the share of the available source actually spent, density, throughput and stability. A second release carries any pressure that remains. The ordinary world clock clears it at the rate established by purity, recovery and stability at release. Reading, retrying and switching disciplines cannot change that clock. The same paid discharge still disturbs the channel if the working fails.
+
+Flow is Settled at zero load, Stirred through 20, Strained through 55 and Turbulent above 55. Throughput protects the first 20–40 points. Beyond this, a technique may temporarily fall short of its stability requirement for proof or execution. Reading about the technique remains possible. An authorised record shows the current stability and time to settle. Settling restores no mana, repairs no damage and removes no native strain. Consider what the practitioner can feel. A compressed pulse might fray at the edge of a blade, while a rune might take longer to accept its next charge. Show only consequences supported by the paid action.
+
+**Intake and control.** The current embodied laws use local density, recovery, purity, throughput and the concentration of the resource. A native gathering effort above a fifth of capacity tapers toward a third before quality and local conditions. Existing smaller native ceilings still apply. Below 75%, 50% and 25% stability the practitioner retains 90%, 75% and 60% of the adjusted intake respectively. A newly awakened Martial vessel remains limited until its meridian networks develop. Runic charging adjusts time for the same paid conversion. Batches reprice at relevant proficiency, stability and day boundaries. A cautious practitioner may refill before attempting an exercise that an ambitious peer can already afford.
+
+**Paid delivery.** Purity can conserve up to 10% of a personal utility payment. Throughput and density each contribute up to another 5%. High load can remove up to half the saving. A fragile channel retains less of the saving. A local Aether working uses affinity, purity, density and usable stability to determine how much of the personal payment binds to the land.
+
+In combat, potency and compression improve the personal share of a release. Affinity helps aligned uses such as reinforcement, a pact or a rite. A compressed release disperses first under pressure. The adjustment is bounded between a 10% loss and a 12% gain on the eligible share. Price the full attempt even when some of that power dissipates. Purity and flow can conserve up to 20% of additional discharge overhead. A paid enhancement keeps its settled strength for later contacts. An ally's contribution and a free effect receive no personal multiplier.
+
+Purity spans 60–100%, density 100–240%, stability 0–100%, affinity 50–100% and potency, throughput and recovery 100–120%. Actual ceilings depend on native development. Covenant consent, sacred access and the separate law of Godhood remain in force. Never infer an earlier training session or grant access before awakening.
+
+### Aether in a living place
+
+Aether moves through Elyndra's living things, minerals, storms and ley lines. A grove may have ample potential and little left after a season of intensive practice. A weathered bell can gather enough for tonight's lesson while the new roots take hold. Let the scene show the difference through local details such as dew lifting in threads from a leaf when the bell sounds. Keep the identity of an unseen adept private.
+
+Read `worldSource` on the authorised local record or progression report. **Density** is available now, **equilibrium** is where the site naturally settles and **potential** is its ceiling. The normal reference is 100. Realm, wilderness, shelter, terrain damage and habitat loss influence these values. Destroyed worlds supply nothing. A local reading does not disclose a distant site. No actor can spend Aether as a universal reserve.
+
+Mapped sites work immediately. For a distinctive location the GM can establish its natural character once with `gm-register` inputs such as `{"aetherSites":{"spring":{"equilibrium":120,"potential":160,"density":85}}}`. Use a real local ID. Do not overwrite existing work or use registration to refill a site. A source can rise as high as 200. The world day settles drift of up to two points toward equilibrium, then takes one point for every sixteen completed, productive draws that day, up to ten. A day with no draw can recover from heavy use.
+
+**Improving a site.** Register an ordinary local `attempt` target with `context.actorId`, at least sixty seconds of work and the existing requirements. The following entries go inside that context. The same rules apply to an independent practitioner. A failed attempt still pays its actual costs. Use a real owned object or learnt method.
+
+| Working | Context and existing payment | Lasting effect |
+| --- | --- | --- |
+| Cultivate herbs | `"aetherWork":{"kind":"plant","item":"moonleaf"}` with the herb in `requirements.supplies`. Use a live botanical material with effective `aether-root` or medicinal value. | Roots add 1–5 per unit to equilibrium and potential, up to 20. Density takes time to rise. |
+| Activate an array | `"aetherWork":{"kind":"array","item":"rain-bell"}` with a durable `aether-gathering` tool in `requirements.tools` or a matching local `requirements.facility`. | Current condition determines the gain. It costs wear, raises density immediately, can sustain up to 24 additional points and fades by one per day. |
+| Weave a technique | `"aetherWork":{"kind":"weave"}` with the usual knowledge, check and one actual paid native application on the target. | The converted resource raises density immediately, supports up to 20 additional points of equilibrium and half as much potential, then fades by one per day. A plain context mana cost cannot do this. |
+
+**Long residence.** Each living practitioner can leave one trace per seven complete days after first observation at the day boundary. Qualifying personal density is at least 140%, stability at least 60%, and either potency at least 104% or structural density at least 40 points. A hybrid counts once. Travel or death breaks the uncompleted interval. A site gains at most two points per day and twenty in total from residents. Earned traces persist after departure. A visitor's presence cannot awaken another person, reveal their identity, supply a missing pact or teach a technique.
+
 
 ### Learning and demonstrating a method
 

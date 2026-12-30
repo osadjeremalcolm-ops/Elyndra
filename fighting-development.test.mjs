@@ -254,6 +254,36 @@ test('a skilled pupil can tackle a harder variant without moving the original ma
  assert.equal(closeTraining(choice.state,'b','unarmed').practice,choice.result.success?2:1);
 });
 
+test('a gifted pupil blocked on Master Balance can still earn practice without farming certain results',()=>{
+ const s=teach(yard()),b=s.actors.b;
+ s.world.facts[school].method.moves[0].foundations={mandatory:{skills:{balance:'Master'}}};
+ b.attribute=48;
+ s.checkProfiles={b:{specialties:['balance']}};
+ const [routine,challenge]=preview(s,'b').filter(v=>v.skill==='balance');
+ assert.equal(routine.dc,12);
+ assert.equal(act(s,'b',routine).result.roll,null);
+ assert.equal(challenge.dc,30);
+ assert.notEqual(routine.description,challenge.description);
+ const choice=turn(s),r=choice.result;
+ assert.equal(r.npcAction.targetId,challenge.targetId);
+ assert.equal(r.check.modifier,21);
+ assert.ok(Number.isInteger(r.roll));
+ assert.equal(r.check.learning.gained,r.success?2:1);
+ assert.equal(r.elapsed,challenge.seconds);
+ assert.equal(choice.state.actors.b.living.health.stamina,100-challenge.stamina);
+ assert.equal(fightingStyleView(choice.state,'b').fightingStyles[0].moves[0].foundation.ready,false);
+ // At +37 even the last solo drill is certain. Keep the voluntary
+ // option, but do not spend an NPC turn chasing its nonexistent award.
+ b.attribute=80;
+ const hardest=preview(s,'b').filter(v=>v.skill==='balance').at(-1);
+ assert.equal(hardest.dc,38);
+ assert.equal(act(s,'b',hardest).result.roll,null);
+ const blocked=resolveCurrent(s,{requestId:'too-easy',actorId:'b',intent:'npc-turn',targetId:'b',
+  expectedRevision:s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion},'world');
+ assert.equal(blocked.result.reason,'no-feasible-goal');
+ assert.equal(blocked.state,s);
+});
+
 test('a proven entrance can lead to new work but cannot feed an automatic cycle',()=>{
  const s=teach(yard());
  s.actors.b.attribute=40;

@@ -1,3 +1,4 @@
+import {validateAetherWork} from './aether-works.mjs';
 import {architectureView} from './architecture.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {spendEquipmentWear} from './crafted-equipment.mjs';
@@ -513,7 +514,7 @@ function playContext(s,actorId,selection){
 export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
  if(own(selection,'play')){
-  if(!only(selection,['play'])||!only(selection.play,['exchange','topics','actorIds']))throw Error('invalid play selection');
+  if(!only(selection,['play'])||!only(selection.play,['exchange','topics','actorIds','learning']))throw Error('invalid play selection');
   return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,
    play:playContext(s,actorId,selection.play)});
  }
@@ -854,8 +855,9 @@ function validArtGrant(s,t,b){
  // shared access to another actor's instrument or cooperative permission.
  export function validateContext(s,t){
  const c=t.context;
- if(!only(c,['actorId','description','dc','check','method','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion','manifestation','manifestationLink','culturalLesson'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!own(c,'check')&&own(c,'dc')&&(!uint(c.dc)||!c.dc)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
+ if(!only(c,['actorId','description','dc','check','method','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion','manifestation','manifestationLink','culturalLesson','aetherWork'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!own(c,'check')&&own(c,'dc')&&(!uint(c.dc)||!c.dc)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
  if(own(c,'culturalLesson'))validateCultureLesson(s,t);
+ if(own(c,'aetherWork'))validateAetherWork(s,t);
  if(own(c,'manifestationLink')&&!validArtDecision(s,t,c,c.manifestationLink))throw Error('invalid manifestation decision');
  // Only a task registered in the world may draw on a personal source.
  // Bind the actor, place and knowledge as tightly as a local experiment.

@@ -1,3 +1,4 @@
+import {efficientCost} from './resource-yield.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {martialAscensionMultiplier,meridianPracticeCap} from './martial-mc01.mjs';
 import {scopeContains,scopeLeaves,worldAnnihilated} from './world-scope.mjs';
@@ -166,7 +167,8 @@ export function prepareTechniqueUse(s,q,t,creationWork=false){
   ['heavenly','sovereignty','worldborne','primordial'].includes(u.application);
  // Keep the load of circulating an apex art separate from the energy
  // delivered. Later investment scales the debit and the technique once.
- const flow=martialAscensionMultiplier(s,m),factor=direct?1+Math.floor(Math.max(0,flow-64)/2):1,cost=baseCost*factor;
+ const flow=martialAscensionMultiplier(s,m),factor=direct?1+Math.floor(Math.max(0,flow-64)/2):1,cost=x.personalBlade||u.scope?baseCost*factor:
+  efficientCost(s,q.actorId,'martial',law,t,baseCost*factor);
  if(!Number.isSafeInteger(cost))return {reason:'overflow'};
  if(m.vital<cost)return {reason:'vital-force'};
  const aptitude=aptitudeGrade(s,q.actorId,{kind:'study-technique'});const precision={F:0,E:0,D:1,C:2,B:3,A:5,S:8,SS:12}[aptitude]??0;

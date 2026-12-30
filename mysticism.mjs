@@ -1,3 +1,4 @@
+import {efficientCost} from './resource-yield.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,studySteps} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
@@ -202,7 +203,8 @@ function prepareNativeMysticism(s,q,t){
  const site=s.mysticismSites?.[p.site],k=p.kind??'use-blessing',plan={p,kind:k,charge:0,modifier:0,action:t.mysticismUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:l?nativePreparationSeconds('mysticism',l,p):p.seconds,dc:p.dc}};
  const cost=(n,extra={})=>({...plan,...extra,action:{...plan.action,cost:n}}),certain=extra=>({...plan,...extra,action:{...plan.action,dc:0}});
  const spend=(n,extra={})=>{
-  const work=sacredFormationCost(s,l,m,k,n,extra.votive),actual=repeatedRiteCost(s,a,l,m,k,work);
+  const work=sacredFormationCost(s,l,m,k,n,extra.votive),price=repeatedRiteCost(s,a,l,m,k,work),
+   actual=t.mysticismUse&&!extra.source&&!extra.votive&&!extra.proof?efficientCost(s,a,'mysticism',l,t,price):price;
   return m.charge<actual?{reason:'mysticism-charge',...(s.embodiedAscension===true&&l?.liturgyRequirements?.[0]>=3600&&t.mysticismUse&&t.combat&&(!extra.source||extra.source===a)?{fundingNeed:{resource:'sacred-charge',amount:actual-m.charge}}:{})}:{...plan,charge:actual,...extra};
  };
  const req=s.mysticismRequests?.[a],approved=purpose=>req?.site===p.site&&req.purpose===purpose&&req.status==='approved'&&finishes(req,s,plan.action.seconds);

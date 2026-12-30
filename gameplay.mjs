@@ -1,3 +1,4 @@
+import {focusRequest} from './technique-requirements.mjs';
 import {settlementView} from './territorial-settlement.mjs';
 import {annalsView} from './political-annals.mjs';
 import {warView} from './war-actions.mjs';
@@ -413,7 +414,7 @@ function repeatableActivity(s,q){
  // including qualified academy affiliation, sponsorship expiry and finite
  // cultivation aids. Do not reject those lawful exercises at the host.
  if(validSustained(q))return own(t,q.intent.slice(10));
- if(q.inputs!==undefined)return false;
+ if(q.inputs!==undefined&&!focusRequest(q))return false;
  // Distinct one-use tasks can share a budgeted sequence. Never reuse a spent target.
  if(q.intent==='attempt')return routineTask(t)&&t.context.actorId===q.actorId&&t.context.uses===1;
  if(q.intent==='rest')return t.healthCare?.kind==='rest'&&Object.keys(t).every(k=>['location','progress','healthCare'].includes(k));

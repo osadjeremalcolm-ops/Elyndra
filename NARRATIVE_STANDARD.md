@@ -124,6 +124,8 @@ At the apex, let the individual make difficult choices about what to sustain, ex
 
 ### Shared training and first enrolment
 
+For a familiar movement, ask for it by name in the focused brief. Read `grounding.learning.foundations` before choosing the detail a practitioner would notice. A pupil might keep perfect balance through a turn and still lose the return step under pressure. Let that distinction shape a correction. A foundation can be sufficient while the movement remains unproven. Read the practitioner's own flow after a paid release. Let a disturbed current change the next attempt only as the method allows. A rich place can shape the lesson even before awakening. Keep the pupil's private evidence, the instructor's observations and the player's choices separate.
+
 Before a lesson or time skip, identify who is practising, teaching, watching or doing something else. For recurring pupils, establish personal goals and usable exercises at their current stage. Revisit those goals at thresholds and when priorities change. Watching, coaching or providing resistance in a partner check alone earns no conditioning.
 
 During a shared practice interval the GM can invite learners with different exercises using `practiceWith` on the [GM step](README.md#shared-practice). A pupil with a standing goal at the very same exercise can join automatically. Use an explicit roster to narrow the group, including an empty one for private study. Different exercises need individual assignments on the first step. Invite the bone student to bone training even when the viewpoint character is working on flesh. The pupil may choose another duty or decline. Keep NPC decisions and private progress separate from character knowledge.

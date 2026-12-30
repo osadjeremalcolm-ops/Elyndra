@@ -19,12 +19,30 @@ export function contested(r){
  return needed>1&&needed<=20;
 }
 
+// A teacher can name the stage without disclosing the student's ledger.
+// These are practice stages, not professional credentials or native realms.
+const stages=Object.freeze(['Novice','Initiate','Apprentice','Adept','Expert','Virtuoso','Master',
+ 'Grandmaster','Sage','Transcendent','Pinnacle']);
+export const maxSkillTier=stages.length-1;
+export const skillStage=tier=>Number.isInteger(tier)?stages[tier]:undefined;
+export const skillTier=value=>typeof value==='string'?stages.indexOf(value):value;
 const steps=[3,10,25,60,150];
-const bonus=n=>steps.filter(min=>n>=min).length;
+export const practiceBonusCap=steps.length;
+const ordinarySteps=[...steps,900,4500,18000,72000,288000];
+export const ordinaryTier=points=>ordinarySteps.filter(min=>points>=min).length;
 
-function progress(e){
+function progress(e,thresholds=steps){
  const practice=e.successes*2+Math.min(e.setbacks,e.successes+1);
- return {...e,practice,bonus:bonus(practice),next:steps.find(n=>practice<n)??null};
+ const bonus=thresholds.filter(min=>practice>=min).length;
+ return {...e,practice,bonus,next:thresholds[bonus]??null};
+}
+// The five familiar bonuses remain the limit for a rolled check. Beyond
+// that point, additional practice qualifies the pupil for harder methods.
+// Movement contact ranks and other users of progress keep their own rules.
+export function ordinaryProgress(e){
+ const p=progress(e,ordinarySteps);
+ if(p.bonus>practiceBonusCap){p.tier=p.bonus;p.bonus=practiceBonusCap;}
+ return p;
 }
 function earlierLesson(s,h){
  const {targetId,skill,personalDc}=h.priorPractice;
@@ -56,10 +74,10 @@ function experience(s,actor){
   cursor.through=checks.length;
   tallies.set(checks,cursor);
  }
- return [...bySkill.values()].map(progress);
+ return [...bySkill.values()].map(ordinaryProgress);
 }
 function advancement(old,won){
- const next=progress({successes:old.successes+Number(won),setbacks:old.setbacks+Number(!won)});
+ const next=ordinaryProgress({successes:old.successes+Number(won),setbacks:old.setbacks+Number(!won)});
  const gained=next.practice-old.practice;
  return {next,learning:gained?{gained,practice:next.practice,bonus:next.bonus,next:next.next}:undefined};
 }
@@ -75,7 +93,10 @@ function verifyPractice(records,x,rolled,won){
  const key=x.actorId+':'+x.skill;
  const old=records.get(key)??progress({successes:0,setbacks:0});
  const {next,learning}=rolled?advancement(old,won):{next:old};
- if((x.parts.practice??0)!==old.bonus||x.practice!==undefined&&x.practice!==old.practice||!isDeepStrictEqual(x.learning,learning))throw Error('invalid skill practice');
+ // Earlier records ended their displayed ladder at +5. Accept only that
+ // historical null next target. All earned points and rolls still match.
+ const expected=learning?.bonus===practiceBonusCap&&x.learning?.next===null?{...learning,next:null}:learning;
+ if((x.parts.practice??0)!==old.bonus||x.practice!==undefined&&x.practice!==old.practice||!isDeepStrictEqual(x.learning,expected))throw Error('invalid skill practice');
  records.set(key,next);
 }
 

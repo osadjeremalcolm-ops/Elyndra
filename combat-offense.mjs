@@ -1,8 +1,8 @@
 // Native offensive output is a pre-action calculation, not a second attack or resource owner.
-import {mightForce,resonantRelease,channelsRelease} from './combat-ancestry.mjs';
+import {mightForce,resonantRelease} from './combat-ancestry.mjs';
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
-import {refinedNative,scaleNativeBonus,scaleConcentratedRelease,currentDeliveryLaw,comprehensionContribution} from './native-combat-delivery.mjs';
+import {refinedNative,scaleNativeBonus,scaleConcentratedRelease,currentDeliveryLaw,releaseQuality,comprehensionContribution} from './native-combat-delivery.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {martialAscensionMultiplier,martialBodyScale,meridians} from './martial-mc01.mjs';
 import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
@@ -235,7 +235,7 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null,gift){
   bonus=energy*(harmony+peerStrength)*regulation/10000n+2n*n(Math.max(0,p.modifier));
   // A partner can make the pact stronger. The wielder’s own communion
   // does not multiply that partner’s contribution or the size of a network.
-  if(channelsRelease(gift))personalHarmony=energy*(harmony-12n*n(peers.length))*regulation/10000n;
+  personalHarmony=energy*(harmony-12n*n(peers.length))*regulation/10000n;
   // A fulfilled, finite harmony routes paid personal CRU through the
   // attained nexus rather than merely the early reserve-flow curve.
   // The measured Grade V one-shot (553) previously failed to penetrate
@@ -308,11 +308,17 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null,gift){
   bonus+=concentrated;
   if(personalHarmony!==undefined)personalHarmony+=concentrated;
  }
- const communion=resonantRelease(s,a,t,plans,system,gift,personalHarmony??bonus);
+ const personal=personalHarmony??bonus;
+ const communion=resonantRelease(s,a,t,plans,system,gift,personal);
+ // Measure the same paid release for all targets and counters. A partner,
+ // gift, physical carrier or deployed manifestation cannot amplify it.
+ const quality=releaseQuality(s,a,t,system,plans);
+ const handling=personal*BigInt(quality.output)/1000n;
  // Meter the single native release, including when prepared as a counter.
  // Exclude prepaid support, the physical carrier and any later additions.
  // This is local to the preparation. Never store BigInt in an action receipt.
- plans.measureRelease?.(bonus+communion);
+ const attempted=quality.attempted===undefined?handling:personal*BigInt(quality.attempted)/1000n;
+ plans.measureRelease?.(bonus+communion+attempted,quality.saving);
  // Prepaid presence reinforces native output, not the permanent carrier.
  const presence=system==='arcane'?plans.arcaneUse?.presence:system==='martial'?plans.technique?.presence:system==='soul'?plans.soulAccess?.presence:system==='runic'?plans.runicUse?.presence:system==='dimensional'?plans.dimensional?.presence:system==='transmutation'?plans.transmutation?.presence:system==='covenant'?plans.covenant?.presence:system==='mysticism'?plans.mysticism?.presence:system==='godhood'?plans.godhood?.presence:null;
  if(refined&&presence)bonus=bonus*BigInt(100+presence.outputPercent)/100n;
@@ -325,7 +331,7 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null,gift){
  // strike charges the corresponding physical exertion separately.
  // Keep the original clamp on the authored carrier. Communion neither
  // increases the base nor compounds the separate manifestation bonus.
- bonus+=communion;
+ bonus+=communion+handling;
  const total=base*n(nativeBodilyForce(s,a,t,system,reinforcement,gift))+bonus;
  if(total>max||bonus>max)return {reason:'overflow'};
  return {system,bonus:Number(bonus),potentialDamage:Number(total)};

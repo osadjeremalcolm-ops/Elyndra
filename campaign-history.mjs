@@ -4,7 +4,7 @@
 const index=Symbol('history for one read');
 
 function relationshipRows(){
- return {social:[],loans:[],parties:[],rescue:[],mentorships:[],commitments:[],demonstrations:[],professional:new Map(),legacyShifts:[]};
+ return {nativeByActor:new Map(),social:[],loans:[],parties:[],rescue:[],mentorships:[],commitments:[],demonstrations:[],professional:new Map(),legacyShifts:[]};
 }
 
 export function historyView(state,arts,checks,reading){
@@ -17,6 +17,8 @@ export function historyView(state,arts,checks,reading){
 
 export function collectRelationships(rows,id,h){
  const r=h.result,x=r.social;
+ if(h.energyUse)group(rows.nativeByActor,h.energyUse.actorId,h);
+ else if(h.encounterAction?.intent?.startsWith('cultivate-'))group(rows.nativeByActor,h.encounterAction.actorId,h);
  if(x)rows.social.push(h);
  if(x?.loan)rows.loans.push(h);
  if(r.occupation?.actorId||r.discovery?.practice)rows.demonstrations.push(h);
@@ -89,6 +91,11 @@ export function withCalendarHistory(start,run){
  }
 }
 const rowsFor=s=>s[index]??calendarRows.get(s.history);
+// Outside a scheduled passage a single action can also cross dawn. Share
+// one read of the journal for all resident profiles at that boundary.
+export function withPractitionerHistory(s,run){
+ return !s.history||rowsFor(s)?.nativeByActor?run():withCalendarHistory(s,run);
+}
 export const calendarControl=s=>calendarRows.get(s.history)?.control;
 // The map belongs to the current private journal, never the save. Only
 // catalogue addresses may be shared between instants. Conditions stay live.
@@ -98,6 +105,14 @@ export function calendarPlaces(s){
 }
 
 // Standalone planners still operate directly on their supplied history.
+// Retain actor provenance. Only the resource owner decides whether the
+// action was eligible, completed, sustained or provided any practice.
+export function nativeHistory(s,actorId){
+ const groups=rowsFor(s)?.nativeByActor;
+ if(groups)return groups.get(actorId)??[];
+ return Object.values(s.history??{}).filter(h=>h.energyUse?.actorId===actorId||h.encounterAction?.actorId===actorId&&
+  h.encounterAction.intent?.startsWith('cultivate-'));
+}
 export const socialHistory=s=>rowsFor(s)?.social??Object.values(s.history??{});
 // Household reserves need both issued and repaid loans in receipt order.
 // Status, party, success and expiry are still resolved by dialogue.

@@ -8,11 +8,16 @@ import {ordinarySkillNames,ordinarySkillView,personalLessons} from './contextual
 import {professionalTechniques} from './professions.mjs';
 import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {restrictedTitle} from './families.mjs';
+import {ordinaryTier,skillStage} from './skill-practice.mjs';
+import {fightingStyleView,fightingSources} from './fighting-styles.mjs';
+import {resourceSkills} from './resource-mastery.mjs';
+import {resourceView} from './technique-requirements.mjs';
+import {localSource} from './world-source.mjs';
 
 // A subject hint is useful for an explicit request for teaching ideas.
 // Don't choose an exercise for the GM after seeing a practice receipt.
 const paths={
- martial:[/\b(martial|footwork|flesh tempering|vital force|sparring|standing root|unarmed combat)\b/i,
+ martial:[/\b(martial|footwork|flesh tempering|vital force|vital energy|sparring|standing root|unarmed combat)\b/i,
   'Cultivated force, embodiment and the practitioner’s own style.'],
  arcane:[/\b(arcane|spells?|spellcraft|spellcasting|mana)\b/i,
   'Principles, spellcraft and the caster’s tradition.'],
@@ -39,6 +44,66 @@ const phrase=text=>' '+tokens(text).join(' ')+' ';
 const key=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!Object.hasOwn(Object.prototype,x);
 const byScore=(a,b)=>b.score-a.score||b.f.revision-a.f.revision||a.f.id.localeCompare(b.f.id);
 
+// Only the viewpoint actor's own methods may trigger a lookup. A teacher's
+// private library, a similar name or an earlier edition cannot prove a move.
+const handling=/\b(?:aether|vital energy|vital force|mana|circulation|resource quality|energy density|purity|techniques?|proficiency|mastery)\b/i;
+// A longer label can contain a complete skill name from another path.
+const labels=Object.entries(resourceSkills).flatMap(([system,skills])=>
+ Object.values(skills).map(name=>[system,phrase(name)])).sort((a,b)=>b[1].length-a[1].length);
+function mentionedMethods(s,viewer,text,all){
+ const matches=new Map();
+ if(!text.trim()&&!all)return matches;
+ for(const fact of s.actors[viewer].knowledge){
+  const m=s.world?.facts[fact]?.method;
+  if(m?.kind!=='fighting')continue;
+  const moves=m.moves.filter(x=>text.includes(phrase(x.name))).map(x=>x.id);
+  if(moves.length||all||text.includes(phrase(m.name)))matches.set(fact,moves);
+ }
+ return matches;
+}
+function movementEvidence(s,viewer,matches,skills,disciplines){
+ if(!matches.size)return [];
+ const styles=fightingStyleView(s,viewer,matches).fightingStyles;
+ const moves=[];
+ for(const style of styles){
+  for(const x of style.moves){
+   const {move,name,skill,system,stage,practice,contacts,foundation:f}=x;
+   const row={fact:style.fact,style:style.name,move,name,skill,stage,practice,contacts,...(system?{system}:{})};
+   if(f)row.foundation={ready:f.ready,modifier:f.modifier,requirements:f.rows.map(r=>({
+    role:r.role,kind:r.kind,key:r.key,current:r.currentStage??r.current,minimum:r.minimumStage??r.minimum,met:r.met
+   }))};
+   moves.push(row);
+  }
+ }
+ for(const x of moves){
+  skills.add(x.skill);
+  if(x.system)disciplines.add(x.system);
+  for(const r of x.foundation?.requirements??[])if(r.kind==='skills')skills.add(r.key);
+ }
+ return moves;
+}
+
+// A private projection of settled evidence. Keep eligibility, personal
+// proof and usable flow distinct. Only the action planner can quote a use.
+function foundations(s,viewer,disciplines,moves,records,ambient){
+ const ordinary=records?.map(({skill,practice,next})=>{
+  const tier=ordinaryTier(practice);
+  return {skill,stage:skillStage(tier),practice,next,nextStage:skillStage(tier+1)??null};
+ });
+ const profiles=disciplines.size?resourceView(s,viewer).resourceMastery??[]:[];
+ const resources=[...disciplines].map(system=>{
+  const p=profiles.find(x=>x.system===system);
+  if(!p)return {system,active:false};
+  return {system,active:true,quality:p.quality,energy:p.energy,skills:Object.values(p.skills).map(x=>({
+   skill:x.skill,label:x.label,stage:x.stage,practice:x.practice,next:x.next,nextStage:x.nextStage,routineRate:x.routineRate,
+   ...(x.demonstrated?{demonstratedStage:x.demonstratedStage,practiceStage:x.practiceStage}:{})
+  }))};
+ });
+ const source=ambient||resources.length?localSource(s,s.actors[viewer].location):{};
+ if(!ordinary?.length&&!moves.length&&!resources.length&&!source.worldSource)return;
+ return {...source,...(ordinary?.length?{ordinary}:{}),...(moves.length?{moves}:{}),...(resources.length?{resources}:{})};
+}
+
 function request(x){
  if(x===undefined||typeof x==='boolean')return {};
  if(!x||typeof x!=='object'||Array.isArray(x)||!Object.keys(x).length||
@@ -51,8 +116,9 @@ function request(x){
 // Historical native training and checks must name their own participant.
 function practiceSubjects(viewer,entries,playerSteps){
  const disciplines=new Set(),skills=new Set(),professions=new Set(),actions=[],preparation=new Map(),learned=new Set();
- for(const {result:r,encounterAction:q,resistance} of entries){
+ for(const {result:r,encounterAction:q,resistance,energyUse} of entries){
   if(r.status!=='committed')continue;
+  if(energyUse?.actorId===viewer)disciplines.add(energyUse.system);
   if(r.pursuit?.actorId===viewer)disciplines.add(r.pursuit.discipline);
   const check=r.check?.actorId===viewer?r.check:resistance?.actorId===viewer?resistance:null;
   if(check&&check===r.check&&r.success&&r.discovery?.learned?.length){
@@ -69,7 +135,7 @@ function practiceSubjects(viewer,entries,playerSteps){
   if(q?.actorId===viewer&&q.intent.startsWith('cultivate-')){
    const d=q.intent.slice(10);
    const field=({martial:'cultivation',soul:'soulCultivation',arcane:'arcaneCultivation',runic:'runicCultivation'})[d]??d;
-   if(mortalDisciplines.includes(d)&&isNativePreparation(d,r[field]?.kind)){
+   if(mortalDisciplines.includes(d)&&(isNativePreparation(d,r[field]?.kind)||r.resourceFocus?.system===d||r.resourcePromotion?.system===d)){
     disciplines.add(d);
     preparation.set(d,{revision:r.revision,kind:r[field].kind,success:r.success});
    }
@@ -174,7 +240,16 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
  const resume=continuing&&!Object.keys(hint).length&&current&&(current.sceneAt===s.time||current.sceneAt===undefined);
  const topic=resume?[line,...(beat.includes(current)?beat:[current]).map(f=>f.text)].join(' '):line;
  // An explicit subject change must not drag in yesterday's lesson.
- const studying=lesson.test(topic)||intuit.test(topic);
+ const text=phrase(topic);
+ const methodsMentioned=mentionedMethods(s,viewer,text,selection.scene==='training'&&!text.trim());
+ const named=[];
+ let remainder=text;
+ for(const [system,label] of labels)if(remainder.includes(label)){
+  named.push(system);
+  remainder=remainder.replaceAll(label,' ');
+ }
+ const handlingTopic=handling.test(topic)||named.length>0;
+ const studying=lesson.test(topic)||intuit.test(topic)||handlingTopic||methodsMentioned.size>0;
  const review=resume&&beat.includes(current)&&studying;
  let entries=practice??[];
  if(!entries.length&&continuing&&!Object.keys(hint).length){
@@ -192,13 +267,20 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
  }
  const {disciplines,skills,professions,actions,preparation,learned}=practiceSubjects(viewer,entries,!!practice?.length);
  if(!explicit&&!disciplines.size&&!skills.size&&!professions.size&&
-    (selection.scene&&selection.scene!=='ordinary'||!studying))return;
- const text=phrase(topic);
+    (selection.scene&&selection.scene!=='ordinary'&&!handlingTopic&&!methodsMentioned.size||!studying))return;
  if(hint.discipline)disciplines.add(hint.discipline);
  if(hint.skill)skills.add(hint.skill);
  if(hint.profession)professions.add(hint.profession);
  if(!disciplines.size)for(const d of mortalDisciplines)if(paths[d][0].test(topic))disciplines.add(d);
- if(!skills.size)for(const k of ordinarySkillNames)if(text.includes(phrase(k)))skills.add(k);
+ for(const d of named)disciplines.add(d);
+ if(!skills.size)for(const k of ordinarySkillNames)if(remainder.includes(phrase(k)))skills.add(k);
+ const moves=movementEvidence(s,viewer,methodsMentioned,skills,disciplines);
+ // A physical movement can draw on footwork without consuming force.
+ // Leave unrelated enrolments out of a named style's lesson.
+ if(!disciplines.size&&s.martial?.[viewer]&&moves.some(x=>paths.martial[0].test(x.skill)))disciplines.add('martial');
+ if(!disciplines.size&&!moves.length&&(handlingTopic||selection.scene==='training')){
+  for(const [d,table] of Object.entries(fightingSources))if(s[table]?.[viewer])disciplines.add(d);
+ }
  // A reader may know the method's name before taking up the trade.
  // Match only the viewer's own sources, never a teacher's private ones.
  const methods=new Map();
@@ -215,6 +297,7 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
  // Use earned, actor-scoped evidence. A request by itself says nothing
  // about experience, access to equipment or who taught the student.
  const practiceRecord=skills.size?ordinarySkillView(s,viewer).practicalSkills?.filter(x=>skills.has(x.skill)):[];
+ const evidence=foundations(s,viewer,disciplines,moves,practiceRecord,handlingTopic);
  const experience=practiceRecord?.slice(0,4).map(({skill,successes,setbacks})=>({skill,successes,setbacks}));
  const craft=[...professions].flatMap(profession=>{
   const c=Object.hasOwn(actor.career??{},profession)?actor.career[profession]:null;
@@ -307,6 +390,7 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
  const firstSetback=experience?.some(x=>x.setbacks&&!x.successes);
  const repetitive=resume&&recent.filter(f=>f.sceneAt!==undefined&&verbal.test(f.text)).length>=2;
  return {
+  ...(evidence?{foundations:evidence}:{}),
   ...(actions.length?{practice:actions.slice(-4)}:{}),
   ...(pursuits.length?{pursuits}:{}),
   ...(condition?.retentionPercent<100?{practiceCondition:condition}:{}),

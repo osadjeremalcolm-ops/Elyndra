@@ -1,6 +1,6 @@
+import {fixture,currentFixture,currentRulesReason,resolve,resolveWithinTime,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {arcaneAptitudes,arcaneHeritage,withArcaneIdentity,deepenArcaneLaw} from './arcane-identity.mjs';
 import assert from 'node:assert/strict';
-import {fixture,currentFixture,currentRulesReason,resolve,resolveWithinTime,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {candidateArcaneLaw,circles,spellPracticeRequired,prepareArcane} from './arcane.mjs';

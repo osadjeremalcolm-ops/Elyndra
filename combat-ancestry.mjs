@@ -23,8 +23,8 @@ export function mightForce(gift,force){
 // wielder's own paid output. Physical force and native output stay separate.
 const ancestralRelease=gift=>gift?.effect==='resonance'||gift?.beast&&gift.control===3;
 export const channelsRelease=gift=>ancestralRelease(gift)||!!gift?.seedPath;
-export function resonantRelease(s,id,t,p,system,gift,personal){
- if(!channelsRelease(gift)||personal<=0n||t.context?.manifestation?.supplyMana)return 0n;
+export function personalRelease(s,id,t,p,system){
+ if(t.context?.manifestation?.supplyMana)return false;
  let local;
  switch(system){
   case 'martial':local=!p.technique.geography&&!t.martialUse?.scope;break;
@@ -45,7 +45,10 @@ export function resonantRelease(s,id,t,p,system,gift,personal){
    break;
   }
  }
- if(!local)return 0n;
+ return !!local;
+}
+export function resonantRelease(s,id,t,p,system,gift,personal){
+ if(!channelsRelease(gift)||personal<=0n||!personalRelease(s,id,t,p,system))return 0n;
  // The same paid contribution can carry one gift. In particular a
  // Covenant partner's contribution is excluded from both calculations.
  const seed=gift.seedPath===system;
