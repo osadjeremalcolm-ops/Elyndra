@@ -1,0 +1,196 @@
+// LC-01. The in-chat scene from A First Heat, the method development
+// disclosure and the morning renewal card. Keep campaign content out of
+// the templates. Only the decorative geometry and layout are shared.
+export const escapePanelText=value=>['string','number','boolean'].includes(typeof value)
+ ?String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])):'';
+const esc=escapePanelText;
+const clock=d=>{
+ if(!Number.isInteger(d?.hour)||!Number.isInteger(d.minute))return '';
+ const pad=x=>String(x).padStart(2,'0');
+ return (d.hour%12||12)+':'+pad(d.minute)+(d.second?':'+pad(d.second):'')+(d.hour>=12?' PM':' AM');
+};
+const sceneStyle=`
+.ely{background:radial-gradient(ellipse at 50% 5%,#382b46,#1a1629 60%,#100f1b);color:#e9dfd2;font:15px/1.5 Georgia,serif;padding:7px;border:1px solid #b89a5c;border-radius:4px;max-width:530px;margin:auto;box-sizing:border-box;overflow-wrap:anywhere}
+.ely *{box-sizing:border-box}
+.ely .frame{border:1px solid #6e593b;position:relative;padding:21px 20px 17px;text-align:center}
+.ely .corner{position:absolute;width:49px;height:49px;color:#c2a36b;top:2px;left:2px;pointer-events:none}
+.ely .tr{left:auto;right:2px;transform:scaleX(-1)}
+.ely .bl{top:auto;bottom:2px;transform:scaleY(-1)}
+.ely .br{top:auto;bottom:2px;left:auto;right:2px;transform:scale(-1)}
+.ely .brand{color:#e5c888;letter-spacing:7px;font-size:12px;padding-left:7px}
+.ely .era{color:#b6a3c8;font-size:12px;font-style:italic;margin:7px 0 11px}
+.ely .seal{width:86px;height:86px;display:block;margin:0 auto 8px}
+.ely h2{color:#f1dba7;font-size:24px;font-weight:normal;margin:2px 0;letter-spacing:.5px}
+.ely .ward{font-size:13px;color:#c4afcd;letter-spacing:2px;text-transform:uppercase}
+.ely .rule{display:flex;align-items:center;gap:12px;color:#b89a5c;margin:15px 0;font-size:11px}
+.ely .rule:before,.ely .rule:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#aa8c55)}
+.ely .rule:after{transform:scaleX(-1)}
+.ely .event{font-size:18px;color:#eddbbc;margin:0 0 5px}
+.ely .sub{font-size:13px;color:#bbaccb;font-style:italic;margin-bottom:17px}
+.ely details{border-top:1px solid #51435d;text-align:left}
+.ely summary{cursor:pointer;color:#d6bd89;list-style:none;padding:12px 2px;font-size:14px;display:flex;align-items:center;gap:10px}
+.ely summary::-webkit-details-marker{display:none}
+.ely summary:before{content:"◇";color:#b39562}
+.ely summary:after{content:"＋";margin-left:auto;color:#aa92b7;font-size:15px}
+.ely details[open] summary:after{content:"−"}
+.ely .inside{padding:0 6px 12px 20px;font-size:13px;line-height:1.65;color:#d6ccdc}
+.ely .line{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+.ely .inside .line{font-size:13px}
+.ely .line span:last-child{color:#e8cf99;text-align:right}
+.ely .date{font-size:13px;color:#d6c3a3;letter-spacing:.4px}
+.ely .time{font-size:22px;color:#f0d69a;margin:6px 0 3px;letter-spacing:2px}
+.ely .season{font-size:11px;color:#b5a0c9;letter-spacing:3px;text-transform:uppercase}
+`;
+const corners=`<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<g id="leaf" fill="none" stroke="currentColor" stroke-width="1">
+<path d="M3 46V3H46M7 37V7H37M7 28Q28 28 28 7M4 20Q17 18 19 4M14 30Q32 32 32 14"/>
+<path d="M9 23Q11 11 23 9Q20 20 9 23ZM7 36Q16 31 18 37Q12 40 7 36ZM36 7Q31 16 37 18Q40 12 36 7Z" fill="#9c8050"/>
+<path d="M3 3L10 10M21 21L26 26"/><circle cx="23" cy="23" r="2" fill="#d4b778"/></g></defs></svg>`+
+ ['',' tr',' bl',' br'].map(pos=>'<svg class="corner'+pos+'" aria-hidden="true" viewBox="0 0 49 49"><use href="#leaf"/></svg>').join('');
+const forge=`<g fill="url(#gold)" stroke="#725636"><path d="M24 48H77L74 55 63 58Q56 62 62 69L69 72V76H33V72L40 69Q46 62 37 58L29 55Z"/>
+<path d="M24 48L16 46Q19 53 34 55L37 48Z"/><g transform="rotate(35 52 34)"><rect x="49" y="28" width="5" height="22" rx="1"/><path d="M35 20H63L68 24V31H35Z"/></g></g>`;
+function seal(symbol){
+ return `<svg class="seal" viewBox="0 0 100 100" aria-hidden="true" fill="none">
+ <defs><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#f5dd9f"/><stop offset="1" stop-color="#927345"/></linearGradient></defs>
+ <path stroke="#ad9059" d="M50 2L98 50 50 98 2 50Z"/><circle cx="50" cy="50" r="41" stroke="#b59860"/><circle cx="50" cy="50" r="37" stroke="#d5b779" stroke-width=".6"/>
+ <path fill="url(#gold)" d="M50 5L55 11 50 17 45 11ZM50 83L55 89 50 95 45 89ZM5 50L11 45 17 50 11 55ZM83 50L89 45 95 50 89 55Z"/>`+
+ (symbol==='forge'?forge:'<path transform="translate(20 20) scale(2.5)" fill="none" stroke="#e7bd75" stroke-width=".85" d="'+esc(symbol)+'"/>')+'</svg>';
+}
+const field=(name,value)=>esc(value)?'<div class="'+name+'">'+esc(value)+'</div>':'';
+const rule=mark=>'<div class="rule" aria-hidden="true">'+mark+'</div>';
+// A place inside a known location and the short public labels are GM
+// narration. Never guess them from a private fact, a roster, or a menu.
+export function sceneCard({date:d={},locationName},{place,event,subtitle,sections=[]},symbol){
+ const title=place||locationName;
+ if(!esc(title))throw Error('missing public place');
+ const groups=sections.map(({title,rows})=>{
+  const lines=rows.filter(x=>esc(x.label)&&esc(x.value)).map(x=>'<div class="line"><span>'+esc(x.label)+'</span><span>'+esc(x.value)+(x.unit?' '+esc(x.unit):'')+'</span></div>').join('');
+  return lines&&esc(title)?'<details><summary>'+esc(title)+'</summary><div class="inside">'+lines+'</div></details>':'';
+ }).join('');
+ const day=[d.day,d.month,d.year].filter(x=>esc(x)).join(' ');
+ const date=[d.weekday,day].filter(Boolean).join(' · ');
+ return '<style>'+sceneStyle+'</style><div class="ely"><div class="frame">'+corners+field('brand','ELYNDRA')+
+  field('era',d.era)+seal(symbol)+'<h2>'+esc(title)+'</h2>'+field('ward',locationName!==title?locationName:'')+
+  (event||subtitle||groups?rule('◆')+field('event',event)+field('sub',subtitle)+groups:'')+
+  (date||clock(d)||d.season?rule('◇')+field('date',date)+field('time',clock(d))+field('season',d.season):'')+'</div></div>';
+}
+
+// Both of the compact morning panels use the same nested inscription.
+const shortStyle=`
+.inscribed{border:1px solid #b49a60;padding:5px;border-radius:5px;color:#eee3ce;font-family:Georgia,serif;max-width:480px;margin:auto;overflow-wrap:anywhere}
+.renewal{background:radial-gradient(ellipse at top,#303342,#191823 65%,#100f19)}
+.development{background:radial-gradient(ellipse at top,#422e56,#191528 65%,#100e1b)}
+.inner{border:1px solid #645234;padding:15px 18px;text-align:center}
+.kicker{color:#c9ad76;font-size:10px;letter-spacing:3px;text-transform:uppercase}
+.inscribed h2{font-size:23px;font-weight:normal;color:#f0d9a4;margin:9px 0 4px}
+.caption{font-size:12px;color:#bdb1cf;font-style:italic}
+.development h2{font-size:25px;margin:10px 0 3px}
+.development .caption{font-size:13px;color:#d1b8ec}
+.inscribed hr{border:none;border-top:1px solid #645234;margin:13px 0}
+.inscribed .values{text-align:left;font-size:14px;line-height:1.8}
+.values .pair{display:flex;justify-content:space-between;gap:10px}
+.pair span:last-child{text-align:right}
+.inscribed .gain{color:#a9d9bd;margin-left:.3em}
+.inscribed .track{height:5px;background:#383045;border-radius:3px;margin:7px 0 10px}
+.track div{height:100%;background:#b499d7;border-radius:3px}
+.renewal .track{height:4px;margin:0 0 7px}
+.renewal .study{height:5px;margin:7px 0}
+.study div{background:linear-gradient(90deg,#9073b8,#e2c7f8)}
+.health div{background:#b87883}.stamina div{background:#81b99b}.mana div{background:#83a9db}
+.inscribed .notice{color:#f0d9a4;font-size:14px;padding:8px;background:#a8824214;border:1px solid #76603e;text-align:center}
+.inscribed details{margin-top:10px;font-size:12px;color:#c8bed6}
+.inscribed summary{cursor:pointer;color:#a9d9bd;min-height:44px;align-content:center}
+.inscribed footer{color:#c9ad76;font-size:13px}
+`;
+function shortCard(style,heading,name,caption,body,footer=''){
+ return '<style>'+shortStyle+'</style><div class="inscribed '+style+'"><div class="inner">'+
+  field('kicker','✧　'+heading+'　✧')+'<h2>'+esc(name)+'</h2>'+field('caption',caption)+
+  '<div class="values">'+body+'</div>'+(footer?'<hr><footer>❖　'+esc(footer)+'　❖</footer>':'')+'</div></div>';
+}
+const melody=`<svg aria-hidden="true" viewBox="0 0 300 32" width="100%" fill="none" stroke="#b49a60" stroke-width="1">
+<path d="M5 16H85Q110 -4 130 16L141 16L147 5L154 27L160 16H170Q190 -4 215 16H295"/>
+<path d="M65 16Q100 39 130 16M170 16Q200 39 235 16" opacity=".65"/>
+<path fill="#e4c687" d="M5 13L8 16L5 19L2 16ZM295 13L298 16L295 19L292 16Z"/></svg>`;
+const row=(label,value,change)=>'<div class="pair"><span>'+esc(label)+(change?' <span class="gain">'+esc(change)+'</span>':'')+'</span><span>'+esc(value)+'</span></div>';
+const valueOf=(w,label)=>w?.rows?.find(x=>x.label===label)?.value;
+const number=n=>n.toLocaleString('en-US');
+function bar(current,max,style=''){
+ if(!Number.isFinite(current)||!Number.isFinite(max)||max<=0)return '';
+ const width=Math.max(0,Math.min(100,Math.round(current/max*10000)/100));
+ return '<div class="track '+style+'" aria-hidden="true"><div style="width:'+width+'%"></div></div>';
+}
+const titleCase=s=>s[0].toUpperCase()+s.slice(1);
+// Only one unopposed, completed, successful personal method demonstration
+// fits this card. Keep costs, warnings and opposed work in full receipts.
+export function methodCard(windows,{subtitle,outcomes=[],seal}){
+ const check=windows.find(p=>p.kind==='skill-check');
+ if(!check?.practice||valueOf(check,'Method')!=='completed'||windows.some(p=>p.tone==='warning'||
+  p!==check&&(p.kind!=='action'||p.rows.some(x=>x.label!=='New facts'))))return '';
+ const {skill,current,next}=check.practice;
+ const outcome=valueOf(check,'Outcome'),practice=valueOf(check,'Practice');
+ if(!outcome?.startsWith('win')||!practice||!Number.isSafeInteger(current))return '';
+ const [gain,bonus]=practice.split(' · bonus now '),name=titleCase(skill);
+ const [method,theme]=check.rows[0].label.split(' · '),step=check.rows[0].value;
+ const score=/^(\d+) [+-]?\d+ = (-?\d+) vs (\d+)$/.exec(valueOf(check,skill));
+ if(!score||!skill||!method)return '';
+ const band=outcome.split(' · ')[1];
+ const summary=name+' · '+(band?titleCase(band)+' ':'')+'Success　'+score[2]+' / '+score[3];
+ const parts=(valueOf(check,'Modifier')||'').split(' · ').filter(Boolean).map(s=>titleCase(s.replace(/^advantageous /,'favourable conditions ')));
+ const details=['Roll '+score[1],...parts].map(esc);
+ const notes=outcomes.map(x=>row(x.label,x.value)).join('');
+ const extra=windows.filter(p=>p!==check).flatMap(w=>w.rows).map(x=>row(x.label,x.value)).join('');
+ const stamina=valueOf(check,'Stamina');
+ return shortCard('development','METHOD DEVELOPMENT',method,subtitle||[theme,step].filter(Boolean).join(' · '),
+  (seal==='melody'?melody:'<hr>')+notes+(notes?'<hr>':'')+
+  row(name,next?number(current)+' / '+number(next):number(current),gain)+bar(current,next)+
+  (stamina?row('Stamina',stamina):'')+(bonus?field('notice','✦ '+name+' modifier increased to '+bonus+' ✦'):'')+
+  '<details><summary>'+esc(summary)+'</summary>'+details.slice(0,2).join(' · ')+(details.length>2?'<br>'+details.slice(2).join(' · '):'')+
+  row(check.rows[0].label,step)+extra+'</details>');
+}
+
+// Use only the explicitly selected current windows. A reserve with no
+// disclosed maximum is a number, never an invented full bar.
+export function renewalCard(scene,actions,{heading='Morning Renewal',period='Sleep',condition}){
+ const windows=scene.status?.windows??[];
+ const find=k=>windows.find(w=>w.kind===k);
+ const actor=find('character'),resources=find('resources');
+ if(!actor||!resources||windows.some(w=>w.tone==='warning'||w.kind==='injuries'))return '';
+ const gains=new Map();
+ let elapsed=0;
+ for(const action of actions){
+  if(!Number.isSafeInteger(action.elapsed)||action.elapsed<0)return '';
+  elapsed+=action.elapsed;
+  for(const w of action.windows){
+   if(w.kind!=='action'||w.tone==='warning')return '';
+   for(const r of w.rows){
+    if(!['Health','Stamina','Mana'].includes(r.label)||!/^\+\d+$/.test(r.value))return '';
+    gains.set(r.label,(gains.get(r.label)??0)+Number(r.value));
+   }
+  }
+ }
+ if(!elapsed||!gains.size)return '';
+ const age=valueOf(actor,'Age'),disciplines=[],study=[];
+ for(const w of windows){
+  if(!['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism','godhood'].includes(w.kind))continue;
+  // A potential or an unawakened reserve is not an active path.
+  if(w.rows?.some(x=>x.value==='Unawakened / not attained')&&!w.meters?.some(m=>m.current>0))continue;
+  disciplines.push(w.title);
+  for(const m of w.meters??[]){
+   if(!(m.maximum>0))continue;
+   const name=w.kind==='martial'&&m.label.endsWith(' conditioning')?valueOf(w,'Next realm')||m.label:m.label;
+   study.push(row(name,number(m.current)+' / '+number(m.maximum))+bar(m.current,m.maximum,'study'));
+  }
+ }
+ const lines=[];
+ for(const name of ['Health','Stamina','Mana']){
+  const m=resources.meters?.find(x=>x.label===name),v=m?.current??valueOf(resources,name);
+  if(v===undefined){if(gains.has(name))return '';continue;}
+  lines.push(row(name,m?.maximum?number(v)+' / '+number(m.maximum):v,gains.has(name)?'+'+gains.get(name):'')+bar(v,m?.maximum,name.toLowerCase()));
+ }
+ const purse=valueOf(resources,'Coins');
+ const length=[[Math.floor(elapsed/3600),'hour'],[Math.floor(elapsed%3600/60),'minute'],[elapsed%60,'second']]
+  .filter(([n])=>n).map(([n,unit])=>n+' '+unit+(n===1?'':'s')).join(' ');
+ return shortCard('renewal',heading,actor.title,[age!==undefined?age+' years old':'',...disciplines,condition].filter(Boolean).join(' · '),
+  '<hr>'+lines.join('')+study.join('')+'<hr>'+row(period,length)+(purse!==undefined?row('Purse',purse):''),
+  [scene.locationName,clock(scene.date)].filter(Boolean).join('　·　'));
+}

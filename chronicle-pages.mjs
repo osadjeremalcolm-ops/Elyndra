@@ -56,7 +56,8 @@ function page(title,content,code,canSeal=false){
  ${content}<noscript>Local controls require JavaScript.</noscript></main><script nonce="${nonce}">"use strict";${code}</script></body></html>`;
  return {html,policy};
 }
-const data=value=>JSON.stringify(value).replaceAll('<','\\u003c');
+// The same catalogues may be embedded in script tags and chat code fences.
+const data=value=>JSON.stringify(value).replaceAll('<','\\u003c').replaceAll('`','\\u0060');
 function archiveControls(){
  const get=id=>document.getElementById(id),discipline=get('discipline'),stage=get('stage');
  function roman(n){
@@ -114,11 +115,24 @@ function originCatalogue(view){
    parents:parents.map(({id,name,location,race})=>({id,name,location,race}))})),
   jobs:[...work.values()],
   training:training.map(({location,discipline,law,kind,targetId,institution,family})=>({location,discipline,law,kind,targetId,institution,family})),
-  disciplines,ancestries,anatomyLabels
+  disciplines,ancestries:ancestries.map(({id,name,adultYears,startingAgeLimit,paths,functions,subtypes})=>({
+   id,name,adultYears,startingAgeLimit,paths,functions,
+   subtypes:subtypes.map(({id,name,functions})=>({id,name,functions}))
+  })),anatomyLabels
  };
 }
 
 export function renderThreadOfOrigin(view){
+ return originPage(view,true);
+}
+
+// A chat preview only prepares choices to send back in conversation. Keep
+// the live seal handler and record link out of the document altogether.
+export function renderOriginPreview(view){
+ return originPage(view,false).html;
+}
+
+function originPage(view,hosted){
  if(view.filled!==true)throw Error('world-fill-required');
  return page('The Thread of Origin',`<p id="era" class="plate"></p>
  <p>Where will your thread enter the chronicle? Write what you know. Leave the rest to fate.</p>
@@ -126,13 +140,14 @@ export function renderThreadOfOrigin(view){
  <nav id="tabs" aria-label="Origin sections"></nav><p id="progress" tabindex="-1"></p>
  <p id="problem" role="alert"></p><div id="leaves"></div>
  <div id="review"></div><button id="fix" hidden></button><p id="notice" role="status" tabindex="-1"></p>
- <a id="read" href="/origin/record" hidden>Read the saved personal record</a>
+ ${hosted?'<a id="read" href="/origin/record" hidden>Read the saved personal record</a>':''}
  <div class="controls"><button id="prev">Previous</button><button id="next">Next</button></div>
- <button id="seal" hidden>Seal my origin</button><hr><footer>Only the seal creates a character. Browsing spends no time.</footer>`,
- `(${originControls.toString()})(${data(originCatalogue(view))});`,true);
+ ${hosted?'<button id="seal" hidden>Seal my origin</button><hr><footer>Only the seal creates a character. Browsing spends no time.</footer>':
+ '<hr><footer>Local draft only. Send your choices in chat when ready. Nothing here creates a character.</footer>'}`,
+ `(${originControls.toString()})(${data(originCatalogue(view))},${hosted?hostedSeal.toString():'null'});`,hosted);
 }
 
-function originControls(book){
+function originControls(book,installSeal){
  const get=id=>document.getElementById(id),fields={},leaves=[],tabs=[],titles=[
   'Identity and blood','Homeland and lineage','Life before the story','The path of power','The unwritten soul'
  ];
@@ -153,7 +168,8 @@ function originControls(book){
   el.replaceChildren(...rows.map(([value,label])=>new Option(label,value)));
   if(rows.some(([v])=>v===was))el.value=was;
  };
- let section=0,busy=false,submitted=false;
+ let section=0;
+ const state={busy:false,submitted:false};
  get('era').textContent=[book.era,book.year].filter(x=>x!=null).join(' · ');
  titles.forEach((title,i)=>{
   const tab=node('button',get('tabs'),title);tab.onclick=()=>open(i);tabs.push(tab);
@@ -313,17 +329,22 @@ function originControls(book){
   if(val('traits')&&!traits().length)return ['traits','Enter a trait or clear the field to leave temperament to fate.'];
  }
  function review(){
-  if(busy||submitted)return;
+  if(state.busy||state.submitted)return;
   const all=get('randomise').checked,issue=problem(),review=get('review');
   const fix=get('fix');
   fix.hidden=!issue||section!==4;
   if(issue)fix.textContent='Review '+fields[issue[0]].title.toLowerCase();
   get('problem').textContent=issue?titles[fields[issue[0]].section]+' — '+issue[1]:'';
   for(const [id,f] of Object.entries(fields))f.control.setAttribute('aria-invalid',String(issue?.[0]===id));
-  get('seal').disabled=!!issue;
+  if(installSeal)get('seal').disabled=!!issue;
   if(section!==4)return;
   review.replaceChildren();
-  if(all){review.textContent='All character choices are delegated to fate. Your manual selections are retained until you seal.';return;}
+  if(all){
+   review.textContent='All character choices are delegated to fate. Uncheck randomisation to return to your manual choices.';
+   if(!installSeal)draft('Leave all character choices to fate.');
+   return;
+  }
+  const lines=[];
   node('h2',review,'Review your origin');
   titles.forEach((title,i)=>{
    const heading=node('h3',review,title),edit=node('button',heading,'Edit');
@@ -337,21 +358,29 @@ function originControls(book){
     if(id==='traits'&&traits().length)value=traits().join(', ');
     if(id==='parentNames'&&split(id).length)value=split(id).join(', ');
     node('dt',summary,f.title);node('dd',summary,value);
+    if(!installSeal)lines.push(f.title+' — '+value);
    }
   });
+  if(!installSeal&&!issue)draft(lines.join('\n'));
+ }
+ function draft(message){
+  const box=node('textarea',node('label',get('review'),'Copy these choices into chat'));
+  box.readOnly=true;box.rows=5;box.value=message;
+  box.onfocus=()=>box.select();
  }
  function open(i){
-  if(i<0||i>=leaves.length||busy||submitted)return;
+  if(i<0||i>=leaves.length||state.busy||state.submitted)return;
   section=i;
   const last=i===leaves.length-1,all=get('randomise').checked;
   leaves.forEach((leaf,j)=>{leaf.hidden=all||j!==i;tabs[j].setAttribute('aria-current',String(j===i));});
   get('tabs').hidden=all;get('prev').disabled=!i;get('prev').hidden=all;
   get('progress').textContent=all?'FULL DELEGATION':'SECTION '+(i+1)+' OF '+leaves.length;
-  get('next').hidden=last;get('seal').hidden=get('review').hidden=!last;
+  get('next').hidden=last;get('review').hidden=!last;
+  if(installSeal)get('seal').hidden=!last;
   refresh();
  }
  function go(i){
-  if(submitted||busy)return;
+  if(state.submitted||state.busy)return;
   open(i);get('progress').focus?.({preventScroll:true});get('progress').scrollIntoView({block:'start'});
  }
  get('fix').onclick=()=>{
@@ -362,6 +391,11 @@ function originControls(book){
  get('prev').onclick=()=>go(section-1);get('next').onclick=()=>go(section+1);
  get('randomise').onchange=()=>open(get('randomise').checked?4:0);
  get('leaves').oninput=review;
+ if(installSeal)installSeal({get,fields,open,selection,book,state,ready:()=>section===4&&!problem()});
+ open(0);
+}
+
+function hostedSeal({get,fields,open,selection,book,state,ready}){
  const guidance={
   race:'Check the ancestry against the selected branch and recorded parents.',
   second:'Choose a compatible second ancestry or another starting settlement.',
@@ -378,12 +412,12 @@ function originControls(book){
   training:'Choose local instruction that fits your age, tradition, family and membership.'
  };
  function lock(on){
-  busy=on;
+  state.busy=on;
   for(const f of Object.values(fields))f.control.disabled=on;
   get('randomise').disabled=get('seal').disabled=on;
  }
  get('seal').onclick=async()=>{
-  if(busy||submitted||section!==4||problem())return;
+  if(state.busy||state.submitted||!ready())return;
   const request={intent:'gameplay-world-finalize',expectedRevision:book.revision,creationOptions:selection()};
   const notice=get('notice');
   lock(true);notice.textContent='Inscribing your origin…';
@@ -391,7 +425,7 @@ function originControls(book){
    const r=await fetch('/origin',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(request)});
    const reply=await r.json();
    if(r.ok&&Number.isSafeInteger(reply.revision)&&reply.actorId){
-    submitted=true;notice.textContent='Origin sealed. Your personal record is ready.';
+    state.submitted=true;notice.textContent='Origin sealed. Your personal record is ready.';
     for(const id of ['tabs','leaves','seal','prev','review','progress'])get(id).hidden=true;
     get('read').hidden=false;
    }else if(reply.status==='rejected'){
@@ -410,11 +444,10 @@ function originControls(book){
     }
    }else throw Error('unconfirmed');
   }catch{
-   submitted=true;notice.textContent='The result is unconfirmed. Check for a saved record before trying again.';
+   state.submitted=true;notice.textContent='The result is unconfirmed. Check for a saved record before trying again.';
    get('read').textContent='Check for a saved character';get('read').hidden=false;
    return;
   }
-  if(submitted)window.location.replace('/origin/record');
+  if(state.submitted)window.location.replace('/origin/record');
  };
- open(0);
 }

@@ -6,6 +6,7 @@ import {resistanceView} from './contextual-checks.mjs';
 import {resumeMemory,narrationGrounding,gmGuide} from './scene-memory.mjs';
 import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {withParsedHistory} from './campaign-history.mjs';
+import {renderChatPanel} from './gameplay-renderer.mjs';
 // Trusted local GM batching. Existing engine remains the only resolver/save owner.
 import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
@@ -346,6 +347,23 @@ export async function executeGmBatch(provider,batch){
  if(text!==after&&digest(latest)!==expected)throw Error('batch publication unconfirmed; retain original requests and reconcile');
  return out.result;
 }
+// Read-only chat presentation. Never call the action resolver to recover a
+// missing panel. An exact request is the only source of historical changes.
+export function gmPanel(s,{actorId,selection={},presentation={},batch}){
+ if(!id(actorId)||!object(presentation)||!object(selection))throw Error('invalid panel request');
+ const {panel}=presentation;
+ if(panel==='scene'||panel==='records'||panel==='origin-record'){
+  const read=panel==='origin-record'?{records:['personal']}:selection;
+  return renderChatPanel(compactScene(s,actorId,read),presentation);
+ }
+ if(panel==='archive')return renderChatPanel(null,presentation);
+ if(!['receipt','method','renewal'].includes(panel)||batch?.actorId!==actorId)throw Error('invalid receipt request');
+ const result=reconcileGmBatch(s,batch,'gm');
+ const current=panel==='renewal'&&result.endRevision===s.revision?
+  compactScene(s,actorId,{records:['character','resources','martial','arcane','runic','soul','dimensional',
+   'transmutation','covenant','mysticism','godhood','injuries','justice-condition','combat-condition']}):undefined;
+ return renderChatPanel(result,{...presentation,current});
+}
 // Reuse the existing kernel guard and lockedTransaction publication. A batch
 // publishes once, and the same journal contains every ordinary action receipt.
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
@@ -360,6 +378,9 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(reconcileGmBatch(decode(readFileSync(path,'utf8'),campaignId),batch,'gm')));
  }else if(mode==='context'){
   const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(inspectGmContext({text:readFileSync(path,'utf8')},campaignId,'gm',actorId,selection)));
+ }else if(mode==='panel'){
+  const s=decode(readFileSync(path,'utf8'),campaignId);
+  process.stdout.write(gmPanel(s,JSON.parse(readFileSync(0,'utf8'))));
  }else if(mode==='scene'){
   const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));const s=JSON.parse(readFileSync(path,'utf8'));if(!id(actorId)||s.campaignId!==campaignId)throw Error('invalid scene');console.log(JSON.stringify(compactScene(s,actorId,selection)));
  }else throw Error('invalid mode');
