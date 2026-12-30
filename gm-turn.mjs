@@ -1,3 +1,5 @@
+import {withPassage} from './passage-context.mjs';
+import {passageReview} from './passage-review.mjs';
 import {civicScene} from './civilisation.mjs';
 import {faithScene} from './faith.mjs';
 import {resistanceView} from './contextual-checks.mjs';
@@ -8,7 +10,7 @@ import {withParsedHistory} from './campaign-history.mjs';
 import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {lockedTransaction,withTransactionLock, resolveCurrent as resolve,resolveEncounter, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
+import {passageOutlook,waitDuration,lockedTransaction,withTransactionLock, resolveCurrent as resolve,resolveEncounter, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
 import {inspectSceneState,gmPlayerStep,reconcileGmSteps,localContextualChange,localInstitutionChanges,personalMilestoneChanged} from './gameplay.mjs';
 import {inspectGmContext} from './bridge.mjs';
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
@@ -84,8 +86,36 @@ function manifestationGuide(s,a,selection,scene){
  }
  return guide;
 }
+// Optional private baseline for a GM planning a specific time skip.
+// Illustrate a single current action using the existing local quote.
+// Never multiply a wage, assume repeatability or promise a milestone.
+function passageBaseline(s,viewer,query,options){
+ if(!object(query)||Object.keys(query).some(k=>!['seconds','focus','targets'].includes(k))||
+    !Number.isSafeInteger(query.seconds)||query.seconds<=3600||query.seconds>30*86400||
+    query.seconds>Number.MAX_SAFE_INTEGER-s.time)throw Error('invalid passage baseline');
+ const {seconds,focus=[],targets=[]}=query;
+ if(!Array.isArray(targets)||targets.length>6||!Array.from(targets).every(id)||
+    new Set(targets).size!==targets.length)throw Error('invalid passage examples');
+ const action={actorId:viewer,intent:'wait',targetId:'wait-period-'+seconds};
+ const step={principal:s.actors[viewer].controller,action,options:{maxSeconds:seconds,worldTurns:1},passage:{focus}};
+ const plan=passagePlan(s,step,viewer);
+ const visible=options.filter(x=>x.targetId&&Number.isSafeInteger(x.seconds)&&x.seconds>0);
+ const examples=[],kinds=new Set();
+ for(const x of visible){
+  if(targets.length?!targets.includes(x.targetId)||examples.some(y=>y.targetId===x.targetId):kinds.has(x.intent))continue;
+  kinds.add(x.intent);
+  const fields=['targetId','intent','name','seconds','mana','stamina','coinDelta','price','fee','wage','uses','closesAt','hazardous','expenditure'];
+  examples.push(Object.fromEntries(fields.filter(k=>x[k]!==undefined).map(k=>[k,x[k]])));
+  if(examples.length===6)break;
+ }
+ return {gmOnly:true,revision:s.revision,from:s.time,requested:seconds,
+  ...passageOutlook(s,viewer,seconds,plan.focus),examples,
+  ...(targets.length?{unquoted:targets.filter(id=>!examples.some(x=>x.targetId===id))}:{}),
+  guidance:'Use single-action quotes for scale. Let each person pursue their own motives. Add quiet connective detail in narration. Register a lasting fact with its actual witnesses. Resolve a new cost, discovery, relationship change or risk before claiming it. Keep distant events private until news arrives.'};
+}
 export function compactScene(s,actorId,selection={}){
- const v=inspectSceneState(s,s.actors[actorId]?.controller,actorId,selection);
+ const {passage,...ordinary}=selection;
+ const v=inspectSceneState(s,s.actors[actorId]?.controller,actorId,ordinary);
  const {facts,status,...scene}=v;
  const requested=new Set(selection.factIds??[]);
  const local=facts.some(f=>culturalRecord(f.id))?localTraditions(s,v.location):null;
@@ -107,6 +137,7 @@ export function compactScene(s,actorId,selection={}){
  // even when a host bounds the amount of text it can display.
  return structuredClone({revision:s.revision,time:s.time,location:v.location,gmGuide,...(v.date?{date:v.date}:{}),
   ...narrationGrounding(s,actorId,selection),...scene,...recall,...faithScene(s,actorId),...civicScene(s,actorId),
+  ...(passage===undefined?{}:{passageBaseline:passageBaseline(s,actorId,passage,scene.options??[])}),
   ...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
 // A single routine or uncertain task may be authored and played together.
@@ -136,6 +167,27 @@ function compactAuthoring(steps){
  const source=steps[0].world.registered;
  steps[0].world={registered:{targets:source.targets,...(source.facts?.length?{facts:source.facts}:{})}};
 }
+// The GM may request attention and a time for review. The GM cannot
+// provide an NPC action, success, roll, payment or character change.
+function passagePlan(s,step,viewer){
+ const plan=step.passage;
+ if(plan===undefined)return;
+ const duration=waitDuration(step.action),options=step.options;
+ if(!gmAuthorized(s,'gm')||step.action.actorId!==viewer||step.principal!==s.actors[viewer].controller||
+    !object(plan)||Object.keys(plan).some(k=>!['focus','reviewAfter','reviewOn'].includes(k))||
+    !(duration>3600)||!Number.isSafeInteger(options?.maxSeconds)||options.maxSeconds!==duration||
+    (options.repeat??1)!==1||options.sequence!==undefined||options.worldTurns===0||
+    step.practiceWith!==undefined)throw Error('invalid GM passage');
+ const {focus=[],reviewAfter,reviewOn=[]}=plan;
+ if(!Array.isArray(focus)||focus.length>8||new Set(focus).size!==focus.length||
+    !Array.from(focus).every(k=>id(k)&&s.actors[k]?.controller==='world'&&s.actors[k].agency)||
+    !Array.isArray(reviewOn)||reviewOn.length>8||new Set(reviewOn).size!==reviewOn.length||
+    reviewOn.length&&!focus.length||!Array.from(reviewOn).every(id)||
+    reviewAfter!==undefined&&(!Number.isSafeInteger(reviewAfter)||reviewAfter<=0||reviewAfter>=duration))
+  throw Error('invalid passage focus or review');
+ return {focus:[...focus].sort(),...(reviewAfter===undefined?{}:{reviewAfter}),
+  ...(reviewOn.length?{reviewOn:[...reviewOn].sort()}:{})};
+}
 function batchIds(s,batch){
  if(!object(batch)||batch.campaignId!==s.campaignId||!id(batch.actorId)||!s.actors[batch.actorId]||s.actors[batch.actorId].agency||!Number.isSafeInteger(batch.expectedRevision)||!Array.isArray(batch.steps)||batch.steps.length<1||batch.steps.length>16)throw Error('invalid GM batch');
  // Validate all explicit commands before starting. No hidden choices, generated
@@ -144,6 +196,7 @@ function batchIds(s,batch){
  for(const step of batch.steps){
   if(!object(step)||!object(step.action)||!id(step.action.requestId)||ids.has(step.action.requestId)||step.action.campaignId!==s.campaignId||step.action.rulesVersion!==s.rulesVersion)throw Error('invalid GM step');
   ids.add(step.action.requestId);
+  passagePlan(s,step,batch.actorId);
   // Optional GM-only invitations, indexed by NPC and exercise. An empty
   // roster is an explicitly private exercise. Never accept actor plans.
   if(step.practiceWith!==undefined&&(!object(step.practiceWith)||!step.action.intent?.startsWith('cultivate-')||
@@ -188,11 +241,13 @@ export function runGmBatch(s,batch){
   if(npcDecision&&n.actors[q.actorId].location!==n.actors[batch.actorId].location){steps.push({requestId:q.requestId,status:'rejected',reason:'npc-scene-access'});stop='rejected';break;}
   // A GM-directed NPC still exposes its preparation to independent
   // reactions. Authoring keeps its current-law-only registration path.
-  const out=author?resolve(n,q,'gm'):npcDecision?resolveEncounter(n,q,'gm'):gmPlayerStep(n,q,step.principal,step.options,step.practiceWith);
+  const out=author?resolve(n,q,'gm'):npcDecision?resolveEncounter(n,q,'gm'):withPassage(n,q,passagePlan(n,step,batch.actorId),()=>gmPlayerStep(n,q,step.principal,step.options,step.practiceWith));
   const retired=currentRulesReason(out.state);if(retired){steps.push({requestId:q.requestId,status:'rejected',reason:retired});stop='rejected';break;}
   if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason,...(author&&out.result.reason==='world-definition'&&out.result.detail?{detail:out.result.detail}:{})});stop='rejected';break;}
   n=out.state;const r=out.result,entry=n.history[q.requestId],receipt=entry.result;
-  steps.push(stepReport(q,author,npcDecision,r,entry,batch.actorId,n.history));
+  const report=stepReport(q,author,npcDecision,r,entry,batch.actorId,n.history);
+  if(entry.passage)report.passage=passageReview(n,batch.actorId,q.requestId,entry.passage.focus);
+  steps.push(report);
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
@@ -248,6 +303,9 @@ export function reconcileGmBatch(s,batch,principal){
   if(missing)throw Error('noncontiguous batch receipts');
   const author=gmAuthoring.has(q.intent),npcDecision=directNpc(s,q,step.principal),direct=author||npcDecision;
   commands.push({q,principal:direct?'gm':step.principal,direct,author,npcDecision,options:step.options});
+  const plan=passagePlan(s,step,batch.actorId);
+  if(JSON.stringify(plan&&{viewer:batch.actorId,...plan})!==JSON.stringify(s.history[q.requestId].passage))
+   throw Error('batch passage conflict');
   const roster=x=>x===undefined?null:JSON.stringify(Object.entries(x).sort(([a],[b])=>a<b?-1:a>b?1:0));
   const practice=s.history[q.requestId].practice;
   if(roster(step.practiceWith)!==roster(practice?.explicit?practice.roster:undefined))throw Error('batch practice roster conflict');
@@ -266,7 +324,10 @@ export function reconcileGmBatch(s,batch,principal){
   const exchange=receipt.combat?.exchange??receipt.nativeExchange;
   const responses=exchange?(exchange.reactions?.length??1):0;
   if(receipt.revision!==q.expectedRevision+responses+1)throw Error('batch receipt revision mismatch');
-  return stepReport(q,author,npcDecision,confirmed[i],s.history[q.requestId],batch.actorId,s.history);
+  const entry=s.history[q.requestId];
+  const report=stepReport(q,author,npcDecision,confirmed[i],entry,batch.actorId,s.history);
+  if(entry.passage)report.passage=passageReview(s,batch.actorId,q.requestId,entry.passage.focus);
+  return report;
  });
  if(single&&steps.length)compactAuthoring(steps);
  return {status:steps.length?'confirmed':'unconfirmed',committed:steps.length,requested:batch.steps.length,steps,endRevision:revision,currentRevision:s.revision,unconfirmedRequests:batch.steps.slice(steps.length).map(x=>x.action.requestId)};

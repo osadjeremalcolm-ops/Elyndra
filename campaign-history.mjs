@@ -304,6 +304,46 @@ function copyRecords(value,seen=new Map()){
  }
  return copy;
 }
+// A private calendar cut can append observations but cannot revise an
+// earlier encounter. Combat annotations in the agency owner concern the
+// newest entry. Detach that entry and the array, keeping the settled prefix
+// in place even after thousands of prior turns. An ordinary draft and the
+// opening calendar cut still detach the entire journal and every actor.
+function participantDraft(actor,goalId){
+ const {memory,goals}=actor?.agency??{},seen=new Map();
+ if(memory?.length){
+  const rows=memory.slice();
+  seen.set(memory,rows);
+  rows[rows.length-1]=copyRecords(rows.at(-1),seen);
+ }
+ // Only finishGoal and advanceRoutine can change a previously authored
+ // goal during a solitary exercise. Both operate on the selected ID.
+ if(goalId&&goals?.length){
+  const choices=goals.slice();
+  seen.set(goals,choices);
+  const i=goals.findIndex(g=>g.id===goalId);
+  if(i>=0)choices[i]=copyRecords(goals[i],seen);
+ }
+ return copyRecords(actor,seen);
+}
+
+// The caller supplies an end time only for actions without their own
+// stock transfers. A new day, an opening settlement, a machinery cycle or
+// a held item can still move goods. Never infer safety from visibility.
+function unchangedStocks(s,{stockCheckAt:end,manifestationIds}){
+ if(!Number.isSafeInteger(end)||end<s.time||Math.floor(end/86400)!==Math.floor(s.time/86400)||!Array.isArray(manifestationIds))return false;
+ if(end>s.time&&Object.values(s.runicArtifacts??{}).some(a=>a.machinery?.nextAt<=end))return false;
+ for(const a of Object.values(s.dimensionalAnchors??{})){
+  const e=a.emergence;
+  if(e&&e.opensAt<=end&&!Object.hasOwn(s.dimensionalRifts??{},'natural-'+e.key+'-out'))return false;
+ }
+ for(const id of manifestationIds){
+  const t=s.targets[id],m=t?.context?.manifestation;
+  if(t?.progress&&(m?.store||m?.archive?.kind==='contribute'))return false;
+ }
+ return true;
+}
+
 export function actionDraft(s,id,continuation){
  const working=transactions.get(s.history);
  // After the first wait owns a fully detached draft, the remaining cuts
@@ -352,10 +392,12 @@ export function actionDraft(s,id,continuation){
    }else if((quiet||shift)&&key==='goods'&&book){
     // Old stocks, wear and equipment can all matter when a hold expires.
     // The underlying item and recipe definitions are unchanged.
-    // The stock book is a large dictionary of mostly tiny records.
-    // Copy it in one operation, including every owner's quantities.
-    const {items,recipes}=book;
-    reuse[key]=Object.assign(structuredClone({...book,items:undefined,recipes:undefined}),{items,recipes});
+    // When goods can move, copy all owners' quantities in one operation.
+    // Even an idle passage keeps its own wear and equipment records.
+    const {items,recipes,stocks}=book;
+    if(continuation.simple&&stocks&&unchangedStocks(s,continuation)){
+     reuse[key]=Object.assign(copyRecords({...book,items:undefined,recipes:undefined,stocks:undefined}),{items,recipes,stocks});
+    }else reuse[key]=Object.assign(structuredClone({...book,items:undefined,recipes:undefined}),{items,recipes});
    }else if(solo&&fixedBooks.has(key)||(quiet||shift)&&localBooks.has(key)||
             quiet&&!lesson&&key==='organisations')reuse[key]=book;
    else if(solo&&personalBooks.has(key)){
@@ -364,7 +406,9 @@ export function actionDraft(s,id,continuation){
    dynamic[key]=undefined;
   }
   const n=Object.assign(copyRecords(dynamic),reuse,shared,{history,targets,actors:{...actors}});
-  for(const who of [actorId,partner])if(who)n.actors[who]=copyRecords(actors[who]);
+  const goalId=continuation.simple&&!partner?continuation.goalId:undefined;
+  if(actorId)n.actors[actorId]=participantDraft(actors[actorId],goalId);
+  if(partner&&partner!==actorId)n.actors[partner]=participantDraft(actors[partner]);
   if(targets[targetId])targets[targetId]=copyRecords(targets[targetId]);
   if(world!==undefined)n.world=world;
   if(working?.scope.base)working.added.push(id);

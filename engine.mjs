@@ -1,3 +1,4 @@
+import {passageFor} from './passage-context.mjs';
 import {decisionPool,serveDecisions} from './calendar-evaluation.mjs';
 import {registerArchitecture,architectureView,validateArchitecture} from './architecture.mjs';
 import {companyProfile,registerCompanyPractice,shrineApproach} from './company-practice.mjs';
@@ -140,7 +141,7 @@ import {applyGroup,groupView,rescueRoutes,abandonWithdrawal,positionResponses,cl
 import {observeDeparture,observePursuitArrival,applyTracking} from './combat-pursuit.mjs';
 import {freeToTend,observeCombat,observePartyDeparture,observePartyAftermath,aftermathCare,rememberQuarter} from './npc-agency.mjs';
 import {evacuationMounts,clinicConsent,evacuationClinic,fieldAidAgreement,fieldAidPartners,evacuationAgreement,evacuationPartners,prepareMountedTravel,prepareBondedRelocation,partyAgreements,ordinaryPartyPerson,canWitnessParty,partyAttack} from './adventurer-contracts.mjs';
-import {firmamentTrainingOptions,godhoodIntent,validateGodhood,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
+import {canOpenDivinePosition,firmamentTrainingOptions,godhoodIntent,validateGodhood,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
 import {retainCovenantSpirit,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {mysticismIntent,validateMysticism,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
 import {templeActionDisclosed} from './mysticism-infrastructure.mjs';
@@ -724,7 +725,7 @@ function pendingSoulStudy(l,m){
  return k&&m[k]<soulStudyRequired(l,m,k)?k:null;
 }
 const practiceId=(key,target)=>'native-training-'+hash([key,target]).slice(0,32);
-function contextualTraining(s,actorId,includeUnfundedRecovery=false){
+function contextualTraining(s,actorId,includeUnfundedRecovery=false,skipFirmament=false){
  const actor=s.actors[actorId],result={};
  if(!actor?.living?.health.hp)return result;
  const combatReady=actor.agency?.combatTactics||recentAssault(s,actorId)&&personalDefender(s,actorId);
@@ -1466,7 +1467,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   }
  }
  for(const target of martialLinkedCandidates(s,actorId))add('martial',target);
- for(const x of firmamentTrainingOptions(s,actorId))add('godhood',x.target);
+ if(!skipFirmament)for(const x of firmamentTrainingOptions(s,actorId))add('godhood',x.target);
  for(const x of runicEvolutionCandidates(s,actorId))add('runic',x);
  for(const x of portableChargeCandidates(s,actorId,includeUnfundedRecovery))add('runic',x);
  for(const x of portableMaintenanceCandidates(s,actorId))add('runic',x);
@@ -5400,6 +5401,12 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const {a,t,action,care,physical,native,social,travel,enterprise,enterpriseIntent,profession,goods,goodsIntent,organisation,organisationIntent,politics,politicsIntent,estate,estateIntent,ascension,ascensionIntent,martial,martialAction,martialFeat,martialTrial,soul,soulAction,soulAccess,soulInsight,arcane,arcaneAction,arcaneUse,arcaneExperiment,runic,runicAction,runicUse,runicTrial,dimensional,dimensionalAction,transmutation,transmutationAction,covenant,covenantAction,mysticism,mysticismAction,godhood,godhoodAction,patronage,patronageAction,patronageEffect,technique,affiliation,context,contextIntent,professionIntent,challengeIntent,careIntent,socialIntent,moveIntent,modifier,certain,utility,grand,support,dimensionalWard,gateTravel,biologicalProtection,combat,warfare,screen,interception,arena,sponsorship,circlePrize,exertion}=planned;
  const n=historical?planningDraft(s):actionDraft(creationState??s,q.requestId,
   calendar?.continuing?{actorId:q.actorId,targetId:q.targetId,partner:social?.npcId??care?.patientId,
+   goalId:goal?.id,manifestationIds:calendar.manifestationIds,
+   // Waits and unaided draws or refinements have no material cost.
+   // Check all independent sources of stock changes at the cut itself.
+   stockCheckAt:waiting?s.time+action.seconds:
+    parallelStart!==undefined&&q.intent==='cultivate-godhood'&&!planned.cultivationAid&&
+     ['draw-essence','refine-firmament'].includes(godhood?.kind)?s.time:undefined,
    // Only ordinary solo drills and quiet time can take the narrow path.
    // Rebuild the full comparison state on a new day or cross-owner work.
    simple:waiting?Math.floor(s.time/86400)===Math.floor((s.time+action.seconds)/86400):
@@ -7618,6 +7625,22 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  // Reuse the calendar's ordered, local groups for single-discipline
  // choices. Mixed actions still compete in the original registry order.
  const localOfType=calendarPlanning.has(s)?field=>targetsAt(s,a.location,field):()=>localTargets;
+ // A single synchronous selection can ask about the same exercise in
+ // several passes, including final ranking. Reuse only plain exercises
+ // quoted for this exact actor, view, definition and intent. Hypothetical
+ // branches, other actors and later cuts always get independent quotes.
+ const exercises=calendarPlanning.has(s)?new Map():null;
+ function previewExercise(view,who,id,t,intent,owner){
+  if(!exercises||view!==s||who!==actorId||principal!==owner||!intent.startsWith('cultivate-')||
+     !plainTraining(t,intent.slice(10))||s.targets[id]&&s.targets[id]!==t||
+     t.dimensional?.kind==='shape-pocket-aperture')
+   return planExercise(view,who,id,t,intent,owner);
+  const prior=exercises.get(id);
+  if(prior?.target===t&&prior.intent===intent)return prior.planned;
+  const planned=planExercise(view,who,id,t,intent,owner);
+  exercises.set(id,{target:t,intent,planned});
+  return planned;
+ }
  const authored=new Set(n.goals.filter(g=>!g.done).map(g=>g.targetId)),known=new Set(a.knowledge);
  for(const option of currentResearchOptions(s,actorId,principal))if(!authored.has(option.targetId))choices.push({id:option.targetId,source:'research',targetId:option.targetId,intent:'attempt',motive:'growth',priority:30,repeat:false,done:false});
  // Teaching is a voluntary ordinary aid goal, not a forced transfer.
@@ -7969,11 +7992,36 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
    if(offered)break;
   }
  }
- const portable=contextualTraining(s,actorId);
+ const firmament=s.divineFirmaments?.[actorId],divineLaw=s.divineFirmamentLaws?.[firmament?.law];
+ const divineLocal=firmament&&firmament.proofs.length<divineLaw.maxRank?
+  targetsAt(s,a.location,'godhood').filter(([,t])=>plainTraining(t,'godhood')&&t.godhood.law===firmament.law):null;
+ const reason=(id,t)=>previewExercise(s,actorId,id,t,'cultivate-godhood',principal).reason;
+ const feasible=(id,t)=>!authored.has(id)&&!reason(id,t);
+ function divinePriority(candidates){
+  const steep=divineLaw.alignmentRequirements?.[0]>=4800;
+  const next=candidates.find(([id,t])=>t.godhood.kind==='refine-firmament'&&feasible(id,t));
+  const blocked=!next&&steep&&candidates.some(([id,t])=>t.godhood.kind==='refine-firmament'&&reason(id,t)==='divine-essence');
+  // An actual unfunded alignment can motivate withdrawal from an earned
+  // personal reservoir, established network or a known finite draw.
+  // Rank-IV withdrawal is a distinct breakthrough, not generic recovery.
+  const funding=blocked&&(candidates.find(([id,t])=>(firmament.proofs.length>=5&&t.godhood.kind==='withdraw-domain'||firmament.proofs.length>=9&&t.godhood.kind==='withdraw-network')&&feasible(id,t))||candidates.find(([id,t])=>t.godhood.kind==='draw-essence'&&feasible(id,t)));
+  if(next)return {row:next,priority:steep?15:10};
+  if(funding)return {row:funding,priority:15};
+ }
+ // Registered refinement suppresses a generated copy. When that local
+ // step or its funding is already legal, generated structure and draws
+ // cannot outrank it. Funding must still compete with aided refinement.
+ // A local, legal refinement precedes every portable divine exercise.
+ // Keep all independent gift, research and invention passes below.
+ const localPriority=exercises&&divineLocal?.some(([,t])=>t.godhood.kind==='refine-firmament'&&t.godhood.subject===undefined)?
+  divinePriority(divineLocal):undefined;
+ const personal=personalOwners.some(([,owner])=>s[owner]?.[actorId]);
+ const onlyRefinement=!personal&&localPriority?.row[1].godhood.kind==='refine-firmament';
+ const portable=onlyRefinement?{}:contextualTraining(s,actorId,false,!!localPriority);
  // A personal reserve is part of being ready for a surprise encounter.
  // Use an ordinary, optional, local goal. Tactical decisions, restraints,
  // active incidents and urgent commitments retain their own priorities.
- if(s.embodiedAscension&&!a.wildlife&&personalOwners.some(([,owner])=>s[owner]?.[actorId])&&!activeControl(s,actorId)&&!activeRecovery(s,actorId)&&
+ if(s.embodiedAscension&&!a.wildlife&&personal&&!activeControl(s,actorId)&&!activeRecovery(s,actorId)&&
     !n.goals.some(g=>!g.done&&(g.nextAt??0)<=s.time&&(s.targets[g.targetId]?.combat||g.priority>=80&&['survival','duty'].includes(g.motive)))&&
     (n.combatTactics||!n.memory.length||!combatAwareness(s,actorId).threats.size)){
   const offers=[...localTargets,...Object.entries(portable).map(([id,x])=>[id,x.target])];
@@ -8389,28 +8437,12 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  // Divine self-development competes with duties, invention and survival.
  // Reuse the local native planner for actual structural steps and finite
  // essence drawing; never generate another custodian's recognition.
- const firmament=s.divineFirmaments?.[actorId];
- if(firmament&&firmament.proofs.length<s.divineFirmamentLaws[firmament.law].maxRank){
-  const structural=new Set(['refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence']);
-  const candidates=[...targetsAt(s,a.location,'godhood').filter(([,t])=>plainTraining(t,'godhood')&&t.godhood.law===firmament.law),...Object.entries(portable).filter(([,x])=>x.key==='godhood').map(([id,x])=>[id,x.target])];
-  // A blocked candidate can occur in both the funding and structural
-  // passes. Reuse its reason only within this actor's current decision.
-  const reasons=new Map();
-  const reason=(id,t)=>{
-   if(!reasons.has(id))reasons.set(id,previewExercise(s,actorId,id,t,'cultivate-godhood',principal).reason);
-   return reasons.get(id);
-  };
-  const feasible=(id,t)=>!authored.has(id)&&!reason(id,t);
-  const steep=s.divineFirmamentLaws[firmament.law].alignmentRequirements?.[0]>=4800;
-  const next=candidates.find(([id,t])=>t.godhood.kind==='refine-firmament'&&feasible(id,t));
-  const blocked=!next&&steep&&candidates.some(([id,t])=>t.godhood.kind==='refine-firmament'&&reason(id,t)==='divine-essence');
-  // An actual unfunded alignment can motivate withdrawal from an earned
-  // personal reservoir, established network or a known finite draw.
-  // Rank-IV withdrawal is a distinct breakthrough, not generic recovery.
-  const funding=blocked&&(candidates.find(([id,t])=>(firmament.proofs.length>=5&&t.godhood.kind==='withdraw-domain'||firmament.proofs.length>=9&&t.godhood.kind==='withdraw-network')&&feasible(id,t))||candidates.find(([id,t])=>t.godhood.kind==='draw-essence'&&feasible(id,t)));
-  if(next)add('godhood',next[1],next[0],'growth',steep?15:10);
-  else if(funding)add('godhood',funding[1],funding[0],'growth',15);
+ if(divineLocal){
+  const candidates=[...divineLocal,...Object.entries(portable).filter(([,x])=>x.key==='godhood').map(([id,x])=>[id,x.target])];
+  const preferred=onlyRefinement?localPriority:divinePriority(candidates);
+  if(preferred)add('godhood',preferred.row[1],preferred.row[0],'growth',preferred.priority);
   else {
+   const structural=new Set(['refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence']);
    const structure=candidates.find(([id,t])=>structural.has(t.godhood.kind)&&feasible(id,t));
    if(structure)add('godhood',structure[1],structure[0],'growth',10);
    else if(!firmament.claim||firmament.claim.until<=s.time||!['pending','acknowledged'].includes(firmament.claim.status)){
@@ -8532,7 +8564,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   }
   if(genesis.gcu<7&&genesis.metabolic<4)for(const [id,x] of Object.entries(portable))if(x.key==='transmutation'&&x.target.transmutation.kind==='convert-vital')add(x.key,x.target,id,'growth',20);
  }
- return {choices,targets,invention,shares,applications};
+ return {choices,targets,invention,shares,applications,exercises};
 }
 // An independently chosen known combat objective can survive loss of its
 // original delivery instrument. Only personally proven substitutions and
@@ -9608,6 +9640,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   const contextualTarget=growth.targets[goal.targetId],t=s.targets[goal.targetId]??invention?.state.targets[goal.targetId]??contextualTarget;
   // A standing goal cannot offer, accept or give away a personal power.
   if(!t||t.context?.manifestationLink||formWorking(t.context?.manifestation))continue;
+  // Registered openings can be long-term goals for several future
+  // ranks. Exclude only a failed native prerequisite, even if the goal
+  // is distant. All remaining candidates retain their full quote.
+  if(goal.intent===godhoodIntent&&t.godhood?.kind==='open-position'&&calendarPlanning.has(s)&&
+     !invention&&!contextualTarget&&s.divineFirmaments?.[id]?.law===t.godhood.law&&
+     !canOpenDivinePosition(s.divineFirmaments[id],s.divineFirmamentLaws[t.godhood.law],t.godhood.subject))continue;
   if(tactical&&!tacticalAllowed(invention?.state??(contextualTarget?{...s,targets:{...s.targets,[goal.targetId]:contextualTarget}}:s),q.actorId,goal,awareness))continue;
   const destination=portableFieldAction(t)?a.location:targetLocation(s,t);
   if(firstLocal&&(destination!==a.location||!t.combat&&!t.beastUtility||
@@ -9649,7 +9687,11 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
    !s.targets[goal.targetId]&&calendarPlanning.has(s)&&!t.opportunity;
   const planning=entry?.state??invention?.state??lessonState??(contextualTarget&&!preview?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
   const application=goal.source==='native-development'&&growth.applications?.[goal.targetId];
-  let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:invention?.inputs?{inputs:invention.inputs}:goal.inputs?{inputs:goal.inputs}:{})},planned=application?.planned??(preview?
+  const exercise=goal.source==='native-development'&&!remote&&!entry&&!invention&&!lessonState&&
+   !application&&!goal.inputs&&!q.inputs&&!tactical?growth.exercises?.get(goal.targetId):undefined;
+  const quoted=exercise?.target===t&&exercise.intent===goal.intent?exercise.planned:undefined;
+  let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:invention?.inputs?{inputs:invention.inputs}:goal.inputs?{inputs:goal.inputs}:{})};
+  let planned=application?.planned??quoted??(preview?
    withPreviewTarget(s,goal.targetId,contextualTarget,v=>planAction(v,selected,principal)):planAction(planning,selected,principal));
   // A split wait may leave enough time for the remaining work but not
   // for a fresh shift. Only the unchanged pending quote can use its own
@@ -10354,6 +10396,42 @@ function calendarStudy(s,selected,span,carried){
  const next=sustainPrepared(s,request,planned,Math.min(Number.MAX_SAFE_INTEGER,s.time+duration),true,carried);
  return !next.reason&&next.action.sustained.sessions>1?next:planned;
 }
+// Voluntary private study in the background. Book the same normal
+// exercise and include the actor's usual intervals between units.
+// Each discipline owns certainty, affordability, readiness and proof
+// thresholds. Shared sources, assistance and trials stay individual.
+function backgroundStudy(s,chosen,passage,end){
+ // A watched action may finish at any instant. Keep units individual
+ // until that review so an interruption cannot strand a longer block.
+ if(!passage||passage.reviewOn.size)return;
+ const {q,goal,planned:p}=chosen,id=q.actorId,actor=p.a,r=actor.agency.routine;
+ if(!q.intent.startsWith('cultivate-')||!p.certain||!p[q.intent.slice(10)]?.sustainedRemaining||
+    r.study||r.pending||r.interval>=p.action.seconds*2||goal.cooldown||goal.motive!=='growth'||
+    !(goal.source==='native-development'||!goal.source&&goal.repeat)||goal.readiness||
+    actor.location===s.actors[passage.viewer].location||passage.focus.has(id)||
+    !plainTraining(p.t,q.intent.slice(10))||p.trainingMentorship||p.cultivationAid||
+    p.godhood?.kind==='draw-essence'||partyAgreements(s,id).length)return;
+ const unit=p.action.seconds,gap=r.interval;
+ // Do not borrow time across midnight, a scheduled goal, a regional
+ // event or the character's own next commitment.
+ let until=Math.min(end,s.time+21600,(Math.floor(s.time/86400)+1)*86400);
+ for(const g of actor.agency.goals)if(!g.done&&g.nextAt>s.time)until=Math.min(until,g.nextAt);
+ if(until-s.time<unit*2+gap)return;
+ until=Math.min(until,nextWorldEventBoundary(s,until));
+ const quiet=quietPeriod(s,id,until-s.time);
+ if(quiet.reason)return;
+ const count=readinessSessions(s,q,goal,p,Math.floor((quiet.seconds+gap)/(unit+gap)));
+ if(count<2)return;
+ const repeated={...q,inputs:{sustainedSessions:count}};
+ if(!validSustained(repeated))return;
+ const block=sustainPrepared(s,repeated,p,s.time+unit*count,true);
+ if(block.reason||block.action.sustained.sessions<2)return;
+ const pauses=(block.action.sustained.sessions-1)*gap;
+ block.action.seconds+=pauses;
+ block.action.sustained.intervals=pauses;
+ return block;
+}
+
 // Internal cuts use the normal wait owner, so each change in supplies,
 // weather, ecological pressure, machinery or event status has a real clock
 // and revision. Only the outer request is a player decision. No queued
@@ -10361,7 +10439,7 @@ function calendarStudy(s,selected,span,carried){
 // Never expose a speculative exercise to a neighbouring candidate. A
 // private selection view only needs one spare dictionary per instant.
 const calendarPlanning=new WeakSet();
-function previewExercise(s,actorId,targetId,t,intent,principal){
+function planExercise(s,actorId,targetId,t,intent,principal){
  const q={actorId,targetId,intent};
  if(s.targets[targetId])return planAction(s,q,principal);
  if(!calendarPlanning.has(s))return planAction({...s,targets:{...s.targets,[targetId]:t}},q,principal);
@@ -10403,6 +10481,56 @@ function calendarEligible(s,id){
  const a=s.actors[id];
  return due(a,s.time)&&!absentBody(a)&&!a.possession&&!activeControl(s,id)&&!activeRecovery(s,id);
 }
+// The authenticated GM scene has already validated this campaign. Only
+// ask for decisions that are due now, never advance the clock to predict
+// another person's future choice. Quotes cannot reserve a shared item.
+export function passageOutlook(s,viewer,seconds,focus){
+ const period=quietPeriod(s,viewer,seconds);
+ const until=s.time+(period.seconds??0);
+ const event=nextWorldEventBoundary(s,until);
+ const population={scheduled:0,nearby:0,readyNow:0};
+ for(const [id,a] of Object.entries(s.actors)){
+  if(a.controller!=='world'||!a.agency?.routine||a.agency.routine.nextAt>=until||
+     absentBody(a)||!populationAdult(s,id))continue;
+  population.scheduled++;
+  if(a.location===s.actors[viewer].location)population.nearby++;
+  if(calendarEligible(s,id))population.readyNow++;
+ }
+ const anchors=new Map();
+ if(focus.length)for(const [requestId,h] of Object.entries(s.history)){
+  const records=h.result.world?.npcDevelopment;
+  if(!records)continue;
+  for(const id of focus)if(Object.hasOwn(records,id)&&h.result.revision>(anchors.get(id)?.revision??-1)){
+   const {time,fact}=records[id];
+   anchors.set(id,{requestId,revision:h.result.revision,fact,time,elapsed:s.time-time});
+  }
+ }
+ const people=focus.length?withCalendarHistory(s,()=>{
+  const view=calendarTargetView()(s);
+  calendarPlanning.add(view);
+  return focus.map(id=>{
+   const a=s.actors[id],n=a.agency,r=n.routine;
+   const row={actorId:id,location:a.location,...(r?{nextAt:r.nextAt}:{}),
+    ...(anchors.has(id)?{priorDevelopment:anchors.get(id)}:{}),
+    motives:[...new Set(n.goals.filter(g=>!g.done).map(g=>g.motive))].slice(0,4)};
+   if(!r||n.combatTactics||n.militaryStrategy||a.wildlife||!populationAdult(s,id)||
+      !authorized(s,'world',id)||!calendarEligible(s,id)||period.reason)return row;
+   const choice=calendarChoice(view,id,viewer);
+   if(!choice)return row;
+   const {q,goal,planned:p}=choice;
+   const preview={intent:q.intent,targetId:q.targetId,motive:goal.motive,seconds:p.action.seconds,
+    mana:p.action.cost,stamina:p.exertion.cost,certain:p.certain};
+   if(p.profession)preview.terms={...p.profession.pay,fee:p.profession.p.fee};
+   if(q.intent.startsWith('cultivate-')){
+    const key=q.intent.slice(10);
+    preview.expenditure=nativeTrainingExpenditure(key,p.t[key],p,s.soulLaws?.[s.souls?.[id]?.law]);
+   }
+   return {...row,preview};
+  });
+ }):[];
+ return {population,people,...(period.reason?{blocked:period.reason}:{quietThrough:until}),
+  ...(period.boundary?{decisionAt:until}:{}),...(Number.isFinite(event)?{worldEventAt:event}:{})};
+}
 function runCalendar(start,request,principal,action,completeBy){
  const pool=decisionPool();
  try{
@@ -10417,7 +10545,9 @@ function advanceCalendar(start,request,principal,action,completeBy,appendReceipt
   writes=new Set();
   return view;
  }
- const end=start.time+action.seconds,ready=new Map(),running=new Map(),managed=new Set(),reserved=new Map(),idle=new Set();
+ const passage=passageFor(start,request);
+ const review=passage?.reviewAfter<action.seconds;
+ const end=start.time+(review?passage.reviewAfter:action.seconds),ready=new Map(),running=new Map(),managed=new Set(),reserved=new Map(),idle=new Set();
  let s=start,interruption,finished=0;
  // Keep only target identities for the duration of this wait. Terms,
  // funds, uses and each observer's knowledge are re-read on every notice.
@@ -10470,12 +10600,13 @@ function advanceCalendar(start,request,principal,action,completeBy,appendReceipt
    const from=pending?.through===s.time&&pending.signature===signature?pending.startedAt:s.time;
    const carried=s.time-from;
    if(carried>=planned.action.seconds)continue;
-   const plan=calendarStudy(view,chosen,end-s.time,carried),until=from+plan.action.seconds;
+   const block=!carried&&backgroundStudy(view,chosen,passage,end);
+   const plan=block||calendarStudy(view,chosen,end-s.time,carried),until=from+plan.action.seconds;
    if(!routineFits(a,goal,until,chosen.traveling))continue;
    // A cut between funded units should not charge the full rest interval
    // twice. Remember only the outside limit, never a future result or price.
    let studyUntil;
-   if(until<=end&&end-from<routine.interval&&q.intent.startsWith('cultivate-')){
+   if(!block&&until<=end&&end-from<routine.interval&&q.intent.startsWith('cultivate-')){
     const block=calendarStudy(view,chosen,Math.min(routine.interval,Number.MAX_SAFE_INTEGER-s.time),carried);
     if(block.action.seconds>plan.action.seconds)studyUntil=from+block.action.seconds;
    }
@@ -10508,6 +10639,7 @@ function advanceCalendar(start,request,principal,action,completeBy,appendReceipt
   next=Math.min(next,completions.next());
   const eventAt=nextWorldEventBoundary(s,next);
   next=Math.min(next,eventAt);
+  if(!(next>s.time))throw Error('calendar must advance');
   const remaining=next-s.time;
   const q=s===start?request:{...calendarRequest(s,request.actorId,true),intent:'wait',targetId:'wait-'+(remaining>3600?'period-':'')+remaining};
   // The waiting actor observes the same instant before settlements.
@@ -10533,6 +10665,7 @@ function advanceCalendar(start,request,principal,action,completeBy,appendReceipt
   // Stable actor ID order for tied completions. Re-quote after every
   // settlement so two workers cannot consume the same last wage or item.
   const done=completions.take(s.time);
+  let reviewDue=false;
   for(const id of done){
    const slot=running.get(id);running.delete(id);
    const a=s.actors[id],q=calendarRequest(s,id);
@@ -10564,6 +10697,10 @@ function advanceCalendar(start,request,principal,action,completeBy,appendReceipt
    if(!(work.intent.startsWith('cultivate-')||p.profession||p.context||p.care?.ordinaryRest||work.intent==='practice'))
     writes=undefined;
    s=out.state;finished++;
+   // Let the GM respond to an actual event. Even a failed attempt can
+   // matter. Finish the entire tied group before returning control.
+   if(passage?.reviewOn.has(work.intent)&&(passage.focus.has(id)||passage.focus.has(slot.partner)))
+    reviewDue=true;
    // Idle workers can respond to new local demand within this same wait.
    // Only a fresh choice can start work, from this instant onwards.
    if(out.result.success&&(p.goods||p.profession||p.enterprise))for(const other of idle){
@@ -10585,8 +10722,10 @@ function advanceCalendar(start,request,principal,action,completeBy,appendReceipt
    if(routine.nextAt<end)ready.set(id,routine.nextAt);
   }
   if(tick.result.waiting.period?.boundary){interruption='period-boundary';break;}
-  // Leave the clock at a fully settled instant on unusually dense calendars.
-  if(s.time<end&&finished>=8192){interruption='simulation-limit';break;}
+  if(reviewDue){interruption='gm-review';break;}
+  // A GM month may span many busy days. Count every new journal row,
+  // including passage itself, and stop only after the whole tied group.
+  if(s.time<end&&(passage?s.revision-start.revision>=262144:finished>=8192)){interruption='simulation-limit';break;}
  }
  for(const [id,slot] of running){
   const r=s.actors[id].agency.routine;
@@ -10596,7 +10735,8 @@ function advanceCalendar(start,request,principal,action,completeBy,appendReceipt
  // A remote event must not disclose its start time through the duration
  // of the first internal cut. Preserve individual increments for accounting.
  if(result.elapsed!==s.time-start.time)result.waiting.passageSeconds=s.time-start.time;
- if(interruption==='period-boundary'||s.time===end&&action.period?.boundary){
+ if(review&&s.time===end&&!interruption)interruption='gm-review';
+ if(interruption==='period-boundary'||!review&&s.time===end&&action.period?.boundary){
   result.waiting.period={requested:waitDuration(request),boundary:true};interruption='period-boundary';
  }
  return {state:s,result,calendarActors:managed,interruption};

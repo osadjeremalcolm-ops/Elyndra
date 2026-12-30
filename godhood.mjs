@@ -177,6 +177,13 @@ export function godhoodBreakthroughDifficulty(l,m,dc){
  const r=rank(m),floor=r<2?9:r<4?12:r<8?15:r<12?18:21;
  return Math.max(dc,floor);
 }
+// The rank and personal anatomy gates cannot change by travelling,
+// paying, or taking an aided lesson. Both the ranked NPC scan and the
+// full native quote use this same necessary condition.
+export function canOpenDivinePosition(m,l,subject){
+ const z=earlyPositions()[subject];
+ return !!(z&&z[0]<l.maxRank&&rank(m)>=z[0]&&!m.open.includes(subject)&&z[2].every(x=>m.open.includes(x)));
+}
 export function prepareGodhood(s,q,t){
  const plan=prepareGodhoodBase(s,q,t),m=mFor(s,q.actorId),l=lawFor(s,q.actorId);
  if(plan&&!plan.reason&&m&&divineProofs[rank(m)]===plan.kind&&plan.action.dc>0){
@@ -210,7 +217,7 @@ function prepareGodhoodBase(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUse;i
  if(k==='draw-essence'){const z=source(s,p.subject),gain=Math.min(z?.remaining??0,cap(s,a,m)-m.deu,p.amount,refinedDraw(s,a,l,m,10000*(profiles[s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('godhood-affinity'))?.profile]?.[0]??profiles[potential(s,a)][0])*divineDrawFactor(m,s,a)*(l.middle?10**Math.min(6,Math.max(0,r-3)):1)));return z?.law===m.law&&known(s,a,z.fact)&&gain>0?{...plan,gain,...(l.alignmentRequirements?{sustainedRemaining:Math.min(z.remaining,cap(s,a,m)-m.deu),sustainedStop:z.remaining<cap(s,a,m)-m.deu?'source-exhausted':'reserve-full'}:{})}:bad;}
  if(k==='ignite-spark')return r===0?pay(100):bad;
  if(k==='open-firmament-batch')return prepareFirmamentBatch(s,a,l,m,p,earlyPositions(),catalogue,apexPositions,pay,(n,stage)=>divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,stage,n)),divineConstructionLimit(s,a,l,m));
- if(k==='open-position'){const z=earlyPositions()[p.subject];return z&&z[0]<l.maxRank&&r>=z[0]&&(!own(apexPositions,p.subject)||[m.domain,m.satellite].some(k=>domain(s,k)?.location===t.location&&known(s,a,domain(s,k).fact)))&&!m.open.includes(p.subject)&&z[2].every(x=>m.open.includes(x))?pay(divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,z[0],z[1]))):bad;}
+ if(k==='open-position'){const z=earlyPositions()[p.subject];return canOpenDivinePosition(m,l,p.subject)&&(!own(apexPositions,p.subject)||[m.domain,m.satellite].some(k=>domain(s,k)?.location===t.location&&known(s,a,domain(s,k).fact)))?pay(divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,z[0],z[1]))):bad;}
  if(k==='stabilize-circulation')return r===1&&required(1).every(x=>m.open.includes(x))?pay(500):bad;
  if(k==='petition-domain'){const d=domain(s,p.subject),c=m.claim;return r===2&&required(2).every(x=>m.open.includes(x))&&d?.law===m.law&&d.custodian!==a&&live(s,d.custodian)&&known(s,a,d.fact)&&!occupied(s,p.subject,a)&&(!c||c.until<=s.time||c.status==='declined')&&s.time<=MAX-action.seconds-l.claimSeconds?pay(100):bad;}
  if(k==='use-spark'){const x=p.personal,z=source(s,p.source);if(r<2||x?.owner!==a||t.context.actorId!==a||!z||z.law!==m.law||z.location!==t.location||!known(s,a,z.fact)||!['axis-identity','axis-essence','node-1','node-2','essence-1'].every(k=>m.open.includes(k)))return bad;

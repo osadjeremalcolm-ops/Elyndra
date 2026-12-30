@@ -1434,7 +1434,40 @@ The sections below are chronological implementation notes, not a current list of
 - **Reusing plans.** Within a wait the engine can reuse parts of a curriculum, sacred site list, divine opening or route while their inputs match. A disclosure, new proof, changed practice list or newly accessible road can alter the next choice. The engine still checks eligibility, permission, health, funding and travel conditions at decision time.
 - **Daily consequences.** Habitats linked by migration advance together. Separate groups may repeat different population cycles. Embodied wildlife keeps its census places. Ration shortages advance at the current daily loss and illness rates only through the day a rounding threshold changes. Private work tracks all changed purses, including indirect transfers. A new day, changed membership or joint work still receives the wider review.
 - **Scheduling references.** [SimPy’s event scheduling](https://simpy.readthedocs.io/en/stable/topical_guides/time_and_scheduling.html) illustrates ordering events by time with deterministic ties. [Flecs query caching](https://www.flecs.dev/flecs/Queries.html) and [Factorio’s account of sleeping entities](https://www.factorio.com/blog/post/fff-364) informed the narrower searches for affected records. Elyndra retains its own timing, eligibility and settlement rules.
-- **Interruptions and scope.** The world-turn budget still governs additional encounters and complex activities. Use the returned `activity.elapsed`, `stop` and `remaining`. Internal calendar cuts never constitute extra player choices. Register agreed timed opportunities through the knowledge owner, since a line of dialogue alone has no mechanical deadline. A dense wait stops at a settled instant after 8,192 independent completions including ties (`simulation-limit`). Continue with only the authorised remainder and a fresh request ID. Replaying the original request returns the same receipt. Private work and unknown events stay outside player windows.
+- **Interruptions and scope.** The world-turn budget still governs additional encounters and complex activities. Use the returned `activity.elapsed`, `stop` and `remaining`. Internal calendar cuts never constitute extra player choices. Register agreed timed opportunities through the knowledge owner, since a line of dialogue alone has no mechanical deadline. A dense detailed wait stops at a settled instant after 8,192 independent completions including ties (`simulation-limit`). Continue with only the authorised remainder and a fresh request ID. Replaying the original request returns the same receipt. Private work and unknown events stay outside player windows.
+
+### GM passage
+
+For a quiet skip longer than one hour and up to 30 days, start with a private `gm-scene` read or the local `gm-turn.mjs` scene command. For example, a GM interested in a smith can request the following selection, using actual identifiers from the campaign.
+
+```json
+{"actorId":"a","selection":{"passage":{"seconds":2592000,"focus":["smith"],"targets":["forge-shift"]}}}
+```
+
+The read leaves the world untouched. `passageBaseline` gives the current revision, the player's known quiet window, a private world event boundary when one is scheduled, counts of routines, and up to six example actions from the active scene. Use `selection.scene` to choose the relevant scene. An unquoted target can be absent from this view for many reasons. The GM can use local prices and the existing action planners to establish a missing example. A quote applies to one action now. It confers no pay, supplies, consent or future availability.
+
+Up to eight focused NPCs can show their own current motives, timing, earlier development anchor and presently available choice. An absent preview leaves the choice open. A preview neither binds a future decision nor reserves resources. A prior anchor supplies context only. Use the existing registration rules for historical development. The GM never grants a second gain for a period already resolved.
+
+Send an ordinary authenticated GM batch at the observed revision. For example, this step requests a month and asks to review the smith's next completed work attempt. It uses the same request, time and activity owners as an ordinary wait.
+
+```json
+{
+  "principal":"player",
+  "action":{"campaignId":"example","rulesVersion":"b02b","actorId":"a","requestId":"spring-wait","intent":"wait","targetId":"wait-period-2592000"},
+  "options":{"worldTurns":1,"maxSeconds":2592000},
+  "passage":{"focus":["smith"],"reviewOn":["work"]}
+}
+```
+
+- Use the player's actual controller and a fresh request ID. Use a single wait with a positive world budget, matching duration and no sequence or repeat. `passage: {}` enables background grouping with no additional focus. Omitting `passage` preserves detailed scheduling. Player turn options cannot enable this GM route.
+- `focus` keeps the named people on their detailed schedules. The player's location, involved parties and existing safety checks also restrict grouping. A focused actor may choose any available action or none.
+- `reviewAfter` sets a GM checkpoint in elapsed seconds, strictly inside the requested interval. For example, use 172800 to review after two days. `reviewOn` lists up to eight intent names for focused workers or their reserved partners. An actual attempt, including a failure, can trigger the review. Tied settlements complete together. An open-ended watch retains ordinary practice scheduling. Earlier deadlines and interruptions remain binding. The return reason `gm-review` is private direction for the GM.
+- A distant NPC may settle certain, repeated private study as one block. The same native planner charges every session. Blocks count intervening routine intervals and stop at thresholds, readiness limits, the next known scheduling constraint, a change of day or at most six hours. Drawing from shared essence, uncertain attempts, jobs, travel, transactions, conversations, contests and proofs retain individual checks. A consolidated block can produce a different sequence of background choices. The actor's sustained receipt records the actual session count and interspersed interval seconds.
+- All other world owners continue on the same clock. Institutions, ecology, settlements, warfare, politics, rifts, spirits and family life can affect what is possible. A GM wait has a guard of 262,144 new revisions, including clock cuts. A detailed wait retains its existing 8,192-completion guard. Both finish tied groups and report the exact remainder. A month is the maximum requested span of one wait. Time does not advance past a genuine interruption to meet a quota.
+
+Read `steps[i].passage` privately. It collects the committed receipt range, observed milestones and failures, signed coin changes, focused evidence and a bounded sample of affected records. Category counts overlap. Session counts cover only sustained receipts. A changed book key is a lead for inspection, with no implied cause. An unattributed action stays unattributed. Reconciliation uses the original request, review terms, focus and receipt span. It never reruns the work or counts later developments.
+
+Use [Narrating a time skip](NARRATIVE_STANDARD.md#narrating-a-time-skip) to connect the results. At the review point, the GM can register a world fact, open a contextual opportunity, or bring in a participant through the existing authorised routes. Give each fact only to its witnesses. Resume a quiet interval only within the player's remaining authorisation and with a new request ID. The GM can stop and return control without filling all the requested time.
 
 These are current integration directions. Phase V has been merged with user approval; this is not a claim of exhaustive matchup coverage, live runtime deployment or an existing campaign migration.
 

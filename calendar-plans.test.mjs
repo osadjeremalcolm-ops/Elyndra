@@ -3,7 +3,7 @@ import {routeToward} from './world-routines.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {calendarTargetView,calendarSubplan,targetsAt} from './validation-targets.mjs';
-import {registerGodhood,candidateGodhoodLaw,firmamentTrainingOptions,applyGodhood,prepareGodhood} from './godhood.mjs';
+import {canOpenDivinePosition,registerGodhood,candidateGodhoodLaw,firmamentTrainingOptions,applyGodhood,prepareGodhood} from './godhood.mjs';
 
 test('each calendar reuses only unchanged, relevant inputs to a plan',()=>{
  const study=site=>({location:site,progress:0,arcane:{kind:'study',subject:'flame'}});
@@ -64,14 +64,20 @@ test('a reusable divine opening plan never caches cost, funding, knowledge or an
  s.actors.a.knowledge=[];
  assert.equal(offer('draw-essence'),undefined);
  s.actors.a.knowledge=['spring'];
+ const eligible=id=>canOpenDivinePosition(m,s.divineFirmamentLaws.sky,id);
+ assert.equal(eligible('axis-identity'),false);
  take('draw-essence');
  take('ignite-spark');
+ assert.equal(eligible('axis-identity'),true);
+ assert.equal(eligible('channel-1'),false);
  const before=m.deu;
  assert.ok(offer('open-position'));
  m.deu=0;
  assert.equal(offer('open-position'),undefined);
  m.deu=before;
  const opened=take('open-position');
+ assert.equal(eligible(opened),false);
+ assert.equal(eligible(opened==='axis-identity'?'channel-1':'channel-2'),true);
  assert.ok(!options().some(x=>x.target.godhood.subject===opened));
 });
 
@@ -108,4 +114,50 @@ test('route ranking tracks access, current costs, travel time and new roads with
  assert.deepEqual(rank(['gate']),['gate','bridge']);
  a.location='bank';
  assert.deepEqual(rank(),['path']);
+});
+
+import {currentFixture,resolveCurrent,decodeCurrent,validate} from './engine.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {emptyWorld} from './world-registry.mjs';
+import {withGodhoodProgressionDifficulty,withMiddleGodhood,withAdvancedGodhood,
+ withApexGodhood,withGodhoodIdentity,withGodhoodRefinement} from './godhood.mjs';
+
+test('the same local priority is quoted afresh after each draw and each paid refinement',()=>{
+ const s=currentFixture('calendar-refinement'),law='sky',location='heavens';
+ s.world=emptyWorld('gm');
+ s.actors.a.living=ordinaryHuman('Visitor');
+ const full=withGodhoodRefinement(withGodhoodIdentity(withApexGodhood(withAdvancedGodhood(withMiddleGodhood(candidateGodhoodLaw())))));
+ const inputs={
+  actors:{dawn:{controller:'world',location,mana:100,attribute:26,proficiency:3,knowledge:['fact-well'],
+   living:{...ordinaryHuman('Dawn'),origin:'divine'},agency:{
+    personality:{ambition:60,diligence:65,caution:35,compassion:55,sociability:60},
+    relationships:{},shareable:[],consents:[],carePolicy:'open',memory:[],routine:{interval:30,nextAt:0},
+    goals:[{id:'spark',priority:95,done:false,intent:'cultivate-godhood',targetId:'opening',motive:'growth',repeat:false}]}}},
+  divinities:{dawn:{origin:'traditional'}},
+  divineFirmamentEnroll:{dawn:{law,talent:{group:'divine',disciplines:['godhood'],profile:'A'},focus:'affinity'}},
+  entities:{well:{kind:'divine-source',name:'Well',summary:'A finite spring.',links:[]}},
+  facts:{'fact-well':{entityId:'well',kind:'fact',discovery:'narrative',text:'The spring is finite.'}},
+  divineFirmamentLaws:{[law]:withGodhoodProgressionDifficulty(full,'high')},
+  divineEssenceSources:{well:{law,location,fact:'fact-well',capacity:12}},
+  targets:{
+   opening:{location,progress:0,godhood:{law,kind:'open-position',subject:'axis-identity',seconds:30,dc:1}},
+   draw:{location,progress:0,godhood:{law,kind:'draw-essence',seconds:30,dc:1,subject:'well',amount:6}},
+   refine:{location,progress:0,godhood:{law,kind:'refine-firmament',seconds:300,dc:1,amount:6}}
+  }};
+ const scope={campaignId:s.campaignId,rulesVersion:s.rulesVersion};
+ const start=resolveCurrent(s,{...scope,expectedRevision:s.revision,requestId:'found',intent:'gm-register',inputs},'gm');
+ assert.equal(start.result.status,'committed',JSON.stringify(start.result));
+ const wait=(state,seconds)=>lockedGameplayOperation(state,{...scope,expectedRevision:state.revision,
+  requestId:'skip-'+state.revision,intent:'wait',targetId:'wait-'+seconds,actorId:'a'},'player',{worldTurns:1,maxSeconds:seconds}).state;
+ const whole=wait(start.state,1800),first=wait(start.state,300);
+ const resumed=wait(decodeCurrent(JSON.stringify(first),s.campaignId),1500);
+ validate(whole);
+ const actions=x=>Object.values(x.history).map(entry=>entry.result).filter(r=>r.npcAction);
+ assert.deepEqual(actions(whole).map(r=>r.npcAction.targetId),['draw','refine','draw','refine']);
+ assert.equal(whole.actors.dawn.agency.goals[0].done,false);
+ assert.equal(whole.divineEssenceSources.well.remaining,0);
+ assert.equal(whole.divineFirmaments.dawn.deu,0);
+ assert.deepEqual(resumed.divineFirmaments,whole.divineFirmaments);
+ assert.deepEqual(actions(resumed).map(r=>r.godhood),actions(whole).map(r=>r.godhood));
 });

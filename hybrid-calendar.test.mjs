@@ -230,3 +230,106 @@ test('wide decisions preserve one treasury, reserved partners, ID order and exac
   else process.env.ELYNDRA_CALENDAR_WORKERS=original;
  }
 });
+
+import {runGmBatch,reconcileGmBatch,compactScene} from './gm-turn.mjs';
+import {decodeCurrent} from './engine.mjs';
+
+function passageBatch(s,passage={},seconds=30*day){
+ const {campaignId,rulesVersion,revision:expectedRevision}=s;
+ return {campaignId,actorId:'a',expectedRevision,steps:[{
+  principal:'player',passage,options:{worldTurns:1,maxSeconds:seconds},
+  action:{campaignId,rulesVersion,actorId:'a',requestId:'passage-'+expectedRevision,
+   intent:'wait',targetId:'wait-period-'+seconds}
+ }]};
+}
+test('GM month preserves every tied wage through 9000 settlements and replays its exact span',()=>{
+ const workers=25,period=day/12,total=30*12*workers;
+ const s=workshop({starts:Array(workers).fill(0),funds:total,shift:hour});
+ for(const a of Object.values(s.actors))if(a.agency)a.agency.routine.interval=period-hour;
+ const batch=passageBatch(s,{focus:['scribe1','scribe0']});
+ const {state,result}=runGmBatch(s,batch);
+ assert.equal(state.time,30*day);
+ const report=result.steps[0];
+ assert.equal(report.activity.remaining,0);
+ assert.equal(report.activity.stop,'time-limit');
+ checkShifts(state,Array(workers).fill(360),total);
+ const paid=Object.values(state.history).filter(h=>h.result.occupation);
+ assert.equal(paid.length,total);
+ assert.equal(paid.at(-1).result.concurrent.completedAt,30*day-period+hour);
+ assert.equal(report.passage.totals.npcActions,total);
+ assert.equal(report.passage.people.find(x=>x.actorId==='scribe0').actions,360);
+ assert.equal(report.passage.changedRecords.balances.count,workers+1);
+ assert.equal(runGmBatch(state,batch).result.reason,'revision-or-replay');
+ const reopened=decodeCurrent(JSON.stringify(state),s.campaignId);
+ assert.deepEqual(reconcileGmBatch(reopened,batch,'gm').steps[0].passage,report.passage);
+ assert.equal(s.time,0);
+});
+
+test('GM can stop after observed work, preserve tied settlements and fill only the confirmed interval',()=>{
+ const s=workshop({starts:[0,0],funds:2});
+ const snapshot=structuredClone(s);
+ const query={seconds:3*day,focus:['scribe0','scribe1'],targets:['work0']};
+ const preview=compactScene(s,'a',{passage:query}).passageBaseline;
+ assert.equal(preview.gmOnly,true);
+ assert.equal(preview.quietThrough,3*day);
+ assert.equal(preview.population.scheduled,2);
+ assert.equal(preview.people[0].preview.intent,'work');
+ assert.equal(preview.people[0].preview.seconds,hour);
+ assert.equal(preview.people[0].preview.terms.wage,1);
+ assert.deepEqual(preview.unquoted,['work0']);
+ assert.deepEqual(s,snapshot);
+ const batch=passageBatch(s,{focus:['scribe1'],reviewOn:['work']},3*day);
+ const {state,result}=runGmBatch(s,batch);
+ assert.equal(result.steps[0].activity.stop,'gm-review');
+ assert.equal(result.steps[0].activity.remaining,3*day-hour);
+ assert.equal(state.time,hour);
+ checkShifts(state,[1,1],2);
+ assert.equal(result.steps[0].passage.totals.npcActions,2);
+ assert.equal(JSON.stringify(result.steps[0].activity).includes('scribe1'),false);
+ assert.equal(compactScene(state,'a').passageBaseline,undefined);
+ const {campaignId,rulesVersion,revision:expectedRevision}=state;
+ const action={campaignId,rulesVersion,intent:'gm-register',requestId:'guild-scene',
+  inputs:{entities:{guildhall:{kind:'place',name:'Hall',summary:'Scribes meet here.',links:[]}},
+   facts:{'fact-ink-story':{entityId:'guildhall',kind:'fact',discovery:'narrative',text:'The scribes left matching ink prints on the lintel.'}}}};
+ const later=runGmBatch(state,{campaignId,expectedRevision,actorId:'a',steps:[{principal:'gm',action}]});
+ assert.equal(later.result.status,'committed',JSON.stringify(later.result.steps));
+ assert.ok(later.state.world.facts['fact-ink-story']);
+ assert.equal(later.state.time,hour);
+ assert.equal(later.state.actors.a.knowledge.includes('fact-ink-story'),false);
+ assert.deepEqual(reconcileGmBatch(later.state,batch,'gm').steps[0].passage,result.steps[0].passage);
+ for(const input of [{},undefined,{focus:['scribe1']},{focus:['scribe0'],reviewOn:['work']}]){
+  const changed=structuredClone(batch);changed.steps[0].passage=input;
+  assert.throws(()=>reconcileGmBatch(later.state,changed,'gm'),/passage conflict/);
+ }
+ assert.throws(()=>reconcileGmBatch(state,batch,'player'),/unauthorized/);
+});
+
+test('an authored review cannot displace actual openings or award unfinished work',()=>{
+ const s=workshop({starts:[0]});
+ const first=runGmBatch(s,passageBatch(s,{reviewAfter:1800}));
+ assert.equal(first.state.time,1800);
+ assert.equal(first.result.steps[0].activity.stop,'gm-review');
+ checkShifts(first.state,[0]);
+ const next=runGmBatch(first.state,passageBatch(first.state,{reviewAfter:1800}));
+ checkShifts(next.state,[1]);
+ const disclosed=market(workshop(),1800,true);
+ const early=runGmBatch(disclosed,passageBatch(disclosed,{reviewAfter:hour}));
+ assert.equal(early.state.time,1800);
+ assert.equal(early.result.steps[0].activity.stop,'period-boundary');
+ checkShifts(early.state,[0]);
+ assert.equal(compactScene(disclosed,'a',{passage:{seconds:2*day}}).passageBaseline.decisionAt,1800);
+});
+test('GM passage direction refuses forced outcomes, bad roles, clocks and hidden commands',()=>{
+ const s=workshop(),old=structuredClone(s);
+ for(const plan of [null,{actors:['scribe0']},{focus:['a']},{focus:['missing']},{focus:['scribe0','scribe0']},
+  {grants:20},{reviewAfter:0},{reviewAfter:30*day},{reviewOn:['work']},{focus:['scribe0'],reviewOn:[42]}]){
+  assert.throws(()=>runGmBatch(s,passageBatch(s,plan)),/invalid/);
+ }
+ for(const patch of [{worldTurns:0},{maxSeconds:60},{repeat:2},{sequence:[{}]}]){
+  const b=passageBatch(s);Object.assign(b.steps[0].options,patch);
+  assert.throws(()=>runGmBatch(s,b),/invalid/);
+ }
+ assert.throws(()=>compactScene(s,'a',{passage:{seconds:day,success:true}}),/invalid/);
+ assert.throws(()=>compactScene(s,'a',{passage:{seconds:day,focus:['a']}}),/invalid/);
+ assert.deepEqual(s,old);
+});
