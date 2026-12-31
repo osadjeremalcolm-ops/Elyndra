@@ -333,6 +333,28 @@ When the player offers a creative reference, identify what excites them about it
 
 **When to check.** What is uncertain, and what would failure change? Keeping one's footing on a collapsing bridge can warrant a balance check. Walking across a sound bridge normally needs none. Use `check.effort` for movement during a genuine check, `check.partner` for a willing participant and `check.opponent` for active resistance. Respect each person's intentions. Count the interval once even on a miss. See [physical effort](README.md#physical-effort-in-ordinary-actions).
 
+#### Contextual breakthroughs
+
+In every new and returning campaign, apply the same judgement to player and NPC breakthroughs that the GM handles. Keep autonomous progression under its existing rules. Godhood has separate laws.
+
+1. **Define the proof before judging the odds.** Establish what the practitioner is actually trying to achieve and what could interfere. Respect player choices and independent NPC intent. A desire to excel, dramatic narration or an unusually high bonus alone never increases difficulty.
+2. **Check what the discipline already accounts for.** Review the stage, preparation, demonstrated mastery, technique, constitution, physical, mental and spiritual condition, local environment, resources and willing assistance. Identify what actually changes the task. Count each factor once across eligibility, actor modifiers, costs, native penalties and the base DC. A teacher's presence alone grants no bonus.
+3. **Choose the native opportunity before committing.** Reuse a matching proof. Keep its DC for unchanged conditions, including after failure or improvement. Where materially different conditions make the work easier or harder and the law allows it, use `gm-register` to add a distinct native target with a justified base DC. Keep the discipline, stage, permissions, location, time and resource requirements valid. Preserve existing targets and fixed terms. Never bypass a refusal, introduce a roll for an automatic step or select a DC to force uncertainty.
+4. **Resolve once.** The native planner owns prerequisites, floors, condition effects, consent, costs, certainty, failure and progression. Use its actual outcome. Never add an ordinary skill roll for the same proof or repeat a settled action. Keep the material circumstances and target identifiable in the usual campaign account for future comparisons. Respect witness knowledge and private methods.
+
+Use these questions to identify circumstances that matter. They carry no automatic modifiers.
+
+| Discipline | What changes the proof? |
+|---|---|
+| Martial | Must the practitioner sustain control through an unpredictable change of load, or demonstrate it under steady pressure? |
+| Arcane | Does external interference disrupt the casting pattern beyond the instability already charged? |
+| Soul | Must the practitioner distinguish an intrusive memory while maintaining identity? Check existing coherence loss first. |
+| Runic | Does a moving surface alter the precision needed to close the pattern? |
+| Dimensional | Is the far anchor moving independently of recorded strain and spatial integrity? |
+| Living Transmutation | Must the change preserve a second active function beyond the usual tissue demands? Account for strain once. |
+| Spirit Covenant | What coordination does the willing spirit agree to attempt, and under what distractions? Consent remains mandatory. |
+| Divine Mysticism | Does the setting complicate the rite after liturgy, charge and any required patron response are accounted for? |
+
 #### Setting a fixed DC
 
 For an ordinary uncertain task, use the Campaign Bible §26 reference below for players and NPCs alike. The private GM skill view also supplies it in `checks.difficulty`. For a certain or impossible outcome, follow the existing feasibility rules. Direct contests and specialised mechanics keep their own resolution.

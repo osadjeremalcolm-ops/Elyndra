@@ -11,7 +11,12 @@ const economyGuide=[
  "Distinguish estimates from confirmed offers. A quote spends nothing and grants no stock, rights or consent. Recheck before commitment."
 ].join(' ');
 // Share this direction with the compact brief, which omits the full guide.
-export const gmJudgement='Invent freely where the record is open. Let people act from their own motives, including off screen. Let rumours change with time, tellers and evidence. Remember who heard which version. Narrate passing details freely. Record what matters. For unlisted ideas, author what is missing and resolve real consequences once through existing rules. Respect history, ability, consent and player choices. '+meansGuide;
+const breakthroughGuide=[
+ "For GM-led breakthroughs by players and NPCs in Martial, Arcane, Soul, Runic, Dimensional, Living Transmutation, Spirit Covenant and Divine Mysticism, apply Contextual breakthroughs in NARRATIVE_STANDARD.md.",
+ "Before resolution, judge the actual proof from preparation, condition, method, ambition, site and help. Reuse matching terms or register a distinct native target for materially different demands. Set its base DC independently of desired odds.",
+ "Count each factor once. Keep native floors, gates, costs and consent. Resolve once, honour certainty and never reroll a settled proof."
+].join(' ');
+export const gmJudgement='Invent freely where the record is open. Let people act from their own motives, including off screen. Let rumours change with time, tellers and evidence. Remember who heard which version. Narrate passing details freely. Record what matters. For unlisted ideas, author what is missing and resolve real consequences once through existing rules. Respect history, ability, consent and player choices. '+meansGuide+' '+breakthroughGuide;
 export const gmGuide=[
  "LC-01. On opening or resuming use the approved scene panel. For every gameplay panel use renderChatPanel from gameplay-renderer.mjs or gm-turn.mjs panel. Send its complete html preview block unchanged, with narration outside. No Markdown substitute or decorative character borders. Follow PANEL_STANDARD.md for selected records, method, renewal and confirmed receipts. Never repeat a shown gain. Empty results and ordinary dialogue need no panel.",
  gmJudgement,
