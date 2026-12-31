@@ -1,3 +1,4 @@
+import {teach,understand} from './lineage-test-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
@@ -107,11 +108,14 @@ test('An authored rite cannot bypass the personal condition. A paid activation s
  validate(s);
  assert.equal(resolve(s,q(s,'initiate'),who.controller).result.status,'rejected');
  for(const axis of ['respiratory','circulatory'])for(const slot of ['axis','channel-1','channel-2','channel-3','channel-4'])m.open.push(axis+'-'+slot);
- const r=resolve(s,q(s,'initiate'),who.controller);
+ const informed=teach(s,id);
+ assert.equal(resolve(s,q(s,'initiate'),who.controller).result.status,'rejected');
+ const r=resolve(informed,q(informed,'initiate'),who.controller);
  assert.equal(r.result.success,true);
- const opt=nativeProgressionOptions(r.state,'a',who.controller).find(o=>o.kind==='invoke-transmutation-wonder');
+ const trained=understand(r.state,id);
+ const opt=nativeProgressionOptions(trained,'a',who.controller).find(o=>o.kind==='invoke-transmutation-wonder');
  assert.equal(opt.label,'A Choir of Lungs');
- const request=q(r.state,opt.targetId),paid=resolve(r.state,request,who.controller);
+ const request=q(trained,opt.targetId),paid=resolve(trained,request,who.controller);
  assert.equal(paid.result.success,true);assert.equal(paid.result.transmutation.gcuDelta,-5);
  assert.equal(paid.state.time-r.state.time,opt.seconds);
  const saved=JSON.parse(JSON.stringify(paid.state));validate(saved);

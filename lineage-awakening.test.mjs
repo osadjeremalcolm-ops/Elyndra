@@ -1,3 +1,4 @@
+import {teach} from './lineage-test-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {nativeProgressionOptions,resolve,validate,view} from './engine.mjs';
@@ -21,6 +22,8 @@ test('local paid awakening depends on native evidence and stays anonymous throug
  s=step(s,'ignite');
  assert.equal(offers(s).length,0);
  s=step(s,'study-flame');
+ assert.equal(offers(s).length,0);
+ s=teach(s,id);
  const before=JSON.stringify(s),o=offers(s);
  assert.equal(o.length,1);
  assert.equal(o[0].manaCost,4);
@@ -34,7 +37,8 @@ test('local paid awakening depends on native evidence and stays anonymous throug
  assert.equal(r.result.success,true);
  assert.equal(r.state.time-s.time,o[0].seconds);
  assert.equal(s.actors.a.mana-r.state.actors.a.mana,4);
- assert.equal(view(r.state,'a','player').inheritances[0].id,id);
+ assert.equal(view(r.state,'a','player').inheritances,undefined);
+ assert.equal(view(teach(r.state,id,'identify'),'a','player').inheritances[0].id,id);
  assert.equal(offers(r.state).length,0);
  validate(r.state);
  const again=resolve(r.state,request,'player');
@@ -47,6 +51,7 @@ test('an authored local initiation retains its price, risk and failed outcome',(
  s.targets.express.location='yard';
  s.targets.express.arcane.dc=18;
  s=step(s,'study-flame');
+ s=teach(s,id);
  s.actors.a.attribute=10;
  s.actors.a.proficiency=0;
  validate(s);
@@ -80,6 +85,10 @@ test('a private martial reading projects earned conditions from an unchanged hig
  m.training.bone=bone;
  m.proofs.push('bone');
  assert.ok(awakeningEvidence(s,'student',c).ready);
+ assert.deepEqual(personalAwakeningCandidates(s,'student'),[]);
+ s.actors.student.knowledge=['fact-tutor'];
+ s.world={facts:{'fact-tutor':{kind:'fact'}}};
+ s.lineageAwareness={student:{[id]:{instruction:'fact-tutor'}}};
  assert.equal(personalAwakeningCandidates(s,'student')[0].target.martial.vitalCost,0);
  assert.equal(m.awake,false);
  assert.equal(c.expression,'dormant');

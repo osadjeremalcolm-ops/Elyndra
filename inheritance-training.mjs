@@ -2,6 +2,7 @@ import {wonderActions as spatialActions} from './spatial-wonders.mjs';
 import {wonderActions as learnedActions} from './learned-wonders.mjs';
 import {sacredWonderCandidates} from './sacred-wonders.mjs';
 import {genesisWonderCandidates} from './genesis-wonders.mjs';
+import {controlKnown,identityKnown} from './lineage-awareness.mjs';
 import {awakenKinds} from './lineage-awakening.mjs';
 import {lineageAccess} from './native-lineage-effects.mjs';
 import {lineageArchitecture,martialGift} from './martial-lineage.mjs';
@@ -25,7 +26,7 @@ export function personalEvolutionCandidates(s,a){
  if(!actor?.living?.health.hp)return out;
  for(const c of actor.living.development?.constitutions??[]){
   const key=c.nativeLaw.replace(/-v1$/,'');
-  if(c.expression!=='expressed'||!own(owners,key))continue;
+  if(c.expression!=='expressed'||!own(owners,key)||!controlKnown(s,a,c.id))continue;
   const m=s[owners[key]]?.[a],l=(key==='godhood'?s.divineFirmamentLaws:s[key+'Laws'])?.[m?.law];
   if(!l?.groupedAptitude)continue;
   const d=(l.identity?.traits??l.traits)?.[c.id],stages=key==='martial'?lineageArchitecture(l,c.id)?.stages:d?.architecture?.stages??d?.stages;
@@ -86,7 +87,7 @@ export function inheritanceTrainingView(s,a,prepare){
    entries.push({id,system,phase,c,target:t});seen.add(id);
   }
  }
- return entries.filter(e=>own(s.targets,e.id)&&!own(s.targets[e.id],'secret')&&actor.location===s.targets[e.id].location&&(e.phase==='awaken'?e.c.expression==='dormant':e.c.expression==='expressed')&&!prepare(e.id,'cultivate-'+e.system).reason).map(e=>({targetId:e.id,intent:'cultivate-'+e.system,system:e.system,kind:e.phase,label:e.phase==='awaken'?'Attempt constitution awakening':'Develop '+s.inheritanceCatalog[e.c.id].name}));
+ return entries.filter(e=>own(s.targets,e.id)&&!own(s.targets[e.id],'secret')&&actor.location===s.targets[e.id].location&&(e.phase==='awaken'?e.c.expression==='dormant':e.c.expression==='expressed')&&!prepare(e.id,'cultivate-'+e.system).reason).map(e=>({targetId:e.id,intent:'cultivate-'+e.system,system:e.system,kind:e.phase,label:e.phase==='awaken'?'Attempt constitution awakening':identityKnown(s,a,e.c.id)?'Develop '+s.inheritanceCatalog[e.c.id].name:'Develop a familiar ability'}));
 }
 
 // Personal, expressed abilities use the native owner's ordinary action law.
@@ -109,6 +110,7 @@ export function personalGiftCandidates(s,a){
   }
  };
  for(const c of actor.living.development?.constitutions??[]){
+  if(!controlKnown(s,a,c.id))continue;
   // The native planners already recognise these congenital learning
   // abilities before expression or evolution. Discover the usable action,
   // not a future stage or a new inheritance. Soul's named personal

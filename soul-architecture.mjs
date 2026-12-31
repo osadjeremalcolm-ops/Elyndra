@@ -1,3 +1,4 @@
+import {controlKnown} from './lineage-awareness.mjs';
 // Permanent native soul architectures: reconstructed candidates, opt-in per new law.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -35,7 +36,7 @@ export function crucibleProtection(l,m,damage){const k=active(l,m,'essence-cruci
 export function originContinuity(l,m,loss){const k=active(l,m,'origin-continuity');if(!k||!m.integrity||loss<m.integrity||m.essence<10)return null;m.essence-=10;return {loss:m.integrity-1,cost:10};}
 // Engrave genuinely learned facts from successful soul-assisted discovery only; optional extra SU per fact.
 export function engraveDiscovery(s,a,learned){const m=s.souls?.[a],l=s.soulLaws?.[m?.law];if(!m||!l||!m.integrity||!m.consciousness||s.actors[a].living.health.hp<=0)return null;const k=active(l,m,'living-archive');if(!k)return null;const saved=m.archives?.[k]??[],g=l.traits[k].gift,added=[];for(const f of learned){if(saved.length>=g.amount||m.su<g.su)break;if(saved.includes(f)||!s.actors[a].knowledge.includes(f))continue;m.su-=g.su;saved.push(f);added.push(f);}if(!added.length)return null;(m.archives??={})[k]=saved;return {constitution:k,engraved:added,suDelta:-added.length*g.su};}
-export function soulArchitectureView(s,a,l,m){const entries=Object.entries(l.traits).filter(([k,t])=>t.architecture&&expressed(s,a,k));return entries.length?{constitutionArchitecture:entries.map(([k,t])=>({id:k,stage:level(m,k),formed:t.architecture.stages.slice(0,level(m,k)).map(b=>b.name),next:t.architecture.stages[level(m,k)]?.name??null,...(evolved(l,m,k,t.architecture.law)?{law:t.architecture.law}:{})}))}:{};}
+export function soulArchitectureView(s,a,l,m){const entries=Object.entries(l.traits).filter(([k,t])=>t.architecture&&expressed(s,a,k)&&controlKnown(s,a,k));return entries.length?{constitutionArchitecture:entries.map(([k,t])=>({id:k,stage:level(m,k),formed:t.architecture.stages.slice(0,level(m,k)).map(b=>b.name),next:t.architecture.stages[level(m,k)]?.name??null,...(evolved(l,m,k,t.architecture.law)?{law:t.architecture.law}:{})}))}:{};}
 // Capacity changes preserve current amounts; no free refill when either stage is formed.
 export function lesserCapacity(l,m,k){const a=m?.architecture;if(!rec(a))return 0;const n=(id,law)=>{const d=l.traits[id]?.architecture;return d?.law===law&&int(a[id],1,2)?a[id]:0;};return k==='coherence'?n('soul-heritage-origin-legendary','celestial-stability')*8:k==='essence'?n('soul-heritage-essence-legendary','star-reservoir')*15:k==='reserve'?n('soul-heritage-essence-divine','divine-sea')*10:0;}
 // These effects operate only after a successful ordinary action. Essence conversions conserve stock.

@@ -1,3 +1,4 @@
+import {identityKnown,controlKnown} from './lineage-awareness.mjs';
 import {expressedStrength,nativeTissue,martialGift,validLineageGift,prepareLineageGift,applyLineageGift} from './martial-lineage.mjs';
 import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {bornSupreme} from './inheritance.mjs';
@@ -128,7 +129,7 @@ export function prepareGift(s,a,l,m,p,rank){const g=martialGift(l,p.subject),v=m
  if(g.kind==='chambers'){if((v?.formed??0)>=g.count)return {reason:'gift-complete'};}else if(g.kind==='integrity'){if(v?.remaining&&v.until>s.time)return {reason:'gift-active'};if(s.time>Number.MAX_SAFE_INTEGER-p.seconds-g.duration)return {reason:'overflow'};}else{if(v?.readyAt>s.time)return {reason:'gift-recovering'};const h=s.actors[a].living.health;if(h.hp===0||h.hp===h.maxHp)return {reason:'no-recovery-needed'};if(s.time>Number.MAX_SAFE_INTEGER-p.seconds-g.cooldown)return {reason:'overflow'};}return null;}
 export function applyGift(s,a,l,m,p){const g=martialGift(l,p.subject),vs=m.gifts??={};if(g.requiresStage)return applyLineageGift(s,a,m,p.subject,g);if(supremeKind(g)){const prior=vs[p.subject],adapted=prior?.adapted;vs[p.subject]=applySupreme(s,g);if(g.kind==='adaptive-body'&&adapted&&(architectureLawActive(l,m,p.subject)||prior.natural===true&&prior.until>=s.time))vs[p.subject].adapted=adapted;return {constitution:p.subject,...vs[p.subject]};}if(g.kind==='chambers'){const v=vs[p.subject]??={formed:0};v.formed++;return {constitution:p.subject,formed:v.formed,total:g.count};}if(g.kind==='integrity'){vs[p.subject]={until:s.time+g.duration,remaining:1};return {constitution:p.subject,...vs[p.subject]};}const h=s.actors[a].living.health,hpDelta=Math.min(g.hp,h.maxHp-h.hp);h.hp+=hpDelta;vs[p.subject]={readyAt:s.time+g.cooldown};return {constitution:p.subject,hpDelta,hp:h.hp,readyAt:vs[p.subject].readyAt};}
 export const giftReserve=(l,m)=>Object.entries(m.gifts??{}).reduce((n,[k,v])=>n+(l.traits[k]?.gift?.kind==='chambers'?v.formed*l.traits[k].gift.reserve:0),0);
-export function identityView(s,a,l,m){return {...(l.aptitudes&&m.assessed?{aptitudes:Object.fromEntries(aptitudeFamilies.map(k=>[k,find(s,a,k).profile]))}:{}),...(l.anatomyFunctions?{functions:activeFunctions(l,m)}:{}),...(Object.values(l.traits).some(t=>t.gift)?{constitutionGifts:Object.keys(l.traits).filter(k=>expressed(s,a,k)).map(k=>[k,{gift:martialGift(l,k)}]).filter(([k,t])=>t.gift&&(!t.gift.requiresStage||m.architecture?.[k]>=t.gift.requiresStage)).map(([k,t])=>({id:k,kind:t.gift.kind,...(t.gift.requiresStage?{name:t.gift.name,cost:t.gift.cost,...m.gifts?.[k],...(m.gifts?.[k]?.until<=s.time?{remaining:0}:{})}:supremeKind(t.gift)?supremeView(s,t.gift,m.gifts?.[k]):t.gift.kind==='chambers'?{formed:m.gifts?.[k]?.formed??0,total:t.gift.count}:t.gift.kind==='integrity'?{until:m.gifts?.[k]?.until??0,remaining:m.gifts?.[k]?.until>s.time?m.gifts[k].remaining:0}:{readyAt:m.gifts?.[k]?.readyAt??0})}))}:{})};}
+export function identityView(s,a,l,m){return {...(l.aptitudes&&m.assessed?{aptitudes:Object.fromEntries(aptitudeFamilies.map(k=>[k,find(s,a,k).profile]))}:{}),...(l.anatomyFunctions?{functions:activeFunctions(l,m)}:{}),...(Object.values(l.traits).some(t=>t.gift)?{constitutionGifts:Object.keys(l.traits).filter(k=>expressed(s,a,k)&&controlKnown(s,a,k)).map(k=>[k,{gift:martialGift(l,k)}]).filter(([k,t])=>t.gift&&(!t.gift.requiresStage||m.architecture?.[k]>=t.gift.requiresStage)).map(([k,t])=>({id:k,kind:t.gift.kind,...(t.gift.requiresStage?{name:t.gift.name,cost:t.gift.cost,...m.gifts?.[k],...(m.gifts?.[k]?.until<=s.time?{remaining:0}:{})}:supremeKind(t.gift)?supremeView(s,t.gift,m.gifts?.[k]):t.gift.kind==='chambers'?{formed:m.gifts?.[k]?.formed??0,total:t.gift.count}:t.gift.kind==='integrity'?{until:m.gifts?.[k]?.until??0,remaining:m.gifts?.[k]?.until>s.time?m.gifts[k].remaining:0}:{readyAt:m.gifts?.[k]?.readyAt??0})}))}:{})};}
 
 // A deliberately activated structural ward prevents one bounded kinetic injury, not HP loss.
 export function integrityProtection(s,a,t,plan,success){const m=s.martial?.[a],e=success?plan.onSuccess:plan.onFailure;if(t.martial||!e?.injury||e.damageKind!=='kinetic')return {plan};const l=s.martialLaws?.[m?.law];const unbroken='heavens-unbroken-body';if(s.embodiedAscension===true&&bornSupreme(s,a,'martial-v1',unbroken)&&!e.fatal&&e.damage< s.actors[a].living.health.hp&&e.damage<=25)return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:unbroken};for(const [k,t] of Object.entries(l?.traits??{})){const g=t.gift;if(g?.kind==='integrity'&&architectureLawActive(l,m,k)&&e.damage<=g.limit&&m.vital>=g.cost){m.vital-=g.cost;return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:k,vitalDelta:-g.cost};}}for(const [k,v] of Object.entries(m?.gifts??{}).sort(([a],[b])=>a<b?-1:a>b?1:0)){const g=l.traits[k]?.gift;if(g?.kind!=='integrity'||!v.remaining||v.until<s.time||e.damage>g.limit)continue;v.remaining=0;return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,injury:undefined}},constitution:k};}return {plan};}
@@ -137,3 +138,17 @@ export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitud
 
 // The current publication boundary reuses this native family's own correlation law even before enrollment.
 export const currentAptitudeProfile={discipline:'martial',families:aptitudeFamilies.map(key),grade:(b,i,j)=>focusedGrade(b,i,j,{groupedAptitude:true})};
+
+// The native damage owner needs the real source for follow-up reactions.
+// Remove attribution only after all contact, resource and injury effects settle.
+export function maskInheritanceHealth(s,a,health){
+ if(!health||!s.lineageAwareness?.[a])return;
+ if(health.injuryPreventedBy&&!identityKnown(s,a,health.injuryPreventedBy))delete health.injuryPreventedBy;
+ for(const key of ['supremeProtection','supremeReactions']){
+  if(health[key])health[key]=health[key].map(entry=>{
+   if(!entry.constitution||identityKnown(s,a,entry.constitution))return entry;
+   const {constitution,...effect}=entry;
+   return effect;
+  });
+ }
+}

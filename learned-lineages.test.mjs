@@ -1,3 +1,4 @@
+import {teach} from './lineage-test-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolve,validate} from './engine.mjs';
@@ -45,6 +46,7 @@ test('Proven affinities transfer practice only on successful weaving, with ordin
  const trait='arcane-heritage-affinity-exceptional';
  let s=ready(liveArcaneSetup('SS',{trait,focus:'affinity',evolution:2,steep:true}));
  assert.equal(s.actors.a.living.development.constitutions[0].expression,'dormant');
+ s=teach(s,trait);
  for(const k of ['express','channel-1','node-1','junction-1','affinity-1','formation-1','circle-1'])s=step(s,k);
  assert.equal(act(s,'weave-2').result.status,'rejected');
  s=step(s,'study-focus');

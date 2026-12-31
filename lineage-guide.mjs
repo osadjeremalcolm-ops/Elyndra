@@ -1,3 +1,4 @@
+import {awarenessGuide} from './lineage-awareness.mjs';
 import {lineageWonder} from './lineage-wonders.mjs';
 import {inheritedScale} from './inherited-might.mjs';
 // Trusted projection only. Even a completed assessment may leave a dormant
@@ -17,6 +18,11 @@ export function lineageGuide(s,a){
   if(!Object.hasOwn(awakenKinds,key)||r?.nativeLaw!==c.nativeLaw)continue;
   const m=s[key==='soul'?'souls':key]?.[a],l=s[key+'Laws']?.[m?.law],t=(l?.identity?.traits??l?.traits)?.[c.id];
   const entry={system:key,name:r.name,grade:r.grade,origin:c.origin,expression:c.expression};
+  if(c.origin==='inherited'){
+   entry.trait=c.id;
+   entry.awareness=awarenessGuide(s,a,c);
+   if(c.expression==='dormant')entry.routes=['natural','stimulated','deliberate'];
+  }
   out.push(entry);
   if(!t){entry.enrolled=false;continue;}
   const scaling=inheritedScale(s,a,key,c),wonder=lineageWonder(s,a,key,c);
@@ -47,5 +53,5 @@ export function lineageGuide(s,a){
    if(effects)entry.effects=effects;
   }
  }
- return structuredClone({actorId:a,inheritances:out,limits:'Private. Conditions describe a personal attempt. The native planner still checks costs and access. Apply only earned stages. Preserve the knowledge of each witness.'});
+ return structuredClone({actorId:a,inheritances:out,limits:'Private. Natural achievements and external catalysts can awaken an unaware bearer. Deliberate attempts need personal instruction. Identification and control each need their own evidence. The native planner still checks costs and access. Apply only earned stages. Preserve the knowledge of each witness.'});
 }

@@ -3644,11 +3644,33 @@ Local suite: 285 passing tests (8 new tests).
 The eight personal laws share inherited provenance and the existing native training gateway. Godhood, species ancestry, spirit forms and beast lineages retain their separate owners. No registration, additional draw or transformation of a saved law is required on load.
 
 - Use `node gm-turn.mjs SAVE.json CAMPAIGN brief` with `{"actorId":"a","selection":{"lineageActor":"a"}}` to read one practitioner's private inheritance record. A GM may select an NPC. See [Inherited constitutions and bloodlines in play](NARRATIVE_STANDARD.md#inherited-constitutions-and-bloodlines-in-play).
-- Check `nativeProgressionReport` for the executable offer. The personal awakening path checks inherited origin, enrolled law, native minimum and actual practice. Outside Martial, affinity practice, assessment or exceeding the minimum supplies the additional evidence. Each contributes once to the personal base difficulty. Canonical non-Supreme Martial constitutions can attempt expression after their own tissue proofs. Supreme Martial inheritances retain Vital Awakening. An existing local initiation keeps its own requirements. Hidden subjects stay out of the player offer. The same planners decide personal and independent activity.
+- Check `nativeProgressionReport` for the executable offer. A deliberate initiation needs personal knowledge of a method. The shared foundation checks inherited origin, enrolled law, native minimum and actual practice. Outside Martial, affinity practice, assessment or exceeding the minimum supplies the additional evidence. Each contributes once to the personal base difficulty. Canonical non-Supreme Martial constitutions can attempt expression after their own tissue proofs. Supreme Martial inheritances retain Vital Awakening. An existing local initiation keeps its own requirements. Hidden subjects stay out of the player offer. The same planners decide personal and independent activity.
 - Existing ordinary and Supreme gifts still apply. Common and Uncommon traits support matching work. Rare and Exceptional traits add conditional responses. Legendary through Supreme entries have earned evolution routes. Each response uses its native training, reserves, proven work, anatomy and permissions. Look up effective Martial stages with `martialArchitecture(law,id)`, including for laws saved before the nine additional routes. Effects of a paid activation use the existing gift state. Save only normal native results.
 - A Martial brace applies after innate resistance and spends at most one charge per contact. Arcane weaves can draw on related proven spells. Soul study can carry existing practice between structures. Runic drafting can reuse a maker's proven glyphs. The remaining four disciplines share a response dispatcher with distinct action families, including spatial anchoring, living tissue repair, covenant conduits and sacred intercession. A family response cannot independently grant a proof or choose another participant.
 
 The current catalogue contains 457 personal entries. Exactly 196 have Legendary, Heavenly, Divine or Supreme grade. The lower 261 retain grade and family benefits without a separate evolution ledger. Balance numbers are tuning decisions.
+
+### Awakening and understanding
+
+All 457 personal constitutions and bloodlines use the same settlement hook for players and NPCs. The bearer’s own law supplies eligibility and the named upper-grade condition. The private lineage brief supplies the stable `trait` key. Use the [GM guidance](NARRATIVE_STANDARD.md#three-awakening-routes) to judge individual cases. Keep the following commands private.
+
+A real change of native attainment or a matching milestone can cause a natural response. A serious matching impact, fulfilled transfer or substantial sacred healing can stimulate the recipient. For automatic harm checks the default threshold is the greater of two HP and one tenth of maximum HP, rounded up. A matching injury or native trauma can also count. For the exceptional difficulty trigger the check must have required a natural roll of at least 15. Preparation and any named condition still matter. A spontaneous response uses the bearer’s own attribute and proficiency against the personal DC. Certain outcomes consume no draw. An uncertain response uses one campaign d20. An involuntary reaction adds no voluntary rite cost or time. A deliberate initiation uses its original native payment and resolution, including on failure.
+
+Use one authenticated `gm-register` per judgement with only `lineageJudgement` in `inputs`. An illustrative input for an existing local target follows.
+
+```json
+{"lineageJudgement":{"actorId":"a","trait":"arcane-heritage-affinity-rare","kind":"stimulated","targetId":"study-flame","intent":"cultivate-arcane","basis":"The wick holds an ancestral spark and answers the student’s flame.","adjustment":-1}}
+```
+
+Use `natural` or `stimulated` to recognise a particular successful event. The optional adjustment changes the response DC by −3 through +3 with a floor of 5. Use `stir` for signs alone and `defer` to suppress an inappropriate automatic response. The default initiator is the bearer. Specify `initiator` for an actual outside contact, for example the attacker. A cue binds the registered target, intent, place and bearer to that initiator’s next committed non-wait action. Intervening clock cuts and other actors do not consume it. A mismatch spends it without applying the special ruling. A separate cue for the same bearer and trait supersedes it. No cue commands an NPC or substitutes for a required agreement. Do not add a cue to an ordinary deliberate initiation.
+
+For understanding, cite a real fact already held by that bearer, for example after an ordinary lesson and revelation.
+
+```json
+{"lineageJudgement":{"actorId":"a","trait":"arcane-heritage-affinity-rare","kind":"instruction","fact":"fact-wick-lesson","basis":"The tutor taught the student how to start and stop the initiating breath."}}
+```
+
+Use `instruction` for an understood initiation method, `identify` for a reliable identification and `control` for demonstrated intentional use after awakening and identification. Control needs separate evidence from the initiation lesson or diagnosis. The GM judges what an existing fact establishes. A private judgement grants no world knowledge. Persist actual discoveries with the ordinary fact and knowledge systems. A GM batch returns private changes on the affected step and stops before further commands on player awakening. Use the latest private `awareness.last` for later review. Older expressed traits keep their access. There is no migration or replay of earlier events.
 
 ### Historical catalogue foundation
 
