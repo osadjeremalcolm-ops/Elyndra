@@ -10,6 +10,7 @@ import {renderChatPanel} from './gameplay-renderer.mjs';
 // Trusted local GM batching. Existing engine remains the only resolver/save owner.
 import {readFileSync,realpathSync,lstatSync,mkdirSync,copyFileSync,writeFileSync,constants} from 'node:fs';
 import {join,basename} from 'node:path';
+import {lineageChanges} from './lineage-awareness.mjs';
 import {turnBrief} from './turn-brief.mjs';
 import {pathToFileURL} from 'node:url';
 import {passageOutlook,waitDuration,lockedTransaction,withTransactionLock, resolveAuthoring,resolveEncounter, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
@@ -315,7 +316,9 @@ export function runGmBatch(s,batch){
   // and their affected possessions out of the acting bearer’s report.
   const institution=receipt.gameplayInstitutions?.length||npcDecision&&localInstitutionChanges(before,n,batch.actorId,receipt,q.targetId).length;
   const judicial=receipt.gameplayJustice?.length||npcDecision&&personalJusticeChanges(before,n,batch.actorId,receipt.justice).length;
-  const consequence=receipt.manifestationReturns?.length||receipt.manifestationBacklash||receipt.manifestationFractures?.length||
+  const reactions=lineageChanges(n,before.revision);
+  if(reactions.length)report.privateGM={lineage:reactions};
+  const consequence=reactions.some(x=>x.actorId===batch.actorId&&x.outcome==='awakened')||receipt.manifestationReturns?.length||receipt.manifestationBacklash||receipt.manifestationFractures?.length||
    entry.manifestationReturns?.length||entry.manifestationBacklash||entry.manifestationFractures;
   if(entry.resistance?.actorId===batch.actorId||npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||institution||judicial||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||r.continuation||r.activity&&r.activity.stop!=='step-limit'||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))){stop='interruption';break;}
  }

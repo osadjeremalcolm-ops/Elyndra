@@ -1,3 +1,4 @@
+import {controlKnown} from './lineage-awareness.mjs';
 // Refined Supreme Soul expressions: no separate balance, copied soul or new rank.
 import {evolved} from './soul-architecture.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),only=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -22,4 +23,4 @@ export function applyExpression(m,p,plan,success){m.essence-=plan.essence;if(!su
  m.su+=plan.suGain;m.coherence+=plan.coherenceGain;return {retained:true,suRestored:plan.suGain,coherenceRestored:plan.coherenceGain,essenceSpent:plan.essence};}
 // A ward already paid for the absorbed damage. Store only a fraction of that actual absorption.
 export function recordResonanceAbsorption(s,a,m,l,absorbed){const v=m.resonanceWard;if(!v||!eligible(s,a,l,m,v.trait,'resonance-return')||!activeWard(s,m)||v.until!==m.ward.until)return 0;const gain=Math.min(Math.floor(absorbed/2),l.traits[v.trait].gift.amount*rank(m)-v.charge);v.charge+=gain;return gain;}
-export function soulExpressionView(s,a,l,m){if(!l.refinementLaw)return {};const v=m.resonanceWard;return {refinedExpressions:Object.keys(l.traits).flatMap(k=>eligible(s,a,l,m,k,'resonance-return')?[{trait:k,capability:'Resonance Ward',...(v?.trait===k?{charge:v.charge,capacity:l.traits[k].gift.amount*rank(m),active:activeWard(s,m)}:{})}]:eligible(s,a,l,m,k,'cycle-renewal')?[{trait:k,capability:'Cycle Anchor Renewal',available:retained(s,a,m,k)&&functional(m)}]:[])};}
+export function soulExpressionView(s,a,l,m){if(!l.refinementLaw)return {};const v=m.resonanceWard;return {refinedExpressions:Object.keys(l.traits).filter(k=>controlKnown(s,a,k)).flatMap(k=>eligible(s,a,l,m,k,'resonance-return')?[{trait:k,capability:'Resonance Ward',...(v?.trait===k?{charge:v.charge,capacity:l.traits[k].gift.amount*rank(m),active:activeWard(s,m)}:{})}]:eligible(s,a,l,m,k,'cycle-renewal')?[{trait:k,capability:'Cycle Anchor Renewal',available:retained(s,a,m,k)&&functional(m)}]:[])};}

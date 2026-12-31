@@ -1,3 +1,4 @@
+import {controlKnown} from './lineage-awareness.mjs';
 // Individual Covenant and Mysticism wonders. The native owner supplies energy,
 // time, contact, skill, agency and proof. A wonder has no authority to spend
 // another actor's power or invent a message, permission, prayer or pact.
@@ -161,7 +162,7 @@ export function sacredWonderCandidates(s,a){
  const out=[];
  if(!alive(s,a))return out;
  for(const c of s.actors[a].living.development?.constitutions??[]){
-  if(c.expression!=='expressed'||!all.has(c.id))continue;
+  if(c.expression!=='expressed'||!controlKnown(s,a,c.id)||!all.has(c.id))continue;
   const key=c.nativeLaw==='covenant-v1'?C:M,z=power(s,a,key,c.id);if(!z)continue;
   const m=z.m,recite=!!currentWonder(s,a,key);
   if(recite&&(key!==M||m.wonder.id!==c.id||!wonderOpens(s,a,key,'pilgrim',60)))continue;
@@ -172,7 +173,7 @@ export function sacredWonderCandidates(s,a){
 }
 export function prepareWonder(s,a,key,p,modifier){
  const z=power(s,a,key,p.subject),bad={reason:key+'-capability'};
- if(!z||!alive(s,a)||!validWonderTarget(key,z.l,p)||p.law!==z.m.law||p.recite||currentWonder(s,a,key))return bad;
+ if(!z||!controlKnown(s,a,p.subject)||!alive(s,a)||!validWonderTarget(key,z.l,p)||p.law!==z.m.law||p.recite||currentWonder(s,a,key))return bad;
  const {m,scale}=z;
  if(s.time>Number.MAX_SAFE_INTEGER-p.seconds-scale.seconds)return {reason:'overflow'};
  if(amount(m,key)<scale.cost)return {reason:key===C?'covenant-resonance':'mysticism-charge'};

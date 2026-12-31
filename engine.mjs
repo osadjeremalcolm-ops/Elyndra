@@ -73,7 +73,9 @@ import {medicalResponder,attendingClinics,localClinics,validationView,calendarTa
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,drawIndex,interpretationOnly,needsSkill,ordinarySkillView,physicalTask,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
-import {currentAptitudeProfile as martialCurrentAptitude} from './martial-identity.mjs';
+import {judgeLineage,validateAwareness,controlKnown} from './lineage-awareness.mjs';
+import {settleLineages} from './lineage-routes.mjs';
+import {maskInheritanceHealth,currentAptitudeProfile as martialCurrentAptitude} from './martial-identity.mjs';
 import {currentAptitudeProfile as soulCurrentAptitude} from './soul-identity.mjs';
 import {currentAptitudeProfile as arcaneCurrentAptitude} from './arcane-identity.mjs';
 import {currentAptitudeProfile as runicCurrentAptitude} from './runic-identity.mjs';
@@ -418,6 +420,7 @@ function checkState(s,reading=false){
  if(!s || s.schema!==2 || s.rulesVersion!=='b02b' || !validId(s.campaignId) || !uint(s.revision) || !uint(s.time) || !uint(s.rng) || s.rng>4294967295 || !record(s.actors) || !record(s.targets) || !record(s.history)) throw Error('invalid save');
  if(Object.hasOwn(s,'embodiedAscension')&&s.embodiedAscension!==true)throw Error('invalid embodied rule');
  for(const [id,a] of Object.entries(s.actors)) if(!record(a)||!validId(id)||!validId(a.controller)||!validId(a.location)||!uint(a.mana)||!uint(a.attribute)||!uint(a.proficiency)||!Array.isArray(a.knowledge)||!a.knowledge.every(x=>typeof x==='string')) throw Error('invalid actor');
+ validateAwareness(s);
  validateMortalSpecies(s);
  validatePracticeLoad(s);
  for(const [id,a] of Object.entries(s.actors))if(Object.hasOwn(a,'living')){
@@ -5906,14 +5909,14 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  }
  return settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,finishAccounts,finishTargets,independent,
   institution,political,inventory,occupation,combatResult,combat,interrupted,direction,resistance,
-  movement,departure,practised,goal,biologicalCosts,requiresEncounter,exchange,energyUse});
+  movement,departure,practised,goal,biologicalCosts,requiresEncounter,exchange,energyUse,scopeRecipients});
 }
 
 // Every live action, including the smallest pause, passes through this
 // single ordered set of world owners. Historical previews return earlier.
 function settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,finishAccounts,finishTargets,independent,
  institution,political,inventory,occupation,combatResult,combat,interrupted,direction,resistance,
- movement,departure,practised,goal,biologicalCosts,requiresEncounter,exchange,energyUse}){
+ movement,departure,practised,goal,biologicalCosts,requiresEncounter,exchange,energyUse,scopeRecipients}){
  const {success}=result;
  applyCreatureTerritory(n,q,result);applyEvolvedAbility(n,q,t,result);applyInstinct(n,q,t,result);
  const evolved=applyEvolution(n,q,t,success);if(evolved)result.evolution=evolved;
@@ -5982,6 +5985,7 @@ function settleCommittedAction(s,n,q,t,result,{fingerprint,exertion,calendar,fin
  }
  settleHeldItems(s,n,entry,q.actorId,false,definitions);
  clearSeedHolds(n,result.possessedAction);
+ settleLineages(s,n,q,t,result,scopeRecipients,interrupted);
  // The receipt is complete enough for this cut's own household queries.
  calendar?.appendReceipt?.(n,q.requestId);
  settleMobility(s,n,q,result,affected);
@@ -6739,6 +6743,10 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,cont
    if(Object.keys(q.inputs).length!==1||!record(q.inputs.publicIssue))throw Error('separate issue required');
    world=register(n,publicNoticeBatch(n,q.inputs.publicIssue));
   }
+  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'lineageJudgement')){
+   if(unpublished||Object.keys(q.inputs).length!==1)throw Error('separate lineage judgement required');
+   world=judgeLineage(n,q.inputs.lineageJudgement);
+  }
   else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'aetherSites')){
    if(unpublished||Object.keys(q.inputs).length!==1)throw Error('register natural Aether separately');
    world=registerSources(n,q.inputs.aetherSites);
@@ -7013,10 +7021,9 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
   const key=q.intent.slice(10),p=t[key];
   if(p&&p.kind===awakenKinds[key]){
    const c=a.living?.development?.constitutions?.find(x=>x.id===p.subject&&x.nativeLaw===key+'-v1');
-   if(q.targetId.startsWith('native-training-')||lineageWonder(s,q.actorId,key,c)){
-    if(!c||!awakeningEvidence(s,q.actorId,c)?.ready)return fail(key+'-capability');
-   }
-  }
+   const e=c&&awakeningEvidence(s,q.actorId,c);
+   if((e||q.targetId.startsWith('native-training-')||lineageWonder(s,q.actorId,key,c))&&!e?.canAttempt)return fail(key+'-capability');
+  }else if(p?.subject&&!controlKnown(s,q.actorId,p.subject))return fail(key+'-capability');
  }
  if(absentBody(a)||absentBody(s.actors[t.combat?.opponent]))return fail('body-absent');
  const boundary=otherworldBarrier(s,q,t);
@@ -10715,7 +10722,7 @@ function calendarWork(s,selected,focus){
   // Discrete personal exercises, recovery and proof attempts each use
   // a fresh ordinary action. Never multiply an uncertain outcome.
   const kind=t[key]?.kind;
-  if(selected.goal.readiness&&plain(key))return true;
+  if((selected.goal.readiness||awakenKinds[key]&&kind===awakenKinds[key])&&plain(key))return true;
   return plain(key,'affiliation','cultivationAid','sponsorshipAccess','opportunity')&&
    (p.certain&&p[key]?.sustainedRemaining>0||historicalKinds[key]?.has(kind)&&
     !['inscribe','charge-core','gather-essence','perceive-spirit'].includes(kind));
@@ -12182,6 +12189,7 @@ function resolveIncomingDamage(n,actorId,t,physical,success,options={}){
  if(health&&wonder?.report)health.genesisWonder=wonder.report;
  if(health&&body?.absorbed)health.bodyAbsorbed=body.absorbed;
  if(health&&shielding?.absorbed)health.qiAbsorbed=shielding.absorbed;
+ maskInheritanceHealth(n,actorId,health);
  return {health,formationEffect,divineProtection};
 }
 

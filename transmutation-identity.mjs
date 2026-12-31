@@ -1,3 +1,4 @@
+import {controlKnown} from './lineage-awareness.mjs';
 import {lineageAccess} from './native-lineage-effects.mjs';
 import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {innateGenesis,tissueYield,genesisBodyScale} from './transmutation-refinement.mjs';
@@ -76,15 +77,15 @@ export function validateGenesisIdentityTarget(l,p){
 }
 export function prepareGenesisIdentity(s,q,l,m,plan,spend,consume){
  const a=q.actorId,p=plan.p,k=p.kind,r=m.proofs.length,bad={reason:'genesis-capability'},h=s.actors[a].living.health;
- if(k==='align-genesis-pair'){const x=l.positions[p.subject],y=l.positions[p.other];if(genesisGift(s,a,l,m,'architecture')<2&&!innateGenesis(s,a,l,'origin-genesis-body','architecture')&&!(x?.axis===y?.axis&&lineageAccess(s,a,'transmutation','align'))||!x||!y||r<x.minimum||r<y.minimum||m.open.includes(p.subject)||m.open.includes(p.other)||!x.requires.every(k=>m.open.includes(k))||!y.requires.every(k=>k===p.subject||m.open.includes(k)))return bad;return spend(4,1,2,{pair:[p.subject,p.other],action:{...plan.action,cost:3}});}
- if(k==='renew-tissue'){const natural=innateGenesis(s,a,l,'heart-of-unending-renewal','regeneration');if((!natural||r<2)&&(genesisGift(s,a,l,m,'regeneration')!==3||r<13)||h.hp>=h.maxHp)return bad;const item=consume(l.substrate,p.amount);if(!item)return {reason:'substrate'};const base=(natural?20+Math.floor(r/3)*4:16)*p.amount,heal=r>=8&&genesisBodyScale(s,l,m)!==null?tissueYield(s,a,l,m,base):base;return spend(5*p.amount,p.amount,2*p.amount,{consume:item,heal:Math.min(h.maxHp-h.hp,heal),action:{...plan.action,cost:2*p.amount}});}
+ if(k==='align-genesis-pair'){const x=l.positions[p.subject],y=l.positions[p.other];if((!controlKnown(s,a,'origin-genesis-body')||genesisGift(s,a,l,m,'architecture')<2&&!innateGenesis(s,a,l,'origin-genesis-body','architecture'))&&!(x?.axis===y?.axis&&lineageAccess(s,a,'transmutation','align'))||!x||!y||r<x.minimum||r<y.minimum||m.open.includes(p.subject)||m.open.includes(p.other)||!x.requires.every(k=>m.open.includes(k))||!y.requires.every(k=>k===p.subject||m.open.includes(k)))return bad;return spend(4,1,2,{pair:[p.subject,p.other],action:{...plan.action,cost:3}});}
+ if(k==='renew-tissue'){const natural=innateGenesis(s,a,l,'heart-of-unending-renewal','regeneration');if(!controlKnown(s,a,p.subject)||(!natural||r<2)&&(genesisGift(s,a,l,m,'regeneration')!==3||r<13)||h.hp>=h.maxHp)return bad;const item=consume(l.substrate,p.amount);if(!item)return {reason:'substrate'};const base=(natural?20+Math.floor(r/3)*4:16)*p.amount,heal=r>=8&&genesisBodyScale(s,l,m)!==null?tissueYield(s,a,l,m,base):base;return spend(5*p.amount,p.amount,2*p.amount,{consume:item,heal:Math.min(h.maxHp-h.hp,heal),action:{...plan.action,cost:2*p.amount}});}
  const t=l.identity?.traits[p.subject],c=trait(s,a,p.subject);if(!t||!c||r<t.minimum)return bad;
  if(k==='awaken-genesis-trait')return c.expression==='dormant'?spend(2,1,1,{action:{...plan.action,cost:4}}):bad;
- const stage=t.stages?.[p.stage-1];if(c.expression!=='expressed'||!stage||p.stage!==(m.evolutions?.[p.subject]?.length??0)+1||r<stage.minimum||!m.proofs.includes(stage.proof))return bad;
+ const stage=t.stages?.[p.stage-1];if(c.expression!=='expressed'||!controlKnown(s,a,c.id)||!stage||p.stage!==(m.evolutions?.[p.subject]?.length??0)+1||r<stage.minimum||!m.proofs.includes(stage.proof))return bad;
  return spend(stage.cost,2*p.stage,2*p.stage,{evolution:stage.proof,action:{...plan.action,cost:stage.cost}});
 }
 export function applyGenesisIdentity(s,a,m,p){if(p.pair)m.open.push(...p.pair);else if(p.kind==='awaken-genesis-trait')trait(s,a,p.p.subject).expression='expressed';else if(p.evolution)( (m.evolutions??={})[p.p.subject]??=[]).push(p.evolution);}
-export function genesisIdentityView(s,a,l,m){if(!l.identity)return {};return {inheritedArchitectures:expressed(s,a,l).map(([id,t])=>({id,family:t.family,stage:m.evolutions?.[id]?.length??0,...(t.gift?{gift:t.gift}:{}),...(t.stages?{evolutions:t.stages.map((e,i)=>({name:e.name,minimum:e.minimum,earned:(m.evolutions?.[id]?.length??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(genesisAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})};}
+export function genesisIdentityView(s,a,l,m){if(!l.identity)return {};return {inheritedArchitectures:expressed(s,a,l).filter(([id])=>controlKnown(s,a,id)).map(([id,t])=>({id,family:t.family,stage:m.evolutions?.[id]?.length??0,...(t.gift?{gift:t.gift}:{}),...(t.stages?{evolutions:t.stages.map((e,i)=>({name:e.name,minimum:e.minimum,earned:(m.evolutions?.[id]?.length??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(genesisAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})};}
 
 export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'transmutation',genesisAptitudes,(b,i,j)=>focused(b,i,j,l),key):null;}
 

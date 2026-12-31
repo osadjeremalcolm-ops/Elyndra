@@ -1,3 +1,4 @@
+import {identityKnown,controlKnown} from './lineage-awareness.mjs';
 import {restoreStamina} from './physical-health.mjs';
 // Paid actions, native tissues, useful lattice positions and actual contacts
 // are the sources. No additional rank, practice meter or staged save rewrite.
@@ -112,6 +113,13 @@ function* bearers(s,a,key,all=false){
   yield {c,m,l,row,scale:liveScale(s,key,m,l,c)};
  }
 }
+// Automatic responses may have a visible effect before the bearer can
+// identify its source. Keep the actual identity on the native state only.
+const attribution=(s,a,c,row)=>identityKnown(s,a,c.id)?{name:row[0]}:{};
+export function shelterView(s,a,b){
+ const {id,...contact}=b;
+ return identityKnown(s,a,id)?{...b}:contact;
+}
 function restore(h,key,max,n){
  if(!h||!(h[key]<max)||!(n>0)||key==='hp'&&!h.hp)return 0;
  const amount=Math.min(max-h[key],Math.ceil(n));
@@ -134,7 +142,7 @@ export function martialResponse(s,a,p,gain,capacity,refinement){
    if(c.id===p.subject)return concentrate(s,m,c,row,scale);
    continue;
   }
-  const name=row[0],k=p.kind,r={name},n=scale.pressure;
+  const k=p.kind,r=attribution(s,a,c,row),n=scale.pressure;
   const charged=!!scale.concentratedUntil;
   switch(c.id){
    case 'heritage-marrow-heavenly':
@@ -210,7 +218,7 @@ export function spatialResponse(s,a,p,principles,capacity){
    continue;
   }
   if(!row[3].split(' ').includes(p.kind)||!p.sru&&!(p.action?.cost>0))continue;
-  const effect=row[4],r={name:row[0]},n=scale.pressure,work=Math.max(1,p.sru||p.gain||p.action.cost)*(scale.concentratedUntil?2:1);
+  const effect=row[4],r=attribution(s,a,c,row),n=scale.pressure,work=Math.max(1,p.sru||p.gain||p.action.cost)*(scale.concentratedUntil?2:1);
   const repair=()=>{if(m.integrity>0)r.integrity=restore(m,'integrity',l.integrity,Math.min(work,n/12));};
   const soothe=()=>{r.relief=Math.min(m.strain,work,Math.ceil(n/10));m.strain-=r.relief;};
   const rest=()=>{r.stamina=restore(h,'stamina',h.maxStamina,Math.min(n/3,work*2));};
@@ -248,7 +256,7 @@ export function spatialResponse(s,a,p,principles,capacity){
   // A fresh fold replaces the previous one. Never stockpile activations.
   if(shelters[effect]&&s.time<=Number.MAX_SAFE_INTEGER-scale.duration){
    m.shelter={id:c.id,until:s.time+scale.duration,remaining:scale.contacts};
-   r.shelter={...m.shelter};
+   r.shelter=shelterView(s,a,m.shelter);
   }else spendConcentration(s,m,c,r);
   return {wonder:r};
  }
@@ -264,7 +272,7 @@ export function routePressure(s,a,e,damage){
   const mode=row[4];
   if(c.id!==b.id||!shelters[mode]?.includes(kind))continue;
   const absorbed=Math.min(scale.pressure,Math.ceil(damage*(scale.concentratedUntil?0.85:mode==='palace'?0.7:0.5)));
-  const report={name:row[0],absorbed,remaining:--b.remaining};
+  const report={...attribution(s,a,c,row),absorbed,remaining:--b.remaining};
   if(!b.remaining)delete m.shelter;
   if(mode==='rift')report.stamina=restore(h,'stamina',h.maxStamina,absorbed/3);
   if(['veil','edict'].includes(mode)){report.relief=Math.min(m.strain,Math.ceil(absorbed/3));m.strain-=report.relief;}
@@ -289,7 +297,7 @@ export function routePressure(s,a,e,damage){
   if(!rate)continue;
   if(scale.concentratedUntil&&!scale.redirectPercent)rate=Math.min(85,rate+20);
   const absorbed=strong(scale,Math.ceil(damage*(rate/100)));
-  const r={name:row[0],absorbed,guarded:protect&&!e.fatal&&damage-absorbed<h.hp&&damage-absorbed<=scale.pressure};
+  const r={...attribution(s,a,c,row),absorbed,guarded:protect&&!e.fatal&&damage-absorbed<h.hp&&damage-absorbed<=scale.pressure};
   if(convert==='stamina')r.stamina=restore(h,'stamina',h.maxStamina,absorbed/2);
   if(convert==='hp'&&!e.fatal&&damage-absorbed<h.hp)r.hp=restore(h,'hp',h.maxHp,absorbed/4);
   spendConcentration(s,m,c,r);
@@ -305,6 +313,7 @@ export function wonderActions(s,a){
  const out=[];
  if(!s.actors[a]?.living?.health?.hp)return out;
  for(const key of ['martial','dimensional'])for(const {m,c} of bearers(s,a,key)){
+  if(!controlKnown(s,a,c.id))continue;
   out.push({key,target:{location:s.actors[a].location,progress:0,[key]:{law:m.law,...formula(key,c.id)}}});
  }
  return out;
@@ -323,7 +332,7 @@ export function validConcentration(s,a,key){
 }
 export function canConcentrate(s,a,key,p){
  for(const {m,l,c,scale} of bearers(s,a,key)){
-  if(c.id!==p.subject||m.law!==p.law||!validInvocation(l,key,p))continue;
+  if(c.id!==p.subject||!controlKnown(s,a,c.id)||m.law!==p.law||!validInvocation(l,key,p))continue;
   if(m.concentration?.until>s.time||s.time>Number.MAX_SAFE_INTEGER-p.seconds-scale.window)return false;
   return s.actors[a].living.health.hp>0&&(key==='martial'||m.integrity>0);
  }

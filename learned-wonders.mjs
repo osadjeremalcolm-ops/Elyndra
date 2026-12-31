@@ -1,3 +1,4 @@
+import {controlKnown} from './lineage-awareness.mjs';
 // Personal wonders use the bearer's existing state. No implicit initiations,
 // new stores, copied spells, artifact owners or additional sources of essence.
 const arcane={
@@ -101,7 +102,7 @@ export function wonderActions(s,a){
  const actor=s.actors[a],out=[];
  if(!actor?.living?.health?.hp)return out;
  for(const c of council(s,a)){
-  if(c.expression!=='expressed')continue;
+  if(c.expression!=='expressed'||!controlKnown(s,a,c.id))continue;
   const key=c.nativeLaw.replace(/-v1$/,'');
   if(!Object.hasOwn(sets,key))continue;
   const m=model(s,a,key),l=s[key+'Laws']?.[m?.law];
@@ -280,7 +281,7 @@ function runicEffect(s,a,m,l,id,{power,percent},b){
 export function prepareWonder(s,a,key,p,m,l,modifier,bounds){
  const c=council(s,a).find(x=>x.id===p.subject&&x.nativeLaw===key+'-v1'),t=definition(l,key,p.subject);
  const bad={reason:key+'-capability'};
- if(c?.expression!=='expressed'||!registered(s,key,c,l,t)||m.law!==p.law||!s.actors[a].living.health.hp)return bad;
+ if(c?.expression!=='expressed'||!controlKnown(s,a,c.id)||!registered(s,key,c,l,t)||m.law!==p.law||!s.actors[a].living.health.hp)return bad;
  try{validateWonder(l,key,p);}catch{return bad;}
  const scale=scaleOf(key,c,m);
  if(scale.rank<t.minimum)return bad;

@@ -1,3 +1,4 @@
+import {identityKnown} from './lineage-awareness.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {evolved} from './soul-architecture.mjs';
 // Six reconstructed Supreme Soul capabilities. All operate on the existing spiritual identity.
@@ -34,7 +35,7 @@ export function survivingOrigin(s,q,t){const a=q.actorId,r=t.soulAccess;if(q.int
 export function originAccess(s,a,l,m,r,t){if(!forms.includes(r.form))return null;const v=m.origins?.[r.trait],g=l.traits[r.trait].gift;if(!usable(s,a,t))return {reason:'soul-capability'};let ok=false,modifier=0,consume;
  switch(r.form){case 'boundless-astral':ok=remoteOrigin(s,{intent:'attempt',actorId:a},t);break;case 'beyond-cycle':ok=survivingOrigin(s,{intent:'attempt',actorId:a},t);break;case 'myriad-incarnation':ok=active(s,a,v,t.context.seconds)||remoteOrigin(s,{intent:'attempt',actorId:a},t);break;case 'dream-sovereign':ok=v.location===s.actors[a].location&&t.context.requiresKnowledge.includes(v.fact);modifier=g.amount;consume=r.trait;break;case 'first-spirit':ok=active(s,a,v,t.context.seconds);modifier=Math.min(12,m.open.filter(k=>k.startsWith('facet-')).length);break;}
  return ok?{modifier,...(consume?{consume}:{})}:{reason:'soul-capability'};}
-export function retainOrigin(s,a,death){const m=s.souls?.[a],l=s.soulLaws?.[m?.law];if(!death||!m||linked(s,a)||!m.coherence||!m.integrity||!m.consciousness)return null;for(const [k,v] of Object.entries(m.origins??{}).sort()){if(!eligible(s,a,l,m,k,'beyond-cycle')||v.location!==s.actors[a].location||m.su<l.traits[k].gift.amount)continue;const cost=l.traits[k].gift.amount;m.su-=cost;v.deathRevision=death.revision;return {location:v.location,suDelta:-cost,constitution:k};}
+export function retainOrigin(s,a,death){const m=s.souls?.[a],l=s.soulLaws?.[m?.law];if(!death||!m||linked(s,a)||!m.coherence||!m.integrity||!m.consciousness)return null;for(const [k,v] of Object.entries(m.origins??{}).sort()){if(!eligible(s,a,l,m,k,'beyond-cycle')||v.location!==s.actors[a].location||m.su<l.traits[k].gift.amount)continue;const cost=l.traits[k].gift.amount;m.su-=cost;v.deathRevision=death.revision;return {location:v.location,suDelta:-cost,...(identityKnown(s,a,k)?{constitution:k}:{})};}
  // The natural Cycle Thread holds the identity at the genuine death site
  // without needing a deliberately prepared local anchor. Retention still
  // consumes existing SU and does not restore bodily life.
@@ -42,7 +43,7 @@ export function retainOrigin(s,a,death){const m=s.souls?.[a],l=s.soulLaws?.[m?.l
  if(congenital(s,a,l,k,'beyond-cycle')&&m.proofs.length>=l.traits[k].minimum&&m.su>=g.amount){
   m.su-=g.amount;const location=s.actors[a].location;
   (m.origins??={})[k]={location,deathRevision:death.revision};
-  return {location,suDelta:-g.amount,constitution:k};
+  return {location,suDelta:-g.amount,...(identityKnown(s,a,k)?{constitution:k}:{})};
  }
  return null;}
 export function rootRecovery(s,a,l,m,gain,max){for(const [k,v] of Object.entries(m.origins??{}).sort())if(eligible(s,a,l,m,k,'world-tree')&&v.location===s.actors[a].location){const n=Math.min(gain,l.traits[k].gift.amount,max-m.coherence);m.coherence+=n;if(evolved(l,m,k,'root-reconstruction')){const repair=Math.min(gain,l.traits[k].gift.amount,100-m.integrity);m.essence-=repair;m.integrity+=repair;m.consciousness=Math.min(m.integrity,m.consciousness+repair);}return n;}

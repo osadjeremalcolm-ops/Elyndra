@@ -1,6 +1,6 @@
 import {lineageWonder} from './lineage-wonders.mjs';
-// A second path beside an authored initiation. Nothing is rolled or stored by
-// this projection. Every attempt is paid and decided by the native planner.
+import {methodKnown} from './lineage-awareness.mjs';
+// Physical readiness is shared. Deliberate initiation also needs a learned method.
 import {inheritanceGrades} from './inheritance.mjs';
 import {nativeTissue} from './martial-lineage.mjs';
 import {targetsAt} from './validation-targets.mjs';
@@ -61,7 +61,7 @@ export function awakeningEvidence(s,a,c){
  const ready=conditions.every(x=>x.met)&&(!!wonder||!affinity||affinity.met||insight||experience);
  const support=Number(insight)+Number(!!affinity?.met)+Number(experience);
  const dc=Math.max(5,8+Math.floor(grade/2)-support);
- return {key,conditions,...(affinity?{affinity}:{}),assessed:insight,beyondMinimum:experience,ready,dc};
+ return {key,canAttempt:ready&&methodKnown(s,a,c.id),conditions,...(affinity?{affinity}:{}),assessed:insight,beyondMinimum:experience,ready,dc};
 }
 export function personalAwakeningCandidates(s,a){
  const actor=s.actors[a],out=[];
@@ -69,7 +69,7 @@ export function personalAwakeningCandidates(s,a){
  for(const c of actor.living.development?.constitutions??[]){
   if(c.expression!=='dormant')continue;
   const e=awakeningEvidence(s,a,c);
-  if(!e?.ready)continue;
+  if(!e?.canAttempt)continue;
   const {key,dc}=e,kind=awakenKinds[key],law=s[key==='soul'?'souls':key][a].law;
   // Keep an existing local initiation, including its specific restrictions.
   if(targetsAt(s,actor.location,key).some(([,t])=>t[key]?.law===law&&t[key].kind===kind&&t[key].subject===c.id))continue;

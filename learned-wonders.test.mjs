@@ -1,3 +1,4 @@
+import {understand} from './lineage-test-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolve,validate,nativeProgressionOptions} from './engine.mjs';
@@ -99,7 +100,10 @@ test('Moon-Tide Reversal spends stability in one resolved transaction and obeys 
  let s=liveArcaneSetup('SS',{trait,focus:'mana-architecture',evolution:2,steep:true});
  s=step(s,'ignite');
  assert.equal(resolve(s,q(s,'express'),'player').result.status,'rejected');
- for(const k of ['channel-1','node-1','junction-1','express'])s=step(s,k);
+ for(const k of ['channel-1','node-1','junction-1'])s=step(s,k);
+ assert.equal(s.lineageAwareness.a[trait].last.route,'natural');
+ assert.equal(nativeProgressionOptions(s,'a','player').some(x=>x.kind==='invoke-arcane-wonder'),false);
+ s=understand(s,trait);
  const option=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='invoke-arcane-wonder');
  assert.equal(option.label,'Moon-Tide Reversal');
  assert.ok(option.expenditure.some(e=>e.resource==='stability'&&e.amount===2));

@@ -1,3 +1,4 @@
+import {identityKnown} from './lineage-awareness.mjs';
 // Shared inheritance catalogue and population generation. Grades describe innate architecture, not talent or rank.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -60,4 +61,4 @@ export function generateInitialInheritance(s,a,pools){
   }
 }
 
-export function inheritanceView(s,a){const traits=(s.actors[a].living?.development?.constitutions??[]).filter(c=>c.expression==='expressed'&&own(s.inheritanceCatalog,c.id));return traits.length?{inheritances:traits.map(c=>({id:c.id,name:s.inheritanceCatalog[c.id].name,grade:s.inheritanceCatalog[c.id].grade,nativeLaw:c.nativeLaw,origin:c.origin}))}:{};}
+export function inheritanceView(s,a){const traits=(s.actors[a].living?.development?.constitutions??[]).filter(c=>c.expression==='expressed'&&identityKnown(s,a,c.id)&&own(s.inheritanceCatalog,c.id));return traits.length?{inheritances:traits.map(c=>({id:c.id,name:s.inheritanceCatalog[c.id].name,grade:s.inheritanceCatalog[c.id].grade,nativeLaw:c.nativeLaw,origin:c.origin}))}:{};}

@@ -1,3 +1,4 @@
+import {controlKnown} from './lineage-awareness.mjs';
 import {restoreStamina} from './physical-health.mjs';
 // Living patterns are paid for once and last a finite number of contacts.
 // A pattern can instead feed on successful, paid work in its own matrix.
@@ -88,14 +89,14 @@ export function validGenesisInvocation(l,p){
 export function genesisWonderCandidates(s,a){
  const m=s.transmutation?.[a],actor=s.actors[a],out=[];
  if(m&&!(m.wonder?.until>s.time))for(const c of actor.living.development?.constitutions??[]){
-  if(active(s,a,c.id))out.push({key:'transmutation',target:{location:actor.location,progress:0,
+  if(controlKnown(s,a,c.id)&&active(s,a,c.id))out.push({key:'transmutation',target:{location:actor.location,progress:0,
    transmutation:{law:m.law,kind,seconds:8,dc:8,subject:c.id}}});
  }
  return out;
 }
 export function prepareGenesisWonder(s,a,m,plan,spend){
  const subject=plan.p.subject,p=active(s,a,subject);
- if(!p||m.wonder?.until>s.time||s.time>Number.MAX_SAFE_INTEGER-plan.action.seconds-p.scale.duration)return {reason:'genesis-capability'};
+ if(!p||!controlKnown(s,a,subject)||m.wonder?.until>s.time||s.time>Number.MAX_SAFE_INTEGER-plan.action.seconds-p.scale.duration)return {reason:'genesis-capability'};
  return spend(5,3,2,{genesisWonder:{subject,duration:p.scale.duration,remaining:p.scale.uses},action:{...plan.action,cost:2}});
 }
 function release(s,a,m,w,p,limit){
