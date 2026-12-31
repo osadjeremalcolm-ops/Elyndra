@@ -1,3 +1,4 @@
+import {responseGrowth} from './inherited-might.mjs';
 // Family responses use the bearer's own paid work. A response never selects a
 // target, teaches a fact, forgives a pact, advances a proof or refreshes a grant.
 // Keep these rules outside persisted laws: returning worlds use the same routes.
@@ -90,7 +91,7 @@ function* bearers(s,a,system){
   const active=c.expression==='expressed'&&rank>=2;
   const earned=(system==='dimensional'?m.architecture:m.evolutions)?.[c.id];
   const stage=active&&t.stages?(Array.isArray(earned)?earned.length:earned??0):0;
-  yield {route,rank,active,stage,supreme:!!t.gift};
+  yield {route,rank,active,stage,supreme:!!t.gift,c};
  }
 }
 // Extra routes for evolved lesser lineages. Supreme access stays under the
@@ -123,10 +124,11 @@ export function settleLineage(s,a,system,p,success,principles,capacity){
  if(!ownWork(a,p)||!p.action?.dc)return {};
  const m=s[system]?.[a],l=s[system+'Laws']?.[m?.law];
  const powers=new Map(),report={};
- for(const {route,rank,active,stage} of bearers(s,a,system)){
+ for(const {route,rank,active,stage,c} of bearers(s,a,system)){
   if(!active||!matches(route,p))continue;
+  const magnitude=[0,0,1,2,2,3,4,4][rank]+responseGrowth(s,a,system,c);
   for(const effect of [route.expressed,stage>=1&&route.first,stage>=2&&route.second]){
-   if(effect)powers.set(effect,Math.max(powers.get(effect)??0,[0,0,1,2,2,3,4,4][rank]));
+   if(effect)powers.set(effect,Math.max(powers.get(effect)??0,magnitude));
   }
  }
  if(!powers.size)return {};
@@ -185,9 +187,9 @@ export function guideSacredLineage(s,a,p){
  guideLineage(s,a,'mysticism',p);
  if(!p?.action?.dc||!ownWork(a,p)||(!p.heal&&!p.blessingModifier))return p;
  let healing=0,blessing=false;
- for(const {route,active,stage,rank} of bearers(s,a,'mysticism')){
+ for(const {route,active,stage,rank,c} of bearers(s,a,'mysticism')){
   if(!active||!route.actions.includes(p.kind))continue;
-  if(route.expressed==='mercy')healing=Math.max(healing,rank-1);
+  if(route.expressed==='mercy')healing=Math.max(healing,rank-1+responseGrowth(s,a,'mysticism',c));
   if(route.expressed==='blessing'||stage&&route.first==='blessing')blessing=true;
  }
  if(healing&&p.heal&&p.patient){

@@ -5255,6 +5255,21 @@ Contextual creature jurisdiction: explicit `peaceful:false` territorial policies
 
 The current grouped laws for the eight personal systems recognise 45 Heavenly, 43 Divine and 57 Supreme inheritances. The private lineage read provides each named ability, individual condition and present potency. The normal progression report offers the bearer's usable invocations through the corresponding cultivation intent. Resolve the reported target once. A registered initiation and a generated initiation both check the personal condition. Existing expressions remain valid. Resting or following a peaceful routine does not automatically spend a tactical invocation.
 
-Paid preparation grows from birth. In grade order the dormant rates start at 10%, 18% and 25% plus one percentage point per attainment. Expressed rates start at 20%, 32% and 46% plus 2, 3 and 4 points per attainment and 6, 8 and 10 per earned evolution. On an eligible personal native release the expressed rates start at 8%, 12% and 16% plus 1, 1 and 2 points per attainment and 3, 4 and 5 per evolution. Use the strongest applicable rate within the path. Training is capped at remaining work. Output applies before sharing and restraint, excluding borrowed sources and mixed-maker arrays. Powers also use their own state, including learned patterns, open anatomy, finite contacts or live reserves.
+All 457 personal inheritances in the current grouped laws grow with the bearer. Each amount below is a percentage. R counts current native attainments, using the Martial realm, Arcane circle, Runic order or the number of native proofs. E counts earned evolutions. No entry creates an evolution or substitutes for native evidence.
+
+| Grade | Dormant preparation | Expressed preparation | Expressed personal output |
+|---|---|---|---|
+| Common | 1 + 0.2R | 2 + 0.4R | 1 + 0.1R |
+| Uncommon | 2 + 0.3R | 4 + 0.6R | 2 + 0.2R |
+| Rare | 4 + 0.5R | 8 + R | 3 + 0.4R |
+| Exceptional | 6 + 0.7R | 12 + 1.3R | 4 + 0.6R |
+| Legendary | 8 + 0.9R | 16 + 1.6R + 4E | 6 + 0.8R + 2E |
+| Heavenly | 10 + R | 20 + 2R + 6E | 8 + R + 3E |
+| Divine | 18 + R | 32 + 3R + 8E | 12 + R + 4E |
+| Supreme | 25 + R | 46 + 4R + 10E | 16 + 2R + 5E |
+
+The expressed rate replaces the dormant one. Training rounds the additional work up and combat rounds additional output down, using integer tenths of a percentage point. At every sixth attainment, qualifying Rare and higher family effects also gain one unit of response strength before their own conversion and caps. For instance, an expressed Rare affinity can transfer 9%, 12% and 15% of compatible spell practice at circles 5, 6 and 12. A proven spell and a shared essence remain necessary.
+
+Use the strongest applicable rate within the path. Training is capped at remaining work. Output applies before sharing and restraint, excluding borrowed sources and mixed-maker arrays. Powers also use their own state, including learned patterns, open anatomy, finite contacts or live reserves.
 
 These values are derived at use. Old saves need no rewrite. Invocation takes its ordinary cost on a failed check. Sacrifices that fuel an effect only on success are previewed as part of its expenditure. No operation awards a proof through a percentage bonus. Godhood remains separate.

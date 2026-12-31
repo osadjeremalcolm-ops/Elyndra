@@ -1,3 +1,4 @@
+import {responseGrowth} from './inherited-might.mjs';
 // MC-01 anatomy shared by saved continental laws and newly constructed ones.
 // Resolve defaults without altering a registered law, old proofs or its first
 // permanent gains. Training, expression, evolution and gift use stay separate.
@@ -140,7 +141,11 @@ export function expressedStrength(s,a,l,branch){
  for(const c of s.actors[a]?.living?.development?.constitutions??[]){
   if(c.nativeLaw!=='martial-v1'||c.expression!=='expressed'||!c.id.startsWith('heritage-'+branch+'-'))continue;
   const f=lineage(l,c.id);
-  if(f&&weights[f.grade]>=3)best=Math.max(best,weights[f.grade]);
+  if(f&&weights[f.grade]>=3){
+   // A wider network has an explicit grade limit. Leave that access alone.
+   const growth=branch==='channels'?0:responseGrowth(s,a,'martial',c);
+   best=Math.max(best,weights[f.grade]+growth);
+  }
  }
  return best;
 }
