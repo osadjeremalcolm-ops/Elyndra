@@ -19,6 +19,22 @@ function dock(){
  s.world.entities.dock={kind:'site',name:'Dock',summary:'The west pier.',links:[],revision:0};
  return s;
 }
+test('contextual breakthroughs reach private briefs and full GM reads across creation and reload',()=>{
+ const fresh=dock(),before=JSON.stringify(fresh);
+ for(const s of [fresh,JSON.parse(before)]){
+  const {privateGM,...scene}=turnBrief(s,'a');
+  const guide=privateGM.judgement;
+  for(const path of ['Martial','Arcane','Soul','Runic','Dimensional','Living Transmutation','Spirit Covenant','Divine Mysticism'])
+   assert.ok(guide.includes(path),path);
+  assert.match(guide,/breakthroughs by players and NPCs/);
+  assert.match(guide,/native floors/);
+  assert.match(guide,/honour certainty/);
+  assert.ok(gmContext(s,'gm','a').gmGuide.includes(guide));
+  assert.ok(compactScene(s,'a').gmGuide.includes(guide));
+  assert.doesNotMatch(JSON.stringify([scene,view(s,'a','player')]),/Contextual breakthroughs|breakthroughs by players and NPCs/);
+  assert.equal(JSON.stringify(s),before);
+ }
+});
 test('one GM read retains the scene, actual holders, corrected terms and private portrayal',()=>{
  const s=dock();
  const note=(id,text,holders,extra={})=>{
