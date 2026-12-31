@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {wonder,currentWonder,validWonder,sacredWonderCandidates} from './sacred-wonders.mjs';
+import {wonder,currentWonder,validWonder,sacredWonderCandidates,preparePulse} from './sacred-wonders.mjs';
 import {covenantHeritage} from './covenant-identity.mjs';
 import {mysticismHeritage} from './mysticism-identity.mjs';
 import {candidateCovenantLaw,prepareCovenant,applyCovenant,validateCovenantTarget} from './covenant.mjs';
@@ -107,4 +107,18 @@ test('a listening wonder enables willing communion but cannot create a spirit me
  assert.ok(plan(t).reason);s.actors.c.agency.shareable=['song'];
  const p=plan(t);assert.equal(p.reason,undefined);const r=commit(p);
  assert.ok(a.knowledge.includes('song'));assert.ok(r.wonderPulse);assert.ok(plan(t).reason);
+});
+test('A mercy invocation includes earlier healing when capping the pending miracle',()=>{
+ const {s,m,invoke,commit}=fixture('mysticism','merciful-origin-bloodline');
+ m.proofs=mysticismNames.slice(0,9);
+ commit(invoke());
+ const h=s.actors.b.living.health;
+ const predict=hp=>{
+  h.maxHp=100;h.hp=hp;
+  return preparePulse(s,'a','mysticism',{kind:'perform-miracle',patient:'b',heal:40,action:{seconds:8}}).heal;
+ };
+ assert.equal(predict(10),63);
+ assert.equal(predict(55),45);
+ assert.equal(predict(60),40);
+ assert.equal(h.hp,60);
 });

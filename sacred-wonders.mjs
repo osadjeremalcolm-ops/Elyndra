@@ -209,7 +209,9 @@ export function preparePulse(s,a,key,p){
  delete p.sustainedRemaining;
  if(z.d.effects.includes('mercy')&&p.kind==='perform-miracle'&&p.heal>0&&p.patient){
   const h=s.actors[p.patient].living.health;
-  p.heal+=Math.min(h.maxHp-h.hp,Math.ceil(p.heal*z.scale.potency/(80+z.scale.potency)));
+  // Native and lineage healing are already in the plan.
+  const missing=Math.max(0,h.maxHp-h.hp);
+  p.heal=Math.min(missing,p.heal+Math.ceil(p.heal*z.scale.potency/(80+z.scale.potency)));
  }
  return p;
 }

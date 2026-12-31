@@ -1,3 +1,4 @@
+import {responseGrowth} from './inherited-might.mjs';
 // Use only a confirmed congenital lineage in the current native law. There
 // is no second earned-state ledger. Legacy worlds keep the records they loaded.
 const grades=['common','uncommon','rare','exceptional','legendary','heavenly','divine'];
@@ -27,7 +28,8 @@ function strength(s,a,path,family,active){
  for(const c of s.actors[a]?.living?.development?.constitutions??[]){
   const value=source(s,a,path,c);
   if(value?.family!==family||active&&!value.expressed)continue;
-  best=Math.max(best,active?value.tier+value.stage:value.tier);
+  const growth=active&&value.tier>=3?responseGrowth(s,a,path,c):0;
+  best=Math.max(best,active?value.tier+value.stage+growth:value.tier);
  }
  return best;
 }
