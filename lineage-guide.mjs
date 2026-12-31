@@ -1,3 +1,5 @@
+import {lineageWonder} from './lineage-wonders.mjs';
+import {inheritedScale} from './inherited-might.mjs';
 // Trusted projection only. Even a completed assessment may leave a dormant
 // inheritance unknown to its owner. The normal view publishes expression.
 import {awakeningEvidence,awakenKinds} from './lineage-awakening.mjs';
@@ -17,6 +19,9 @@ export function lineageGuide(s,a){
   const entry={system:key,name:r.name,grade:r.grade,origin:c.origin,expression:c.expression};
   out.push(entry);
   if(!t){entry.enrolled=false;continue;}
+  const scaling=inheritedScale(s,a,key,c),wonder=lineageWonder(s,a,key,c);
+  if(scaling)entry.scaling=scaling;
+  if(wonder)entry.wonder=wonder;
   const route=key==='martial'?lineageArchitecture(l,c.id):t.architecture??t;
   const earned=m.architecture?.[c.id]??m.evolutions?.[c.id]??0;
   const stage=Array.isArray(earned)?earned.length:earned;

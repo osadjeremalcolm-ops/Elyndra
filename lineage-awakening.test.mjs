@@ -66,7 +66,9 @@ test('a private martial reading projects earned conditions from an unchanged hig
  const s=martialProductionFoundation({progressionDifficulty:'high'}),id='heritage-bone-heavenly';
  const {nativeLaw,lineage}=s.inheritanceCatalog[id],c={nativeLaw,lineage,id,expression:'dormant',origin:'inherited'};
  s.targets={};s.actors={student:{location:'court',living:{health:{hp:12},development:{constitutions:[c]}}}};
- const m={law:'foundation-martial',proofs:['flesh','tendon'],awake:false,assessed:true};
+ const {flesh,tendon,bone}=s.martialLaws['foundation-martial'].benchmarks;
+ const m={law:'foundation-martial',proofs:['flesh','tendon'],awake:false,assessed:true,open:[],
+  training:{flesh,tendon,bone:0,marrow:0,organ:0}};
  s.martial={student:m};
  const original=JSON.stringify(s);
  const [r]=lineageGuide(s,'student').inheritances;
@@ -75,6 +77,7 @@ test('a private martial reading projects earned conditions from an unchanged hig
  assert.equal(r.evolution.stages.length,2);
  assert.equal(r.effects.signature.requiresStage,1);
  assert.equal(JSON.stringify(s),original);
+ m.training.bone=bone;
  m.proofs.push('bone');
  assert.ok(awakeningEvidence(s,'student',c).ready);
  assert.equal(personalAwakeningCandidates(s,'student')[0].target.martial.vitalCost,0);

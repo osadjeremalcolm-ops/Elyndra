@@ -1,3 +1,7 @@
+import {wonderActions as spatialActions} from './spatial-wonders.mjs';
+import {wonderActions as learnedActions} from './learned-wonders.mjs';
+import {sacredWonderCandidates} from './sacred-wonders.mjs';
+import {genesisWonderCandidates} from './genesis-wonders.mjs';
 import {awakenKinds} from './lineage-awakening.mjs';
 import {lineageAccess} from './native-lineage-effects.mjs';
 import {lineageArchitecture,martialGift} from './martial-lineage.mjs';
@@ -91,6 +95,7 @@ export function inheritanceTrainingView(s,a,prepare){
 export function personalGiftCandidates(s,a){
  const actor=s.actors[a],out=[];
  if(!actor?.living?.health.hp)return out;
+ out.push(...spatialActions(s,a),...learnedActions(s,a),...sacredWonderCandidates(s,a),...genesisWonderCandidates(s,a));
  const add=(key,m,kind,subject,fields)=>out.push({key,target:{location:actor.location,progress:0,[key]:{law:m.law,kind,subject,seconds:8,dc:8,...fields}}});
  // Personal paired anatomy: offer the next compatible pair for each
  // presently openable position, not a Cartesian catalogue of all pairs.

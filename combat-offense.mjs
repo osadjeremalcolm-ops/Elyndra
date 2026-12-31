@@ -1,3 +1,4 @@
+import {inheritedRelease} from './inherited-might.mjs';
 // Native offensive output is a pre-action calculation, not a second attack or resource owner.
 import {mightForce,resonantRelease} from './combat-ancestry.mjs';
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
@@ -309,6 +310,9 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null,gift){
   if(personalHarmony!==undefined)personalHarmony+=concentrated;
  }
  const personal=personalHarmony??bonus;
+ // Only amplify the actor's own paid native component, before equipment,
+ // area sharing and restraint. Never multiply a partner's grant or a ward.
+ const inherited=refined?inheritedRelease(s,a,system,personal,t,plans):0n;
  const communion=resonantRelease(s,a,t,plans,system,gift,personal);
  // Measure the same paid release for all targets and counters. A partner,
  // gift, physical carrier or deployed manifestation cannot amplify it.
@@ -318,7 +322,7 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null,gift){
  // Exclude prepaid support, the physical carrier and any later additions.
  // This is local to the preparation. Never store BigInt in an action receipt.
  const attempted=quality.attempted===undefined?handling:personal*BigInt(quality.attempted)/1000n;
- plans.measureRelease?.(bonus+communion+attempted,quality.saving);
+ plans.measureRelease?.(bonus+communion+attempted+inherited,quality.saving);
  // Prepaid presence reinforces native output, not the permanent carrier.
  const presence=system==='arcane'?plans.arcaneUse?.presence:system==='martial'?plans.technique?.presence:system==='soul'?plans.soulAccess?.presence:system==='runic'?plans.runicUse?.presence:system==='dimensional'?plans.dimensional?.presence:system==='transmutation'?plans.transmutation?.presence:system==='covenant'?plans.covenant?.presence:system==='mysticism'?plans.mysticism?.presence:system==='godhood'?plans.godhood?.presence:null;
  if(refined&&presence)bonus=bonus*BigInt(100+presence.outputPercent)/100n;
@@ -331,7 +335,7 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null,gift){
  // strike charges the corresponding physical exertion separately.
  // Keep the original clamp on the authored carrier. Communion neither
  // increases the base nor compounds the separate manifestation bonus.
- bonus+=communion+handling;
+ bonus+=communion+handling+inherited;
  const total=base*n(nativeBodilyForce(s,a,t,system,reinforcement,gift))+bonus;
  if(total>max||bonus>max)return {reason:'overflow'};
  return {system,bonus:Number(bonus),potentialDamage:Number(total)};
