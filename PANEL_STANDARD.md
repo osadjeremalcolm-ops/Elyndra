@@ -17,13 +17,22 @@ This is the single presentation standard for Elyndra development reports and gam
 | --- | --- |
 | `scene` | Current compact scene. Use the **A First Heat** frame with four engraved corners, Elyndra and era, contextual seal, place and ward, subject and optional disclosures, then the local date, clock and season. The GM supplies only known public details. Never infer attendance from an area roster. |
 | `records` | Selected current windows. A personal request uses the **Lady Wren Vale** treatment with available identity, lineage, abilities, possessions and estate leaves. The same record renderer covers all context windows, including combat, trade, professions, travel, institutions, family, native arts and divine affairs. Respect actual access and earned insignia. |
-| `receipt` | Confirmed player steps. Use the engraved work, practice, discipline, activity, combat or other outcome frame. Keep each roll available under its disclosure. |
+| `receipt` | Confirmed player steps. Use the engraved work, practice, discipline, activity, combat or other outcome frame. Put a single resolved check on the face of the panel. Keep its exact terms under the disclosure. |
 | `method` | One completed skill demonstration. The **Internal Melody** treatment keeps progress, modifier changes and the exact check together. Reserve the melody engraving for the corresponding method. Include only witnessed or personally established observations. |
 | `renewal` | A completed rest with the matching current view. Use **Morning Renewal** for actual recovery. Give the real period and condition. Show maxima only when disclosed. Mixed work, partial intervals and stale views keep their ordinary receipts. |
 | `archive` | **Archive of Attainment** with all nine selectors, stage art and local navigation. This reference grants no progress. |
 | `origin` and `origin-record` | Use **The Thread of Origin** from a filled creation view and the personal record after publication. The chat draft lets the player review choices before sending them. Only the authenticated creation flow can seal them. |
 
 For all receipt types, supply `afterReceiptRevision` from the last player receipt already displayed. A receipt may use one treatment only. Never combine a historical gain with a later balance. Use the recovery path for the exact original request after an uncertain publication. Do not repeat an action to obtain its panel.
+
+### Illustrated panels for ordinary play
+
+Carry the illustrated opening of **Beyond the Crystal Veil** into scene changes, the **Lady Wren Vale** book into personal records, and the visible die from **Root & Motion** into checks. Use the artwork in the renderer. Leave room for dialogue outside it.
+
+- **Scenes.** Choose a public subject with `seal`. Use `festival` for lanterns above a bridge, `forge` for the hammer and lit hearth, or `martial` for the training court. Other seals retain the landscape. Set `vista` separately when the location and the emblem differ. For example, `{"panel":"scene","seal":"arcane","vista":"festival"}` keeps the Arcane emblem at a festival. The sun or moon follows the supplied hour. These illustrations are decorative. They establish no witness, item or map detail. Use `sections` for known people and surroundings when there is something useful to inspect.
+- **Personal records.** The winged book opens on the available tabs. Let the first three known traits, the family tree and the earned stage emblem identify the subject. Keep longer character details available under Temperament. Retain the native stage titles and measured progress.
+- **Checks.** Show the die, modifier, total, public target when present, and verdict together. Keep all contributing terms accessible. Leave a failed check visible even when it awards no practice. A group of rolls has no single verdict. Never draw a die for a result that has none.
+- **Methods and attainments.** Keep an ordinary stamina cost with the method, its progress and the check. Use `seal: "melody"` only for that method. A successful Martial proof can display the realm and insignia recorded in that proof. Never take them from a later character record. Keep warnings, costs and capacity changes visible. A lone resource cost can use a single narrow line.
 
 ## 2. Common visual identity
 
@@ -49,7 +58,7 @@ The user rejected generated-image panels for their latency and lack of interacti
 
 ### Compact practice and work receipts (23 December 2026)
 
-Use the established nested indigo and antique gold frame, mirrored engraved fronds and central diamond seal for small receipts too. Keep the change and the earned total visible together when both are known. Use the native path motif for a discipline, engraved workshop geometry for professional work and a leaf for everyday practice. A skill check made near a cultivator is still an ordinary check unless the native law separately records a change. Keep the action, dialogue and teacher's voice in the story. Give the check, method and modifiers room in a disclosure that opens locally. A warning stays visible even while that section is closed.
+Use the established nested indigo and antique gold frame, mirrored engraved fronds and central diamond seal for small receipts too. Keep the change and the earned total visible together when both are known. Use the native path motif for a discipline, engraved workshop geometry for professional work and a leaf for everyday practice. A skill check made near a cultivator is still an ordinary check unless the native law separately records a change. Keep the action, dialogue and teacher's voice in the story. Let the player open the full calculation locally. Keep the verdict and any warning visible while that section is closed.
 
 The confirmed-receipt path in `renderChatPanel` shares its eligibility, cursor and compact frames with `renderReceiptPanel`. The latter returns an embeddable fragment for existing hosts. `renderGameplay` remains the local field record. Follow the chat rule above when speaking to the player.
 

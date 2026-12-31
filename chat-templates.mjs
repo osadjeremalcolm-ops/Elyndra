@@ -1,6 +1,9 @@
 // LC-01. The in-chat scene from A First Heat, the method development
 // disclosure and the morning renewal card. Keep campaign content out of
 // the templates. Only the decorative geometry and layout are shared.
+import {sceneVista} from './panel-vistas.mjs';
+import {frontispiece,ornament,checkFigure,checkStyle} from './panel-engraving.mjs';
+
 export const escapePanelText=value=>['string','number','boolean'].includes(typeof value)
  ?String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])):'';
 const esc=escapePanelText;
@@ -12,23 +15,36 @@ const clock=d=>{
 const sceneStyle=`
 .ely{background:radial-gradient(ellipse at 50% 5%,#382b46,#1a1629 60%,#100f1b);color:#e9dfd2;font:15px/1.5 Georgia,serif;padding:7px;border:1px solid #b89a5c;border-radius:4px;max-width:530px;margin:auto;box-sizing:border-box;overflow-wrap:anywhere}
 .ely *{box-sizing:border-box}
-.ely .frame{border:1px solid #6e593b;position:relative;padding:21px 20px 17px;text-align:center}
-.ely .corner{position:absolute;width:49px;height:49px;color:#c2a36b;top:2px;left:2px;pointer-events:none}
+.ely .frame{border:1px solid #6e593b;position:relative;padding:18px 20px 16px;text-align:center;background:radial-gradient(ellipse at 50% 67%,#312044,#131126 56%);isolation:isolate}
+.ely .corner{position:absolute;width:58px;height:58px;z-index:1;color:#c2a36b;top:2px;left:2px;pointer-events:none}
 .ely .tr{left:auto;right:2px;transform:scaleX(-1)}
 .ely .bl{top:auto;bottom:2px;transform:scaleY(-1)}
 .ely .br{top:auto;bottom:2px;left:auto;right:2px;transform:scale(-1)}
-.ely .brand{color:#e5c888;letter-spacing:7px;font-size:12px;padding-left:7px}
-.ely .era{color:#b6a3c8;font-size:12px;font-style:italic;margin:7px 0 11px}
-.ely .seal{width:86px;height:86px;display:block;margin:0 auto 8px}
-.ely h2{color:#f1dba7;font-size:24px;font-weight:normal;margin:2px 0;letter-spacing:.5px}
+.ely .brand{color:#e5c888;letter-spacing:7px;font-size:14px;padding-left:7px;text-shadow:0 1px 12px #fbcc6c88}
+.ely .era{color:#d2bde5;font-size:12px;font-style:italic;margin:4px 0 0}
+.ely .vista{display:block;width:calc(100% + 40px);margin:0 -20px;aspect-ratio:480/164}
+.ely .seal{position:relative;display:block;margin:-31px auto 4px;width:57px;height:57px;filter:drop-shadow(0 2px 8px #0c091e)}
+.ely .seal circle:first-of-type{fill:#211831}
+.ely h2,.ely .event{text-wrap:balance}
+.ely .gem{font-size:9px;color:#ffe097;height:0;position:relative;top:-23px;pointer-events:none}
+.ely .lace{width:min(86%,295px);height:32px;display:block;margin:0 auto;color:#d4af6d}
+.ely .brand{max-width:80%;margin:auto}
+.ely .time{font-variant-numeric:tabular-nums}
+.ely summary:focus-visible{outline:2px solid #ffe6af}
+.ely summary:hover,.ely details[open] summary{color:#fff0c3;background:linear-gradient(90deg,#b28ad914,transparent)}
+.ely summary{min-height:44px}
+.ely .foot{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:9px;margin:4px auto;width:90%}
+.ely .foot:before,.ely .foot:after{content:"";height:1px;background:linear-gradient(90deg,transparent,#a78b55)}
+.ely .foot:after{transform:scaleX(-1)}
+.ely h2{color:#f1dba7;font-size:clamp(26px,6.7vw,34px);font-weight:normal;line-height:1.19;margin:2px 0 6px;letter-spacing:.4px;text-shadow:0 1px 16px #ecba7640}
 .ely .ward{font-size:13px;color:#c4afcd;letter-spacing:2px;text-transform:uppercase}
-.ely .rule{display:flex;align-items:center;gap:12px;color:#b89a5c;margin:15px 0;font-size:11px}
+.ely .rule{display:flex;align-items:center;gap:12px;color:#b89a5c;margin:8px 0;font-size:11px}
 .ely .rule:before,.ely .rule:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#aa8c55)}
 .ely .rule:after{transform:scaleX(-1)}
-.ely .event{font-size:18px;color:#eddbbc;margin:0 0 5px}
-.ely .sub{font-size:13px;color:#bbaccb;font-style:italic;margin-bottom:17px}
+.ely .event{font-size:20px;color:#eddbbc;margin:0 0 5px}
+.ely .sub{font-size:15px;color:#d7c5eb;font-style:italic;margin-bottom:12px}
 .ely details{border-top:1px solid #51435d;text-align:left}
-.ely summary{cursor:pointer;color:#d6bd89;list-style:none;padding:12px 2px;font-size:14px;display:flex;align-items:center;gap:10px}
+.ely summary{cursor:pointer;color:#e6cc98;list-style:none;padding:9px 2px;font-size:15px;display:flex;align-items:center;gap:10px}
 .ely summary::-webkit-details-marker{display:none}
 .ely summary:before{content:"◇";color:#b39562}
 .ely summary:after{content:"＋";margin-left:auto;color:#aa92b7;font-size:15px}
@@ -45,7 +61,7 @@ const corners=`<svg width="0" height="0" aria-hidden="true" style="position:abso
 <g id="leaf" fill="none" stroke="currentColor" stroke-width="1">
 <path d="M3 46V3H46M7 37V7H37M7 28Q28 28 28 7M4 20Q17 18 19 4M14 30Q32 32 32 14"/>
 <path d="M9 23Q11 11 23 9Q20 20 9 23ZM7 36Q16 31 18 37Q12 40 7 36ZM36 7Q31 16 37 18Q40 12 36 7Z" fill="#9c8050"/>
-<path d="M3 3L10 10M21 21L26 26"/><circle cx="23" cy="23" r="2" fill="#d4b778"/></g></defs></svg>`+
+<path d="M3 3L10 10M21 21L26 26M3 41Q24 40 19 25Q15 16 12 28Q11 33 18 31M41 3Q40 24 25 19Q16 15 28 12Q33 11 31 18"/><circle cx="23" cy="23" r="2" fill="#d4b778"/></g></defs></svg>`+
  ['',' tr',' bl',' br'].map(pos=>'<svg class="corner'+pos+'" aria-hidden="true" viewBox="0 0 49 49"><use href="#leaf"/></svg>').join('');
 const forge=`<g fill="url(#gold)" stroke="#725636"><path d="M24 48H77L74 55 63 58Q56 62 62 69L69 72V76H33V72L40 69Q46 62 37 58L29 55Z"/>
 <path d="M24 48L16 46Q19 53 34 55L37 48Z"/><g transform="rotate(35 52 34)"><rect x="49" y="28" width="5" height="22" rx="1"/><path d="M35 20H63L68 24V31H35Z"/></g></g>`;
@@ -60,7 +76,7 @@ const field=(name,value)=>esc(value)?'<div class="'+name+'">'+esc(value)+'</div>
 const rule=mark=>'<div class="rule" aria-hidden="true">'+mark+'</div>';
 // A place inside a known location and the short public labels are GM
 // narration. Never guess them from a private fact, a roster, or a menu.
-export function sceneCard({date:d={},locationName},{place,event,subtitle,sections=[]},symbol){
+export function sceneCard({date:d={},locationName},{place,event,subtitle,sections=[],vista,seal:theme},symbol){
  const title=place||locationName;
  if(!esc(title))throw Error('missing public place');
  const groups=sections.map(({title,rows})=>{
@@ -70,9 +86,9 @@ export function sceneCard({date:d={},locationName},{place,event,subtitle,section
  const day=[d.day,d.month,d.year].filter(x=>esc(x)).join(' ');
  const date=[d.weekday,day].filter(Boolean).join(' · ');
  return '<style>'+sceneStyle+'</style><div class="ely"><div class="frame">'+corners+field('brand','ELYNDRA')+
-  field('era',d.era)+seal(symbol)+'<h2>'+esc(title)+'</h2>'+field('ward',locationName!==title?locationName:'')+
-  (event||subtitle||groups?rule('◆')+field('event',event)+field('sub',subtitle)+groups:'')+
-  (date||clock(d)||d.season?rule('◇')+field('date',date)+field('time',clock(d))+field('season',d.season):'')+'</div></div>';
+  field('era',d.era)+sceneVista(vista??theme,d.hour)+seal(symbol)+'<h2>'+esc(title)+'</h2>'+field('ward',locationName!==title?locationName:'')+
+  (event||subtitle||groups?ornament+field('gem','◆')+field('event',event)+field('sub',subtitle)+groups:'')+
+  (date||clock(d)||d.season?rule('◇')+field('date',date)+(clock(d)?'<div class="foot">'+field('time',clock(d))+'</div>':'')+field('season',d.season):'')+'</div></div>';
 }
 
 // Both of the compact morning panels use the same nested inscription.
@@ -101,13 +117,21 @@ const shortStyle=`
 .inscribed details{margin-top:10px;font-size:12px;color:#c8bed6}
 .inscribed summary{cursor:pointer;color:#a9d9bd;min-height:44px;align-content:center}
 .inscribed footer{color:#c9ad76;font-size:13px}
+.inscribed .inner{background:linear-gradient(135deg,#dab676 0 3px,transparent 4px) top left,linear-gradient(225deg,#dab676 0 3px,transparent 4px) top right;border-color:#90734f}
+.inscribed .crest,.profile-heading .crest{display:block;margin:0 auto 5px;width:93%;max-width:318px;color:#dfbc7b}
+.inscribed h2{font-size:clamp(25px,6.5vw,30px);letter-spacing:.02em}
+.inscribed .caption{font-size:15px;line-height:1.4}
+.inscribed .values{font-size:15px}.inscribed .pair{line-height:1.4;margin:.55rem 0;color:#dacde8}.inscribed .pair span:last-child{color:#f8e2b6}
+.inscribed .track{height:7px;box-shadow:0 0 0 1px #67547e,inset 0 0 4px #110d1f;overflow:hidden}
+.inscribed details{font-size:14px;line-height:1.65}.inscribed .notice{background:linear-gradient(90deg,transparent,#bb8d4226,transparent);border-inline:0}
+${checkStyle.replace(/(^|\n|,)\./g,'$1.inscribed .')}
 `;
 function shortCard(style,heading,name,caption,body,footer=''){
  return '<style>'+shortStyle+'</style><div class="inscribed '+style+'"><div class="inner">'+
-  field('kicker','✧　'+heading+'　✧')+'<h2>'+esc(name)+'</h2>'+field('caption',caption)+
+  frontispiece(style==='renewal'?'renewal':style==='development melody'?'melody':'star')+field('kicker','✧　'+heading+'　✧')+'<h2>'+esc(name)+'</h2>'+field('caption',caption)+
   '<div class="values">'+body+'</div>'+(footer?'<hr><footer>❖　'+esc(footer)+'　❖</footer>':'')+'</div></div>';
 }
-const melody=`<svg aria-hidden="true" viewBox="0 0 300 32" width="100%" fill="none" stroke="#b49a60" stroke-width="1">
+const melody=`<svg style="display:block" aria-hidden="true" viewBox="0 0 300 32" width="100%" fill="none" stroke="#b49a60" stroke-width="1">
 <path d="M5 16H85Q110 -4 130 16L141 16L147 5L154 27L160 16H170Q190 -4 215 16H295"/>
 <path d="M65 16Q100 39 130 16M170 16Q200 39 235 16" opacity=".65"/>
 <path fill="#e4c687" d="M5 13L8 16L5 19L2 16ZM295 13L298 16L295 19L292 16Z"/></svg>`;
@@ -121,11 +145,11 @@ function bar(current,max,style=''){
 }
 const titleCase=s=>s[0].toUpperCase()+s.slice(1);
 // Only one unopposed, completed, successful personal method demonstration
-// fits this card. Keep costs, warnings and opposed work in full receipts.
+// fits this card. Keep its stamina cost here. Warnings and opposed work use full receipts.
 export function methodCard(windows,{subtitle,outcomes=[],seal}){
  const check=windows.find(p=>p.kind==='skill-check');
  if(!check?.practice||valueOf(check,'Method')!=='completed'||windows.some(p=>p.tone==='warning'||
-  p!==check&&(p.kind!=='action'||p.rows.some(x=>x.label!=='New facts'))))return '';
+  p!==check&&(p.kind!=='action'||p.rows.some(x=>!['New facts','Stamina'].includes(x.label)))))return '';
  const {skill,current,next}=check.practice;
  const outcome=valueOf(check,'Outcome'),practice=valueOf(check,'Practice');
  if(!outcome?.startsWith('win')||!practice||!Number.isSafeInteger(current))return '';
@@ -138,12 +162,12 @@ export function methodCard(windows,{subtitle,outcomes=[],seal}){
  const parts=(valueOf(check,'Modifier')||'').split(' · ').filter(Boolean).map(s=>titleCase(s.replace(/^advantageous /,'favourable conditions ')));
  const details=['Roll '+score[1],...parts].map(esc);
  const notes=outcomes.map(x=>row(x.label,x.value)).join('');
- const extra=windows.filter(p=>p!==check).flatMap(w=>w.rows).map(x=>row(x.label,x.value)).join('');
- const stamina=valueOf(check,'Stamina');
- return shortCard('development','METHOD DEVELOPMENT',method,subtitle||[theme,step].filter(Boolean).join(' · '),
-  (seal==='melody'?melody:'<hr>')+notes+(notes?'<hr>':'')+
+ const extra=windows.filter(p=>p!==check).flatMap(w=>w.rows).filter(r=>r.label!=='Stamina').map(x=>row(x.label,x.value)).join('');
+ const costs=windows.flatMap(w=>w.rows.filter(r=>r.label==='Stamina').map(r=>row(r.label,r.value))).join('');
+ return shortCard(seal==='melody'?'development melody':'development','METHOD DEVELOPMENT',method,subtitle||[theme,step].filter(Boolean).join(' · '),
+  (seal==='melody'?melody:'<hr>')+checkFigure(check)+notes+(notes?'<hr>':'')+
   row(name,next?number(current)+' / '+number(next):number(current),gain)+bar(current,next)+
-  (stamina?row('Stamina',stamina):'')+(bonus?field('notice','✦ '+name+' modifier increased to '+bonus+' ✦'):'')+
+  costs+(bonus?field('notice','✦ '+name+' modifier increased to '+bonus+' ✦'):'')+
   '<details><summary>'+esc(summary)+'</summary>'+details.slice(0,2).join(' · ')+(details.length>2?'<br>'+details.slice(2).join(' · '):'')+
   row(check.rows[0].label,step)+extra+'</details>');
 }
