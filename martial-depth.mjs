@@ -1,3 +1,4 @@
+import {borrowedPractice,elasticRelease,expressedStrength} from './martial-lineage.mjs';
 import {efficientCost} from './resource-yield.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {martialAscensionMultiplier,meridianPracticeCap} from './martial-mc01.mjs';
@@ -140,7 +141,7 @@ export function prepareDepth(s,m,p,learning,a){
  if(p.kind==='refine-pathway'){if(!m.open.includes(p.subject))return {reason:'martial-capability'};sustainedRemaining=meridianPracticeCap(l,m,p.subject)-(d.refined[p.subject]??0);gain=Math.min(sustainedRemaining,Math.floor(p.effort*learning));if(!gain)return {reason:'benchmark-ready'};}
  else if(p.kind==='form-dantian'){if(d.sea||!l.depth.dantian.requires.every(k=>(d.refined[k]??0)>=l.depth.refinement[k]))return {reason:'martial-capability'};}
  else{const t=tech(s,p.subject,m.law),v=d.techniques[p.subject];if(t.personalBlade&&(t.personalBlade!==a||!bladeConceptReady(s,a,t))||!eligible(m,t)||!embodimentStudyAllowed(l,m,p.subject)||!apexStudyAllowed(l,m,p.subject)||t.knowledge&&!s.actors[a].knowledge.includes(t.knowledge))return {reason:'martial-capability'};
-  if(p.kind==='study-technique'){transfer=weaponTransfer(s,a,p.subject,p.seconds);sustainedRemaining=t.benchmark-(v?.practice??0);gain=Math.min(sustainedRemaining,Math.floor(p.effort*learning)+(transfer?.practice??0));if(!gain)return {reason:'benchmark-ready'};}
+  if(p.kind==='study-technique'){transfer=weaponTransfer(s,a,p.subject,p.seconds);sustainedRemaining=t.benchmark-(v?.practice??0);gain=Math.min(sustainedRemaining,Math.floor(p.effort*learning)+(transfer?.practice??(!v?.practice?borrowedPractice(s,a,l,m,p.subject):0)));if(!gain)return {reason:'benchmark-ready'};}
   if(p.kind==='prove-technique'&&(v?.practice!==t.benchmark||v.proven))return {reason:'martial-capability'};
  }
  return {gain,transfer,sustainedRemaining};
@@ -162,7 +163,9 @@ export function prepareTechniqueUse(s,q,t,creationWork=false){
  // without discounting personal blades or scope-wide expressions.
  const nominal=x.vitalCost*(bladeUses>1&&!x.bladeConcept?.shared?10:1),ordinaryCost=architectureTechniqueCost(law,m,u.application,nominal);
  const parallel=!x.personalBlade&&!u.scope&&law.mc01?.refinementDepthPercent&&m.awake&&['strike','reinforcement','projection','intent'].includes(u.application)&&innateMartialGift(s,q.actorId,law,'thousandfold-heavenly-meridian')?Math.max(1,Math.ceil(nominal*(60-10*(m.architecture?.['thousandfold-heavenly-meridian']??0))/100)):nominal;
- const baseCost=Math.max(1,Math.ceil(Math.min(ordinaryCost,parallel)*(100-mastery.discount)/100));
+ const release=!x.personalBlade&&!u.scope&&t.combat&&elasticRelease(s,q.actorId,m,u.application,t.context.seconds);
+ const tendon=!x.personalBlade&&!u.scope&&u.application==='strike'?expressedStrength(s,q.actorId,law,'tendon'):0;
+ const baseCost=Math.max(1,Math.ceil(Math.min(ordinaryCost,parallel)*(100-mastery.discount)/100)-Math.max(release?.discount??0,Math.ceil(tendon/6)));
  const direct=!x.personalBlade&&!u.scope&&t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)&&
   ['heavenly','sovereignty','worldborne','primordial'].includes(u.application);
  // Keep the load of circulating an apex art separate from the energy
@@ -174,7 +177,7 @@ export function prepareTechniqueUse(s,q,t,creationWork=false){
  const aptitude=aptitudeGrade(s,q.actorId,{kind:'study-technique'});const precision={F:0,E:0,D:1,C:2,B:3,A:5,S:8,SS:12}[aptitude]??0;
  const l=s.martialLaws[m.law],inherited=l.aptitudes||l.refinementLaw?martialTraitBonuses(s,q.actorId,l,{kind:'study-technique'}).control:0;
  const presence=!x.personalBlade&&!u.scope&&['strike','area','guard'].includes(t.combat?.kind)?bladeManifestationPresence(s,q.actorId,t.context.seconds):null;
- const result={technique:u.technique,cost,...(factor>1?{circulationFactor:factor}:{}),modifier:x.modifier+apex.modifier+mastery.modifier+precision+inherited+(presence?.control??0),...(presence?{presence}:{}),...(x.personalBlade?{personalBlade:true,bladeRoot:bladeDeployment(s,m,u.technique).technique,bladeUses,bladeApplication:u.application,...(x.bladeConcept?.form?.kind==='reliquary'&&t.combat?.kind==='strike'?{capturedForce:bladeExpression(m,u.technique).captured}:{})}:{})};
+ const result={technique:u.technique,cost,...(factor>1?{circulationFactor:factor}:{}),...(release?{release}:{}),modifier:x.modifier+(release?.control??0)+apex.modifier+mastery.modifier+precision+inherited+(presence?.control??0),...(presence?{presence}:{}),...(x.personalBlade?{personalBlade:true,bladeRoot:bladeDeployment(s,m,u.technique).technique,bladeUses,bladeApplication:u.application,...(x.bladeConcept?.form?.kind==='reliquary'&&t.combat?.kind==='strike'?{capturedForce:bladeExpression(m,u.technique).captured}:{})}:{})};
  if(!own(u,'scope'))return result;
  const a=q.actorId,scope=s.worldScopes[u.scope],guard=t.combat?.kind==='guard',force=embodiedCapability(s,a,'martial').force;
  if(s.embodiedAscension!==true||!scope||!scopeContains(s,u.scope,t.location)||!s.actors[a].knowledge.includes(scope.fact)||force<=1||!m.mc01?.apex?.completed.includes(u.application))return {reason:'technique-capability'};
@@ -187,4 +190,4 @@ export function prepareTechniqueUse(s,q,t,creationWork=false){
  return {...result,cost:paid,geography:{scope:u.scope,regions,guard,output,stamina,...(structural?{annihilation:true}:{})}};
 
 }
-export function applyTechniqueUse(s,q,p){const m=s.martial[q.actorId];m.vital-=p.cost;let personal;if(p.personalBlade){const b=bladeDeployment(s,m,p.technique);b.remaining-=p.bladeUses;if(p.capturedForce)b.captured=0;personal=personalBladeReceipt(s,q.actorId,p.technique,p.bladeApplication);}return {...(p.intent?{intent:p.intent}:{technique:p.technique}),vitalDelta:-p.cost,modifier:p.modifier,...(personal?{personalManifestation:personal}:{}),...(p.presence?{manifestationPresence:p.presence}:{}),...(p.capturedForce?{capturedForceSpent:p.capturedForce}:{})};}
+export function applyTechniqueUse(s,q,p){const m=s.martial[q.actorId];m.vital-=p.cost;if(p.release)m.gifts[p.release.constitution].remaining--;let personal;if(p.personalBlade){const b=bladeDeployment(s,m,p.technique);b.remaining-=p.bladeUses;if(p.capturedForce)b.captured=0;personal=personalBladeReceipt(s,q.actorId,p.technique,p.bladeApplication);}return {...(p.intent?{intent:p.intent}:{technique:p.technique}),vitalDelta:-p.cost,modifier:p.modifier,...(p.release?{release:p.release}:{}),...(personal?{personalManifestation:personal}:{}),...(p.presence?{manifestationPresence:p.presence}:{}),...(p.capturedForce?{capturedForceSpent:p.capturedForce}:{})};}

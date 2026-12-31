@@ -1,3 +1,4 @@
+import {lineageAccess} from './native-lineage-effects.mjs';
 import {applyIntrinsicDurability} from './native-durability.mjs';
 import {innateGenesis,refinedAdaptation} from './transmutation-refinement.mjs';
 import {genesisAdaptationBonus} from './transmutation-identity.mjs';
@@ -11,7 +12,8 @@ const complete=(m,a,n)=>m.open.includes(a+'-axis')&&Array.from({length:4},(_,j)=
 const integrated=(m,pair)=>pair.every(k=>m.integrated?.includes(k));
 // The congenital bloodline can coordinate an extra modified organ pair
 // without rewriting the ordinary integrated pair or its attainment proof.
-const parallelEligible=(s,a,l,m,mode)=>m.proofs.length>=8&&own(modes,mode)&&!integrated(m,modes[mode])&&modes[mode].every(k=>m.modifications?.includes(k))&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation');
+const parallelEligible=(s,a,l,m,mode)=>m.proofs.length>=8&&own(modes,mode)&&!integrated(m,modes[mode])&&modes[mode].every(k=>m.modifications?.includes(k))&&(innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')||
+ (m.proofs.includes('adaptation')&&lineageAccess(s,a,'transmutation','parallel')));
 const adaptationLive=(s,x,seconds=0)=>!!x&&x.uses>0&&x.until>s.time&&x.until-s.time>=seconds;
 const functional=(s,a,mode)=>modes[mode].every(k=>!s.actors[a].living.health.injuries.some(i=>i.site===k));
 // Keep the practiced adaptation alongside a second modified pair
@@ -71,7 +73,10 @@ export function prepareIntermediateTransmutation(s,q,t,l,m,plan,spend,ready,cons
  if(k==='activate-adaptation'){
  const primary=integrated(m,modes[p.subject]),parallel=!primary&&parallelEligible(s,a,l,m,p.subject),slot=parallel?'parallelAdaptation':'adaptation';
  if(!gate(8)||!primary&&!parallel||!modes[p.subject].every(healthy)||adaptationLive(s,m[slot])||s.time>MAX-p.seconds-90)return bad;
- return spend(12,3,5,{[slot]:{mode:p.subject,uses:3,until:s.time+p.seconds+90},action:{...plan.action,cost:4}});}
+ // An evolved lesser lineage coordinates a second pair for a shorter
+ // intercept. Its original pair, previous proof and organ costs still stand.
+ const lesser=parallel&&!innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation');
+ return spend(12,3,5,{[slot]:{mode:p.subject,uses:lesser?1:3,until:s.time+p.seconds+(lesser?30:90)},action:{...plan.action,cost:4}});}
  if(k==='refine-constitution'){
  if(r!==8||!gate(9)||m.refinement||!integrated(m,refinements[p.subject])||!refinements[p.subject].every(healthy))return bad;
  const item=material(8);return !item?{reason:'substrate'}:spend(28,8,10,{consume:item,refine:p.subject,proof:'refinement',action:{...plan.action,cost:12}});}

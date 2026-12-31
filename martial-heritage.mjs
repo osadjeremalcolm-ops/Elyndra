@@ -1,3 +1,4 @@
+import {interceptLoad,expressedStrength} from './martial-lineage.mjs';
 // Starter lower-grade lineages. Each branch specialises in native action families; higher grades broaden or deepen them.
 const grades=['common','uncommon','rare','exceptional','legendary','heavenly','divine'];
 const branches=[
@@ -26,4 +27,13 @@ export function validateHeritageTrait(t){if(t.specialties!==undefined&&(!only(t.
 // cultivation enrollment or conscious activation. Native expression still unlocks
 // the full law-defined resistance and all other earned abilities.
 const innate=martialHeritage();
-export function heritageProtection(s,a,t,plan,success){const m=s.martial?.[a],e=success?plan.onSuccess:plan.onFailure;if(t.martial||!e?.damage)return {plan,absorbed:0};const traits=s.martialLaws?.[m?.law]?.traits??{},cs=s.actors[a]?.living?.development?.constitutions??[];let best=0;for(const c of cs){if(c.nativeLaw!=='martial-v1')continue;const r=own(traits,c.id)?traits[c.id].resistance:null;if(c.expression==='expressed'&&r?.kind===e.damageKind)best=Math.max(best,r.amount);const d=innate.inheritanceCatalog[c.id],catalog=s.inheritanceCatalog?.[c.id],natural=innate.traits[c.id]?.resistance;if(c.origin==='inherited'&&d&&catalog?.nativeLaw===d.nativeLaw&&catalog.grade===d.grade&&catalog.lineage===d.lineage&&c.lineage===d.lineage&&natural?.kind===e.damageKind)best=Math.max(best,Math.ceil(natural.amount/2));}const absorbed=Math.min(best,e.damage);if(!absorbed)return {plan,absorbed};const damage=e.damage-absorbed;return {absorbed,plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage,...(!damage?{injury:undefined,fatal:false}:{})}}};}
+export function heritageProtection(s,a,t,plan,success,usedBrace=false){const m=s.martial?.[a],e=success?plan.onSuccess:plan.onFailure;if(t.martial||!e?.damage)return {plan,absorbed:0};const traits=s.martialLaws?.[m?.law]?.traits??{},cs=s.actors[a]?.living?.development?.constitutions??[];let best=0;for(const c of cs){if(c.nativeLaw!=='martial-v1')continue;const r=own(traits,c.id)?traits[c.id].resistance:null;if(c.expression==='expressed'&&r?.kind===e.damageKind)best=Math.max(best,r.amount);const d=innate.inheritanceCatalog[c.id],catalog=s.inheritanceCatalog?.[c.id],natural=innate.traits[c.id]?.resistance;if(c.origin==='inherited'&&d&&catalog?.nativeLaw===d.nativeLaw&&catalog.grade===d.grade&&catalog.lineage===d.lineage&&c.lineage===d.lineage&&natural?.kind===e.damageKind)best=Math.max(best,Math.ceil(natural.amount/2));}
+ const law=s.martialLaws?.[m?.law];
+ if(e.damageKind==='environment')best=Math.max(best,Math.ceil(expressedStrength(s,a,law,'skin')/2));
+ const load=!usedBrace&&interceptLoad(s,a,e,Math.max(0,e.damage-best));
+ const absorbed=Math.min(best,e.damage)+(load?.absorbed??0);
+ if(!absorbed)return {plan,absorbed};
+ const damage=e.damage-absorbed;
+ const braced=e.injury&&!e.fatal&&e.damageKind==='kinetic'&&damage<s.actors[a].living.health.hp&&damage<=expressedStrength(s,a,law,'bone');
+ return {absorbed,...(load?{usedBrace:true}:{}),plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage,...(!damage?{injury:undefined,fatal:false}:(braced||load?.guarded)?{injury:undefined}:{})}}};
+}

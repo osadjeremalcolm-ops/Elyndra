@@ -1,3 +1,4 @@
+import {stabilisingFlow} from './learned-lineages.mjs';
 import {groupedAptitudeGrade,planAptitudeImprovement} from './aptitude-profiles.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {extendArcaneLayer} from './arcane-world-layer.mjs';
@@ -156,6 +157,10 @@ function applyLesser(s,a,l,m,p,gain,studyGain){switch(p.kind){case 'reclaim-fiel
 export function arcaneRecoveryYield(s,a,l,m,kind,gain){
  const stability=kind==='absorb-mana'&&evolved(s,a,l,'world-devouring-mana-core')?Math.min(8,l.stability-m.stability,Math.floor(gain/2)):
   kind==='circulate'&&evolved(s,a,l,lesserIds.heart)&&m.stability<l.stability&&gain>=4?1:0;
+ if(!stability&&kind==='circulate'){
+  const diverted=stabilisingFlow(s,a,m,l,kind,gain);
+  if(diverted)return {mana:gain-4*diverted,stability:diverted};
+ }
  return {mana:gain-stability*(kind==='absorb-mana'?2:4),stability};
 }
 export function circulationRecovery(s,a,l,m,gain){const recovered=arcaneRecoveryYield(s,a,l,m,'circulate',gain);m.stability+=recovered.stability;return recovered.mana;}

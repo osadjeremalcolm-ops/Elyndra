@@ -138,6 +138,8 @@ import {civicOptions,civilianView,civilianPressureAt,unmakeCivilianResidents,civ
 import {applyIntrinsicDurability,intrinsicDurability,embodiedCapability,steepEmbodiedLaw} from './native-durability.mjs';
 import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
+import {personalAwakeningCandidates,awakenKinds,awakeningEvidence} from './lineage-awakening.mjs';
+import {martialGift} from './martial-lineage.mjs';
 import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure,combatDelivery} from './combat-options.mjs';
 import {peacefulUpkeep,peacefulReadiness,readinessSessions} from './peaceful-readiness.mjs';
@@ -1567,6 +1569,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false,skipFirmamen
  for(const x of portableChargeCandidates(s,actorId,includeUnfundedRecovery))add('runic',x);
  for(const x of portableMaintenanceCandidates(s,actorId))add('runic',x);
  for(const {key,target} of personalGiftCandidates(s,actorId))add(key,target);
+ for(const {key,target} of personalAwakeningCandidates(s,actorId))add(key,target);
  for(const {key,target} of personalEvolutionCandidates(s,actorId))add(key,target);
  for(const {key,target} of cultivationAidCandidates(s,actorId,Object.values(result).map(x=>x.target),mentorships(s,actorId)))add(key,target);
  return result;
@@ -1657,7 +1660,8 @@ function nativeProgressionOptionsPrepared(s,actorId,principal,unmet){
   const choices=focusOptions(t);
   if(choices.length&&!activeResources.has(key))activeResources.set(key,!!resourceProfile(state,actorId,key));
   const expenditure=nativeTrainingExpenditure(key,p,plan,key==='soul'?s.soulLaws[p.law]:undefined),preparation=nativePreparationYield(key,p.kind,singleStudy(state,{actorId,intent},plan,state.time)[key]);
-  options.push({targetId:id,intent,kind:p.kind,...(plan.foundation?{foundation:plan.foundation}:{}),
+  const gift=key==='martial'&&p.kind==='express-gift'?martialGift(s.martialLaws[p.law],p.subject):null;
+  options.push({targetId:id,intent,kind:p.kind,...(gift?.name?{label:gift.name}:{}),...(plan.foundation?{foundation:plan.foundation}:{}),
    ...(choices.length&&activeResources.get(key)?{resourceFocus:[...choices]}:{}),...(guardianAction&&p.target?{applicationId:p.target,guardian:structuredClone(s.targets[p.target].covenantUse.guardian)}:{}),...(key==='soul'&&p.expression?{expression:structuredClone(p.expression)}:{}),...(key==='soul'&&p.expression?.id?{subject:p.expression.id,...(p.expression.link?{link:p.expression.link}:{})}:{}),...(key==='arcane'&&p.expression&&(['world','application'].includes(p.expression.mode)||['develop-projection','mature-manifestation','sustain-spell','restore-projection-outlet','temper-projection','develop-domain-screen','restore-release-outlet','guide-release-outlet','resist-world-layer'].includes(p.kind))||key==='dimensional'&&['manifest-spatial-mark','shape-pocket-aperture'].includes(p.kind)?{expression:structuredClone(p.expression)}:{}),...(key==='dimensional'&&p.kind==='dismiss-spatial-mark'?{mark:p.mark}:{}),...(key==='dimensional'&&p.aperture?{aperture:true,item:p.item}:{}),...(key==='transmutation'&&['activate-metamorphosis','grow-renewal-form'].includes(p.kind)&&p.expression?{expression:structuredClone(p.expression)}:{}),...(key==='transmutation'&&p.reserve?{reserve:p.reserve}:{}),...(key==='transmutation'&&p.organ?{organ:p.organ}:{}),...(['transmutation','dimensional'].includes(key)&&p.method?{method:p.method}:{}),...(key==='dimensional'&&p.rift?{rift:p.rift,anchor:p.anchor}:{}),...(key==='dimensional'&&plan.dimensional?.travel?{destination:plan.dimensional.travel.to}:{}),...(key==='godhood'&&['manifest-personal-edict','invoke-personal-edict'].includes(p.kind)?{expression:structuredClone(p.expression)}:{}),...(p.subject!==undefined&&!['perceive-spirit','discern-jurisdiction'].includes(p.kind)?{subject:p.subject}:{}),...(['mysticism','godhood'].includes(key)&&p.site?{site:p.site}:{}),...(p.purpose!==undefined?{purpose:p.purpose}:{}),...(p.mission!==undefined?{mission:p.mission}:{}),...(key==='mysticism'&&p.kind==='manifest'&&p.expression?{expression:structuredClone(p.expression)}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(p.species!==undefined?{species:p.species}:{}),...(p.depot!==undefined?{depot:p.depot}:{}),...(p.group!==undefined?{group:p.group}:{}),...(p.kind.startsWith('evolve-')&&p.step!==undefined?{step:p.step}:{}),...(p.kind.startsWith('evolve-')&&p.stage!==undefined?{stage:p.stage}:{}),...(Array.isArray(p.positions)?{positions:[...p.positions]}:{}),...(key==='martial'&&Array.isArray(p.pathways)?{pathways:[...p.pathways]}:{}),...(p.fact!==undefined&&actor.knowledge.includes(p.fact)?{fact:p.fact}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),...(['integrate-systems','establish-dominion','align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','study-manual-glyph','imprint-pattern','bridge-charge','foundry-repair','foundry-inscribe','develop-personal-lattice','develop-lattice-reserve'].includes(p.kind)?{other:p.other}:{}),...((['transmit-circuit','flow-study'].includes(p.kind)||p.kind==='renew-manifestation'&&p.source)?{from:p.source}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(preparation?{preparation}:{}),...(plan.cultivationAid?{cultivationAid:plan.cultivationAid}:{}),...(plan.trainingMentorship?{trainingMentorship:plan.trainingMentorship}:{}),...(t.opportunity?{closesAt:t.opportunity.closesAt,uses:t.opportunity.uses}:{}),...(expenditure.length?{expenditure}:{}),...(key==='godhood'?{deuCost:plan.godhood.deu,...(plan.godhood.gain?{deuGain:plan.godhood.gain}:{})}:{}),...(key==='transmutation'&&p.kind==='convert-vital'?{possibleChargeGain:plan.transmutation.chargeGain}:{}),...(enrollment?{discipline:key}:{})});
  };
  for(const [id,t] of targetEntries(s)){
@@ -1696,7 +1700,16 @@ function nativeProgressionOptionsPrepared(s,actorId,principal,unmet){
     seconds:plan.action.seconds,manaCost:plan.action.cost,...(expenditure.length?{expenditure}:{})});
   }
  }
- for(const [id,{key,target}] of Object.entries(generated))inspect(id,key,target,'contextual');
+ for(const [id,{key,target}] of Object.entries(generated)){
+  // A potential awakening is deliberately outside ordinary exercises. Do
+  // not expose its subject, name, grade, family or future stages on preview.
+  if(target[key]?.kind!==awakenKinds[key]){inspect(id,key,target,'contextual');continue;}
+  const intent='cultivate-'+key,plan=planAction({...s,targets:{...s.targets,[id]:target}},{actorId,targetId:id,intent},principal);
+  if(plan.reason)continue;
+  const expenditure=nativeTrainingExpenditure(key,target[key],plan);
+  options.push({targetId:id,intent,kind:'awaken',source:'inheritance',label:'Attempt constitution awakening',
+   seconds:plan.action.seconds,manaCost:plan.action.cost,...(expenditure.length?{expenditure}:{})});
+ }
  // A constitutional exercise can also be a registered evolution. Retain
  // one executable choice and never use a dormant identity as its label.
  const plans=new Map();
@@ -6985,6 +6998,15 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
  const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat','eat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',enterpriseIntent=q.intent==='enterprise',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read','store-item','retrieve-item'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
  if(!Object.hasOwn(s.actors,q.actorId)||(!waiting&&!Object.hasOwn(s.targets,q.targetId))||(!waiting&&!Object.hasOwn(actions,q.intent)&&!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!enterpriseIntent&&!professionIntent&&!contextIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction)) return fail('unsupported');
  const a=s.actors[q.actorId],t=waiting?{location:a.location,progress:0}:s.targets[q.targetId];
+ // Contextual targets can survive an earlier attempt. Check this bearer's
+ // own foundation before reusing one, including on an independent NPC turn.
+ if(q.targetId.startsWith('native-training-')&&q.intent.startsWith('cultivate-')){
+  const key=q.intent.slice(10),p=t[key];
+  if(p&&p.kind===awakenKinds[key]){
+   const c=a.living?.development?.constitutions?.find(x=>x.id===p.subject&&x.nativeLaw===key+'-v1');
+   if(!c||!awakeningEvidence(s,q.actorId,c)?.ready)return fail(key+'-capability');
+  }
+ }
  if(absentBody(a)||absentBody(s.actors[t.combat?.opponent]))return fail('body-absent');
  const boundary=otherworldBarrier(s,q,t);
  if(boundary)return fail(boundary);
@@ -8837,12 +8859,13 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   for(const [id,t] of localOfType('martial'))if(plainTraining(t,'martial')&&t.martial.law===martial.law&&t.martial.kind==='circulate')add('martial',t,id,'growth',35);
  }
  for(const t of runicEvolutionCandidates(s,actorId,{physical:false}))add('runic',t);
+ for(const {key,target} of personalAwakeningCandidates(s,actorId))add(key,target,undefined,'growth',45);
  for(const {key,target} of personalEvolutionCandidates(s,actorId))add(key,target,undefined,'growth',45);
  for(const {key,target:t} of personalGiftCandidates(s,actorId)){
   const kind=t[key].kind;
   if(kind==='express-gift'){
-   const g=s.martialLaws[s.martial[actorId].law].traits[t.martial.subject].gift;
-   if(g.kind!=='renewal'||a.living.health.hp===a.living.health.maxHp)continue;
+   const g=martialGift(s.martialLaws[s.martial[actorId].law],t.martial.subject);
+   if(!['renewal','blood-renewal'].includes(g.kind)||a.living.health.hp===a.living.health.maxHp)continue;
   }
   // No pre-emptive activation of offensive/timed martial gifts in peaceful
   // routines; emergency recovery competes with other survival needs.
@@ -12051,7 +12074,7 @@ function mitigateChannel(n,actorId,t,physical,success,{grand,dimensionalWard,bio
  const evolved=evolvedProtection(n,actorId,racial.plan,success,!!ancestral.report);
  const body=physical?bodyProtection(n,actorId,t,evolved.plan,success):null;
  const apex=physical?apexProtection(n,actorId,t,body.plan,success):null;
- const heritage=physical?heritageProtection(n,actorId,t,apex.plan,success):null;
+ const heritage=physical?heritageProtection(n,actorId,t,apex.plan,success,spent?.heritage?.usedBrace):null;
  const shielding=physical?shieldPhysical(n,actorId,t,heritage.plan,success):null;
  const supreme=physical?supremeProtection(n,actorId,t,shielding.plan,success):null;
  const integrity=physical?integrityProtection(n,actorId,t,supreme.plan,success):null;
@@ -12106,7 +12129,7 @@ function resolveIncomingDamage(n,actorId,t,physical,success,options={}){
   if(!ancestral.report)ancestral=other.ancestral;
   if(!racial.report)racial=other.racial;
   if(!supreme?.absorbed)supreme=other.supreme;
-  if(!heritage?.absorbed)heritage=other.heritage;
+  if(other.heritage?.absorbed)heritage={...other.heritage,absorbed:(heritage?.absorbed??0)+other.heritage.absorbed};
   if(!apex?.absorbed)apex=other.apex;
  }
  // A fully stopped combat impact cannot carry an authored wound through a

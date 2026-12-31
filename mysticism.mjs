@@ -1,3 +1,4 @@
+import {guideSacredLineage,settleLineage} from './native-lineage-effects.mjs';
 import {efficientCost} from './resource-yield.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,studySteps} from './native-development.mjs';
@@ -177,6 +178,7 @@ export function prepareMysticism(s,q,t){
  if(!plan||plan.reason||!m)return plan;
  const r=grade(m),proof=sacredProofs[r]===plan.kind&&(plan.kind!=='perform-miracle'||(r===11?plan.p.purpose==='ministry':plan.p.purpose==='miracle'));
  if(!liturgyReady(l,m)&&(proof||plan.kind==='petition'&&sacredPetitions[r]===plan.p.purpose))return {reason:'sacred-liturgy'};
+ if(proof)plan.sacredProof=true;
  if(proof&&l.breakthroughChargePercent){
   const charge=Math.max(plan.charge,breakthroughCharge(s,l,m));
   if(m.charge<charge)return {reason:'mysticism-charge'};
@@ -195,7 +197,7 @@ export function prepareMysticism(s,q,t){
  }
  if(plan.action.dc!==0)plan.modifier+=mysticIdentityModifier(s,a,l,m,plan.kind,plan.p);
  if(t.mysticismUse&&t.mysticismUse.mode!=='sanctum'&&(!plan.source||plan.source===a)&&plan.kind!=='use-blessing'){const presence=votivePresence(s,a,plan.action.seconds);if(presence){plan.presence=presence;plan.modifier+=presence.control;}}
- return plan;
+ return guideSacredLineage(s,a,plan);
 }
 function prepareNativeMysticism(s,q,t){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),p=t.mysticism??t.mysticismUse,bad={reason:'mysticism-capability'};if(!p)return null;
@@ -250,6 +252,16 @@ function prepareNativeMysticism(s,q,t){
  return bad;
 }
 export function applyMysticism(s,q,plan,success){
+ const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),before=m?.charge;
+ const result=applyNativeMysticism(s,q,plan,success);
+ if(!m)return result;
+ const response=settleLineage(s,a,'mysticism',plan,success,[],()=>cap(s,a,l,m));
+ if(!response.lineageResponse)return result;
+ if('charge' in result)result.charge=m.charge;
+ if('chargeDelta' in result)result.chargeDelta=m.charge-before;
+ return {...result,...response};
+}
+function applyNativeMysticism(s,q,plan,success){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),{p,kind}=plan,site=s.mysticismSites?.[p.site],chargeBefore=m?.charge;
  if(plan.charge)m.charge-=plan.charge;
  const earn=(actor,n)=>{const v=mFor(s,actor);if(grade(v)===n-1)v.proofs.push(mysticismNames[n-1]);};
