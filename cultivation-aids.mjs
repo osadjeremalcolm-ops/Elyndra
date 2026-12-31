@@ -1,3 +1,4 @@
+import {trainInherited} from './inherited-might.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {potentialImprovement as martialPotential} from './martial-identity.mjs';
 import {potentialImprovement as soulPotential} from './soul-identity.mjs';
@@ -169,6 +170,15 @@ function potentialChanges(s,a,key,item){
  return [...changes.values()];
 }
 export function prepareCultivationAid(s,q,t,plans){
+ if(q.intent?.startsWith('cultivate-')){
+  const key=q.intent.slice(10),p=t[key],plan=plans[key];
+  if(key!=='godhood'&&p&&specs[key]?.[2]?.includes(p.kind)&&plan&&!plan.reason){
+   const m=s[specs[key][0]]?.[q.actorId],l=s[specs[key][1]]?.[p.law];
+   const field=plan.sustainedGainField??(['transmutation','covenant'].includes(key)?'studyGain':'gain');
+   const remaining=plan.sustainedRemaining??plan.preparationRemaining??(key==='mysticism'?l.liturgyRequirements?.[m.proofs.length]-(m.liturgy?.[m.proofs.length]??0):key==='covenant'?l.studyRequirements?.[p.subject]-(m.study[p.subject]??0):undefined);
+   trainInherited(s,q.actorId,key,plan,remaining,field);
+  }
+ }
  if(!t.cultivationAid)return null;
  if(!validCultivationAid(s,t))return {reason:'cultivation-aid'};
  const {key,p,l,breakthrough,recovery,insight:subject}=practice(s,t),m=s[specs[key][0]]?.[q.actorId],plan=plans[key],support=access(s,q.actorId,t,key,undefined,plan?.action?.seconds);

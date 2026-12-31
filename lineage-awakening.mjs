@@ -1,3 +1,4 @@
+import {lineageWonder} from './lineage-wonders.mjs';
 // A second path beside an authored initiation. Nothing is rolled or stored by
 // this projection. Every attempt is paid and decided by the native planner.
 import {inheritanceGrades} from './inheritance.mjs';
@@ -55,7 +56,9 @@ export function awakeningEvidence(s,a,c){
  if(key==='martial'&&!nativeTissue(s,c,l))conditions.push(proof('Awaken Vital Force',m.awake));
  const affinity=key==='martial'?null:evidence(key,m,l,d);
  const insight=!!m.assessed, experience=key==='martial'?m.awake:rank>d.minimum;
- const ready=conditions.every(x=>x.met)&&(!affinity||affinity.met||insight||experience);
+ const wonder=lineageWonder(s,a,key,c);
+ if(wonder)conditions.push(proof(wonder.condition,wonder.met));
+ const ready=conditions.every(x=>x.met)&&(!!wonder||!affinity||affinity.met||insight||experience);
  const support=Number(insight)+Number(!!affinity?.met)+Number(experience);
  const dc=Math.max(5,8+Math.floor(grade/2)-support);
  return {key,conditions,...(affinity?{affinity}:{}),assessed:insight,beyondMinimum:experience,ready,dc};
