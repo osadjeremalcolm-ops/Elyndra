@@ -1390,6 +1390,10 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   const changes=Object.entries(x).filter(([k,v])=>k.endsWith('Delta')&&num(v)&&v!==0).map(([k,v])=>row(label(k.replace(/Delta$/,'').replace(/([a-z])([A-Z])/g,'$1 $2')),signed(v)));
   if(x.subject&&(num(x.studyDelta)||num(x.practiceDelta)))changes.unshift(row('Subject',label(x.subject)));
   if(r.pursuitTransfer)changes.push(row('Included from experience',signed(r.pursuitTransfer.bonus)));
+  // Draw a realm insignia only from this successful proof's own result.
+  // A later character snapshot cannot establish the stage at this instant.
+  if(key==='cultivation'&&x.kind==='prove'&&r.success===true&&x.success===true&&typeof x.realm?.name==='string')
+   changes.push(row('Realm attained',x.realm.name));
   if(key==='mysticism'&&num(x.liturgyGain)&&x.liturgyGain)changes.push(row('Liturgy study',signed(x.liturgyGain)));
   if(key==='godhood'&&num(x.alignmentGain)&&x.alignmentGain)changes.push(row('Firmament alignment',signed(x.alignmentGain)));
   if(typeof x.kind==='string')changes.unshift(row('Action',label(x.kind)));

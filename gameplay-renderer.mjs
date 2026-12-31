@@ -1,6 +1,7 @@
 // LC-01 local visual rendering. Pure formatting of already authorised
 // projections and confirmed receipts. No world access, rolls or writes.
 // Stage art is selected only from the rank row in this authorised record.
+import {frontispiece,ornament,checkFigure,checkEquation,checkStyle} from './panel-engraving.mjs';
 import {attainedInsignia} from './attainment-art.mjs';
 import {personalRecordSections} from './system-windows.mjs';
 const text=x=>typeof x==='number'||typeof x==='string'||typeof x==='boolean'?String(x):'';
@@ -27,6 +28,7 @@ const corner='<svg class="frond" viewBox="0 0 52 52" aria-hidden="true" fill="no
 const sprig='<path d="M4 32H112M52 32Q85 6 116 27M52 32Q85 58 116 37M64 32Q83 20 101 32Q83 44 64 32"/><path d="M32 32L39 29L46 32L39 35ZM83 28L87 32L83 36L79 32Z" fill="currentColor"/>';
 const emblems={
  ...motifs,
+ festival:'M2 4H22L20 19H4ZM4 9H20M7 15H17M9 4L8 19M15 4L16 19M6 21H18M12 1V4',
  artisan:'M12 1L23 12L12 23L1 12ZM4 19L17 6M5 5L19 19M11 5L5 11M13 19L19 13',
  travel:'M12 1L15 9L23 12L15 15L12 23L9 15L1 12L9 9ZM12 1V23M1 12H23',
  noble:'M3 3H21V11Q21 18 12 23Q3 18 3 11ZM6 7L9 10L12 6L15 10L18 7L16 13H8Z',
@@ -67,7 +69,14 @@ function renderRows(rows){
 // LC-01: combine only records already selected by the caller. The
 // character is the header, not an extra status/resource panel. Tabs are
 // local presentation; selecting one cannot request an engine action.
-const profileSeal='<svg class="profile-seal" viewBox="0 0 72 72" aria-hidden="true"><g fill="none" stroke="currentColor"><path d="M36 2L65 19V53L36 70L7 53V19Z M36 9L59 22V50L36 63L13 50V22Z"/><circle cx="36" cy="36" r="19"/><path d="M36 14L42 30L58 36L42 42L36 58L30 42L14 36L30 30Z"/><path d="M36 25L47 36L36 47L25 36Z"/></g></svg>';
+const profileSeal=frontispiece('book');
+function personalTraits(rows){
+ const traits=rows.find(r=>r.label==='Temperament'&&typeof r.value==='string')?.value.split(' · ').filter(Boolean);
+ if(!traits?.length)return '';
+ const lead=traits.slice(0,3).map(x=>'<span>'+esc(x)+'</span>').join('');
+ return '<div class="traits">'+lead+'</div>'+(traits.length>3?'<details class="record-detail"><summary>Temperament</summary><ul>'+
+  traits.slice(3).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'');
+}
 function renderSelected(windows,personalRecord){
  const character=windows.find(p=>p.kind==='character');
  if(!character)return windows.map(renderRecord).join('');
@@ -78,23 +87,38 @@ function renderSelected(windows,personalRecord){
  if(!groups.length||!personalRecord&&groups.length===1&&groups[0].records.length===1)return windows.map(renderRecord).join('');
  const choices=groups.length>1?groups.map((g,i)=>'<input type="radio" name="personal-record" id="personal-record-'+i+'"'+(i===0?' checked':'')+'><label for="personal-record-'+i+'">'+esc(g.name)+'</label>').join(''):'';
  const body=groups.map(g=>'<div class="profile-leaf" aria-label="'+esc(g.name)+'">'+g.records.map(p=>renderRecord(p,true)).join('')+'</div>').join('');
- const profile='<section class="profile" aria-label="Personal record">'+corner+corner+'<div class="profile-heading">'+profileSeal+'<p>THE LIVING CHRONICLE</p><h2>'+esc(character.title)+'</h2><div class="inscription" aria-hidden="true">◆</div></div><fieldset class="profile-book'+(groups.length===1?' single':'')+'"><legend>Personal record sections</legend>'+choices+'<div class="profile-body">'+body+'</div></fieldset></section>';
+ const profile='<section class="profile" aria-label="Personal record">'+corner+corner+'<div class="profile-heading">'+profileSeal+'<p>THE LIVING CHRONICLE</p><h2>'+esc(character.title)+'</h2>'+ornament+'</div><fieldset class="profile-book'+(groups.length===1?' single':'')+'"><legend>Personal record sections</legend>'+choices+'<div class="profile-body">'+body+'</div></fieldset></section>';
  return windows.map(p=>p===character?profile:grouped.has(p)?'':renderRecord(p)).join('');
 }
 function renderRecord(p,inside=false){
  const native=Object.hasOwn(pathFor,p.kind)?pathFor[p.kind]:(Object.hasOwn(motifs,p.kind)?p.kind:null);
  const family=Object.hasOwn(families,p.kind)?families[p.kind]:native==='mysticism'||native==='godhood'?'temple':native==='runic'||native==='transmutation'?'artisan':native?'academy':'ordinary';
  const motif=attainedInsignia(p)||(inside===true&&native?'<svg class="motif" viewBox="0 0 24 24" aria-hidden="true"><path d="'+motifs[native]+'"/></svg>':'');
- const rows=renderRows(p.rows);
+ const traits=inside===true&&p.kind==='character'?personalTraits(p.rows??[]):'';
+ const gained=p.kind==='cultivation'&&p.tone!=='warning'&&p.rows?.find(r=>r.label==='Realm attained');
+ const emblem=gained&&attainedInsignia({kind:'martial',rows:[{label:'Realm',value:gained.value}]});
+ const rows=renderRows(p.rows?.filter(r=>!(traits&&r.label==='Temperament')&&!(emblem&&r===gained)));
  const sections=(p.sections??[]).filter(x=>x.rows?.length).map(x=>'<details class="record-detail"><summary>'+esc(x.title)+'</summary><dl>'+renderRows(x.rows)+'</dl></details>').join('');
  const meters=(p.meters??[]).filter(x=>Number.isFinite(x.current)&&Number.isFinite(x.maximum)&&x.maximum>0).map(x=>'<div class="measure"><div><span>'+esc(x.label)+'</span><span>'+esc(x.current)+' / '+esc(x.maximum)+(x.unit?' '+esc(x.unit):'')+'</span></div><meter min="0" max="'+x.maximum+'" value="'+Math.max(0,Math.min(x.maximum,x.current))+'"></meter></div>').join('');
  // Ordinary spoken lines belong to narration, not a stat box. Only the
  // exact authorised reply is shown, without synthesising extra speech.
  if(p.kind==='dialogue')return p.dialogue?.reply?'<blockquote class="speech">'+esc(p.dialogue.reply)+'</blockquote>':'';
  const lineage=renderLineage(p.lineage);
- if(!rows&&!meters&&!lineage&&!sections&&p.tone!=='warning')return '';
- const ornament=inside===true?'':engraving(native??family);
- return '<section class="record '+family+(p.tone==='warning'?' warning':'')+'" data-kind="'+esc(p.kind)+'">'+ornament+'<h2>'+motif+esc(p.title)+'</h2>'+(rows?'<dl>'+rows+'</dl>':'')+meters+lineage+sections+'</section>';
+ if(!rows&&!meters&&!lineage&&!sections&&!traits&&!emblem&&p.tone!=='warning')return '';
+ const single=p.kind==='action'&&p.tone!=='warning'&&p.title==='Action resolved'&&p.rows?.length===1&&
+  ['Stamina','Health','Mana'].includes(p.rows[0].label)&&!meters&&!sections&&!lineage;
+ if(single)return '<section class="record ordinary" data-kind="action"><div class="cost"><dl>'+rows+'</dl></div></section>';
+ const insignia=inside===true?'':emblem?engraving('martial')+emblem:p.kind==='cultivation'?frontispiece('martial'):engraving(native??family);
+ const check=p.kind==='skill-check'?(checkFigure(p)||(p.sections?.length===1?checkFigure(p.sections[0]):'')):'';
+ const rank=inside===true&&native&&motif.includes('class="attainment"');
+ const headline=rank?'<div class="earned">'+motif+'<h2>'+esc(p.title)+'</h2></div>':'<h2>'+motif+esc(p.title)+'</h2>';
+ const proof=p.kind==='cultivation'&&p.tone!=='warning'&&p.sections?.some(x=>x.rows.some(r=>r.label==='Action'&&r.value==='prove'));
+ const heading=emblem?'<p class="folio">'+esc(p.title)+' · Realm attained</p>':proof?'<p class="folio">Martial · Foundation proof</p>':'';
+ const change=p.kind==='skill-check'&&p.rows?.find(r=>r.label==='Practice'&&r.change);
+ const gauge=/^(\d+) \/ (\d+)$/.exec(change?.value);
+ const progress=gauge&&+gauge[2]>0?'<div class="gauge" aria-hidden="true"><i style="width:'+Math.min(100,100*Number(gauge[1])/Number(gauge[2]))+'%"></i></div>':'';
+
+ return '<section class="record '+family+(p.tone==='warning'?' warning':'')+'" data-kind="'+esc(p.kind)+'">'+insignia+heading+(emblem?'<h2>'+esc(gained.value)+'</h2>':headline)+check+(rows?'<dl>'+rows+'</dl>':'')+progress+traits+meters+lineage+sections+'</section>';
 }
 const css=`
 .record,.profile{position:relative;box-sizing:border-box;background:radial-gradient(ellipse at 50% 0%,#392a50,transparent 55%),#141220;border:1px solid #b49a60;outline:1px solid #645234;outline-offset:-6px;padding:1.15rem;margin:1rem 0}
@@ -142,6 +166,60 @@ const css=`
 .profile .record dt{font-size:.91rem}
 @media(max-width:480px){.profile{padding:1rem}.profile-book label{flex-basis:38%;font-size:.9rem}.profile .record>dl{gap:.6rem}.lineage .pair strong:nth-child(-n+2){width:calc(100% - .45rem)}.lineage strong{width:67%}.profile .record{padding:.55rem 0}.profile .record-detail dl{display:block}.profile .record-detail dd{margin:0 0 .55rem}}
 @media(max-width:380px){main{padding:.75rem}.record{padding:.8rem}.record dl{gap:.55rem}.record h2{font-size:1.05rem}}
+main{max-width:38rem;padding:0 clamp(0px,1vw,8px)}
+.profile,.record{background:radial-gradient(ellipse at 50% 0,#49305e55,transparent 56%),linear-gradient(145deg,#19142c,#121020 70%);border-color:#c7a569;color:#f1e7f5;font:15px/1.45 Georgia,serif;box-shadow:inset 0 0 25px #08071a77;padding:1.4rem 1.5rem;margin:.35rem auto}
+.profile{padding:1.1rem;max-width:34rem}
+.profile-heading .crest,.record .crest{display:block;width:92%;max-width:330px;margin:auto;color:#d4b16e}
+.profile-heading .lace{display:block;width:85%;max-width:290px;height:32px;margin:0 auto 5px;color:#d4b16e}
+.profile-heading p,.record .folio{font:11px/1.4 Georgia,serif;color:#e5c68c;letter-spacing:.2em;text-align:center;text-transform:uppercase;margin:.25rem 0}
+.profile-heading h2{font:normal clamp(28px,7vw,36px)/1.13 Georgia,serif;margin:.4rem auto 0;color:#ffe4ab;text-shadow:0 0 13px #ffcd7860}
+.profile-book{gap:.15rem}
+.profile-book label{font:15px/1.2 Georgia,serif;letter-spacing:.02em;background:#1b1830;border:1px solid #594568;color:#e6d5fb;padding:.35rem .3rem}
+.profile-book label:hover,.profile-book input:checked+label{background:linear-gradient(#65508266,#312044);border:1px solid #b69862;color:#ffe2a1;box-shadow:inset 0 -3px #bb995c56}
+.profile .record{box-shadow:none;padding:.5rem .2rem;margin:.4rem auto}
+.profile-body .traits{display:flex;justify-content:center;flex-wrap:wrap;gap:.35rem;margin:1rem auto .5rem}
+.traits span{font:italic 15px/1.5 Georgia,serif;color:#edd7ff;background:linear-gradient(90deg,#392a4e,#453559,#392a4e);padding:.15rem .7rem;border-block:1px solid #775987}
+.profile .record-detail li{color:#ddd3ec;line-height:1.5;list-style:disclosure-closed;padding-left:.2rem}
+.profile .record-detail li::marker{color:#b89a5c;font-size:.65rem}
+.profile .earned{display:flex;align-items:center;justify-content:center;gap:1rem;border-bottom:1px solid #816644;margin:0 0 1rem;padding-bottom:.5rem}
+.profile .earned .attainment{width:clamp(68px,20vw,104px);height:auto;margin:0}
+.profile .earned h2{border:0;padding:0;margin:0;font:normal 23px/1.2 Georgia,serif}
+.record>.seal+.attainment{display:block;margin:-.5rem auto .4rem;width:106px;height:auto;filter:drop-shadow(0 0 14px #f5af664d)}
+.record .gauge{height:6px;margin:.86rem 0 .25rem;background:#3b2c52;box-shadow:0 0 0 1px #776196;border-radius:3px;overflow:hidden}
+.record .gauge i{display:block;height:100%;background:linear-gradient(90deg,#9371cc,#e2c5ff)}
+.record .measure{color:#f8db99;line-height:1.45}
+.record .measure div{font-size:15px}
+.record .measure meter{display:block;margin-top:.4rem;appearance:none;height:8px;border:1px solid #8e6d4a;background:#2c2438;border-radius:5px;overflow:hidden}
+.record .measure meter::-webkit-meter-bar{background:#2c2438;border:0;height:8px}
+.record .measure meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#966cc6,#f2cf8e)}
+.record .measure meter::-moz-meter-bar{background:linear-gradient(90deg,#966cc6,#f2cf8e)}
+.record .lineage strong{border-radius:3px;background:radial-gradient(ellipse at top,#402e55,#211833);box-shadow:inset 0 0 0 3px #20182f,inset 0 0 0 4px #665335;border-color:#cbad72;color:#ffe8b8;font-size:16px;line-height:1.32;padding:.8rem .5rem}
+.record .lineage span{font:italic 15px Georgia,serif}
+.record .lineage span:before,.record .lineage span:after{height:.86rem}
+.record.military{background:radial-gradient(ellipse at top,#55293c,#1c1322 75%)}
+.record.artisan{background:radial-gradient(ellipse at top,#543529,#19131e 75%)}
+.record.travel{background:radial-gradient(ellipse at top,#244044,#121323 75%)}
+.record.temple{background:radial-gradient(ellipse at top,#504344,#20192c 71%)}
+.record .frond{width:clamp(35px,12%,57px)}
+.record .seal{height:3.5rem;width:92%;max-width:303px}
+.record .seal+h2,.record .crest+h2,.record .folio+h2{text-align:center;justify-content:center;font:normal clamp(22px,5.8vw,27px)/1.2 Georgia,serif;color:#ffe3a8;letter-spacing:.015em;margin:.35rem auto .85rem}
+.record.warning h2{color:#ffb99d}
+.record dt,.profile .record dt{color:#d5c8e3;font-size:15px}
+.record dd{color:#ffebbe}
+.record-detail{border-top-color:#78603f;padding:0;margin:.75rem 0 0}
+.record-detail summary{font:15px/1.4 Georgia,serif;color:#e1c68e;min-height:44px;align-content:center;padding:0}
+.record-detail summary:hover{color:#fff2cc}
+.record-detail[open] summary{color:#f7dfa6}
+.record-detail dl{padding-bottom:.6rem}
+.record[data-kind="action"]:has(.cost){padding:.72rem 1rem}
+.record .cost{width:100%;margin:auto}
+.record .cost dl{margin:auto;max-width:16rem;align-items:center}
+.record .cost dt:before,.record .cost dd:after{content:"✧";padding:0 .5rem;color:#c89d59}
+.record .cost dd{font:normal 18px Georgia,serif}
+.record[data-kind="skill-check"] .gain{color:#a2e8d2}
+${checkStyle.replace(/(^|\n|,)\./g,'$1.record .')}
+@media(max-width:420px){.record{padding:1.15rem}.profile{padding:.95rem}.profile-book label{flex-basis:38%}.profile .record>dl{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.record .cost dt:before,.record .cost dd:after{padding:0 .2rem}}
+
 `;
 // Scope this flat, static sheet once, including grouped selectors inside
 // media queries. Embedded readers may support details but lack CSS nesting.
@@ -156,7 +234,22 @@ const receiptCss=css.replace(/([^{}]+)\{([^{}]*)\}/g,(_,group,rules)=>{
 function checkSummary(windows){
  if(!windows.every(p=>p.kind==='skill-check'||p.kind==='action'&&!p.work))return;
  const checks=windows.filter(p=>p.kind==='skill-check');
- if(!checks.length||checks.some(p=>!p.practice))return;
+ if(!checks.length||windows.some(p=>p.sections?.length||p.meters?.length))return;
+ // Plain successful or failed checks keep all terms, even without XP.
+ if(checks.length===1&&checkFigure(checks[0])){
+  const c=checks[0],skill=c.practice?.skill??checkEquation(c)?.label;
+  const warning=windows.find(p=>p.tone==='warning');
+  const name=skill?skill[0].toUpperCase()+skill.slice(1):c.title;
+  const rows=windows.flatMap(p=>p===c?c.rows.filter(r=>['Stamina','Practice'].includes(r.label)):p.rows);
+  const gain=rows.find(r=>r.label==='Practice');
+  if(gain&&c.practice&&Number.isSafeInteger(c.practice.current)){
+   const {current,next}=c.practice;
+   rows[rows.indexOf(gain)]={label:'Practice',change:gain.value,value:next===undefined?current:current+' / '+next};
+  }
+  return {kind:'skill-check',title:name+(warning?' · '+warning.title:''),tone:warning?.tone,rows,
+   sections:[{title:c.title+' · Breakdown',rows:c.rows.filter(r=>!['Practice','Stamina'].includes(r.label))}]};
+ }
+ if(checks.some(p=>!p.practice))return;
  const rows=[],sections=[];
  for(const p of windows){
   if(p.kind==='action'){rows.push(...p.rows);continue;}
@@ -207,7 +300,7 @@ function renderReceipts(steps,chat=false){
   const revision=step.receiptRevision;
   const windows=step.action.windows.filter(p=>!chat||p.kind!=='dialogue');
   const summary=compactRecord(windows);
-  if(summary?.kind==='skill-check'&&!summary.tone){checks.push({revision,summary});continue;}
+  if(summary?.kind==='skill-check'&&!summary.tone&&!checkFigure(summary.sections[0])){checks.push({revision,summary});continue;}
   flush();
   const body=summary?renderRecord(summary):windows.map(renderRecord).join('');
   if(body)output.push('<div data-receipt-revision="'+esc(revision)+'">'+body+'</div>');
