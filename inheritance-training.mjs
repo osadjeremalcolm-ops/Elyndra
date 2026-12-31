@@ -1,3 +1,6 @@
+import {awakenKinds} from './lineage-awakening.mjs';
+import {lineageAccess} from './native-lineage-effects.mjs';
+import {lineageArchitecture,martialGift} from './martial-lineage.mjs';
 import {identityView as divineIdentityView} from './godhood-identity.mjs';
 import {targetsAt} from './validation-targets.mjs';
 import {originKind} from './soul-origin.mjs';
@@ -5,7 +8,7 @@ import {bornSupreme} from './inheritance.mjs';
 // Trusted continental training definitions; the existing native planners own
 // every prerequisite, resource payment, awakening and evolution.
 const sites={martial:'dravaryn-capital',soul:'valedorn-capital',arcane:'asteria-capital',runic:'asteria-capital',dimensional:'asteria-capital',transmutation:'elaris-capital',covenant:'elaris-capital',mysticism:'valedorn-capital',godhood:'divine-heavens'};
-const kinds={martial:'awaken-trait',soul:'awaken-trait',arcane:'awaken-arcane-trait',runic:'awaken-runic-trait',dimensional:'awaken-dimensional-trait',transmutation:'awaken-genesis-trait',covenant:'awaken-covenant-trait',mysticism:'awaken-mysticism-trait',godhood:'awaken-divine-trait'};
+const kinds={...awakenKinds,godhood:'awaken-divine-trait'};
 const evolution={martial:'evolve-constitution',soul:'evolve-soul-constitution',arcane:'evolve-arcane-trait',dimensional:'evolve-dimensional-trait',transmutation:'evolve-genesis-trait',covenant:'evolve-covenant-trait',mysticism:'evolve-mysticism-trait',godhood:'evolve-divine-trait'};
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const owners={martial:'martial',soul:'souls',arcane:'arcane',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
@@ -21,7 +24,7 @@ export function personalEvolutionCandidates(s,a){
   if(c.expression!=='expressed'||!own(owners,key))continue;
   const m=s[owners[key]]?.[a],l=(key==='godhood'?s.divineFirmamentLaws:s[key+'Laws'])?.[m?.law];
   if(!l?.groupedAptitude)continue;
-  const d=(l.identity?.traits??l.traits)?.[c.id],stages=d?.architecture?.stages??d?.stages;
+  const d=(l.identity?.traits??l.traits)?.[c.id],stages=key==='martial'?lineageArchitecture(l,c.id)?.stages:d?.architecture?.stages??d?.stages;
   if(!stages?.length)continue;
   const earned=m.architecture?.[c.id]??m.evolutions?.[c.id]??0,step=(Array.isArray(earned)?earned.length:earned)+1,b=stages[step-1];
   if(!b)continue;
@@ -29,7 +32,7 @@ export function personalEvolutionCandidates(s,a){
   const p={law:m.law,kind:evolution[key],seconds:60,dc:8,subject:c.id,...fields};
   // Respect an existing ordinary local definition. A separate restricted
   // curriculum is not copied, nor does it prevent personal self-practice.
-  if(Object.values(s.targets).some(t=>t.location===actor.location&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&t[key]?.law===p.law&&t[key].kind===p.kind&&t[key].subject===p.subject&&(t[key].step??t[key].stage)===step))continue;
+  if(targetsAt(s,actor.location,key).some(([,t])=>Object.keys(t).every(k=>['location','progress',key].includes(k))&&t[key]?.law===p.law&&t[key].kind===p.kind&&t[key].subject===p.subject&&(t[key].step??t[key].stage)===step))continue;
   out.push({key,target:{location:actor.location,progress:0,[key]:p}});
  }
  return out;
@@ -48,7 +51,8 @@ function opportunities(s,a){
   // Runic evolution requires a particular proven artifact, not a generic
   // training token. Leave it to actual artifact-specific opportunities.
   if(system==='runic')continue;
-  for(const [i,b] of (trait.architecture?.stages??trait.stages??[]).entries()){
+  const stages=system==='martial'?lineageArchitecture(l,c.id)?.stages:trait.architecture?.stages??trait.stages;
+  for(const [i,b] of (stages??[]).entries()){
    const step=i+1,fields=system==='martial'?{step,vitalCost:b.cost}:system==='soul'?{step,su:b.su}:system==='arcane'?{step}:{stage:step};
    add('evolve-'+step,evolution[system],fields,'evolve');
   }
@@ -91,11 +95,11 @@ export function personalGiftCandidates(s,a){
  // Personal paired anatomy: offer the next compatible pair for each
  // presently openable position, not a Cartesian catalogue of all pairs.
  // The native planner still decides eligibility, expenditure and outcome.
- const pairs=(key,m,l,kind,excluded)=>{
+ const pairs=(key,m,l,kind,excluded,local=false)=>{
   const opened=new Set(m.open),eligible=Object.entries(l.positions).filter(([id,p])=>!excluded.includes(id)&&!opened.has(id)&&p.minimum<=m.proofs.length);
   for(const [id,p] of eligible){
    if(!p.requires.every(k=>opened.has(k)))continue;
-   const next=eligible.find(([other,q])=>other!==id&&q.requires.every(k=>k===id||opened.has(k)));
+   const next=eligible.find(([other,q])=>other!==id&&(!local||(p.axis??p.group)===(q.axis??q.group))&&q.requires.every(k=>k===id||opened.has(k)));
    if(next)add(key,m,kind,id,{other:next[0]});
   }
  };
@@ -137,7 +141,7 @@ export function personalGiftCandidates(s,a){
   }
   if(c.expression!=='expressed')continue;
   if(c.nativeLaw==='martial-v1'){
-   const m=s.martial?.[a],g=s.martialLaws?.[m?.law]?.traits[c.id]?.gift;
+   const m=s.martial?.[a],g=martialGift(s.martialLaws?.[m?.law],c.id);
    if(g)add('martial',m,'express-gift',c.id,{vitalCost:g.cost,cost:0});
   }else if(c.nativeLaw==='soul-v1'){
    const m=s.souls?.[a],l=s.soulLaws?.[m?.law],trait=l?.traits[c.id],g=trait?.gift;
@@ -177,22 +181,25 @@ export function personalGiftCandidates(s,a){
    const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law];
    if(l?.identity?.traits[c.id])for(const amount of [1,2,3,4])add('dimensional',m,'harmonize-resonance',c.id,{amount});
   }else if(c.nativeLaw==='dimensional-v1'){
-   const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],g=l?.identity?.traits[c.id]?.gift;
+   const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],t=l?.identity?.traits[c.id],g=t?.gift??t?.family;
    if(!m||m.architecture?.[c.id]?.length!==2)continue;
-   if(g==='lattice')pairs('dimensional',m,l,'align-lattice-pair',['nucleus-1']);
+   if(g==='lattice')pairs('dimensional',m,l,'align-lattice-pair',['nucleus-1'],!t.gift);
+   if(g==='resonance'&&lineageAccess(s,a,'dimensional','harmonize'))add('dimensional',m,'harmonize-resonance',c.id,{amount:1});
    if(g==='authority'&&m.authority&&s.dimensionalAnchors[m.authority.anchor]?.location===actor.location)add('dimensional',m,'renew-spatial-authority',m.authority.anchor,{});
-   if(g==='boundary'&&m.sanctuary&&s.dimensionalAnchors[m.sanctuary.anchor]?.location===actor.location)for(const amount of [1,2])add('dimensional',m,'replenish-sanctuary',m.sanctuary.anchor,{amount});
+   if(g==='boundary'&&m.sanctuary&&s.dimensionalAnchors[m.sanctuary.anchor]?.location===actor.location)for(const amount of t.gift?[1,2]:[1])add('dimensional',m,'replenish-sanctuary',m.sanctuary.anchor,{amount});
    if(g==='anchoring')for(const subject of m.riftHistory??[]){
     const r=s.dimensionalRifts?.[subject];if(!r)continue;
     for(const [from,other] of [[r.from,r.to],[r.to,r.from]])if(s.dimensionalAnchors[from]?.location===actor.location&&m.anchors.includes(from)&&!m.anchors.includes(other))add('dimensional',m,'echo-attune',subject,{other});
    }
   }else if(c.nativeLaw==='transmutation-v1'){
    const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
-   if(l?.identity?.traits[c.id]?.gift==='architecture'&&m.evolutions?.[c.id]?.length>=1)pairs('transmutation',m,l,'align-genesis-pair',['genesis-core','sanctuary-seed']);
+   const superior=l?.identity?.traits[c.id]?.gift==='architecture'&&m.evolutions?.[c.id]?.length>=1;
+   if(superior||lineageAccess(s,a,'transmutation','align'))pairs('transmutation',m,l,'align-genesis-pair',['genesis-core','sanctuary-seed'],!superior);
   }else if(c.nativeLaw==='covenant-v1'){
    const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];
-   if(l?.identity?.traits[c.id]?.gift==='perception'&&m.evolutions?.[c.id]?.length>=1)pairs('covenant',m,l,'align-nexus-pair',['core','sovereignty']);
-  }else if(c.nativeLaw==='mysticism-v1'&&c.id==='eyes-of-the-sacred-word'){
+   const superior=l?.identity?.traits[c.id]?.gift==='perception'&&m.evolutions?.[c.id]?.length>=1;
+   if(superior||lineageAccess(s,a,'covenant','align'))pairs('covenant',m,l,'align-nexus-pair',['core','sovereignty'],!superior);
+  }else if(c.nativeLaw==='mysticism-v1'&&(c.id==='eyes-of-the-sacred-word'||lineageAccess(s,a,'mysticism','discern'))){
    const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law];
    if(!l?.identity?.traits[c.id])continue;
    for(const [site,v] of Object.entries(s.mysticismSites??{}))if(v.law===m.law&&v.location===actor.location&&!actor.knowledge.includes(v.fact)&&(!m.patron||m.patron===v.patron))out.push({key:'mysticism',target:{location:actor.location,progress:0,mysticism:{law:m.law,kind:'discern-sanctum',site,seconds:8,dc:8}}});

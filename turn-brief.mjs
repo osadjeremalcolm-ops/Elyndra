@@ -1,3 +1,4 @@
+import {lineageGuide} from './lineage-guide.mjs';
 import {economicLeads} from './economic-history.mjs';
 // Trusted GM only. The caller supplies a decoded current campaign. Never add
 // this projection to a player response, a receipt or a saved fact.
@@ -126,7 +127,7 @@ export function turnBrief(s,actorId,selection={}){
  if(obsolete)throw Error(obsolete);
  if(s.actors[actorId]?.agency)throw Error('unauthorized');
  if(!selection||typeof selection!=='object'||Array.isArray(selection))throw Error('invalid play selection');
- const {trainingTarget,worldbuilding,wealth,nativeQuote,...query}=selection;
+ const {lineageActor,trainingTarget,worldbuilding,wealth,nativeQuote,...query}=selection;
  const {campaignId,rulesVersion,revision,time,play}=gmContext(s,'gm',actorId,{play:query});
  const {location,date,grounding,events,settlements,surroundings,places,leads,sources}=play;
  const evidenceView=evidence(s,actorId,grounding??{people:[],facts:[]},selection.topics);
@@ -134,6 +135,7 @@ export function turnBrief(s,actorId,selection={}){
  const people=play.people.filter(p=>cast.has(p.id)).map(({id,voice,portrayal,goals})=>({id,voice,portrayal,goals}));
  const {region,realm,habitat,local}=surroundings??{};
  const privateGM={judgement:gmJudgement,people,events,settlements,region,realm,
+  ...(lineageActor!==undefined?{lineage:lineageGuide(s,lineageActor)}:{}),
   ...(play.connections?{connections:play.connections}:{}),
   ...(play.era?{era:play.era}:{}),
   ...(play.developmentGuide?{developmentGuide:play.developmentGuide}:{}),
