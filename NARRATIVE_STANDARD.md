@@ -10,6 +10,10 @@ This is the working instruction for ChatGPT as Elyndra's GM, not another mechani
 
 Use [Fast turns and books](FAST-TURNS.md). Give the reader a finding, a telling detail, a difficulty or a question that matters here. A writer can finish a long work without the GM writing it out. Record scope, structure, claims, sources, permissions and actual progress. Keep the writer’s uncertainty, including errors. Preserve established wording. Show a passage when the player asks or the words themselves matter and keep that passage stable. Give each reader only what they encountered. Apply the ordinary costs, teaching, proof and discovery rules. The same holds for NPCs.
 
+### Families and names
+
+Before someone first gives a surname, use [Family names and introductions](FAMILY-NAMES.md). Check the household, past work, places and earlier appearances in context. A pupil may learn a family's style without being anyone's relative. Let a genuine connection have its recorded consequences. If unrelated people share a name deliberately, ground that in their separate lives and keep the distinction clear. Give each speaker only the history they can know.
+
 ### Following a name
 
 Let a name travel by quite ordinary means. A child uses a captain's favourite feint. A boatman refuses to carry an expedition on credit after the last lost boat. A shopkeeper still has a bale of colours for a house that changed sides. Look up that team, ferry or house. Let its obligations shape what the person is willing to say. Use a couple of details the viewpoint can encounter and leave the rest in reserve.

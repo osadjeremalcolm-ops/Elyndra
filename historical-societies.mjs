@@ -1,5 +1,5 @@
 // WG-02: contextual genesis authoring through existing owners.
-import {drawPopulation,populationName} from './population.mjs';
+import {drawPopulation,populationNamer} from './population.mjs';
 import {eraCulture,regionalEra} from './historical-eras.mjs';
 const active=e=>e&&(e.culture!=='concord'||e.customCulture||e.technical!=='ordinary'||e.ecology!=='ordinary'||e.conflict!=='ordinary');
 const fronts=s=>Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort();
@@ -40,6 +40,7 @@ export function frontierEra(b,era){
  return b;
 }
 export function eraCivicInstitutions(s,seed,mainEra,h){
+ const cast=populationNamer(s);
  if(!mainEra)return [];
  const specs={
  cultivation:['Lineage Study Exchange','scholarship','instruction','Comparative instruction and access to local masters'],
@@ -60,7 +61,7 @@ export function eraCivicInstitutions(s,seed,mainEra,h){
   b.entities[id]=entity('organisation',s.world.entities[loc].name+' '+title,purpose,[link('entity',loc)]);
   b.facts[info]=fact(id,purpose+'. Membership is voluntary; each officer and employee retains independent interests.');
   for(const [a,age,role] of [[leader,35+d(20),'leader'],[worker,20+d(10),'member']]){
-   const name=populationName(rng),bio=person(b,{id:a,name,location:loc,age,story:name+' works on '+purpose.toLowerCase()+'. Earlier experiences included '+eraCulture(era).pressures[d(2)]+'.',traits:Array.from({length:5},()=>20+d(61)),job:career(profession,[skill],role==='leader'?10:3,role==='leader'?10:3),org:id,goal:id+'-work',share:[info]});
+   const name=cast.draw(rng,loc),bio=person(b,{id:a,name,location:loc,age,story:name+' works on '+purpose.toLowerCase()+'. Earlier experiences included '+eraCulture(era).pressures[d(2)]+'.',traits:Array.from({length:5},()=>20+d(61)),job:career(profession,[skill],role==='leader'?10:3,role==='leader'?10:3),org:id,goal:id+'-work',share:[info]});
    b.backgrounds[a].memberships={[id]:{fact:bio,role,standing:1}};
    // Leadership is established by the institution record below, not
    // historical membership attachment to a second office.

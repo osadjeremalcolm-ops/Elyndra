@@ -6,7 +6,7 @@ const accountBranch=Symbol('witness account');
 
 export function appendAccount(steps,scope,account,id){
  if(!obj(account))throw Error('invalid scene account');
- const {requestId,factId,entityId,text,witnesses,outcomeOf,after,...other}=account;
+ const {requestId,factId,entityId,text,witnesses,outcomeOf,after,names,...other}=account;
  const conditional=has(account,'outcomeOf');
  const line=x=>typeof x==='string'&&x.trim();
  if(conditional&&after!==undefined||Object.keys(other).length||!id(factId)||!id(entityId)||!obj(witnesses)||
@@ -19,7 +19,7 @@ export function appendAccount(steps,scope,account,id){
  const add=(key,intent,inputs)=>steps.push({principal:'gm',action:{...scope,requestId:key,intent,inputs},
   ...(after!==undefined?{after}:{}),
   ...(conditional?{[accountBranch]:{source:outcomeOf,text,factId,witnesses:Object.keys(witnesses)}}:{})});
- add(requestId,'gm-register',{facts:{[factId]:{entityId,kind:'fact',discovery:'narrative',scene:true,...(conditional?{}:{text})}}});
+ add(requestId,'gm-register',{facts:{[factId]:{entityId,kind:'fact',discovery:'narrative',scene:true,...(names===undefined?{}:{names}),...(conditional?{}:{text})}}});
  for(const [viewer,key] of Object.entries(witnesses))add(key,'gm-reveal',{actorId:viewer,facts:[factId]});
 }
 

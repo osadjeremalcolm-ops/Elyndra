@@ -1,4 +1,5 @@
 import {birthPlanAllowed} from './families.mjs';
+import {familyNameIndex,familySurname} from './family-names.mjs';
 import {residentOrigins,mortalBody,racialProfile,raceOf,racialAdultYears,validSubtype,validMixedHeritage,mortalDescent,localMortalWeights,localMortalSubtypeWeights,allowsPersonalPath} from './species.mjs';
 // GM-authorised population generation uses existing registration and inheritance.
 import {ordinaryHuman} from './living-actor.mjs';
@@ -146,13 +147,51 @@ export function individualiseRole(b,id,seed){
 // Preserve the established RNG consumption (including rejection) of the old name draws;
 // use the full unsigned result rather than the low-bit modulo to select the larger vocabulary.
 const nameRoll=(s,legacyBound)=>{drawPopulation(s,legacyBound);return s.rng;};
-const nameAt=(items,roll)=>items[Math.floor(roll*items.length/4294967296)];
-const formatPopulationName=(givenRoll,familyRoll,familyName)=>{
- const matching=familyName&&nameTraditions.find(t=>t.family.includes(familyName));
+const nameAt=(items,roll,offset=0)=>items[(Math.floor(roll*items.length/4294967296)+offset)%items.length];
+// A collision must never reroll the rest of a character or alter subsequent
+// world draws. Search the original naming tradition from the existing roll.
+function available(items,roll,taken){
+ for(let i=0;i<items.length;i++){
+  const name=nameAt(items,roll,i);
+  if(!taken(name))return name;
+ }
+ // A crowded community can outgrow the simple names in its tradition.
+ for(let i=0;i<items.length;i++){
+  const first=nameAt(items,roll,i);
+  for(const second of items)if(first!==second&&!taken(first+'-'+second))return first+'-'+second;
+ }
+ throw Error('no unused name in this tradition');
+}
+function selectName(givenRoll,familyRoll,surname,index,location,keepGiven=false){
+ const matching=!keepGiven&&surname&&nameTraditions.find(t=>t.family.includes(surname));
  const entry=matching?{name:nameAt(matching.given,givenRoll),tradition:matching}:nameAt(givenNames,givenRoll);
- return entry.name+' '+(familyName??nameAt(entry.tradition.family,familyRoll));
-};
-export const populationName=(s,surname)=>formatPopulationName(nameRoll(s,20),nameRoll(s,16),surname);
+ if(!index)return entry.name+' '+(surname??nameAt(entry.tradition.family,familyRoll));
+ const family=surname??available(entry.tradition.family,familyRoll,x=>index.hasSurname(x,location));
+ const used=x=>index.hasName(x+' '+family);
+ const given=used(entry.name)?available(entry.tradition.given,givenRoll,used):entry.name;
+ const full=given+' '+family;
+ index.reserve(full,location,family);
+ return full;
+}
+// Build one private index per cast. Explicit family membership fixes only
+// the surname. Reserve each result before drawing the next person.
+export function populationNamer(s={}){
+ const index=familyNameIndex(s);
+ return {
+  reserve:(name,location,surname)=>index.reserve(name,location,surname),
+  draw:(r,location,surname)=>selectName(nameRoll(r,20),nameRoll(r,16),surname,index,location),
+  // Earlier frontier founders draw their given names independently of their
+  // shared surname. Keep this convention and its original pair of draws.
+  relative:(r,location,surname)=>selectName(nameRoll(r,20),nameRoll(r,16),surname,index,location,true),
+  family(r,location){
+   const {tradition}=nameAt(givenNames,nameRoll(r,20));
+   const surname=available(tradition.family,nameRoll(r,16),x=>index.hasSurname(x,location));
+   index.reserve('',location,surname);
+   return surname;
+  }
+ };
+}
+export const populationName=(s,surname)=>selectName(nameRoll(s,20),nameRoll(s,16),surname,s.world?familyNameIndex(s):null);
 // Shared birth aptitude distribution for contextual generation. The profile
 // represents potential only; each native owner still defines its own growth.
 export function drawPopulationPotential(s){
@@ -194,6 +233,7 @@ export function populationInputs(s,p){
  const eligible=key=>!p.discipline||allowsPersonalPath({race:key},p.discipline,s);
  const local=race==='random'?Object.entries(localMortalWeights(s,p.location)).filter(([key])=>eligible(key)).sort(([a],[b])=>a<b?-1:a>b?1:0):null;
  if(local?!local.length:!eligible(race))throw Error('population discipline unavailable to this body');
+ const names=familyNameIndex(s);
  for(let i=0;i<p.count;i++){
   if(local){let roll=drawPopulation(s,local.reduce((n,[,w])=>n+w,0));for(const [key,w] of local){if(roll<w){race=key;break;}roll-=w;}const variants=Object.entries(localMortalSubtypeWeights(s,p.location,race)).sort(([a],[b])=>a<b?-1:a>b?1:0);let variant=variants.length===1?0:drawPopulation(s,variants.reduce((n,[,w])=>n+w,0));for(const [key,w] of variants){if(variant<w){subtype=key||undefined;break;}variant-=w;}}
   if(local){
@@ -209,8 +249,8 @@ export function populationInputs(s,p){
   }
   const a='resident-'+s.revision+'-'+(i+1),entity='person-'+a,bio='fact-'+a+'-biography';
   if(own(s.actors,a))throw Error('population identity collision');
-  const surname=p.birth?s.world.entities[p.birth.house].name.replace(/^House /,''):undefined,familyRoll=p.birth?undefined:nameRoll(s,16);
-  const name=formatPopulationName(nameRoll(s,20),familyRoll,surname),years=p.birth?0:adultFor({race},s)/YEAR+drawPopulation(s,Math.max(1,Math.min(53,racialProfile(race,s).typicalLifespan-racialAdultYears({race},s)))),story=p.birth?name+' has been recorded as a newborn member of '+s.world.entities[p.birth.house].name+'.':name+' is a resident of '+s.world.entities[p.location].name+'.'+(careers.size?' Pursues local '+[...careers].join(' and ')+' opportunities.':'')+(p.nativeTraining?' Seeks instruction in an established local native tradition.':'');
+  const surname=p.birth?familySurname(s.world.entities[p.birth.house].name):undefined,familyRoll=p.birth?undefined:nameRoll(s,16);
+  const name=selectName(nameRoll(s,20),familyRoll,surname,names,p.location),years=p.birth?0:adultFor({race},s)/YEAR+drawPopulation(s,Math.max(1,Math.min(53,racialProfile(race,s).typicalLifespan-racialAdultYears({race},s)))),story=p.birth?name+' has been recorded as a newborn member of '+s.world.entities[p.birth.house].name+'.':name+' is a resident of '+s.world.entities[p.location].name+'.'+(careers.size?' Pursues local '+[...careers].join(' and ')+' opportunities.':'')+(p.nativeTraining?' Seeks instruction in an established local native tradition.':'');
   b.entities[entity]={kind:'person',name,summary:story,links:[{kind:'actor',id:a},{kind:'entity',id:p.location}]};
   b.facts[bio]={entityId:entity,text:story,kind:'fact',discovery:'narrative'};
   b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+drawPopulation(s,41),attribute:p.birth?10:10+drawPopulation(s,13),proficiency:0,knowledge:[...new Set([bio,...(s.mortalSpecies?.[race]?.fact?[s.mortalSpecies[race].fact]:[]),...(p.knownFacts??[])])],living:race==='human'&&p.race===undefined&&!subtype&&!mixedHeritage?ordinaryHuman(name):mortalBody(name,race,subtype,mixedHeritage,s),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+drawPopulation(s,61)])),relationships:{},goals:structuredClone(goals),...(p.livelihood?{livelihood:structuredClone(p.livelihood)}:{}),memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};

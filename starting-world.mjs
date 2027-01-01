@@ -139,7 +139,7 @@ function politicalBatches(r,opening,roleSeed,progressionDifficulty='standard'){
   b=batch();batches.push(b);
   const [slug,name,title,canonicalHead,canonicalChild,estate,story]=h,house='house-'+slug,place=slug+'-estate',leader=slug+'-head',descendant=slug+'-heir';
   const selected=opening?.house===house,ancestry=selected?opening.ancestry:generatedWorld&&id==='elaris'?{race:'elf'}:{race:'human'},adult=racialProfile(ancestry.race).adultYears;
-  const variant=selected?variedNobleOpening(opening.seed,slug,name,opening.age,ancestry):null,head=variant?.headName??canonicalHead,child=variant?.heirName??canonicalChild;
+  const variant=selected?variedNobleOpening(opening.seed,slug,name,opening.age,ancestry,opening.playerName):null,head=variant?.headName??canonicalHead,child=variant?.heirName??canonicalChild;
   b.entities[house]=entity('noble-house',name,title+' house in '+r.name+'. '+story,[link('entity',id),link('entity',place),link('actor',leader),link('actor',descendant)]);
   b.entities[place]=entity('estate',estate,story,[link('entity',house),link('entity',id)]);
   b.facts['fact-'+house]=fact(house,title+' house; '+story);
@@ -549,7 +549,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  s=register(s,{arcaneSpells:advancedArcaneSpells()},'advanced-arcane-spells');
  const roleSeed=generatedWorld?worldSeed:undefined;
  for(const r of regions){
-  for(const politics of politicalBatches(r,generatedWorld&&creation?.house?{house:creation.house,age:playerAge,seed:worldSeed,ancestry:{race:creation.race??'human',subtype:creation.subtype,mixedHeritage:creation.mixedHeritage}}:undefined,roleSeed,progressionDifficulty))s=register(s,politics,r.id+'-politics-'+Object.keys(politics.families)[0]);
+  for(const politics of politicalBatches(r,generatedWorld&&creation?.house?{house:creation.house,age:playerAge,seed:worldSeed,playerName,ancestry:{race:creation.race??'human',subtype:creation.subtype,mixedHeritage:creation.mixedHeritage}}:undefined,roleSeed,progressionDifficulty))s=register(s,politics,r.id+'-politics-'+Object.keys(politics.families)[0]);
   const academy=applyEraDefinitions(academyBatch(r,progressionDifficulty,roleSeed),era),extra={targets:{}};
   for(const [key,t] of Object.entries(academy.targets))if(t.travel||t.social||key.startsWith('join-')||key.startsWith('leave-')||key.includes('-arcane-alternate-')||key.includes('-honours-')||key.endsWith('-public-preparation')||key.endsWith('-research-apprentice')||key.endsWith('-research-exam')||key.endsWith('-faculty-lesson')){extra.targets[key]=t;delete academy.targets[key];}
   s=register(s,academy,r.id+'-academy');s=register(s,extra,r.id+'-academy-facilities');
@@ -697,10 +697,10 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  s.actors[event.npc].agency.shareable.push(event.info);
  if(generatedWorld){
   s=register(s,{entities:{'seeded-world-origin':entity('archive','Campaign genesis record','Private world generation provenance.')},facts:{'fact-seeded-world-origin':fact('seeded-world-origin','World generation v1; seed '+worldSeed+'; '+(worldFirst?'frontier connection ':'origin ')+region+'.')}},'seeded-world-origin');
-  const frontiers=seededFrontierBatches(worldSeed,region,{...helpers,route},{detailedWildlife});
+  const frontiers=seededFrontierBatches(worldSeed,region,{...helpers,route},{detailedWildlife},s);
   for(const [i,b] of frontiers.entries())s=register(s,frontierEra(b,scopedEra(era,worldSeed,Object.keys(b.worldScopes)[0])),'seeded-frontier-'+(i+1));
-  for(const [i,b] of seededInstitutionBatches(worldSeed,frontiers,helpers).entries())s=register(s,b,'seeded-institution-'+(i+1));
-  s=register(s,seededRiftSources(worldSeed,frontiers.map((_,i)=>'seeded-frontier-'+(i+1)+'-town'),helpers),'seeded-rift-sources');
+  for(const [i,b] of seededInstitutionBatches(worldSeed,frontiers,helpers,s).entries())s=register(s,b,'seeded-institution-'+(i+1));
+  s=register(s,seededRiftSources(worldSeed,frontiers.map((_,i)=>'seeded-frontier-'+(i+1)+'-town'),helpers,s),'seeded-rift-sources');
  }
  for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?institutionalOpeningCapital(s,id):id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');

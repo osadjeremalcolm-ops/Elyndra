@@ -3,7 +3,7 @@ import {priorHarmony,priorSacredPractice} from './historical-devotions.mjs';
 // Profiles are examples for genesis, not a new sovereignty or race engine.
 import {routeToward} from './world-routines.mjs';
 import {regionAt} from './world-scope.mjs';
-import {drawPopulation,populationName} from './population.mjs';
+import {drawPopulation,populationName,populationNamer} from './population.mjs';
 import {mortalBody,racialProfile} from './species.mjs';
 import {eraCulture,eraTalent,scopedEra,validCustomCulture} from './historical-eras.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
@@ -214,7 +214,7 @@ export function eraCivilisationPlans(era){
 const racialNames={elf:'Elven',human:'Human',dwarf:'Dwarven',halfling:'Halfling',goblin:'Goblin',orc:'Orc',beastfolk:'Beastfolk','era-velari':'Velari'};
 export function eraCivilisationLand(s,seed,era,h,plan=eraCivilisationPlans(era)[0]){
  if(!plan)return null;const {prefix,profile:p}=plan,{region,capital,village,wild,stateId,authority,houseId,service,elder,lead,child,officer,artisan}=ids(prefix);
- const {batch,entity,link,fact}=h,rng=makeRng(politySeed(seed,prefix),0x391827ad),d=n=>drawPopulation(rng,n),b=batch(),name=p.name??populationName(rng).split(' ').at(-1),border=p.border??Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().at(-1),parent=s.worldScopes[border]?.parent;
+ const {batch,entity,link,fact}=h,rng=makeRng(politySeed(seed,prefix),0x391827ad),d=n=>drawPopulation(rng,n),b=batch(),name=p.name??populationNamer(s).family(rng),border=p.border??Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().at(-1),parent=s.worldScopes[border]?.parent;
  const boundary=s.worldScopes[border],settled=id=>['city','town','village','settlement','estate'].includes(s.world.entities[id]?.kind);
  const approach=p.borderLocation??(boundary?.locations?.includes(border+'-town')?border+'-town':boundary?.locations?.find(settled));
  if(boundary?.kind!=='region'||s.worldScopes[parent]?.kind!=='world'||!s.biospheres[border]||!boundary.locations.includes(approach)||!settled(approach))throw Error('invalid polity border or local approach');
@@ -352,6 +352,7 @@ export function eraRemnantBatches(s,land,h){
 // parent-first transmission law as any other family. A survivor may have
 // no cultivation, wealth, office or known expression at all.
 export function eraLineageBatches(s,seed,land,h){
+ const cast=populationNamer(s);
  const {prefix,profile:p}=land,{capital,village}=ids(prefix),{batch,entity,link,fact,person,relation}=h,rng=makeRng(politySeed(seed,prefix),0x6819da37),d=n=>drawPopulation(rng,n),out=[];
  for(const t of p.lineages??[]){
   const b=batch(),house=prefix+'-lineage-'+t.id,ancestor=house+'-elder',descendant=house+'-child',info='fact-'+house,loc=t.at==='capital'?capital:village,rp=racialProfile(t.race,s),trait=s.inheritanceCatalog?.[t.constitution];
@@ -360,7 +361,7 @@ export function eraLineageBatches(s,seed,land,h){
   b.facts[info]=fact(house,t.history+' The household maintains its own genealogical records; descent confers no political office or attained native capability.');
   b.families[house]={law:[{constitution:t.constitution,lineage:trait.lineage,nativeLaw:trait.nativeLaw,parentExpression:'any',transmission:t.chance===undefined?'certain':'chance',...(t.chance!==undefined?{chance:t.chance}:{})}]};
   for(const [id,age,parents] of [[ancestor,t.founderAge,[]],[descendant,t.descendantAge,[ancestor]]]){
-   const name=populationName(rng),bio=person(b,{id,name,location:loc,age,story:name+' belongs to '+t.name+'. '+(parents.length?'Their own future and profession remain independent of ancestral reputation.':'They preserve an older branch of the family history.'),traits:Array.from({length:5},()=>20+d(61)),share:[info]});
+   const name=cast.draw(rng,loc),bio=person(b,{id,name,location:loc,age,story:name+' belongs to '+t.name+'. '+(parents.length?'Their own future and profession remain independent of ancestral reputation.':'They preserve an older branch of the family history.'),traits:Array.from({length:5},()=>20+d(61)),share:[info]});
    b.actors[id].living=mortalBody(name,t.race,undefined,undefined,s);
    b.kinship[id]={houses:[house],parents,birthOrder:1,legitimacy:'recognised',fact:bio};
   }
@@ -375,13 +376,14 @@ export function eraLineageBatches(s,seed,land,h){
 // than inventing historical worship state. Native history is separate from
 // contemporary assent, affiliation, DP and sacred permissions.
 export function eraSacredBatches(s,seed,era,land,h){
+ const cast=populationNamer(s);
  const {prefix,profile:p}=land,{capital,village}=ids(prefix),{batch,entity,link,fact,person,career,institution,leaderRoles,work}=h,rng=makeRng(politySeed(seed,prefix),0x6598c11b),d=n=>drawPopulation(rng,n),out=[];
  for(const t of p.sacredTraditions??[]){
   const b=batch(),slug=prefix+'-sac-'+t.id,org='power-'+slug,god='deity-'+slug,leader=org+'-leader',worker=org+'-worker',loc=t.at==='village'?village:capital,info='fact-'+org;
   b.entities[org]=entity('organisation',t.name+' Fellowship','An independent local sacred tradition.',[link('entity',loc),link('entity',prefix)]);
   b.facts[info]=fact(org,t.history+' The present fellowship decides its own relationship with this deity independently of the civil government.');
   for(const [id,role] of [[leader,'leader'],[worker,'member']]){
-   const name=populationName(rng);
+   const name=cast.draw(rng,loc);
    person(b,{id,name,location:loc,age:35+d(12),story:name+' serves the local fellowship and has an independent view of its history and future.',traits:Array.from({length:5},()=>20+d(61)),job:career('ritual-service',['ritual'],7,8),org,goal:org+'-work-'+role,share:[info]});
    work(b,org+'-work-'+role,loc,org,'ritual-service','ritual',[role]);
   }
@@ -447,6 +449,7 @@ export function eraSacredBatches(s,seed,era,land,h){
  return out;
 }
 export function eraTraditionBatches(s,seed,era,land,h){
+ const cast=populationNamer(s);
  const {prefix,profile:p}=land,{capital,village}=ids(prefix),{batch,entity,link,fact,person,career,institution,leaderRoles,work}=h,rng=makeRng(politySeed(seed,prefix),0xb713c985),d=n=>drawPopulation(rng,n),out=[];
  for(const t of p.traditions??[]){const b=batch();
   const org=prefix+'-trad-'+t.id,mentor=org+'-mentor',info='fact-'+org,loc=t.at==='village'?village:capital,law='foundation-'+t.system,rp=racialProfile(t.race,s);
@@ -455,7 +458,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
   b.facts[info]=fact(org,t.history+' This institution preserves '+t.system+' instruction independently of the local government. Admission and personal achievement do not follow from historical prestige.');
   const profession=t.profession?.id??p.profession,skill=t.profession?.skill??p.skill;
   if(!s.economy.professions[profession]?.skills.includes(skill))throw Error('unknown historical tradition profession');
-  const name=t.mentor??populationName(rng),bio=person(b,{id:mentor,name,location:loc,age:t.age,story:name+(t.native===null?' maintains the institution after the loss of its former native expertise. ':' has attained personal capabilities through the tradition of '+t.name+'. ')+t.history,traits:Array.from({length:5},()=>20+d(61)),job:career(profession,[skill],t.profession?.reputation??24,0),org,goal:org+'-work',share:[info,'fact-'+prefix]});
+  const name=t.mentor??cast.draw(rng,loc),bio=person(b,{id:mentor,name,location:loc,age:t.age,story:name+(t.native===null?' maintains the institution after the loss of its former native expertise. ':' has attained personal capabilities through the tradition of '+t.name+'. ')+t.history,traits:Array.from({length:5},()=>20+d(61)),job:career(profession,[skill],t.profession?.reputation??24,0),org,goal:org+'-work',share:[info,'fact-'+prefix]});
   b.actors[mentor].living=mortalBody(name,t.race,undefined,undefined,s);
   for(const key of t.knownFacts??[]){if(!s.world.facts[key])throw Error('unknown historical tradition fact');if(!b.actors[mentor].knowledge.includes(key))b.actors[mentor].knowledge.push(key);}
   b.organisations[org]=institution(leaderRoles('Tradition keeper','Student'),[[mentor,'leader']]);
@@ -710,6 +713,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
  return out;
 }
 export function eraCivilisationSociety(s,seed,era,land,h){
+ const cast=populationNamer(s);
  const {profile:p,name,title,prefix}=land,{region,capital,village,wild,stateId,authority,houseId,service,elder,lead,child,officer,artisan}=ids(prefix),culture=p.culture??eraCulture(era),{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}=h,b=batch(),rng=makeRng(politySeed(seed,prefix),0x911c08eb),d=n=>drawPopulation(rng,n),info='fact-'+authority,history='fact-'+houseId,jobInfo='fact-'+service,profession=p.profession,skill=p.skill,dynastic=p.government==='dynastic',divided=p.government==='divided',family=dynastic?authority:houseId,traits=()=>Array.from({length:5},()=>15+d(71));
  const form=dynastic?'Authority passes through recognised descent and the recorded succession law.':divided?'Appointment, finance and command are divided between independent office holders; no single office possesses all three permissions.':'Office is not hereditary; ordinary membership and appointment use the recognised institutional succession rules.';
  b.entities[authority]=entity(dynastic?'noble-house':'organisation',title+' Government',form,[link('entity',stateId),link('entity',capital)]);
@@ -725,6 +729,7 @@ export function eraCivilisationSociety(s,seed,era,land,h){
  const race=p.race,rp=racialProfile(race,s),baseAge=rp.adultYears,leaderAge=baseAge+34+d(10),heirAge=baseAge+3+d(5),elderRace=p.elder?.race??(p.ancient==='soul'?'elf':race),ep=racialProfile(elderRace,s),elderAge=p.elder?.age??(elderRace==='elf'?210+d(65):Math.min(ep.typicalLifespan-3,ep.adultYears+37+d(12)));
  if(!ep||elderAge<ep.adultYears)throw Error('invalid historical elder identity');
  const names={};
+ if(p.elder)cast.reserve(p.elder.name,capital);
  for(const [id,loc,ancestry,age,job,org,goal,role] of [
   [lead,capital,race,leaderAge,career('governance',['administration'],20,20),authority,authority+'-work','leader'],
   [child,capital,race,heirAge,career('governance',['administration'],4,3),authority,authority+'-work','member'],
@@ -732,7 +737,10 @@ export function eraCivilisationSociety(s,seed,era,land,h){
   [artisan,village,p.secondary,racialProfile(p.secondary,s).adultYears+8+d(12),career(profession,[skill],10,12),service,service+'-village-work','member'],
   [elder,capital,elderRace,elderAge,career(profession,[skill],30,40),service,service+'-work','leader']
  ]){
-  const given=populationName(rng).split(' ')[0],nameHere=id===elder&&p.elder?p.elder.name:[lead,child].includes(id)?given+' '+name:populationName(rng);
+  // The original draw always included one given-name roll pair.
+  const related=[lead,child].includes(id);
+  if(!related)populationName(rng);
+  const nameHere=related?cast.relative(rng,loc,name):id===elder&&p.elder?p.elder.name:cast.draw(rng,loc);
   names[id]=nameHere;
   const pressure=culture.pressures[d(2)],view=['supports the prevailing tradition but questions its administration','prefers practical cooperation to ideological disputes','opposes some inherited expectations and seeks independent opportunity'][d(3)];
   const bio=person(b,{id,name:nameHere,location:loc,age,story:nameHere+' has lived through local changes arising from '+p.origin+'. Their experience of '+pressure+' matters to them; they '+view+'.',traits:traits(),job,org,goal,share:[info,familyFact,jobInfo,'fact-'+stateId,'fact-'+region]});
@@ -894,6 +902,7 @@ export function eraCivilisationSociety(s,seed,era,land,h){
 // Only public, ordinary land routes are considered by this genesis example;
 // contextual authors may use the existing owners for other routes and goods.
 export function eraCommercialBatches(s,seed,prefixes,h,era){
+ const cast=populationNamer(s);
  const {batch,fact,person,career}=h,out=[];
  const districts=prefixes.map(prefix=>{const settlement=prefix+'-civilian-capital',market=settlement+'-market',loc=s.civilianSettlements[settlement].location;return {prefix,settlement,market,loc,org:prefix+'-authority',leader:prefix+'-leader',buy:s.targets[market+'-buy'].goods,sell:s.targets[market+'-sell'].goods,world:s.worldScopes[regionAt(s,loc)]?.parent};});
  const publicRoads=Object.fromEntries(Object.entries(s.targets).filter(([,t])=>t.travel&&!t.secret&&!t.travel.concealed&&!t.travel.knowledge&&!t.travel.rift&&!t.dimensionalGateAccess&&!t.treatyAccess&&!t.beastUtility&&!t.wildlifeInstinct&&!t.affiliation));
@@ -914,12 +923,12 @@ export function eraCommercialBatches(s,seed,prefixes,h,era){
  for(const [i,plan] of plans.entries()){
   const {key,dest,food,candidates,retail}=plan,commodity=s.goods.items[food].name;
   if(!candidates.length)continue;
-  const id=key+'-merchant',charter='fact-'+key,buy=key+'-buy',sell=key+'-sell',rng=makeRng(seed,0x491b2d+i),name=populationName(rng);
+  const id=key+'-merchant',charter='fact-'+key,buy=key+'-buy',sell=key+'-sell',rng=makeRng(seed,0x491b2d+i);
   // A real two-way public path is required. The ordinary movement planner
   // remains authoritative at runtime, including collapse and changing access.
   const src=candidates.find(src=>{const traveler={...s.actors[dest.leader],location:src.loc};const reverse={...traveler,location:dest.loc};return routeToward(roadState,traveler,dest.loc).length&&routeToward(roadState,reverse,src.loc).length;});
   if(!src){if(retail)throw Error('industrial trade requires a public two-way route');continue;}
-  const b=batch(),terms='Mutual permission for the receiving authority’s registered merchants to buy '+commodity+' at '+s.world.entities[src.loc].name+' and sell it at '+s.world.entities[dest.loc].name+'. Existing stock, lawful travel and available funds govern every exchange.';
+  const b=batch(),name=cast.draw(rng,src.loc),terms='Mutual permission for the receiving authority’s registered merchants to buy '+commodity+' at '+s.world.entities[src.loc].name+' and sell it at '+s.world.entities[dest.loc].name+'. Existing stock, lawful travel and available funds govern every exchange.';
   b.facts[charter]=fact(src.org,'A proposed commercial charter: '+terms+' Either authority can refuse or end the arrangement.');
   const political=(location,org,kind,extra={})=>({location,progress:0,political:{org,kind,treaty:key,seconds:300,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority:95,knowledge:charter,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
   b.targets[key+'-propose']=political(src.loc,src.org,'propose-treaty',{other:dest.org,type:'trade',terms});

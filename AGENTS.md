@@ -4,6 +4,8 @@ Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered pa
 
 ## Ordinary play and resuming any campaign — 30 December 2026
 
+Apply [Family names and introductions](FAMILY-NAMES.md) in every campaign. Before assigning a name, including an answer about a previously unnamed surname, check the people, family histories and branches with the private `nameCheck` selection. Use `names` on the introduction for precise attribution. Preserve established kinship and avoid accidental local namesakes.
+
 Follow [Fast turns and books](FAST-TURNS.md) for every PC and NPC, in current and future campaigns. Default to short sections with real page counts and source boundaries. Generate exact prose only when it matters or is requested. Preserve existing editions. Gather missing facts together, stage compatible work once, keep the full interactive presentation and verify the same published save.
 
 Apply [OPT-B](OPT-B.md) to every campaign. Use the private brief’s `selection.taskGuide` when preparing contextual work and combine compatible actions, final witness accounts and arrival artwork in one staged turn. Mark a low-stakes miss as independent only when doing so preserves player direction, the world and each participant’s choices. All normal stops remain the default. Publish the confirmed candidate once. Preserve full interactive panels, subject-aware recall and the existing presentation rules.
