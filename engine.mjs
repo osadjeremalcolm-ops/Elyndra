@@ -1830,7 +1830,7 @@ function manuscriptContents(s,a,x){
   }
   if(!known(ref.source))return null;
   const source=s.world.facts[ref.source],text=ref.excerpt.trim();
-  if(!source?.text.includes(text))return null;
+  if(source?.passage||!source?.text.includes(text))return null;
   const id='fact-excerpt-'+hash([a,ref.source,text]).slice(0,32);
   const existing=s.world.facts[id],quote='“'+text+'”';
   if(existing)return known(id)&&existing.text===quote&&existing.kind===source.kind&&existing.discovery==='narrative'?id:null;
@@ -1881,7 +1881,11 @@ function originalManuscriptPlan(s,a,x){
  // Keep existing flat design IDs byte-for-byte stable.
  const id='original-manuscript-'+hash([a,x.workshop,name,facts,...(parent||sections?[changes]:[])]).slice(0,32);
  const subjectGrade=Math.max(assessment?.subjectGrade??1,b.facts.every(k=>facts.includes(k))?b.subjectGrade:1);
- const scale=Math.max(1,Math.ceil(facts.length/b.facts.length)),seconds=p.seconds*scale,reading=b.seconds*scale;
+ // Workshop recipes count ordinary passages. A condensed section
+ // represents its declared extent even when the synopsis fits on one leaf.
+ const units=facts.reduce((sum,k)=>sum+(s.world.facts[k]?.passage?.leaves??1),0);
+ const capacity=b.facts.reduce((sum,k)=>sum+(s.world.facts[k]?.passage?.leaves??1),0);
+ const scale=Math.max(1,Math.ceil(units/capacity)),seconds=p.seconds*scale,reading=b.seconds*scale;
  if(!Number.isSafeInteger(seconds)||reading>86400)return null;
  const recipe=structuredClone(r),{sections:oldSections,parent:oldParent,edition:oldEdition,review:oldReview,...basis}=b;
  recipe.creation.manuscript={...basis,facts,subjectGrade,seconds:reading,...changes,...review};
@@ -4232,32 +4236,61 @@ export function resolve(s,q,principal){return resolveAction(s,q,principal,false)
 export function resolveCurrent(s,q,principal){
  return currentAction(s,q,principal,false);
 }
-// A contiguous run of explicit authoring requests stays inside this call.
-// The first input and each successful output pass full validation. No caller
-// can edit an intermediate state between its validation and the next action.
-// Keep failures and the exact committed prefix just as separate calls would.
+// Public authoring always validates the opening and every result.
+// Inside a locked file transaction only, a run of disclosures can share
+// the final full-world scan. Every reveal still checks its own authority,
+// fact visibility, revision and possible estate offers on a detached draft.
+// Finish the run before any other kind of command. A failed scan examines
+// the saved prefixes in order, without reissuing a single request.
 export function resolveAuthoring(s,actions,principal){
  return authoringSequence(s,actions,principal,false);
 }
-function authoringSequence(s,actions,principal,checkedOpening){
+function authoringSequence(s,actions,principal,checkedOpening,groupReveals=false){
  if(!Array.isArray(actions)||!actions.length||actions.length>16||
     !Array.from(actions).every(q=>record(q)&&['gm-register','gm-reveal','gm-populate','gm-expand'].includes(q.intent)))
   throw Error('invalid authoring sequence');
- const results=[];
+ const results=[],pending=[];
  let state=s;
  const obsolete=currentRulesReason(s);
  if(obsolete)return {state,results:[{status:'rejected',reason:obsolete}]};
  if(!checkedOpening)validate(s);
+ function finishReveals(){
+  if(!pending.length)return true;
+  try{validate(state);}
+  catch(error){
+   const first=results.length-pending.length;
+   for(const [i,step] of pending.entries()){
+    try{
+     if(i===pending.length-1)throw error;
+     validate(step.after);
+    }catch(e){
+     state=step.before;
+     results.length=first+i;
+     results.push(authoringFailure(e,true));
+     return false;
+    }
+   }
+  }
+  pending.length=0;
+  return true;
+ }
  for(const q of actions){
+  const reveal=groupReveals&&q.intent==='gm-reveal';
+  if(!reveal&&!finishReveals())return {state,results};
   const reject=reason=>({state,result:{status:'rejected',reason}});
   const out=!validId(q.requestId)?reject('request'):Object.hasOwn(state.history,q.requestId)?reject('request-collision'):
-   resolveGM(state,q,principal,reject,false,true,state!==s);
+   resolveGM(state,q,principal,reject,false,true,state!==s,reveal);
   const invalid=currentRulesReason(out.state);
   const result=invalid?{status:'rejected',reason:invalid}:out.result;
+  if(result.status!=='committed'){
+   if(finishReveals())results.push(result);
+   return {state,results};
+  }
+  if(reveal)pending.push({before:state,after:out.state});
   results.push(result);
-  if(result.status!=='committed')break;
   state=out.state;
  }
+ finishReveals();
  return {state,results};
 }
 function currentAction(s,q,principal,validated){
@@ -5229,7 +5262,7 @@ function contextualInstitution(s,q,principal,portable){
  return null;
 }
 function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy,parallelStart,parallelEnd,historical=false,currentOnly=false,joint,personalArt,calendar) {
- if(!validated)validate(s);
+ if(!validated&&!checkedGmStates.has(s))validate(s);
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
  if (!record(q) || typeof q.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(q.requestId) || ['__proto__','constructor','prototype'].includes(q.requestId)) return reject('request');
  if(['gm-register','gm-reveal','gm-populate','gm-expand','persona-reflect'].includes(q.intent))return resolveGM(s,q,principal,reject,false,currentOnly);
@@ -6698,7 +6731,11 @@ function deferredPlayerInheritance(before,state,inputs){
   firstPlayerInheritance(before,state,key,id);
  }
 }
-function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,continuing=false){
+function authoringFailure(e,currentOnly){
+ if(currentOnly&&['legacy-embodiment','legacy-native-law','invalid-native-aptitude'].includes(e.message))return {status:'rejected',reason:e.message};
+ return {status:'rejected',reason:'world-definition',detail:e.message};
+}
+function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,continuing=false,groupReveal=false){
  const reflection=q.intent==='persona-reflect';
  if(reflection?(!authorized(s,principal,q.actorId)||s.actors[q.actorId].agency):!gmAuthorized(s,principal))return reject('unauthorized');
  if(Object.keys(q).some(k=>!['requestId','campaignId','expectedRevision','rulesVersion','intent','inputs',...(reflection?['actorId']:[])].includes(k))||!uint(q.expectedRevision)||!record(q.inputs))return reject('request');
@@ -6830,12 +6867,12 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,cont
   n.history[q.requestId]={fingerprint,result};
   if(n.techniqueRequirements)for(const id of Object.keys(world.historicalAttainment??world.priorExpertise??world.npcDevelopment??{}))
    checkHistoricalFoundations(s,n,id);
-  if(!unpublished){
+  if(!unpublished&&!(groupReveal&&q.intent==='gm-reveal')){
    validate(n);
    if(currentOnly&&q.intent==='gm-register'&&interpretationOnly(n,world.registered.targets))return reject('interpretation-only');
   }
   return {state:n,result};
- }catch(e){if(unpublished)throw e;if(currentOnly&&['legacy-embodiment','legacy-native-law','invalid-native-aptitude'].includes(e.message))return reject(e.message);return {state:s,result:{status:'rejected',reason:'world-definition',detail:e.message}};}
+ }catch(e){if(unpublished)throw e;return {state:s,result:authoringFailure(e,currentOnly)};}
 }
 // Internal fresh-world authoring only: the constructor exclusively owns this
 // unpublished state and discards it on any error. Preserve ordinary request
@@ -11529,10 +11566,10 @@ export function transact(path,q,principal,options) {
  if(r.status!==0) throw Object.assign(Error(r.stderr||'transaction interrupted'),{code:'TRANSACTION_FAILED'});
  return JSON.parse(r.stdout);
 }
-// Only the fresh, validated JSON tree owned by lockedTransaction may enter
-// an opening authoring group without a second full pass. Freeze it before
-// calling the host: a nested edit between validation and use must never be
-// possible. Every changed draft still goes through resolveGM's validation.
+// Hold only deeply immutable, checked snapshots during this synchronous
+// file transaction. No state supplied by a caller, edited copy, other
+// journal, revision number or frozen lookalike can act as a credential.
+const checkedGmStates=new WeakSet();
 function freezeOpening(value){
  if(!value||typeof value!=='object')return;
  Object.freeze(value);
@@ -11541,14 +11578,40 @@ function freezeOpening(value){
 export function lockedGmTransaction(path,q,principal,operation){
  return lockedTransaction(path,q,principal,undefined,(s,b,p)=>{
   freezeOpening(s);
-  let available=true;
+  checkedGmStates.add(s);
+  // Retain at most the initial snapshot and one handoff. A detached
+  // journal can still share the original, already frozen receipt trees.
+  let handoff;
+  function hold(state){
+   Object.freeze(state);
+   for(const key of Object.keys(state))if(key!=='history')freezeOpening(state[key]);
+   Object.freeze(state.history);
+   for(const id of Object.keys(state.history)){
+    if(state.history[id]!==s.history[id])freezeOpening(state.history[id]);
+   }
+   if(handoff)checkedGmStates.delete(handoff);
+   handoff=state;
+   checkedGmStates.add(state);
+  }
+  let available=true,live=true;
   function openingAuthoring(state,actions,who){
    if(!available||state!==s||who!==p)throw Error('invalid opening scope');
    available=false;
-   return authoringSequence(s,actions,p,true);
+   return authoringSequence(s,actions,p,true,true);
   }
-  try{return operation(s,b,p,openingAuthoring);}
-  finally{available=false;}
+  function group(state,actions,who,continues){
+   if(!live||who!==p)throw Error('invalid authoring scope');
+   const out=authoringSequence(state,actions,p,state===s||handoff!==undefined&&state===handoff,true);
+   if(continues&&out.state!==state&&out.results.at(-1).status==='committed')hold(out.state);
+   return out;
+  }
+  try{return operation(s,b,p,openingAuthoring,group);}
+  finally{
+   available=live=false;
+   checkedGmStates.delete(s);
+   if(handoff)checkedGmStates.delete(handoff);
+   handoff=undefined;
+  }
  });
 }
 export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=resolveCurrent) {

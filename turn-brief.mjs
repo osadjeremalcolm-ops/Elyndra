@@ -3,7 +3,9 @@ import {economicLeads} from './economic-history.mjs';
 // Trusted GM only. The caller supplies a decoded current campaign. Never add
 // this projection to a player response, a receipt or a saved fact.
 import {currentRulesReason,passageOutlook,nativeProgressionReport} from './engine.mjs';
-import {gmContext} from './world-registry.mjs';
+import {gmAuthorized,gmContext} from './world-registry.mjs';
+import {disclosedPeople} from './character-presentation.mjs';
+import {socialHistory} from './campaign-history.mjs';
 import {resumeMemory,gmJudgement} from './scene-memory.mjs';
 import {activeControl,activeSurrender,surrenderOffers} from './combat.mjs';
 import {recoveryView} from './combat-timing.mjs';
@@ -123,12 +125,91 @@ function trainingPreview(s,actorId,targetId){
  return unmet?{status:'foundation',unmet}:{status:'unavailable'};
 }
 
+// Private lookup over an already decoded current campaign. Search only the
+// viewpoint's knowledge and conversations. A named speaker narrows both
+// sets. Sharing a location alone never establishes a witness or consent.
+export function focusedRecall(s,actorId,lookup){
+ const obsolete=currentRulesReason(s);
+ if(obsolete)throw Error(obsolete);
+ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x);
+ if(!gmAuthorized(s,'gm')||!id(actorId)||!Object.hasOwn(s.actors,actorId)||s.actors[actorId].agency)
+  throw Error('unauthorized');
+ const only=['ids','queries','actorIds','speakerId','limit','budget'];
+ if(!lookup||typeof lookup!=='object'||Array.isArray(lookup)||Object.keys(lookup).some(k=>!only.includes(k)))
+  throw Error('invalid lookup');
+ const {ids=[],queries=[],actorIds=[],speakerId,budget=4600}=lookup;
+ const list=(a,n,f)=>Array.isArray(a)&&a.length<=n&&Array.from(a).every(f)&&new Set(a).size===a.length;
+ const within=(n,max)=>Number.isSafeInteger(n)&&n>=1&&n<=max;
+ if(!list(ids,32,k=>id(k)&&k.startsWith('fact-')&&k.length>5)||
+    !list(queries,8,q=>typeof q==='string'&&q.trim()&&q.length<=100)||!ids.length&&!queries.length||
+    !list(actorIds,6,id)||speakerId!==undefined&&!id(speakerId)||!within(budget,12000))
+  throw Error('invalid lookup');
+ const {limit=Math.max(8,ids.length)}=lookup;
+ if(!within(limit,32))throw Error('invalid lookup limit');
+ const viewer=s.actors[actorId],cast=new Set(actorIds);
+ if(speakerId!==undefined&&speakerId!==actorId)cast.add(speakerId);
+ const names=cast.size?disclosedPeople(s,actorId):null;
+ if(cast.size>6||[...cast].some(k=>k===actorId||!names.has(k)||s.actors[k]?.location!==viewer.location))
+  throw Error('invalid scene participants');
+ const holders=new Map([actorId,...cast].map(k=>[k,new Set(s.actors[k].knowledge)]));
+ const eligible=k=>holders.get(actorId).has(k)&&Object.hasOwn(s.world.facts,k)&&
+   (speakerId===undefined||holders.get(speakerId).has(k));
+ const fold=x=>x.normalize('NFC').toLowerCase();
+ const terms=[...new Set(queries.map(q=>fold(q.trim())))],hits=terms.map(()=>[]);
+ const ordered=new Set(ids.filter(eligible));
+ function match(row,body){
+  const line=fold(body);
+  terms.forEach((q,i)=>{if(line.includes(q))hits[i].push(row);});
+ }
+ if(terms.length){
+  for(const k of holders.get(actorId)){
+   if(ordered.has(k)||!eligible(k))continue;
+   match(k,k+'\n'+s.world.facts[k].text);
+  }
+  for(const {result:r} of socialHistory(s)){
+   const d=r.social?.dialogue;
+   if(!d||d.speaker!==actorId&&d.npc!==actorId||
+      speakerId!==undefined&&d.speaker!==speakerId&&d.npc!==speakerId)continue;
+   const {speaker,npc,utterance,reply}=d;
+   match({revision:r.revision,speaker,npc,utterance,...(reply?{reply}:{})},utterance+'\n'+(reply??''));
+  }
+ }
+ // Registration revision and learning order can differ. Interleave the
+ // newest evidence for each topic so a common term cannot crowd out a rare one.
+ const revision=x=>typeof x==='string'?s.world.facts[x].revision:x.revision;
+ for(const rows of hits)rows.sort((a,b)=>revision(a)-revision(b));
+ for(let i=1;hits.some(rows=>rows.length>=i);i++)
+  for(const rows of hits)if(rows.length>=i)ordered.add(rows.at(-i));
+ const facts=[],dialogue=[],moreFacts=[],moreDialogue=[],unavailable=ids.filter(k=>!eligible(k));
+ let left=budget;
+ for(const row of ordered){
+  const isFact=typeof row==='string',f=isFact?s.world.facts[row]:row;
+  const length=isFact?f.text.length:f.utterance.length+(f.reply?.length??0);
+  // Never present half a correction or quote. Oversize records remain
+  // addressable by ID or receipt revision, even when no prose fits.
+  if(length>left||facts.length+dialogue.length>=limit){
+   if(isFact&&moreFacts.length<32)moreFacts.push(row);
+   if(!isFact&&moreDialogue.length<8)moreDialogue.push(f.revision);
+   continue;
+  }
+  left-=length;
+  if(!isFact){dialogue.push(f);continue;}
+  const {entityId,kind,discovery,revision,sceneAt,text}=f;
+  const knownBy=[...holders.keys()].filter(k=>holders.get(k).has(row));
+  facts.push({id:row,entityId,kind,discovery,revision,...(f.passage?{synopsis:true,leaves:f.passage.leaves}:{}),...(sceneAt!==undefined?{sceneAt}:{}),text,knownBy});
+ }
+ const {campaignId,rulesVersion,revision:current,time}=s;
+ return {campaignId,rulesVersion,actorId,revision:current,time,location:viewer.location,
+  ...(speakerId!==undefined?{speakerId}:{}),facts,dialogue,unavailable,
+  remaining:ordered.size-facts.length-dialogue.length,moreFacts,moreDialogue};
+}
+
 export function turnBrief(s,actorId,selection={}){
  const obsolete=currentRulesReason(s);
  if(obsolete)throw Error(obsolete);
  if(s.actors[actorId]?.agency)throw Error('unauthorized');
  if(!selection||typeof selection!=='object'||Array.isArray(selection))throw Error('invalid play selection');
- const {lineageActor,trainingTarget,worldbuilding,wealth,nativeQuote,taskGuide,...query}=selection;
+ const {lineageActor,trainingTarget,worldbuilding,wealth,nativeQuote,taskGuide,lookup,...query}=selection;
  const {campaignId,rulesVersion,revision,time,play}=gmContext(s,'gm',actorId,{play:query});
  const {location,date,grounding,events,settlements,surroundings,places,leads,sources}=play;
  const evidenceView=evidence(s,actorId,grounding??{people:[],facts:[]},selection.topics);
@@ -136,6 +217,8 @@ export function turnBrief(s,actorId,selection={}){
  const people=play.people.filter(p=>cast.has(p.id)).map(({id,voice,portrayal,goals})=>({id,voice,portrayal,goals}));
  const {region,realm,habitat,local}=surroundings??{};
  const privateGM={judgement:gmJudgement,people,events,settlements,region,realm,
+  ...(lookup!==undefined?{lookup:focusedRecall(s,actorId,
+   lookup&&typeof lookup==='object'&&!Array.isArray(lookup)?{actorIds:selection.actorIds,...lookup}:lookup)}:{}),
   ...(lineageActor!==undefined?{lineage:lineageGuide(s,lineageActor)}:{}),
   ...(play.connections?{connections:play.connections}:{}),
   ...(play.era?{era:play.era}:{}),

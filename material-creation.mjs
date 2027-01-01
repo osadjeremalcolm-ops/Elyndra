@@ -150,12 +150,15 @@ export function writingCapacity(s,a,stationery){
  if(item?.kind!=='material'||Object.values(item.appraisal??{}).some(k=>!s.actors[a].knowledge.includes(k)))return 0;
  return itemFunctionValue(item,'writing-capacity',stationery);
 }
+// A synopsis occupies the same leaves as its represented section. An
+// ordinary passage still uses its actual length. Reuse both measures in
+// study, design, supplies and revalidation of a completed personal copy.
 export function manuscriptLayout(s,facts,excerpts={}){
  let leaves=0;
  for(const id of facts){
-  const text=(s.world?.facts?.[id]??excerpts[id])?.text;
-  if(!text)return null;
-  leaves+=Math.ceil(text.length/800);
+  const f=s.world?.facts?.[id]??excerpts[id];
+  if(!f?.text)return null;
+  leaves+=f.passage?.leaves??Math.ceil(f.text.length/800);
  }
  return {leaves,seconds:leaves*300,study:leaves*60};
 }

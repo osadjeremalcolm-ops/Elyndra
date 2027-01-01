@@ -1,4 +1,5 @@
-import {expandTasks,preflightTasks} from './opt-tasks.mjs';
+import {expandBooks,deskView} from './book-turn.mjs';
+import {expandTasks,preflightTasks,taskGuide} from './opt-tasks.mjs';
 import {appendAccount,validateFlow,routeTurn,incidentalMiss} from './turn-flow.mjs';
 import {withPassage} from './passage-context.mjs';
 import {passageReview} from './passage-review.mjs';
@@ -13,9 +14,9 @@ import {renderChatPanel} from './gameplay-renderer.mjs';
 import {readFileSync,realpathSync,lstatSync,mkdirSync,copyFileSync,writeFileSync,constants} from 'node:fs';
 import {join,basename} from 'node:path';
 import {lineageChanges} from './lineage-awareness.mjs';
-import {turnBrief} from './turn-brief.mjs';
+import {turnBrief,focusedRecall} from './turn-brief.mjs';
 import {pathToFileURL} from 'node:url';
-import {passageOutlook,waitDuration,lockedTransaction,lockedGmTransaction,withTransactionLock, resolveAuthoring,resolveEncounter, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
+import {passageOutlook,waitDuration,lockedGmTransaction,withTransactionLock, resolveAuthoring,resolveEncounter, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
 import {sceneHeading,inspectSceneState,gmPlayerStep,reconcileGmSteps,localContextualChange,localInstitutionChanges,personalMilestoneChanged} from './gameplay.mjs';
 import {inspectGmContext} from './bridge.mjs';
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
@@ -260,6 +261,8 @@ export function runGmBatch(s,batch){
 }
 function resolveBatch(s,batch,openingAuthoring){
  const obsolete=currentRulesReason(s);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete,...scope(s)}};
+ const books=expandBooks(s,batch);
+ batch=books.batch;
  const tasks=Array.isArray(batch?.commands)&&batch.commands.some(x=>x?.task)?batch.commands:null;
  batch=expandCommands(batch);
  const single=object(batch)&&Object.hasOwn(batch,'attempt');
@@ -282,6 +285,13 @@ function resolveBatch(s,batch,openingAuthoring){
   if(decision==='omit'){route.omit(step);continue;}
   const q={...step.action,expectedRevision:n.revision};
   if(Object.hasOwn(n.history,q.requestId)){steps.push({requestId:q.requestId,status:'rejected',reason:'request-collision'});stop='rejected';break;}
+  if(books.checks?.has(q.requestId)){
+   try{books.checks.get(q.requestId)(n);}
+   catch(error){
+    steps.push({requestId:q.requestId,status:'rejected',reason:error.message});
+    stop='rejected';break;
+   }
+  }
   // Only consecutive zero-time authorship can share a validation boundary.
   // No player/NPC action crosses a stop. A rejected suffix never runs.
   if(gmAuthoring.has(q.intent)){
@@ -291,11 +301,11 @@ function resolveBatch(s,batch,openingAuthoring){
    if(inline)provisional={state:n,index:steps.length};
    const actions=[];
    for(let j=i;j<batch.steps.length&&gmAuthoring.has(batch.steps[j].action.intent);j++){
-    if(j>i&&(inline||registrations.has(batch.steps[j].action.requestId)||route.decide(batch.steps[j])!=='run'))break;
+    if(j>i&&(inline||books.checks?.has(batch.steps[j].action.requestId)||registrations.has(batch.steps[j].action.requestId)||route.decide(batch.steps[j])!=='run'))break;
     actions.push({...batch.steps[j].action,expectedRevision:n.revision+actions.length});
    }
    i+=actions.length-1;
-   const {state,results}=n===s&&openingAuthoring?openingAuthoring(n,actions,'gm'):resolveAuthoring(n,actions,'gm');
+   const {state,results}=openingAuthoring?openingAuthoring(n,actions,'gm',i+1<batch.steps.length):resolveAuthoring(n,actions,'gm');
    n=state;checked=true;
    for(const [j,r] of results.entries()){
     const command=actions[j];
@@ -367,7 +377,12 @@ function resolveBatch(s,batch,openingAuthoring){
   return (r.gameplayActivity?.steps??[requestId]).map(k=>n.history[k]);
  });
  return {state:n,result:{status:n===s?'rejected':'committed',stop,...scope(n),location:actor.location,
+  ...(books.review?.length?{books:knownWorks(books,steps)}:{}),
   ...(n!==s?{gmGuide,...narrationGrounding(n,batch.actorId,{},practice)}:{}),steps,facts,...(route.omitted.length?{omitted:route.omitted}:{})}};
+}
+function knownWorks(books,steps){
+ const committed=new Set(steps.filter(x=>x.status==='committed').map(x=>x.requestId));
+ return books.review.filter(x=>committed.has(x.receipt));
 }
 // Read back only exact committed requests. Never infer the reason an
 // uncommitted suffix stopped, or claim the latest scene is the old scene.
@@ -375,7 +390,8 @@ function resolveBatch(s,batch,openingAuthoring){
 export function reconcileGmBatch(s,batch,principal){
  const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  if(!gmAuthorized(s,principal))throw Error('unauthorized GM batch');
- batch=expandCommands(batch);
+ const books=expandBooks(s,batch,true);
+ batch=expandCommands(books.batch);
  const single=object(batch)&&Object.hasOwn(batch,'attempt');
  if(single)batch=expandAttempt(s,batch);
  batchIds(s,batch);
@@ -422,7 +438,7 @@ export function reconcileGmBatch(s,batch,principal){
   return report;
  });
  if(single&&steps.length)compactAuthoring(steps);
- return {status:steps.length?'confirmed':'unconfirmed',committed:steps.length,requested:batch.steps.length,steps,endRevision:revision,currentRevision:s.revision,unconfirmedRequests:pending,...(route.omitted.length?{omitted:route.omitted}:{})};
+ return {status:steps.length?'confirmed':'unconfirmed',committed:steps.length,requested:batch.steps.length,steps,endRevision:revision,currentRevision:s.revision,unconfirmedRequests:pending,...(books.review?.length?{books:knownWorks(books,steps)}:{}),...(route.omitted.length?{omitted:route.omitted}:{})};
 }
 // Conditional durable providers use the existing snapshot/replace contract.
 // One mechanical batch, one replacement, and no second resolution even if
@@ -464,6 +480,12 @@ function renewalStatus(s,actorId){
 function turnReport(result){
  const {gmGuide,grounding,steps,...head}=result;
  if(!steps)return head;
+ // Do not echo an entire manuscript into the model's context. The
+ // private result retains every new fact and every receipt for inspection.
+ if(head.books&&head.facts?.some(f=>f.passage)){
+  head.facts=head.facts.filter(f=>!f.passage);
+  head.sectionCount=result.facts.length-head.facts.length;
+ }
  const view=steps.map(step=>{
   const registered=step.world?.registered;
   if(!registered)return step;
@@ -479,16 +501,13 @@ function turnReport(result){
   }))};
 }
 function lockedBatch(path,batch,staging=false,capture){
- const first=batch?.commands?.[0]??batch?.steps?.[0]?.action;
- const operation=(s,q,p,openingAuthoring)=>{
+ const operation=(s,q,p,openingAuthoring,group)=>{
   if(staging&&!gmAuthorized(s,p))throw Error('unauthorized GM turn');
-  const out=withParsedHistory(s,()=>resolveBatch(s,q,openingAuthoring));
+  const out=withParsedHistory(s,()=>resolveBatch(s,q,group));
   if(capture)capture(s.actors[q.actorId].location,out.state);
   return out;
  };
- // Only initial authoring can reuse the validated opening.
- return first&&!first.task&&!gmAuthoring.has(first.intent)?
-  lockedTransaction(path,batch,'gm',undefined,operation):lockedGmTransaction(path,batch,'gm',operation);
+ return lockedGmTransaction(path,batch,'gm',operation);
 }
 export function lockedHostBatch(path,batch,principal){
  if(principal!=='gm')throw Error('unauthorized GM batch');
@@ -536,6 +555,9 @@ function turnPanels(s,origin,batch,result,{receipt={},scene,sceneAfter}){
 // with an optimistic version check. Never edit the source, retry a batch,
 // replace a prior stage or use a private report as a save.
 export function stageTurn(source,campaignId,directory,batch,presentation={}){
+ return stageLocal(source,campaignId,directory,batch,presentation);
+}
+function stageLocal(source,campaignId,directory,batch,presentation={},retain){
  presentationPlan(presentation);
  if(!id(campaignId)||batch?.campaignId!==campaignId||!id(batch.actorId)||!Number.isSafeInteger(batch.expectedRevision))
   throw Error('invalid turn scope');
@@ -551,6 +573,9 @@ export function stageTurn(source,campaignId,directory,batch,presentation={}){
  let origin,final;
  const result=withTransactionLock(file,()=>lockedBatch(file,batch,true,(from,s)=>{origin=from;final=s;}));
  remember('result.json',result);
+ // Keep the validated result private. Bind it to the exact bytes the
+ // transaction wrote, never to a later untrusted read of the staging path.
+ if(retain&&result.status==='committed')retain(final);
  const preview=result.status==='committed'?
   turnPanels(final,origin,batch,result,presentation):'';
  return {report:turnReport(result),preview};
@@ -559,11 +584,29 @@ function printTurn(report,preview){
  console.log(JSON.stringify(report));
  if(preview)process.stdout.write(preview);
 }
-function stageRequest(path,campaignId,directory,input){
+function stageRequest(path,campaignId,directory,input,retain){
  if(object(input?.batch)&&Object.keys(input).some(k=>!['batch','presentation'].includes(k)))throw Error('ambiguous turn request');
- return object(input?.batch)?stageTurn(path,campaignId,directory,input.batch,input.presentation):stageTurn(path,campaignId,directory,input);
+ return object(input?.batch)?stageLocal(path,campaignId,directory,input.batch,input.presentation,retain):
+  stageLocal(path,campaignId,directory,input,undefined,retain);
+}
+// One lightweight read for a specific question. The ordinary opening
+// brief is still the source of full scene grounding and private guidance.
+export function focusTurn(s,{actorId,lookup,book,guide,...other}){
+ if(Object.keys(other).length||!gmAuthorized(s,'gm')||!id(actorId)||!Object.hasOwn(s.actors,actorId)||
+    s.actors[actorId].agency||currentRulesReason(s))throw Error('invalid focus');
+ const a=s.actors[actorId],health=a.living?.health;
+ if(Array.isArray(guide?.commands)&&guide.commands.some(c=>c?.book)){
+  const plan=expandBooks(s,{actorId,expectedRevision:s.revision,commands:guide.commands});
+  guide={...guide,commands:plan.batch.commands};
+ }
+ return {actorId,campaignId:s.campaignId,rulesVersion:s.rulesVersion,...scope(s),location:a.location,
+  ...(health?{hp:health.hp,stamina:health.stamina}:{}),
+  ...(lookup!==undefined?{recall:focusedRecall(s,actorId,lookup)}:{}),
+  ...(book!==undefined?{book:deskView(s,actorId,book)}:{}),
+  ...(guide!==undefined?{guide:taskGuide(s,actorId,guide)}:{})};
 }
 function readRequest(s,mode,input){
+ if(mode==='focus')return {report:focusTurn(s,input)};
  if(mode==='brief'){
   const {actorId,selection,presentation}=input;
   if(presentation!==undefined&&presentation?.panel!=='scene')throw Error('invalid opening panel');
@@ -589,13 +632,19 @@ export function createGmSession(path,campaignId){
   if(!lstatSync(path).isFile())throw Error('invalid session source');
   const bytes=mode==='turn'&&pending===undefined?null:readFileSync(path);
   if(pending!==undefined){
-   if(bytes.equals(pending))pending=undefined;
+   if(bytes.equals(pending.bytes)){
+    cached=bytes;
+    s=pending.state;
+    pending=undefined;
+   }
    else if(mode!=='reconcile')throw Error('publication pending: confirm or reconcile before continuing');
   }
   if(mode==='turn'){
-   const staged=stageRequest(path,campaignId,directory,request);
-   if(staged.report.status==='committed')pending=readFileSync(join(directory,basename(path)));
-   return staged;
+   const staged=stageRequest(path,campaignId,directory,request,state=>{
+    pending={state,bytes:Buffer.from(JSON.stringify(state))};
+    if(!pending.bytes.equals(readFileSync(join(directory,basename(path)))))throw Error('staged candidate changed');
+   });
+   return structuredClone(staged);
   }
   if(!cached?.equals(bytes)){
    s=decode(bytes.toString('utf8'),campaignId);
@@ -625,7 +674,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  }else if(mode==='turn'){
   const {report,preview}=stageRequest(path,campaignId,directory,JSON.parse(readFileSync(0,'utf8')));
   printTurn(report,preview);
- }else if(['brief','panel','reconcile'].includes(mode)){
+ }else if(['brief','panel','reconcile','focus'].includes(mode)){
   const {report,preview}=readRequest(decode(readFileSync(path,'utf8'),campaignId),mode,JSON.parse(readFileSync(0,'utf8')));
   if(mode==='panel')process.stdout.write(preview);
   else printTurn(report,preview);
