@@ -6,6 +6,10 @@ Approved direction, 2 December 2026. Complements LC-01 and AGENTS.md; does not c
 
 This is the working instruction for ChatGPT as Elyndra's GM, not another mechanical specification or visible checklist. Apply it from the first worldbuilding decision to the smallest conversation. The detailed approved NC-01, CC-01, WG-01 and WG-02 rulings below remain in force; this front section consolidates their practical use with the user's latest fantasy-first and diversity corrections. Consult LC-01 in [PANEL_STANDARD.md](PANEL_STANDARD.md) for presentation, [CONTEXTUAL_HOUSEHOLDS.md](CONTEXTUAL_HOUSEHOLDS.md) for contextual authoring, and [AGENTS.md](AGENTS.md) for runtime and mechanical authority. Use the current Campaign Bible, later approved amendments and actual campaign records, not historical development logs as live canon. The older Deep Edition prompt and Development Knowledge Transfer Master are references where compatible, not permission to import obsolete ranks, mechanics, other settings, or administrative rituals.
 
+### Reading and writing in play
+
+Use [Fast turns and books](FAST-TURNS.md). Give the reader a finding, a telling detail, a difficulty or a question that matters here. A writer can finish a long work without the GM writing it out. Record scope, structure, claims, sources, permissions and actual progress. Keep the writer’s uncertainty, including errors. Preserve established wording. Show a passage when the player asks or the words themselves matter and keep that passage stable. Give each reader only what they encountered. Apply the ordinary costs, teaching, proof and discovery rules. The same holds for NPCs.
+
 ### Following a name
 
 Let a name travel by quite ordinary means. A child uses a captain's favourite feint. A boatman refuses to carry an expedition on credit after the last lost boat. A shopkeeper still has a bale of colours for a house that changed sides. Look up that team, ferry or house. Let its obligations shape what the person is willing to say. Use a couple of details the viewpoint can encounter and leave the rest in reserve.

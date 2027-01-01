@@ -169,6 +169,22 @@ export function skillRecognitionView(s,actorId){
  }
  return {...(attainments.length?{skillAttainments:attainments}:{}),...(epithets.length?{skillEpithets:epithets}:{})};
 }
+function validatePassage(s,k,f){
+ const p=f.passage,e=s.world.entities[f.entityId];
+ if(!only(f,['entityId','text','kind','discovery','revision','passage'])||f.discovery!=='narrative'||
+    !only(p,['number','leaves','title','kind','buildsOn','location'])||
+    !uint(p.number)||p.number<1||p.number>32||k!=='fact-'+f.entityId+'-part-'+p.number||
+    !uint(p.leaves)||p.leaves<Math.ceil(f.text.length/800)||p.leaves>1440||
+    !text(p.title)||p.title.length>80||!['record','instruction','observation','experiment','hypothesis','question'].includes(p.kind)||
+    own(p,'buildsOn')&&(!list(p.buildsOn,v=>uint(v)&&v>0&&v<p.number)||!p.buildsOn.length)||
+    e.revision!==f.revision||!['desk-draft','shelf-work'].includes(e.kind)||
+    (e.kind==='shelf-work'?!id(p.location):own(p,'location')||e.links.length!==1||e.links[0].kind!=='actor'))
+  throw Error('invalid manuscript passage');
+ if(p.number>1){
+  const prior=s.world.facts['fact-'+f.entityId+'-part-'+(p.number-1)]?.passage;
+  if(!prior||prior.location!==p.location)throw Error('invalid manuscript order');
+ }
+}
 export function validateRegistry(s){
  validateHomelands(s);
  validateChronicles(s);
@@ -185,7 +201,8 @@ export function validateRegistry(s){
  for(const [k,f] of Object.entries(w.facts)){
   if(own(f,'ranking'))validateRanking(s,f,rankings);
   if(own(f,'publicDate')&&!validPublicDate(s,f))throw Error('invalid public date');
-  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','sceneAt','publicDate','ranking','method','finding','creationAppraisal','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','sceneAt','publicDate','ranking','method','finding','creationAppraisal','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting','passage'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(own(f,'passage'))validatePassage(s,k,f);
   if(own(f,'sceneAt')&&(!only(f,['entityId','text','kind','discovery','revision','sceneAt'])||
      f.kind!=='fact'||f.discovery!=='narrative'||!uint(f.sceneAt)||f.sceneAt>s.time))
    throw Error('invalid scene observation');
