@@ -6,6 +6,8 @@ This is the single presentation standard for Elyndra development reports and gam
 
 ## Gameplay panels in chat
 
+For a series of compatible checks, use the renderer’s shared engraved frame. It retains each confirmed check in order, including unsuccessful attempts, exact modifiers, earned practice and individual interactive disclosures. Send the whole preview once. Use the original renderer fallback for specialised or mixed receipts. Private encounter judgements, independent readings and witness records stay outside the preview.
+
 **Use the existing templates on every campaign and every return to play.** This section governs gameplay presentation, including after a development discussion or a change of chat. It takes precedence over older HUD examples, the engineering reference, handoff illustrations and generic text fallbacks. The character record stays available on request. It does not stay open over ordinary dialogue.
 
 1. Read the current viewpoint, clock, last observation and exchange. On entry or resume, show the scene once at that instant. A place change or material change of circumstances can warrant another scene. Do not replay the last turn or its gains. Continue conversation without repeating the frame for each line.

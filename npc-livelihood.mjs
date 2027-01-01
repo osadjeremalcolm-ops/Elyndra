@@ -1,5 +1,5 @@
 import {nextStreamBoundary} from './income-streams.mjs';
-import {clockPreview,targetsAt} from './validation-targets.mjs';
+import {clockPreview,targetsAt,readGroups} from './validation-targets.mjs';
 import {opportunityAvailable} from './world-routines.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {civicGoals} from './economic-decisions.mjs';
@@ -95,17 +95,32 @@ export function localCraftRequirements(s,a,t){
  if(recognition)need.recognition=combinedRecognition(s.economy.professions[d.profession],need.recognition,recognition);
  return need;
 }
+// Preserve registry order and simultaneous memberships. This reverse
+// lookup belongs to one read only. Roles, duties and funds stay live.
+export function employerMemberships(s,a){
+ const groups=readGroups(s);
+ if(!groups)return Object.keys(s.organisations??{}).filter(id=>s.organisations[id].members?.[a]);
+ let byActor=groups.get(employerMemberships);
+ if(!byActor){
+  byActor=new Map();
+  for(const [org,o] of Object.entries(s.organisations??{}))for(const [id,m] of Object.entries(o.members??{})){
+   if(!m)continue;
+   if(!byActor.has(id))byActor.set(id,[]);
+   byActor.get(id).push(org);
+  }
+  groups.set(employerMemberships,byActor);
+ }
+ return byActor.get(a)??[];
+}
 export function livelihoodGoals(s,a){
  const actor=s.actors[a],n=actor.agency;
  if(!actor.living.health.hp||annihilatedLocation(s,actor.location))return [];
  const out=n.livelihood?policyGoals(s,a,a,n.livelihood):[];
  // The same live memberships determine both institutional work and
- // district tenders. Keep registration order and rebuild at each choice.
- const memberships=[];
- for(const owner in s.organisations){
+ // district tenders.
+ const memberships=employerMemberships(s,a);
+ for(const owner of memberships){
   const o=s.organisations[owner];
-  if(!o.members?.[a]||!Object.hasOwn(s.organisations,owner))continue;
-  memberships.push(owner);
   if(o.livelihood)out.push(...policyGoals(s,a,owner,o.livelihood));
  }
  if(s.economy?.circulation?.version===1){

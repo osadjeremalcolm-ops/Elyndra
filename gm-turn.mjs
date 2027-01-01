@@ -1,7 +1,7 @@
 import {checkFamilyName} from './family-names.mjs';
 import {expandBooks,deskView} from './book-turn.mjs';
-import {expandTasks,preflightTasks,taskGuide} from './opt-tasks.mjs';
-import {appendAccount,validateFlow,routeTurn,incidentalMiss} from './turn-flow.mjs';
+import {expandTasks,preflightTasks,taskGuide,sceneTasks} from './opt-tasks.mjs';
+import {appendAccount,validateFlow,routeTurn,incidentalMiss,finishedInterval,settledContest,sceneBoundary} from './turn-flow.mjs';
 import {withPassage} from './passage-context.mjs';
 import {passageReview} from './passage-review.mjs';
 import {civicScene} from './civilisation.mjs';
@@ -208,19 +208,51 @@ function expandCommands(batch){
  if(!Array.isArray(accounts)||accounts.length>8)throw Error('invalid scene accounts');
  const steps=expandTasks(commands,actorId).map(command=>{
   if(!object(command))throw Error('invalid compact command');
-  const {principal,options,passage,practiceWith,after,onMiss,...a}=command;
+  const {principal,options,passage,practiceWith,after,onMiss,onLimit,...a}=command;
   if(['campaignId','expectedRevision','rulesVersion'].some(k=>Object.hasOwn(a,k)))throw Error('conflicting command scope');
   const player=!gmAuthoring.has(a.intent)&&!Object.hasOwn(a,'actorId');
   return {principal,action:{...scope,...(player?{actorId}:{}),...a},
-   ...(after!==undefined?{after}:{}),...(onMiss!==undefined?{onMiss}:{}),
+   ...(after!==undefined?{after}:{}),...(onMiss!==undefined?{onMiss}:{}),...(onLimit!==undefined?{onLimit}:{}),
    ...(options!==undefined?{options}:{}),...(practiceWith!==undefined?{practiceWith}:{}),...(passage!==undefined?{passage}:{})};
  });
  if(account!==undefined)appendAccount(steps,scope,account,id);
  for(const record of accounts)appendAccount(steps,scope,record,id);
  return {campaignId,actorId,expectedRevision,steps};
 }
+// A scene describes a bounded sequence of explicit GM decisions. Compile
+// every section first so malformed later commands cannot spend an earlier
+// action. One dependency cursor, receipt stream and validation scope. Never
+// resolve sections separately or infer their starting revisions.
+const scenePlan=Symbol('compiled scene');
+function prepareBatch(s,input,replay=false){
+ if(!object(input)||!Object.hasOwn(input,'scene')){
+  const books=expandBooks(s,input,replay);
+  let batch=books.batch;
+  const commands=batch?.commands;
+  batch=expandCommands(batch);
+  const single=object(batch)&&Object.hasOwn(batch,'attempt');
+  if(single)batch=expandAttempt(s,batch);
+  return {books,batch,single,commands};
+ }
+ const {scene,taskTemplates,campaignId,actorId,rulesVersion,expectedRevision,...extra}=input;
+ if(Object.keys(extra).length||!Array.isArray(scene)||!scene.length||scene.length>16)throw Error('invalid GM scene');
+ const head={campaignId,actorId,rulesVersion,expectedRevision};
+ const steps=[],commands=[],books={checks:new Map(),review:[]};
+ for(const part of sceneTasks(scene,taskTemplates)){
+  if(!object(part)||Object.keys(part).some(k=>!['commands','account','accounts'].includes(k)))
+   throw Error('invalid scene section');
+  const group=expandBooks(s,{...head,...part},replay);
+  const compiled=expandCommands(group.batch);
+  if(!compiled.steps?.length||compiled.steps.length+steps.length>96)throw Error('invalid scene length');
+  steps.push(...compiled.steps);
+  commands.push(...group.batch.commands??[]);
+  if(group.review)books.review.push(...group.review);
+  for(const [key,check] of group.checks??[])books.checks.set(key,check);
+ }
+ return {batch:{campaignId,actorId,expectedRevision,steps,[scenePlan]:true},commands,books,single:false};
+}
 function batchIds(s,batch){
- if(!object(batch)||batch.campaignId!==s.campaignId||!id(batch.actorId)||!s.actors[batch.actorId]||s.actors[batch.actorId].agency||!Number.isSafeInteger(batch.expectedRevision)||!Array.isArray(batch.steps)||batch.steps.length<1||batch.steps.length>16)throw Error('invalid GM batch');
+ if(!object(batch)||batch.campaignId!==s.campaignId||!id(batch.actorId)||!s.actors[batch.actorId]||s.actors[batch.actorId].agency||!Number.isSafeInteger(batch.expectedRevision)||!Array.isArray(batch.steps)||batch.steps.length<1||batch.steps.length>(batch[scenePlan]?96:16))throw Error('invalid GM batch');
  // Validate all explicit commands before starting. No hidden choices, generated
  // request IDs, automatic retries, or implicit time passage.
  const ids=new Set();
@@ -237,7 +269,7 @@ function batchIds(s,batch){
   else if(directNpc(s,step.action,step.principal)){if(step.options!==undefined)throw Error('invalid NPC decision scope');}
   else if(step.action.actorId!==batch.actorId||![s.actors[batch.actorId].controller,'gm'].includes(step.principal)||step.principal==='gm'&&typeof step.action.inputs?.npcDecision!=='boolean'||step.options!==undefined&&!object(step.options))throw Error('invalid player scope');
  }
- validateFlow(batch.steps,gmAuthoring);
+ validateFlow(batch.steps,gmAuthoring,batch[scenePlan]);
  return ids;
 }
 function stepReport(q,author,npcDecision,r,entry,actorId,history){
@@ -263,16 +295,13 @@ export function runGmBatch(s,batch){
 }
 function resolveBatch(s,batch,openingAuthoring){
  const obsolete=currentRulesReason(s);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete,...scope(s)}};
- const books=expandBooks(s,batch);
- batch=books.batch;
- const tasks=Array.isArray(batch?.commands)&&batch.commands.some(x=>x?.task)?batch.commands:null;
- batch=expandCommands(batch);
- const single=object(batch)&&Object.hasOwn(batch,'attempt');
- if(single)batch=expandAttempt(s,batch);
+ const plan=prepareBatch(s,batch),{books,commands,single}=plan;
+ batch=plan.batch;
+ const tasks=Array.isArray(commands)&&commands.some(x=>x?.task)?commands:null;
  const ids=batchIds(s,batch);
  if(s.revision!==batch.expectedRevision||[...ids].some(k=>Object.hasOwn(s.history,k)))return {state:s,result:{status:'rejected',reason:'revision-or-replay',...scope(s)}};
  if(tasks){
-  const plan=preflightTasks(s,batch.actorId,tasks);
+  const plan=preflightTasks(s,batch.actorId,tasks,batch[scenePlan]);
   if(!plan.ready)return {state:s,result:{status:'rejected',reason:'task-preflight',preflight:plan,...scope(s)}};
  }
  const route=routeTurn(batch.steps);
@@ -302,7 +331,7 @@ function resolveBatch(s,batch,openingAuthoring){
    const inline=registrations.has(q.requestId);
    if(inline)provisional={state:n,index:steps.length};
    const actions=[];
-   for(let j=i;j<batch.steps.length&&gmAuthoring.has(batch.steps[j].action.intent);j++){
+   for(let j=i;j<batch.steps.length&&actions.length<16&&gmAuthoring.has(batch.steps[j].action.intent);j++){
     if(j>i&&(inline||books.checks?.has(batch.steps[j].action.requestId)||registrations.has(batch.steps[j].action.requestId)||route.decide(batch.steps[j])!=='run'))break;
     actions.push({...batch.steps[j].action,expectedRevision:n.revision+actions.length});
    }
@@ -350,8 +379,12 @@ function resolveBatch(s,batch,openingAuthoring){
   if(reactions.length)report.privateGM={lineage:reactions};
   const consequence=reactions.some(x=>x.actorId===batch.actorId&&x.outcome==='awakened')||receipt.manifestationReturns?.length||receipt.manifestationBacklash||receipt.manifestationFractures?.length||
    entry.manifestationReturns?.length||entry.manifestationBacklash||entry.manifestationFractures;
-  if(entry.resistance?.actorId===batch.actorId||npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||institution||judicial||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||
-     (r.success===false&&!incidentalMiss(before,n,step,entry,batch.actorId))||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||r.continuation||r.activity&&r.activity.stop!=='step-limit'||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))){stop='interruption';break;}
+  const series=batch[scenePlan],contest=step.onMiss==='score';
+  const score=contest&&settledContest(before,n,step,entry,batch.actorId);
+  if(series&&receipt.check)report.reading={outcome:receipt.check.outcome,band:receipt.check.band};
+  if(series&&(sceneBoundary(before,n,step,batch.actorId)||contest&&!score)||
+     entry.resistance?.actorId===batch.actorId||npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||institution||judicial||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||
+     (r.success===false&&!score&&!incidentalMiss(before,n,step,entry,batch.actorId))||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||r.continuation||r.activity&&r.activity.stop!=='step-limit'&&!finishedInterval(before,n,step,receipt)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))){stop='interruption';break;}
  }
  if(provisional&&stop==='rejected'){
   n=provisional.state;
@@ -392,10 +425,8 @@ function knownWorks(books,steps){
 export function reconcileGmBatch(s,batch,principal){
  const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  if(!gmAuthorized(s,principal))throw Error('unauthorized GM batch');
- const books=expandBooks(s,batch,true);
- batch=expandCommands(books.batch);
- const single=object(batch)&&Object.hasOwn(batch,'attempt');
- if(single)batch=expandAttempt(s,batch);
+ const prepared=prepareBatch(s,batch,true),{books,single}=prepared;
+ batch=prepared.batch;
  batchIds(s,batch);
  const commands=[],pending=[],route=routeTurn(batch.steps);
  let revision=batch.expectedRevision,missing=false;
@@ -436,6 +467,7 @@ export function reconcileGmBatch(s,batch,principal){
   if(receipt.revision!==q.expectedRevision+responses+1)throw Error('batch receipt revision mismatch');
   const entry=s.history[q.requestId];
   const report=stepReport(q,author,npcDecision,confirmed[i],entry,batch.actorId,s.history);
+  if(batch[scenePlan]&&receipt.check)report.reading={outcome:receipt.check.outcome,band:receipt.check.band};
   if(entry.passage)report.passage=passageReview(s,batch.actorId,q.requestId,entry.passage.focus);
   return report;
  });
@@ -498,8 +530,8 @@ function turnReport(result){
  if(JSON.stringify(report).length<=12000)return report;
  const {facts,...meta}=head;
  return {...meta,review:'Read the full affected steps and facts in result.json before narration.',
-  factCount:facts?.length,steps:view.map(({requestId,status,receiptRevision,success,reason,activity,social,continuation})=>({
-   requestId,status,receiptRevision,success,reason,activityStop:activity?.stop,outcome:social?.outcome,continuation
+  factCount:facts?.length,steps:view.map(({requestId,status,receiptRevision,success,reason,activity,social,continuation,reading})=>({
+   requestId,status,receiptRevision,success,reason,reading,activityStop:activity?.stop,outcome:social?.outcome,continuation
   }))};
 }
 function lockedBatch(path,batch,staging=false,capture){

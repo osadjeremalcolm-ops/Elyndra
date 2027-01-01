@@ -375,7 +375,11 @@ function nativeGoalRelevant(s,a,g){
  }
  return true;
 }
-export function rankedGoals(s,actorId,awareness,development=[],developmentTargets={}){
+// These offers depend only on the actor and the current world. Keep
+// them private to a single synchronous choice, never a later clock cut.
+// Development can add mentorship requests and awareness can change the
+// combat response, so insert those afresh at their original positions.
+function standingOffers(s,actorId){
  const a=s.actors[actorId],n=a.agency,frontier=frontierProvisionGoals(s,actorId);
  // The expedition owner has already assessed the return budget. Do not
  // re-offer generic surveys that contradict its decision to withdraw.
@@ -384,8 +388,21 @@ export function rankedGoals(s,actorId,awareness,development=[],developmentTarget
  // and the actual supervised work still resolve as separate actions.
  const employment=livelihoodGoals(s,actorId);
  const tuition=employment.filter(g=>g.intent==='apprentice'&&s.targets[g.targetId]?.profession?.mentor);
- const mentorship=mentorshipGoals(s,actorId,tuition.length?[...development,...tuition]:development,developmentTargets);
- return [...n.goals.filter(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&nativeGoalRelevant(s,actorId,g)),...opportunityGoals(s,a),...eventGoals(s,a),...academicGoals(s,actorId),...justiceGoals(s,actorId),...obligationGoals(s,actorId),...familyBondGoals(s,actorId),...mentorship,...expeditionGoals(s,actorId,!frontier.some(g=>g.intent==='move'&&g.motive==='survival')),...surveys,...frontier,...militaryGoals(s,actorId),...reactiveCombatGoals(s,actorId,awareness),...rehabilitationGoals(s,actorId),...healerGoals(s,actorId),...sacredResponseGoals(s,actorId),...employment,...civilianGoals(s,actorId),...sponsorshipGoals(s,actorId),...circleCompetitionGoals(s,actorId),...arenaGoals(s,actorId)].map(g=>({g,score:goalScore(s,actorId,g)})).sort((a,b)=>b.score-a.score||(a.g.id<b.g.id?-1:a.g.id>b.g.id?1:0)).map(x=>x.g);
+ return {tuition,
+  first:[...n.goals.filter(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&nativeGoalRelevant(s,actorId,g)),...opportunityGoals(s,a),...eventGoals(s,a),...academicGoals(s,actorId),...justiceGoals(s,actorId),...obligationGoals(s,actorId),...familyBondGoals(s,actorId)],
+  middle:[...expeditionGoals(s,actorId,!frontier.some(g=>g.intent==='move'&&g.motive==='survival')),...surveys,...frontier,...militaryGoals(s,actorId)],
+  last:[...rehabilitationGoals(s,actorId),...healerGoals(s,actorId),...sacredResponseGoals(s,actorId),...employment,...civilianGoals(s,actorId),...sponsorshipGoals(s,actorId),...circleCompetitionGoals(s,actorId),...arenaGoals(s,actorId)]};
+}
+export function goalRanking(s,actorId){
+ let fixed;
+ return (awareness,development=[],developmentTargets={})=>{
+  const {first,middle,last,tuition}=fixed??=standingOffers(s,actorId);
+  const mentorship=mentorshipGoals(s,actorId,tuition.length?[...development,...tuition]:development,developmentTargets);
+  return [...first,...mentorship,...middle,...reactiveCombatGoals(s,actorId,awareness),...last].map(g=>({g,score:goalScore(s,actorId,g)})).sort((a,b)=>b.score-a.score||(a.g.id<b.g.id?-1:a.g.id>b.g.id?1:0)).map(x=>x.g);
+ };
+}
+export function rankedGoals(s,actorId,awareness,development,developmentTargets){
+ return goalRanking(s,actorId)(awareness,development,developmentTargets);
 }
 // The two principals know the disposition even without a party or a
 // formal introduction. An ordinary forced hold or an escape is not peace.

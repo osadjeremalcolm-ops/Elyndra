@@ -12,6 +12,38 @@ const only=(x,keys)=>object(x)&&Object.keys(x).every(k=>keys.includes(k));
 const id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
 const npc=a=>a?.controller==='world'&&!!a.agency;
 
+// Pure, scene-local shorthand for repeated terms. No defaults from state,
+// implicit IDs, task loops, result fields or inherited authority. Expand once
+// on both settlement and readback, before the ordinary task preflight.
+export function sceneTasks(scene,templates){
+ if(templates===undefined)return scene;
+ if(!object(templates)||!Object.keys(templates).length||Object.keys(templates).length>16)
+  throw Error('invalid scene task templates');
+ const unused=new Set(Object.keys(templates));
+ for(const name of unused){
+  const t=templates[name];
+  if(!id(name)||!only(t,['principal','actorId','options','onMiss','onLimit','task'])||!id(t.principal)||
+     !only(t.task,['description','seconds','location','cost','physical','check','dc','method','minimumAttribute',
+                   'requiresKnowledge','requiresCompletion','requirements']))
+   throw Error('invalid scene task template');
+ }
+ const parts=scene.map(part=>{
+  if(!object(part)||!Array.isArray(part.commands))return part;
+  if(part.commands.length>16)throw Error('invalid scene section');
+  return {...part,commands:part.commands.map(c=>{
+   if(!own(c,'use'))return c;
+   const {use,requestId,targetId,after,...terms}=c;
+   if(!id(use)||!own(templates,use)||!id(requestId)||!id(targetId)||!id(terms.registrationId)||
+      Object.keys(terms).some(k=>own(templates[use].task,k)))throw Error('invalid scene task reference');
+   unused.delete(use);
+   const base=templates[use];
+   return {...base,requestId,targetId,...(after===undefined?{}:{after}),task:{...base.task,...terms}};
+  })};
+ });
+ if(unused.size)throw Error('unused scene task template');
+ return parts;
+}
+
 export function compileTask(command,viewer){
  const {task,actorId=viewer,targetId,requestId,principal,after}=command;
  if(!object(task)||!id(actorId)||!id(requestId)||!id(targetId)||!id(principal)||
@@ -47,9 +79,9 @@ function insightStatus(s,actorId,fact,lessons){
 // This is a quote against the opening snapshot. The overlay carries only
 // proposed definitions. A success, movement, payment, consent, passage or
 // other effect is never projected on behalf of a prior command.
-export function preflightTasks(s,viewer,commands){
+export function preflightTasks(s,viewer,commands,scene=false){
  if(!gmAuthorized(s,'gm')||!id(viewer)||!own(s.actors,viewer)||s.actors[viewer].agency)throw Error('unauthorized');
- if(!Array.isArray(commands)||commands.length>16)throw Error('invalid task commands');
+ if(!Array.isArray(commands)||commands.length>(scene?96:16))throw Error('invalid task commands');
  const checks=[],pending=new Set();
  const draft={...s,targets:{...s.targets},world:{...s.world,facts:{...s.world.facts}}};
  let prior=false;

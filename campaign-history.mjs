@@ -94,7 +94,86 @@ export function withCalendarHistory(start,run){
   }
  }
 }
-const rowsFor=s=>s[index]??calendarRows.get(s.history);
+// Locked GM turns own deeply frozen, validated snapshots. Build the
+// opening candidate lists only on demand. Reuse the prefix for a held
+// successor only when its journal actually begins with the very same
+// receipts, in the same order (numeric request IDs can sort first).
+// Never retain mutable drafts, preflight projections or results of checks.
+const held=new WeakMap();
+function immutableRows(s){
+ const slot=held.get(s);
+ if(!slot)return;
+ if(slot.rows)return slot.rows;
+ const ids=Object.keys(s.history),base=slot.opening;
+ let rows,from=0;
+ if(base&&base!==s){
+  const keys=Object.keys(base.history);
+  if(keys.length<=ids.length&&keys.every((k,i)=>ids[i]===k&&s.history[k]===base.history[k])){
+   const prior=immutableRows(base);
+   rows={};
+   for(const [key,values] of Object.entries(prior))
+    rows[key]=values instanceof Map?new Map(Array.from(values,([id,list])=>[id,list.slice()])):values.slice();
+   from=keys.length;
+  }
+ }
+ rows??={...relationshipRows(),checks:[]};
+ for(let i=from;i<ids.length;i++){
+  const id=ids[i],h=s.history[id];
+  collectRelationships(rows,id,h);
+  if(hasSkillReceipt(h))rows.checks.push(h);
+ }
+ // No consumer can alter the next query by modifying its candidate list.
+ for(const pair of rows.parties)Object.freeze(pair);
+ for(const list of Object.values(rows)){
+  if(list instanceof Map){for(const group of list.values())Object.freeze(group);}
+  else Object.freeze(list);
+ }
+ return slot.rows=rows;
+}
+const rowsFor=s=>s[index]??calendarRows.get(s.history)??immutableRows(s);
+
+// Only the locked file owner supplies a fresh, already checked JSON tree.
+// This scope does not confer validation authority. Detached handoffs keep
+// immutable opening receipts and world records by reference.
+function freezeTree(value){
+ if(!value||typeof value!=='object')return;
+ Object.freeze(value);
+ for(const key of Object.keys(value))freezeTree(value[key]);
+}
+export function withGmJournal(opening,run){
+ let last,live=true;
+ freezeTree(opening);
+ held.set(opening,{});
+ function retain(state){
+  if(!live)throw Error('closed GM journal');
+  Object.freeze(state);
+  for(const key of Object.keys(state)){
+   const value=state[key];
+   if(key==='history'){
+    Object.freeze(value);
+    for(const id of Object.keys(value))if(value[id]!==opening.history[id])freezeTree(value[id]);
+   }else if(key==='world'&&value&&opening.world){
+    Object.freeze(value);
+    for(const book of Object.keys(value)){
+     const entries=value[book];
+     if(book==='facts'||book==='entities'){
+      Object.freeze(entries);
+      for(const id of Object.keys(entries))if(entries[id]!==opening.world[book][id])freezeTree(entries[id]);
+     }else freezeTree(entries);
+    }
+   }else freezeTree(value);
+  }
+  if(last)held.delete(last);
+  last=state;
+  held.set(state,{opening});
+ }
+ try{return run(retain);}
+ finally{
+  live=false;
+  held.delete(opening);
+  if(last)held.delete(last);
+ }
+}
 // Outside a scheduled passage a single action can also cross dawn. Share
 // one read of the journal for all resident profiles at that boundary.
 export function withPractitionerHistory(s,run){
@@ -278,12 +357,13 @@ export function planningDraft(s){
 // Never opt in caller-owned states, public snapshots or subsequent calls.
 const transactions=new WeakMap();
 export function withParsedHistory(s,run){
- const scope={base:s.history};
+ const slot=held.get(s);
+ const scope={base:s.history,world:slot&&!slot.opening?s.world:undefined};
  transactions.set(s.history,{scope,added:[]});
  try{return run(s);}
  finally{
   transactions.delete(s.history);
-  scope.base=null;
+  scope.base=scope.world=null;
  }
 }
 // A continuing wait already owns these definitions. No calendar action
@@ -433,7 +513,7 @@ export function finishDraft(n){
  if(goods)n.goods.stocks=goods();
 }
 
-export function actionDraft(s,id,continuation,witness){
+export function actionDraft(s,id,continuation,witness,additions=false){
  const working=transactions.get(s.history);
  // After an ordinary authoring step in a private JSON transaction, a
  // revelation appends to the witness's knowledge and can post testament
@@ -553,7 +633,32 @@ export function actionDraft(s,id,continuation,witness){
  if(!working?.scope.base)return structuredClone(s);
  const {scope,added}=working,tail={};
  for(const key of added)tail[key]=s.history[key];
- const n=structuredClone({...s,history:tail});
+ // Facts and entity definitions are additive. Borrow only immutable
+ // opening rows. Keep their dictionaries writable, and clone every new or
+ // replaced row in the same operation as the other books and the tail.
+ // Opening records cannot alias other data in the file's fresh JSON parse.
+ const draft={...s,history:tail},shared={};
+ // A locked additive registration can add a fresh target, never edit a
+ // previous one. Share its existing rows just for this definition. Every
+ // subsequent attempt detaches the playable registry before changing it.
+ // The original parsed state and its journal stay private to this turn.
+ const appendOnly=additions&&scope.world;
+ if(appendOnly)draft.targets=undefined;
+ if(scope.world&&s.world){
+  draft.world={...s.world};
+  for(const book of ['entities','facts']){
+   const records=s.world[book],base=scope.world[book],delta={};
+   shared[book]={...records};
+   for(const id of Object.keys(records))if(records[id]!==base[id])delta[id]=records[id];
+   draft.world[book]=delta;
+  }
+ }
+ const n=structuredClone(draft);
+ if(appendOnly)n.targets={...s.targets};
+ for(const book of Object.keys(shared)){
+  for(const id of Object.keys(n.world[book]))shared[book][id]=n.world[book][id];
+  n.world[book]=shared[book];
+ }
  n.history={...scope.base,...n.history};
  transactions.set(n.history,{scope,added:[...added,id]});
  return n;

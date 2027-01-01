@@ -36,10 +36,10 @@ const emblems={
  temple:motifs.mysticism,military:'M3 2L20 19M4 5L3 2L6 3M21 2L4 19M18 3L21 2L20 5M13 19L19 13M5 13L11 19M16 16L21 21M8 16L3 21',
  academy:'M2 6Q7 3 12 8Q17 3 22 6V20Q17 17 12 22Q7 17 2 20ZM12 8V22M12 1V5M8 2L9 4M16 2L15 4'
 };
-function engraving(key){
+function engraving(key,frame=true){
  const symbol=Object.hasOwn(emblems,key)?'<path transform="translate(-14 -14) scale(1.167)" stroke="var(--accent)" d="'+emblems[key]+'"/>':
   '<path d="M-15 12Q-8 1 0 -20Q8 1 15 12Q0 7 -15 12ZM0 18Q-18 7 -16 -9Q-2 -3 0 18Q18 7 16 -9Q2 -3 0 18Z" stroke="#e7d2fe"/><path d="M0 -11L4 0L0 11L-4 0Z" fill="#f0d9a4"/>';
- return corner+corner+'<svg class="seal" aria-hidden="true" viewBox="0 0 285 64" fill="none" stroke="currentColor">'+sprig+
+ return (frame?corner+corner:'')+'<svg class="seal" aria-hidden="true" viewBox="0 0 285 64" fill="none" stroke="currentColor">'+sprig+
   '<g transform="translate(285 0) scale(-1 1)">'+sprig+'</g><g transform="translate(142.5 32)"><circle r="26"/><circle r="23" stroke-dasharray="1 3"/><path d="M0 -31L33 0L0 31L-33 0Z"/>'+symbol+'</g></svg>';
 }
 // The fallback renderer consumes the same known lineage as native chat.
@@ -91,7 +91,7 @@ function renderSelected(windows,personalRecord){
  const profile='<section class="profile" aria-label="Personal record">'+corner+corner+'<div class="profile-heading">'+profileSeal+'<p>THE LIVING CHRONICLE</p><h2>'+esc(character.title)+'</h2>'+ornament+'</div><fieldset class="profile-book'+(groups.length===1?' single':'')+'"><legend>Personal record sections</legend>'+choices+'<div class="profile-body">'+body+'</div></fieldset></section>';
  return windows.map(p=>p===character?profile:grouped.has(p)?'':renderRecord(p)).join('');
 }
-function renderRecord(p,inside=false){
+function renderRecord(p,inside=false,seriesRevision){
  const native=Object.hasOwn(pathFor,p.kind)?pathFor[p.kind]:(Object.hasOwn(motifs,p.kind)?p.kind:null);
  const family=Object.hasOwn(families,p.kind)?families[p.kind]:native==='mysticism'||native==='godhood'?'temple':native==='runic'||native==='transmutation'?'artisan':native?'academy':'ordinary';
  const motif=attainedInsignia(p)||(inside===true&&native?'<svg class="motif" viewBox="0 0 24 24" aria-hidden="true"><path d="'+motifs[native]+'"/></svg>':'');
@@ -99,7 +99,8 @@ function renderRecord(p,inside=false){
  const gained=p.kind==='cultivation'&&p.tone!=='warning'&&p.rows?.find(r=>r.label==='Realm attained');
  const emblem=gained&&attainedInsignia({kind:'martial',rows:[{label:'Realm',value:gained.value}]});
  const rows=renderRows(p.rows?.filter(r=>!(traits&&r.label==='Temperament')&&!(emblem&&r===gained)));
- const sections=(p.sections??[]).filter(x=>x.rows?.length).map(x=>'<details class="record-detail"><summary>'+esc(x.title)+'</summary><dl>'+renderRows(x.rows)+'</dl></details>').join('');
+ const disclosure=Number.isSafeInteger(seriesRevision)?'<details>':'<details class="record-detail">';
+ const sections=(p.sections??[]).filter(x=>x.rows?.length).map(x=>disclosure+'<summary>'+esc(x.title)+'</summary><dl>'+renderRows(x.rows)+'</dl></details>').join('');
  const meters=(p.meters??[]).filter(x=>Number.isFinite(x.current)&&Number.isFinite(x.maximum)&&x.maximum>0).map(x=>'<div class="measure"><div><span>'+esc(x.label)+'</span><span>'+esc(x.current)+' / '+esc(x.maximum)+(x.unit?' '+esc(x.unit):'')+'</span></div><meter min="0" max="'+x.maximum+'" value="'+Math.max(0,Math.min(x.maximum,x.current))+'"></meter></div>').join('');
  // Ordinary spoken lines belong to narration, not a stat box. Only the
  // exact authorised reply is shown, without synthesising extra speech.
@@ -109,7 +110,8 @@ function renderRecord(p,inside=false){
  const single=p.kind==='action'&&p.tone!=='warning'&&p.title==='Action resolved'&&p.rows?.length===1&&
   ['Stamina','Health','Mana'].includes(p.rows[0].label)&&!meters&&!sections&&!lineage;
  if(single)return '<section class="record ordinary" data-kind="action"><div class="cost"><dl>'+rows+'</dl></div></section>';
- const insignia=inside===true?'':emblem?engraving('martial')+emblem:p.kind==='cultivation'?frontispiece('martial'):engraving(native??family);
+ const series=Number.isSafeInteger(seriesRevision);
+ const insignia=inside===true||series?'':emblem?engraving('martial')+emblem:p.kind==='cultivation'?frontispiece('martial'):engraving(native??family);
  const check=p.kind==='skill-check'?(checkFigure(p)||(p.sections?.length===1?checkFigure(p.sections[0]):'')):'';
  const rank=inside===true&&native&&motif.includes('class="attainment"');
  const headline=rank?'<div class="earned">'+motif+'<h2>'+esc(p.title)+'</h2></div>':'<h2>'+motif+esc(p.title)+'</h2>';
@@ -119,7 +121,9 @@ function renderRecord(p,inside=false){
  const gauge=/^(\d+) \/ (\d+)$/.exec(change?.value);
  const progress=gauge&&+gauge[2]>0?'<div class="gauge" aria-hidden="true"><i style="width:'+Math.min(100,100*Number(gauge[1])/Number(gauge[2]))+'%"></i></div>':'';
 
- return '<section class="record '+family+(p.tone==='warning'?' warning':'')+'" data-kind="'+esc(p.kind)+'">'+insignia+heading+(emblem?'<h2>'+esc(gained.value)+'</h2>':headline)+check+(rows?'<dl>'+rows+'</dl>':'')+progress+traits+meters+lineage+sections+'</section>';
+ const content=check+(rows?'<dl>'+rows+'</dl>':'')+progress+traits+meters+lineage+sections;
+ if(series)return '<section data-receipt-revision="'+seriesRevision+'"'+(p.tone==='warning'?' class="warning"':'')+'>'+headline+content+'</section>';
+ return '<section class="record '+family+(p.tone==='warning'?' warning':'')+'" data-kind="'+esc(p.kind)+'">'+insignia+heading+(emblem?'<h2>'+esc(gained.value)+'</h2>':headline)+content+'</section>';
 }
 const css=`
 .record,.profile{position:relative;box-sizing:border-box;border:1px solid #c7a569;outline:1px solid #645234;outline-offset:-6px}
@@ -325,7 +329,94 @@ function pendingReceipts(result,afterReceiptRevision){
  }
  return groups;
 }
+// Share the full frame across a sequence of individual dice. Keep every
+// title, warning, gauge and native disclosure with its own receipt. This
+// path consumes the same selected windows as renderReceipts. A whole
+// activity, non-check or richer record retains its original treatment.
+// Only the two fixed, trusted engravings share the ink rule in this sheet.
+const seriesSeal=engraving('ordinary',false).replace(' fill="none" stroke="currentColor"','');
+const seriesCorner=corner.replace(' fill="none" stroke="currentColor"','');
+function checkSeries(groups){
+ if(!groups.length)return '';
+ const entries=[];
+ for(const {pending} of groups){
+  if(pending.length!==1)return '';
+  const [{receiptRevision,action}]=pending;
+  const windows=action.windows.filter(p=>p.kind!=='dialogue');
+  if(!windows.length)continue;
+  const p=checkSummary(windows);
+  if(!p||p.sections.length!==1||!checkFigure(p.sections[0])||
+   [...p.rows,...p.sections[0].rows].some(r=>r.expression||r.unit))return '';
+  entries.push({p,receiptRevision});
+ }
+ if(!entries.length)return '';
+ if(entries.length===1){
+  const [{p,receiptRevision}]=entries;
+  const body='<div data-receipt-revision="'+receiptRevision+'">'+renderRecord(p)+'</div>';
+  return '<div class="elyndra-receipt"><style>'+panelStyles(singleCheckStyle,'<div class="elyndra-receipt">'+body)+'</style>'+body+'</div>';
+ }
+ const body=entries.map(({p,receiptRevision})=>renderRecord(p,false,receiptRevision)).join(seriesSeal);
+ return '<div class="elyndra-receipt ers"><style>'+seriesStyle+'</style><article class="record ordinary" data-kind="skill-check">'+
+  seriesCorner+seriesCorner+seriesSeal+body+'</article></div>';
+}
+// Scoped for embedding without scripts, network access or CSS nesting.
+// Reuse the live die and the same vector illustrations at either size.
+// Check-only receipts have no equipment, record tabs or work cards. Keep
+// the original layout without emitting generic record rules and overrides.
+// Rich or mixed records continue to use the general sheet below.
+function checkSheet(scope,rules){
+ return rules.replace(/([^{}]+)\{([^{}]*)\}/g,(_,group,style)=>
+  group.trim().split(',').map(s=>scope+' '+s).join(',')+'{'+style+'}');
+}
+const checkFrame=`
+.record{position:relative;box-sizing:border-box;max-width:36rem;margin:.35rem auto;color-scheme:dark;border:1px solid #c7a569;outline:1px solid #645234;outline-offset:-6px;background:radial-gradient(ellipse at 50% 0,#49305e55,transparent 56%),linear-gradient(145deg,#19142c,#121020 70%);box-shadow:inset 0 0 25px #08071a77;color:#f1e7f5;font:15px/1.45 Georgia,serif;overflow-wrap:anywhere}
+.frond{position:absolute;width:clamp(35px,12%,57px);top:2px;left:2px;color:#c5a368;pointer-events:none}
+.frond+.frond{left:auto;right:2px;transform:scaleX(-1)}
+.seal{display:block;height:3.5rem;width:92%;max-width:303px;margin:-.45rem auto .2rem;color:#d5b574}
+.gauge{height:6px;background:#3b2c52;box-shadow:0 0 0 1px #776196;border-radius:3px;overflow:hidden}
+.record .gauge i{display:block;height:100%;background:linear-gradient(90deg,#9371cc,#e2c5ff)}
+`;
+const seriesStyle=checkSheet('.ers',checkFrame+`
+svg{fill:none;stroke:currentColor}
+.record{padding:clamp(1.15rem,4vw,1.5rem)}
+section+.seal{height:2rem;margin:.35rem auto}
+h2{text-align:center;text-wrap:balance;font:clamp(22px,5.8vw,27px)/1.2 Georgia,serif;color:#ffe3a8;margin:.4rem auto}
+.warning h2{color:#ffb99d}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin:0;font-variant-numeric:tabular-nums;color:#f0d9a4}
+dd{margin:0;text-align:right;color:#ffebbe}
+.gain{color:#a2e8d2}
+.gauge{margin:.86rem 0}
+details dl{font-size:.875rem;color:#e3dbee;margin:.6rem 0}
+summary{border-top:1px solid #78603f;min-height:44px;align-content:center;color:#e1c68e;cursor:pointer}
+summary:hover{color:#fff2cc}
+summary:focus-visible{outline:2px solid #f0d9a4}
+`+checkStyle);
+const singleCheckStyle=checkSheet('.elyndra-receipt',checkFrame+`
+.record{padding:1.4rem 1.5rem}
+h2{display:flex;justify-content:center;align-items:center;text-align:center;text-wrap:balance;font:clamp(22px,5.8vw,27px)/1.2 Georgia,serif;color:#ffe3a8;letter-spacing:.015em;margin:.35rem auto .85rem;padding-bottom:.65rem;border-bottom:1px solid #68583f}
+.warning h2{color:#ffb99d}
+dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem 1rem;margin:0}
+dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;color:#ffebbe}
+dt{color:#d5c8e3}
+.record>dl{font:1rem/1.5 Georgia,serif;grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.record>dl dt{font-size:15px;color:#f0d9a4}
+.gain{margin-left:.35rem;font-variant-numeric:tabular-nums;color:#a2e8d2}
+.record .gauge{margin:.86rem 0 .25rem}
+.record-detail{border-top:1px solid #78603f;padding:.1rem 0;margin:.4rem 0 0}
+.record-detail dl{margin-top:.6rem;padding-bottom:.6rem;font-size:.875rem;color:#e3dbee;line-height:1.5}
+.record-detail dt{font-size:15px}
+.record-detail summary{cursor:pointer;list-style:none;font:15px/1.4 Georgia,serif;color:#e1c68e;min-height:44px;align-content:center}
+.record-detail summary::-webkit-details-marker{display:none}
+.record-detail summary:after{float:right;content:"+"}
+.record-detail[open]>summary:after{content:"−"}
+.record-detail>summary:focus-visible{outline:2px solid #f0d9a4;outline-offset:2px}
+.record-detail summary:hover{color:#fff2cc}
+.record-detail[open] summary{color:#f7dfa6}
+`+checkStyle.replace(/(^|\n|,)\./g,'$1.record .'))+
+ '@media(max-width:380px){.elyndra-receipt dl{gap:.55rem}}@media(max-width:420px){.elyndra-receipt .record{padding:1.15rem}}';
 function receiptFragment(groups){
+ const series=checkSeries(groups);
+ if(series)return series;
  const chunks=[],steps=[];
  for(const {step,pending} of groups){
   // Long, repeated activities have a single overview. Do not reissue
@@ -401,7 +492,7 @@ function previewDocument(body,style=''){
 // Reference only identical static geometry. Keep each SVG viewport, colour,
 // and position local. Never introduce IDs in an embeddable receipt fragment.
 function sharedEngravings(body){
- if(!body.includes('<svg')||body.indexOf('class="record ')===body.lastIndexOf('class="record '))return body;
+ if(!body.includes('<svg')||!body.includes('<article class="record ')&&body.indexOf('class="record ')===body.lastIndexOf('class="record '))return body;
  const shapes=new Map();
  const art=/(<svg (?:class="(?:frond|seal|crest)"|viewBox="0 0 104 108")[^>]*>)([\s\S]*?)<\/svg>/g;
  for(const [,,shape] of body.matchAll(art)){

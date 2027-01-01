@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 // Reuse the existing trade and stock owners. An ordinary shop quote is a
 // standing permission to trade *available* stock, never a supply of stock.
 import {createHash} from 'node:crypto';
@@ -24,8 +25,15 @@ function ordinary(s,t){
 }
 function reserved(s){
  const ids=new Set(Object.values(s.worldEventLaws??{}).map(x=>x.response));
- for(const t of Object.values(s.targets))if(t.warfare?.purchase)ids.add(t.warfare.purchase);
+ for(const t of targetValues(s,'warfare'))if(t.warfare?.purchase)ids.add(t.warfare.purchase);
  return ids;
+}
+// Freight and procurement each validate many listings against one set of
+// reservations. Build the exclusions at first use, inside that check only.
+// A new posting or a later validation always starts with current terms.
+export function reservedCounters(s){
+ let blocked;
+ return key=>(blocked??=reserved(s)).has(key);
 }
 const defaults=(s,p)=>({stockTarget:Math.min(limit,Math.max(p.quantity,s.goods.stocks[p.vendor]?.[p.item]??0))});
 export function installRetail(s){

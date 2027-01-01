@@ -88,3 +88,22 @@ test('staged groups surrounding a real player attempt preserve rolls, knowledge 
  assert.deepEqual(reconcileGmBatch(n,b,'gm').steps,expected.result.steps);
  assert.deepEqual(JSON.parse(readFileSync(path,'utf8')),s);
 });
+
+test('consecutive scene accounts preserve every prefix and never cure a bad observation with a later reveal',t=>{
+ const add=(name,n,extra={})=>({...register,requestId:'add-'+n,expectedRevision:n,
+  inputs:{facts:{['fact-'+name]:{...fact(name),scene:true,...extra}}}});
+ for(const middle of [add('east',2),add('east',2,{text:' '}),add('east',2,{entityId:'absent'}),
+  add('north',2),add('east',2,{scene:1}),add('east',2,{kind:'unknown'}),tell('b','east',2)]){
+  const s=opening(),{path}=tmp(t,s);
+  const commands=[add('north',0),tell('a','north',1),middle,tell('b','east',3),add('south',4),tell('a','south',5)];
+  const ordinary=resolveAuthoring(s,commands,'gm');
+  const results=lockedGmTransaction(path,commands,'gm',(state,q,p,first,group)=>withParsedHistory(state,()=>{
+   const out=group(state,q,p);
+   return {state:out.state,result:out.results};
+  }));
+  assert.deepEqual(results,ordinary.results);
+  const saved=JSON.parse(readFileSync(path,'utf8'));
+  assert.deepEqual(saved,ordinary.state);
+  validate(saved);
+ }
+});

@@ -5,7 +5,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {targetValues} from './validation-targets.mjs';
 import {businessCanBuy} from './enterprise-finance.mjs';
 import {marketPrice,prepareTrade} from './goods.mjs';
-import {standingQuote} from './market-circulation.mjs';
+import {reservedCounters,standingQuote} from './market-circulation.mjs';
 import {routeOpen} from './commercial-freight.mjs';
 import {ordinaryIntegrity} from './item-functions.mjs';
 import {householdBudget} from './household-economy.mjs';
@@ -35,14 +35,14 @@ function listing(s,key,x){
   vendor,price:route?route.price:x.price,uses:1,cost:0,dc:0,seconds:60}};
  return t;
 }
-function matches(s,key,t){
+function matches(s,key,t,blocked){
  const active=s.targets[key];
  return own(s.targets,key)&&isDeepStrictEqual(active,{...t,progress:active.progress})&&
   !standingQuote(s,key)&&!s.justiceActions?.[key]&&
-  !Object.values(s.worldEventLaws??{}).some(x=>x.response===key)&&
-  !targetValues(s).some(x=>x.warfare?.purchase===key);
+  !blocked(key);
 }
 function check(s,orders,adding){
+ const blocked=reservedCounters(s);
  const e=enterprises(s),pairs=new Set(),created=[];
  for(const [key,x] of Object.entries(orders)){
   const t=listing(s,key,x),pair=t.goods.vendor+'/'+t.goods.item;
@@ -52,7 +52,7 @@ function check(s,orders,adding){
    if(own(s.targets,key)||Object.keys(e.routes).some(id=>s.targets[id].location===t.location&&
        s.targets[id].goods.item===t.goods.item))throw Error('procurement target collision');
    created.push([key,t]);
-  }else if(!matches(s,key,t))throw Error('changed procurement terms');
+  }else if(!matches(s,key,t,blocked))throw Error('changed procurement terms');
  }
  return created;
 }

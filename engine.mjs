@@ -10,6 +10,7 @@ import {recordPastPractice,validatePracticeAccount,checkPastPractice} from './re
 import {resourceProfile,activeResource,resourceSkills,validFocus,focusOptions,resourceLesson,recordResourcePromotion} from './resource-mastery.mjs';
 import {resourceView,prepareFoundations,focusRequest,independentFocus,checkHistoricalFoundations,registerTechniqueRequirements,validateTechniqueRequirements} from './technique-requirements.mjs';
 import {passageFor} from './passage-context.mjs';
+import {lightWorkAvailable} from './subsistence-work.mjs';
 import {decisionPool,serveDecisions} from './calendar-evaluation.mjs';
 import {registerArchitecture,architectureView,validateArchitecture} from './architecture.mjs';
 import {companyProfile,registerCompanyPractice,shrineApproach} from './company-practice.mjs';
@@ -68,7 +69,7 @@ import {knownAppraisals,knownWorkGrades,finishedGradeView,designGrade} from './c
 import {fundedPersonalPreparation} from './npc-fold.mjs';
 import {styleChoices,stylePreference,collectStyleHistory,validateStyleHistory,styleReference,validStyleTarget,fightingStyleView} from './fighting-styles.mjs';
 import {contested} from './skill-practice.mjs';
-import {historyView,withCalendarHistory,hasSkillReceipt,collectRelationships,actionDraft,finishDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
+import {historyView,withGmJournal,withCalendarHistory,hasSkillReceipt,collectRelationships,actionDraft,finishDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
 import {medicalResponder,attendingClinics,localClinics,validationView,calendarTargetView,calendarSubplan,calendarCatalogue,observeTargetWrites,withPreviewTarget,targetsAt,targetsOfKindsAt,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,drawIndex,interpretationOnly,needsSkill,ordinarySkillView,physicalTask,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
@@ -227,7 +228,7 @@ import {deliverArchive} from './manifestation-archive.mjs';
 import {institutionalMedicineOptions,clinicalSupplyOptions,validateGoods,prepareGoods,applyGoods,applyReading,goodsView} from './goods.mjs';
 import {validStorageInputs,contextualStorage,storageOptions,carriedTravel,evacuationLoad} from './storage-items.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
-import {localCraftDesign,localCraftRequirements,nextEmploymentBoundary,employmentNotice} from './npc-livelihood.mjs';
+import {employerMemberships,localCraftDesign,localCraftRequirements,nextEmploymentBoundary,employmentNotice} from './npc-livelihood.mjs';
 import {weaponDelivery,reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
@@ -235,7 +236,7 @@ import {validateRegistry,gmAuthorized,applyRegistration,manifestationBody,applyR
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,missingDemonstrations,professionalGoalDependency,professionalQualificationNeeded,professionalPrerequisites,professionalTerms,professionalApproach,workSpecialisation,completedCommissions,professionalPreference,professionalPay} from './professions.mjs';
 import {completionQueue,validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,speechOnly,validDialogue,dialogueView,socialObligations,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
-import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
+import {validateAgencies,validateSocial,rankedGoals,goalRanking,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {repeatedPressure,responseOpponents,practisedPreference,setbacks,closingPoints,surrenderResponses,holdResponses,reactiveNativeGoal,combatAwareness,personalDefender,threatPriority,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm,witnessedCombatObstruction,preparedCombatAlternative} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading,inspectWrittenWork} from './field-items.mjs';
 import {wardCapacity,validateWardReceipt,clinicalStockOwner,validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery,ordinaryTask,prepareTaskEffort,prepareShiftEffort,spendExertion,restoreStamina} from './physical-health.mjs';
@@ -4245,6 +4246,21 @@ export function resolveCurrent(s,q,principal){
 export function resolveAuthoring(s,actions,principal){
  return authoringSequence(s,actions,principal,false);
 }
+// A simple account appends one observation about an existing entity.
+// No later item in this group can supply a missing entity, name, method,
+// prerequisite or target. The same applyRegistration and applyReveal calls
+// still run in order. Keep special evidence on its own validation boundary.
+function plainObservation(s,q){
+ if(q.intent!=='gm-register'||!record(q.inputs)||Object.keys(q.inputs).length!==1||
+    !Object.hasOwn(q.inputs,'facts')||!record(q.inputs.facts))return false;
+ const entries=Object.entries(q.inputs.facts);
+ if(entries.length!==1)return false;
+ const [key,f]=entries[0];
+ return validId(key)&&key.startsWith('fact-')&&key.length>5&&record(f)&&
+  Object.keys(f).length===5&&['scene','text','entityId','discovery','kind'].every(k=>Object.hasOwn(f,k))&&
+  f.scene===true&&f.discovery==='narrative'&&f.kind==='fact'&&typeof f.text==='string'&&!!f.text.trim()&&
+  validId(f.entityId)&&!!s.world?.entities&&Object.hasOwn(s.world.entities,f.entityId);
+}
 function authoringSequence(s,actions,principal,checkedOpening,groupReveals=false){
  if(!Array.isArray(actions)||!actions.length||actions.length>16||
     !Array.from(actions).every(q=>record(q)&&['gm-register','gm-reveal','gm-populate','gm-expand'].includes(q.intent)))
@@ -4275,7 +4291,7 @@ function authoringSequence(s,actions,principal,checkedOpening,groupReveals=false
   return true;
  }
  for(const q of actions){
-  const reveal=groupReveals&&q.intent==='gm-reveal';
+  const reveal=groupReveals&&(q.intent==='gm-reveal'||plainObservation(state,q));
   if(!reveal&&!finishReveals())return {state,results};
   const reject=reason=>({state,result:{status:'rejected',reason}});
   const out=!validId(q.requestId)?reject('request'):Object.hasOwn(state.history,q.requestId)?reject('request-collision'):
@@ -6764,7 +6780,11 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,cont
  };
  try{
   const witness=continuing&&q.intent==='gm-reveal'?Object.getOwnPropertyDescriptor(q.inputs,'actorId')?.value:undefined;
-  let n=unpublished?s:actionDraft(s,q.requestId,undefined,witness);n.revision++;
+  const additions=currentOnly&&q.intent==='gm-register'&&Object.keys(q.inputs).every(k=>k==='facts'||k==='targets')&&
+   (!Object.hasOwn(q.inputs,'targets')||record(q.inputs.targets)&&Object.values(q.inputs.targets).every(t=>
+    record(t)&&t.context&&(t.context.check||t.physical?.effort)&&
+    Object.keys(t).every(k=>['location','progress','context','physical'].includes(k))));
+  let n=unpublished?s:actionDraft(s,q.requestId,undefined,witness,additions);n.revision++;
   let world,openingAttainment;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
@@ -6869,7 +6889,7 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,cont
   n.history[q.requestId]={fingerprint,result};
   if(n.techniqueRequirements)for(const id of Object.keys(world.historicalAttainment??world.priorExpertise??world.npcDevelopment??{}))
    checkHistoricalFoundations(s,n,id);
-  if(!unpublished&&!(groupReveal&&q.intent==='gm-reveal')){
+  if(!unpublished&&!groupReveal){
    validate(n);
    if(currentOnly&&q.intent==='gm-register'&&interpretationOnly(n,world.registered.targets))return reject('interpretation-only');
   }
@@ -7551,7 +7571,7 @@ function npcOriginalSoul(s,a,principal){
  const sources=targetEntries(s,'context').filter(([,t])=>t.context.actorId===a&&t.progress>0&&t.context.uses===0&&(ordinarySoulObservation(t)&&t.location===actor.location||ordinarySoulObservation(t,true)&&remoteSoulAction(s,{actorId:a,intent:'attempt'},t)));
  if(!sources.length)return null;
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
- const known=Object.keys(s.targets).filter(k=>k.startsWith('original-soul-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!soulMethodProven(s,a,id));
+ const known=targetEntries(s).filter(([k])=>k.startsWith('original-soul-')&&k.endsWith('-prove')).map(([k])=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!soulMethodProven(s,a,id));
  for(const id of known)for(const [template] of sources){
   const x=soulStudyPlan(s,a,{method:id,template});if(feasible(x))return x;
   const first=s.targets[id+'-prove'];
@@ -7561,7 +7581,7 @@ function npcOriginalSoul(s,a,principal){
  }
  // Do not abandon an unfinished known method to mint more designs.
  if(known.length)return null;
- for(const parent of Object.keys(s.targets).filter(k=>k.startsWith('original-soul-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6))){
+ for(const parent of targetEntries(s).filter(([k])=>k.startsWith('original-soul-')&&k.endsWith('-prove')).map(([k])=>k.slice(0,-6))){
   const old=s.targets[parent+'-prove'].soulAccess;if(old.personal!==a)continue;
   for(const [template,source] of sources){const forms=source.soulAccess.form==='astral'?['astral']:['projection','incarnation','split','domain'];for(const form of forms){if(form===old.form||!soulSignatureEvolution(s,a,parent,old.focus,form))continue;const x=originalSoulMethodPlan(s,a,{name:(s.world.entities[parent].name+' · '+form).slice(0,80),template,facets:old.focus,personal:true,evolves:parent,form});if(feasible(x))return x;}}
   for(const facet of m.open.filter(k=>/^facet-/.test(k)&&!old.focus.includes(k))){
@@ -7569,7 +7589,7 @@ function npcOriginalSoul(s,a,principal){
    for(const [template] of sources){const x=originalSoulMethodPlan(s,a,{name:(s.world.entities[parent].name+' · '+facet).slice(0,80),template,facets,personal:true,evolves:parent,...(old.form?{form:old.form}:{})});if(feasible(x))return x;}
   }
  }
- if(m.proofs.length===2){if(Object.values(s.targets).some(t=>t.soulAccess?.personal===a))return null;for(const [template] of sources){const x=originalSoulMethodPlan(s,a,{name:'Personal echo perception',template,facets:m.open.filter(k=>/^facet-/.test(k)).slice(0,2),personal:true});if(feasible(x))return x;}return null;}
+ if(m.proofs.length===2){if(targetValues(s,'soulAccess').some(t=>t.soulAccess?.personal===a))return null;for(const [template] of sources){const x=originalSoulMethodPlan(s,a,{name:'Personal echo perception',template,facets:m.open.filter(k=>/^facet-/.test(k)).slice(0,2),personal:true});if(feasible(x))return x;}return null;}
  const facets=m.open.filter(k=>/^facet-(?:[3-9]|1[012])$/.test(k)).sort();
  for(const [template] of sources)for(let i=0;i<facets.length;i++)for(let j=i+1;j<facets.length;j++){
   const pair=[facets[i],facets[j]],x=originalSoulMethodPlan(s,a,{name:'Personal perception '+pair.join(' '),template,facets:pair});if(feasible(x))return x;
@@ -7582,7 +7602,7 @@ function npcOriginalSpatial(s,a,principal){
  const sources=targetsAt(s,actor.location,'context').filter(([,t])=>ordinarySpatialApplication(t,true)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0&&m.proofs.includes(t.dimensionalUse.application));
  if(!sources.length)return null;
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
- const known=Object.keys(s.targets).filter(k=>k.startsWith('original-spatial-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!spatialMethodProven(s,a,id));
+ const known=targetEntries(s).filter(([k])=>k.startsWith('original-spatial-')&&k.endsWith('-prove')).map(([k])=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!spatialMethodProven(s,a,id));
  for(const id of known)for(const [template] of sources){
   const x=spatialStudyPlan(s,a,{method:id,template});if(feasible(x))return x;
   const first=s.targets[id+'-prove'];
@@ -7593,14 +7613,14 @@ function npcOriginalSpatial(s,a,principal){
  if(known.length)return null;
  for(const [template,source] of sources){
   const application=source.dimensionalUse.application,from=application==='fold'?'weave':application==='weave'?'orient':null;if(!from)continue;
-  for(const parent of Object.keys(s.targets).filter(k=>k.startsWith('original-spatial-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6))){
+  for(const parent of targetEntries(s).filter(([k])=>k.startsWith('original-spatial-')&&k.endsWith('-prove')).map(([k])=>k.slice(0,-6))){
    if(!signatureParent(s,a,parent,'dimensionalUse',from))continue;
    const opened=m.open.filter(k=>/^junction-/.test(k));for(const count of [3,2]){
     if(opened.length<count)continue;const x=originalSpatialMethodPlan(s,a,{name:(s.world.entities[parent].name+' · '+application).slice(0,80),template,junctions:opened.slice(0,count),personal:true,evolves:parent});if(feasible(x))return x;
    }
   }
  }
- if(m.proofs.length<4){if(Object.values(s.targets).some(t=>t.dimensionalUse?.personal===a))return null;for(const [template] of sources){const x=originalSpatialMethodPlan(s,a,{name:'Personal axis orientation',template,junctions:m.open.filter(k=>/^axis-/.test(k)).slice(0,2),personal:true});if(feasible(x))return x;}return null;}
+ if(m.proofs.length<4){if(targetValues(s,'dimensionalUse').some(t=>t.dimensionalUse?.personal===a))return null;for(const [template] of sources){const x=originalSpatialMethodPlan(s,a,{name:'Personal axis orientation',template,junctions:m.open.filter(k=>/^axis-/.test(k)).slice(0,2),personal:true});if(feasible(x))return x;}return null;}
  const junctions=m.open.filter(k=>/^junction-[0-9]+$/.test(k)).sort();
  for(const [template] of sources)for(let i=1;i<Math.min(junctions.length,9);i++){
   const pair=[junctions[0],junctions[i]],x=originalSpatialMethodPlan(s,a,{name:'Personal routing '+pair.join(' '),template,junctions:pair});if(feasible(x))return x;
@@ -7613,7 +7633,7 @@ function npcOriginalGenesis(s,a,principal){
  const sources=targetsAt(s,actor.location,'context').filter(([,t])=>ordinaryGenesisApplication(t,true)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
  if(!sources.length)return null;
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
- const known=Object.keys(s.targets).filter(k=>k.startsWith('original-genesis-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!genesisMethodProven(s,a,id));
+ const known=targetEntries(s).filter(([k])=>k.startsWith('original-genesis-')&&k.endsWith('-prove')).map(([k])=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!genesisMethodProven(s,a,id));
  for(const id of known)for(const [template] of sources){
   const x=genesisStudyPlan(s,a,{method:id,template});if(feasible(x))return x;
   const first=s.targets[id+'-prove'];
@@ -7624,13 +7644,13 @@ function npcOriginalGenesis(s,a,principal){
  if(known.length)return null;
  for(const [template,source] of sources){
   const application=source.transmutationUse.application,from=application==='metamorphic'?'cellular':application==='cellular'?'perceive':null;if(!from)continue;
-  for(const parent of Object.keys(s.targets).filter(k=>k.startsWith('original-genesis-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6))){
+  for(const parent of targetEntries(s).filter(([k])=>k.startsWith('original-genesis-')&&k.endsWith('-prove')).map(([k])=>k.slice(0,-6))){
    if(!signatureParent(s,a,parent,'transmutationUse',from))continue;
    const x=originalGenesisMethodPlan(s,a,{name:(s.world.entities[parent].name+' · '+application).slice(0,80),template,...s.targets[parent+'-prove'].transmutationUse.coupling,personal:true,evolves:parent});if(feasible(x))return x;
   }
  }
  const nodes=m.open.filter(k=>/^cellular-node-[0-9]+$/.test(k)).sort().slice(0,4),channels=m.open.filter(k=>/^metabolic-channel-[0-9]+$/.test(k)).sort().slice(0,2);
- if(!m.proofs.includes('cellular')&&Object.values(s.targets).some(t=>t.transmutationUse?.personal===a))return null;
+ if(!m.proofs.includes('cellular')&&targetValues(s,'transmutationUse').some(t=>t.transmutationUse?.personal===a))return null;
  for(const [template,source] of sources)for(const node of nodes)for(const channel of channels){
   const early=source.transmutationUse.application==='perceive';if(early&&m.proofs.includes('cellular')||source.transmutationUse.application==='metamorphic')continue;const x=originalGenesisMethodPlan(s,a,{name:(early?'Personal vital perception ':'Personal cellular coupling ')+node+' '+channel,template,node,channel,...(early?{personal:true}:{})});if(feasible(x))return x;
  }
@@ -7642,7 +7662,7 @@ function npcOriginalMystic(s,a,principal){
  const sources=targetsAt(s,actor.location,'context').filter(([,t])=>ordinaryMysticApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
  if(!sources.length)return null;
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
- const known=Object.keys(s.targets).filter(k=>k.startsWith('original-mystic-')&&k.endsWith('-prove')).map(k=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!mysticMethodProven(s,a,id));
+ const known=targetEntries(s).filter(([k])=>k.startsWith('original-mystic-')&&k.endsWith('-prove')).map(([k])=>k.slice(0,-6)).filter(id=>actor.knowledge.includes('fact-'+id)&&!mysticMethodProven(s,a,id));
  const benedictions=Object.entries(s.history).filter(([,h])=>h.result.success&&h.result.mysticism?.personalBenediction?.owner===a);
  for(const id of known)for(const [template,source] of sources){
   const first=s.targets[id+'-prove'];
@@ -7658,7 +7678,7 @@ function npcOriginalMystic(s,a,principal){
   const prior=h.result.mysticism.personalBenediction,x=originalMysticMethodPlan(s,a,{name:(prior.name+' · manifestation').slice(0,80),template,focus:prior.focus,evolves:receipt});if(feasible(x))return x;
  }
  for(const [template,source] of sources)for(let focus=1;focus<=3;focus++){
-  if(Object.entries(s.targets).some(([id,t])=>id.startsWith('original-mystic-')&&id.endsWith('-prove')&&t.mysticismUse?.site===source.mysticismUse.site&&t.mysticismUse.law===m.law&&t.mysticismUse.focus===focus&&mysticMethodProven(s,a,id.slice(0,-6))))continue;
+  if(targetEntries(s,'mysticismUse').some(([id,t])=>id.startsWith('original-mystic-')&&id.endsWith('-prove')&&t.mysticismUse?.site===source.mysticismUse.site&&t.mysticismUse.law===m.law&&t.mysticismUse.focus===focus&&mysticMethodProven(s,a,id.slice(0,-6))))continue;
   const x=originalMysticMethodPlan(s,a,{name:'Personal sacred concentration '+focus,template,focus});if(feasible(x))return x;
  }
  return null;
@@ -7668,8 +7688,8 @@ function npcOriginalMystic(s,a,principal){
 function npcOriginalCovenant(s,a,principal){
  const m=s.covenant?.[a],actor=s.actors[a];
  if(!m?.proofs.includes('coordination')&&!naturalProjection(s,a,s.covenantLaws?.[m?.law],m))return null;
- const sources=Object.entries(s.targets).filter(([,t])=>ordinaryCovenantApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
- const roots=Object.entries(s.targets).filter(([id,t])=>id.startsWith('original-covenant-')&&id.endsWith('-prove')&&t.covenantUse?.method);
+ const sources=targetEntries(s,'context').filter(([,t])=>ordinaryCovenantApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0);
+ const roots=targetEntries(s,'covenantUse').filter(([id,t])=>id.startsWith('original-covenant-')&&id.endsWith('-prove')&&t.covenantUse?.method);
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
  const unfinished=roots.find(([,t])=>t.context.actorId===a&&!covenantMethodProven(s,a,t.covenantUse.method));
  if(unfinished){
@@ -7707,8 +7727,8 @@ function npcOriginalCovenant(s,a,principal){
 function npcOriginalDivine(s,a,principal){
  const m=s.divineFirmaments?.[a],actor=s.actors[a];
  if(!m?.proofs.includes('Established Divinity'))return null;
- const sources=Object.entries(s.targets).filter(([,t])=>ordinaryDivineApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0&&t.godhoodUse.domain===m.domain);
- const roots=Object.entries(s.targets).filter(([id,t])=>id.startsWith('original-divine-')&&id.endsWith('-prove')&&t.godhoodUse?.shaping);
+ const sources=targetEntries(s,'context').filter(([,t])=>ordinaryDivineApplication(t)&&t.context.actorId===a&&t.location===actor.location&&t.progress>0&&t.context.uses===0&&t.godhoodUse.domain===m.domain);
+ const roots=targetEntries(s,'godhoodUse').filter(([id,t])=>id.startsWith('original-divine-')&&id.endsWith('-prove')&&t.godhoodUse?.shaping);
  const feasible=x=>x&&!planAction(x.state,{actorId:a,targetId:x.targetId,intent:'attempt'},principal).reason;
  const resonances=Object.entries(s.history).filter(([,h])=>h.result.success&&h.result.godhood?.personalResonance?.owner===a);
  const unfinished=roots.find(([id,t])=>t.context.actorId===a&&!divineMethodProven(s,a,id.slice(0,-6)));
@@ -7754,8 +7774,9 @@ function npcWorkshopInvention(s,a,principal){
  const actor=s.actors[a],stock=s.goods?.stocks[a],reserve=actor.agency.livelihood?.stock??{};
  if(!stock||!actor.career||!s.world)return null;
  const known=k=>actor.knowledge.includes(k),recipes=s.goods.recipes,items=s.goods.items;
- const proofs=new Set(Object.values(items).filter(i=>i.creationRecord?.maker===a).map(i=>i.creationRecord.design));
  const local=targetsAt(s,actor.location,'goods').filter(([id,t])=>!id.startsWith('original-')&&!id.startsWith('reproduce-')&&t.location===actor.location&&!t.secret&&t.goods?.kind==='craft'&&t.goods.uses&&!t.goods.institution&&!t.goods.order&&!t.opportunity&&!t.affiliation&&(t.goods.requiresKnowledge??[]).every(known)&&(recipes[t.goods.recipe]?.creation?.knowledge??[]).every(known));
+ if(!local.length)return null;
+ const proofs=new Set(Object.values(items).filter(i=>i.creationRecord?.maker===a).map(i=>i.creationRecord.design));
  const materialSelection=r=>{
   const selection=chooseNpcCreationMaterials(s,r,a,a,{reserve}),selected=selection&&resolveCreationMaterials(s,r,selection);
   return selected&&Object.entries(selected.recipe.inputs).every(([k,n])=>(stock[k]??0)-n>=(reserve[k]??0))?selection:null;
@@ -7776,7 +7797,7 @@ function npcWorkshopInvention(s,a,principal){
   if(planAction(s,{actorId:a,targetId:id,intent:'craft',...(Object.keys(selection).length?{inputs:{materials:selection}}:{})},principal).reason!=='workshop-capability')continue;
   for(const [property,value] of Object.entries(d.capabilities))needs.set(property,Math.min(value,needs.get(property)??value));
  }
- for(const p of localReproductions(s,a)){
+ if(needs.size)for(const p of localReproductions(s,a)){
   const d=recipes[p.id].creation;if(!Object.entries(d.properties??{}).some(([property])=>needs.has(property)))continue;
   const plan=feasible(reproductionPlan(s,a,p.inputs.reproduceDesign),p.inputs);if(plan)return plan;
  }
@@ -7984,7 +8005,9 @@ function missingInternalStructure(s,actorId,key,targetId,t){
  return false;
 }
 const designGoal={id:'',source:'native-development',targetId:'',intent:'attempt',motive:'growth',priority:25,repeat:false,done:false};
-function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTargets,deferDesign){
+function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTargets,deferDesign,rankGoals){
+ let standing;
+ const priorGoals=()=>standing??=rankGoals();
  const a=s.actors[actorId],n=a.agency,choices=[],targets={},shares={},applications={};
  if(!a.living?.health.hp)return {choices,targets,shares};
  // Reuse the calendar's ordered, local groups for single-discipline
@@ -8121,7 +8144,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
    localOfType('profession').some(([,t])=>disclosed(t)&&short(professionalTerms(t.profession)));
   if(policyCraft.size||shortOffer()||
      [...work].some(([g,p])=>g.intent==='craft'&&short(p,s.targets[g.targetId].goods.cost,s.targets[g.targetId].goods.recipe))){
-   for(const g of rankedGoals(s,actorId)){
+   for(const g of priorGoals()){
     const policy=g.source==='livelihood'&&g.intent==='craft'&&policyCraft.has(g.targetId);
     if(!policy&&!work.has(g)&&(!availableGoal(g)||!ordinaryGoal(g,s.targets[g.targetId])))continue;
     const result=assess(g.targetId,s.targets[g.targetId],g.intent);
@@ -8319,7 +8342,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  const space=s.dimensional?.[actorId];
  if(space?.pocket&&s.embodiedAscension===true&&s.dimensionalLaws[space.law]?.refinementLaw){
   const f=space.pocketForm,live=space.pocketAperture?.remaining&&space.pocketAperture.until>s.time;
-  if(!live)for(const goal of rankedGoals(s,actorId)){
+  if(!live)for(const goal of priorGoals()){
    const task=s.targets[goal.targetId],p=task?.dimensional;
    if(goal.done||goal.intent!=='cultivate-dimensional'||goal.inputs||task?.secret||!p?.aperture||p.subject!==space.pocket||p.law!==space.law||!['store-pocket','retrieve-pocket'].includes(p.kind)||goal.requiresKnowledge&&!known.has(goal.requiresKnowledge))continue;
    const from=p.kind==='store-pocket'?actorId:space.pocket,to=from===actorId?space.pocket:actorId,stocks=s.goods?.stocks;
@@ -8438,7 +8461,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   };
   // A known, explicitly chosen medical objective may justify cultivating
   // an outward personal nursery. Never request or infer patient assent.
-  for(const goal of rankedGoals(s,actorId)){
+  for(const goal of priorGoals()){
    const task=s.targets[goal.targetId],p=task?.transmutation,c=s.genesisCare?.[p?.patient];
    if(goal.done||goal.intent!=='cultivate-transmutation'||goal.inputs||goal.requiresKnowledge&&!known.has(goal.requiresKnowledge)||task?.secret||task?.location!==a.location||!['implant-genesis-grafts','implant-genesis-reserve'].includes(p?.kind)||!p.site||p.law!==biology.law||c?.healer!==actorId||c.target!==goal.targetId||c.until<s.time+p.seconds)continue;
    const site=s.genesisSites?.[p.site],form=forms[p.subject],patient=s.actors[p.patient],prior=site?.nursery;
@@ -8868,7 +8891,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
  // A known route that an independently chosen goal cannot traverse may
  // motivate an exact personal petition; a patron's answer remains separate.
  if(sacredStudent?.proofs.length>=5&&(!sacredRequest||['spent','declined'].includes(sacredRequest.status)||sacredRequest.until<=s.time)&&!(sacredStudent.manifestation?.remaining&&sacredStudent.manifestation.until>s.time)){
-  for(const goal of rankedGoals(s,actorId)){
+  for(const goal of priorGoals()){
    const route=s.targets[goal.targetId],r=route?.travel;
    if(goal.intent!=='move'||route?.location!==a.location||!r?.knowledge||!known.has(r.knowledge)||route.secret)continue;
    const reason=planAction(s,{actorId,targetId:goal.targetId,intent:'move'},principal).reason;
@@ -8905,7 +8928,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods,localTarge
   if(steep){
    // Recover charge only for a genuine blocked sacred action the actor
    // has chosen. Never invent a petition, assent or recipient permission.
-   const chargeGoal=rankedGoals(s,actorId).find(g=>['cultivate-mysticism','attempt'].includes(g.intent)&&localTargets.some(([id,t])=>id===g.targetId&&(t.mysticism?.law===sacredStudent.law||t.mysticismUse?.law===sacredStudent.law)&&plan(id,t,g.intent).reason==='mysticism-charge'));
+   const chargeGoal=priorGoals().find(g=>['cultivate-mysticism','attempt'].includes(g.intent)&&localTargets.some(([id,t])=>id===g.targetId&&(t.mysticism?.law===sacredStudent.law||t.mysticismUse?.law===sacredStudent.law)&&plan(id,t,g.intent).reason==='mysticism-charge'));
    if(chargeGoal)for(const [id,t] of lessons){
     if(t.mysticism?.kind!=='prepare-rite'||t.mysticism.law!==sacredStudent.law||!plainTraining(t,'mysticism'))continue;
     const p=plan(id,t);
@@ -9297,8 +9320,8 @@ function medicalSupply(s,id,principal,urgentOnly=false){
  const a=s.actors[id],out=[];
  if(!a.living?.health.hp||a.possession||!s.organisations||!s.goods)return out;
  const wards=localClinics(s,a.location);
- for(const [org,o] of Object.entries(s.organisations)){
-  const member=o.members[id];
+ for(const org of employerMemberships(s,id)){
+  const o=s.organisations[org],member=o.members[id];
   if(!member||!wards.length&&!o.logistics?.supply)continue;
   const manager=o.roles[member.role].permissions.includes('treasury');
   const needs=localWardNeeds(s,org,a.location,wards).filter(x=>x.required>x.onHand);
@@ -9559,7 +9582,10 @@ function companionStrike(s,q,principal,follow,choices,targets){
  }
 }
 function selectNpc(s,q,principal,...conditions){
- const choice=chooseNpcGoal(s,q,principal,...conditions);
+ return selectNpcForWindow(s,q,principal,false,...conditions);
+}
+function selectNpcForWindow(s,q,principal,helperOnly,...conditions){
+ const choice=chooseNpcGoal(s,q,principal,helperOnly,...conditions);
  if(!choice||choice.traveling||choice.creationState||!choice.q.intent.startsWith('cultivate-'))return choice;
  const skill=independentFocus(s,choice.q,choice.goal,choice.planned);
  if(!skill)return choice;
@@ -9568,7 +9594,7 @@ function selectNpc(s,q,principal,...conditions){
  const resourceFocus={system:choice.q.intent.slice(10),skill};
  return {...choice,q:{...choice.q,inputs:{resourceFocus:skill}},planned:{...choice.planned,resourceFocus}};
 }
-function chooseNpcGoal(s,q,principal,eligible=()=>true,contactAwareness,review,activeLesson,continuingShift){
+function chooseNpcGoal(s,q,principal,helperOnly,eligible=()=>true,contactAwareness,review,activeLesson,continuingShift){
  if(absentBody(s.actors[q.actorId])||s.actors[q.actorId].possession)return null;
  const a=s.actors[q.actorId],strategic=!!a.agency.militaryStrategy;
  const potential=a.agency.combatTactics===true||!!(contactAwareness||recentAssault(s,q.actorId))&&personalDefender(s,q.actorId);
@@ -9772,7 +9798,8 @@ function chooseNpcGoal(s,q,principal,eligible=()=>true,contactAwareness,review,a
  // Both native study and physical learning use the same local offers.
  const localStudy=ordinaryDecision&&!strategic?targetsAt(s,a.location):undefined;
  const deferDesign=localStudy&&calendarPlanning.has(s)&&!tactical&&!a.wildlife&&!recentTeamContact(s,id);
- const growth=localStudy?npcDevelopmentChoices(s,q.actorId,principal,applicationMethods,localStudy,deferDesign):{choices:[],targets:{}};
+ const rankGoals=goalRanking(s,q.actorId);
+ const growth=localStudy?npcDevelopmentChoices(s,q.actorId,principal,applicationMethods,localStudy,deferDesign,rankGoals):{choices:[],targets:{}};
  if(openCombat&&!pending&&!contactAwareness)
   growth.choices.push(...positionResponses(s,id,awareness,responseOpponents(s,id,awareness)));
  // Learning a physical skill does not require an aggressive combat policy.
@@ -10065,7 +10092,11 @@ function chooseNpcGoal(s,q,principal,eligible=()=>true,contactAwareness,review,a
  const rank=goal=>({goal,score:goalScore(s,q.actorId,goal,growth.targets?.[goal.targetId])+commitmentPriority(goal)+(wildPreferences?.get(goal.targetId)??0)});
  const order=(x,y)=>y.score-x.score||
   (x.goal[clinicalRank]??Number.MAX_SAFE_INTEGER)-(y.goal[clinicalRank]??Number.MAX_SAFE_INTEGER)||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0);
- const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId,freightPressure(s,q.actorId)),...growth.choices].map(rank).sort(order);
+ const goals=[...rankGoals(awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId,freightPressure(s,q.actorId)),...growth.choices].map(rank).sort(order);
+ // A local shift is the only possible overlap with the player's scene.
+ // Inventions and combat responses cannot create one. If a helper job
+ // competes, keep the entire ranking, including every higher priority.
+ if(helperOnly&&!goals.some(({goal})=>s.targets[goal.targetId]?.profession?.supportFor))return null;
  // The live survival turn takes the first feasible ranked choice.
  // A GM inspection can continue down that same list to quote local
  // alternatives, without changing its winner or planning remote work.
@@ -11386,7 +11417,29 @@ function orderWardStaff(s,ids,principal){
   rows.forEach((x,i)=>{ids[x.index]=ordered[i].id;});
  }
 }
-function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied,encounterOnly=false}={}){
+// Reuse the calendar's ordered postings, journal groups and isolated
+// target previews within one decision. Never reuse an NPC's choice. A
+// parallel slot still has to pass the earlier and current plans separately.
+function scheduledNpc(s,principal,options={}){
+ // Neither parallel path can use an empty interval, and there is no
+ // remaining serial budget. Leave all due times and reservations intact.
+ if(options.parallelBefore&&options.completeBy!==undefined&&s.time>=options.completeBy&&(!options.parallelFocus||s.time<=options.parallelBefore.time))return null;
+ const read=(state,run)=>withCalendarHistory(state,()=>{
+  const view=calendarTargetView()(state);
+  calendarPlanning.add(view);
+  return run(view);
+ });
+ return read(s,now=>{
+  const prior=options.parallelBefore;
+  if(!prior||!options.parallelFocus||s.time<=prior.time)return scheduledChoice(now,principal,options);
+  // Calendar groups are keyed by journal identity. A host's clock-only
+  // preview can share that journal even when actor/control records differ.
+  const opening=prior.history===s.history?{...prior,history:{...prior.history}}:prior;
+  return read(opening,before=>scheduledChoice(now,principal,{...options,parallelBefore:before}));
+ });
+}
+function scheduledChoice(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied,encounterOnly=false}={}){
+ const overlapOnly=parallelBefore&&completeBy!==undefined&&s.time>=completeBy;
  const focus=s.actors[focusActor],companions=focus?new Set(partyAgreements(s,focusActor).filter(p=>p.leader===focusActor).map(p=>p.companion)):null;
  // A companion separated by a witnessed departure is still relevant.
  // Do not move anyone, override willingness or bypass due/feasibility.
@@ -11410,7 +11463,15 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
   if(occupied?.get(actorId)?.encounter||occupied?.get(actorId)?.practice||occupied?.get(actorId)?.calendar)continue;
   const q={requestId,campaignId:s.campaignId,expectedRevision:s.revision,actorId,intent:'npc-turn',targetId:actorId,rulesVersion:s.rulesVersion};
   const reply=replies.get(actorId);
-  const selected=selectNpc(s,q,principal,reply);
+  const a=s.actors[actorId];
+  const nearby=overlapOnly&&(a.location===s.actors[parallelFocus]?.location||a.location===parallelBefore.actors[parallelFocus]?.location);
+  // Both parallel paths require a routine at the opening. Only a public
+  // helper shift can overlap a nearby scene. Reuse the profession owner's
+  // light work rules, then let the ordinary planner decide what wins.
+  if(overlapOnly&&!parallelBefore.actors[actorId]?.agency?.routine)continue;
+  if(nearby&&(a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||
+     !lightWorkAvailable(s,actorId)||!targetsAt(s,a.location,'profession').some(([,t])=>t.profession.supportFor&&t.profession.uses)))continue;
+  const selected=selectNpcForWindow(s,q,principal,nearby,reply);
   if(reply&&!reply(selected))continue;
   // Do not change the NPC's chosen goal to fit an artificial time budget.
   // A goal that cannot finish before the boundary stays due for later play.
@@ -11572,25 +11633,14 @@ export function transact(path,q,principal,options) {
 // file transaction. No state supplied by a caller, edited copy, other
 // journal, revision number or frozen lookalike can act as a credential.
 const checkedGmStates=new WeakSet();
-function freezeOpening(value){
- if(!value||typeof value!=='object')return;
- Object.freeze(value);
- for(const key of Object.keys(value))freezeOpening(value[key]);
-}
 export function lockedGmTransaction(path,q,principal,operation){
- return lockedTransaction(path,q,principal,undefined,(s,b,p)=>{
-  freezeOpening(s);
+ return lockedTransaction(path,q,principal,undefined,(s,b,p)=>withGmJournal(s,retain=>{
   checkedGmStates.add(s);
   // Retain at most the initial snapshot and one handoff. A detached
   // journal can still share the original, already frozen receipt trees.
   let handoff;
   function hold(state){
-   Object.freeze(state);
-   for(const key of Object.keys(state))if(key!=='history')freezeOpening(state[key]);
-   Object.freeze(state.history);
-   for(const id of Object.keys(state.history)){
-    if(state.history[id]!==s.history[id])freezeOpening(state.history[id]);
-   }
+   retain(state);
    if(handoff)checkedGmStates.delete(handoff);
    handoff=state;
    checkedGmStates.add(state);
@@ -11614,7 +11664,7 @@ export function lockedGmTransaction(path,q,principal,operation){
    if(handoff)checkedGmStates.delete(handoff);
    handoff=undefined;
   }
- });
+ }));
 }
 export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=resolveCurrent) {
  const tmp=path+'.tmp';
