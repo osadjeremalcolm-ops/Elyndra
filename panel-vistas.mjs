@@ -2,17 +2,17 @@
 // clock alter the engraving. Landmarks, people and weather come from prose.
 import {forgeVista} from './panel-forge.mjs';
 
-const sky=`<g id="ev-pine"><path d="M0 0l-4 12 2-1-6 9 4-1-9 10 7-2-11 11 12-3-1 7H6l-1-7 12 3L6 27l7 2-9-10 4 1-6-9 2 1Z"/></g>
-<g id="ev-spire" stroke-linejoin="round">
+const sky=`<g id="ev-pine"><path d="M0 0l-4 12 2-1-6 9 4-1-9 10 7-2-11 11 12-3-1 7H6l-1-7 12 3L6 27l7 2-9-10 4 1-6-9 2 1Z"/></g>`;
+const spire=`<g id="ev-spire" stroke-linejoin="round">
 <path d="M-10 0v-24l-4-3 7 1 4-13 3-16 3 16 4 13 7-1-4 3V0" fill="#302743"/>
 <path d="M0-55l-3 21-4 8-7-1 4 3v24H0" fill="#191b36"/>
 <path d="M-14-27Q0-21 14-27M-6-33L0-48 6-33M-11-22H11" stroke="#f7c783" stroke-width=".8" fill="none"/>
-<path d="M-6-18v7m4-7v7m4-7v7m4-7v7M2-7v4" stroke="#ffc979" stroke-width="1.6"/></g>
-<g id="ev-roof"><path d="M-18 0v-15l-8-4q19 1 26-13 7 14 26 13l-8 4V0" fill="#231e38"/><path d="M-26-19Q0-10 26-19M-23-16H23M-16-13V0M16-13V0M-20-20Q-5-22 0-32Q5-22 20-20" fill="none" stroke="#cd905b" stroke-width="1"/>
-<path d="M-11-11v7m5-7v7m12-7v7m5-7v7" stroke="#ffbe63" stroke-width="3"/></g>
-<g id="ev-star"><path d="M0-7Q0 0 5 0 0 0 0 7 0 0-5 0 0 0 0-7" fill="#ffedb1"/></g>
-<g id="ev-lamp"><circle r="23" fill="url(#ev-flare)"/><ellipse rx="6.5" ry="9" fill="#f9714c" stroke="#fca44b"/><ellipse rx="3.8" ry="8" fill="#ffc358"/><path d="M-4-9H4M-4 9H4M0 10V16M0-9V-16" stroke="#ffd587" stroke-width="1.5"/><path d="M0 14l-2 6h4Z" fill="#e1704d"/></g>`;
-const use=(id,x,y,k=1)=>'<use href="#ev-'+id+'" transform="translate('+x+' '+y+') scale('+k+')"/>';
+<path d="M-6-18v7m4-7v7m4-7v7m4-7v7M2-7v4" stroke="#ffc979" stroke-width="1.6"/></g>`;
+const roof=`<g id="ev-roof"><path d="M-18 0v-15l-8-4q19 1 26-13 7 14 26 13l-8 4V0" fill="#231e38"/><path d="M-26-19Q0-10 26-19M-23-16H23M-16-13V0M16-13V0M-20-20Q-5-22 0-32Q5-22 20-20" fill="none" stroke="#cd905b" stroke-width="1"/>
+<path d="M-11-11v7m5-7v7m12-7v7m5-7v7" stroke="#ffbe63" stroke-width="3"/></g>`;
+const star=`<g id="ev-star"><path d="M0-7Q0 0 5 0 0 0 0 7 0 0-5 0 0 0 0-7" fill="#ffedb1"/></g>`;
+const lamp=`<radialGradient id="ev-flare"><stop stop-color="#ffbc58" stop-opacity=".94"/><stop offset="1" stop-color="#fd5e28" stop-opacity="0"/></radialGradient><g id="ev-lamp"><circle r="23" fill="url(#ev-flare)"/><ellipse rx="6.5" ry="9" fill="#f9714c" stroke="#fca44b"/><ellipse rx="3.8" ry="8" fill="#ffc358"/><path d="M-4-9H4M-4 9H4M0 10V16M0-9V-16" stroke="#ffd587" stroke-width="1.5"/><path d="M0 14l-2 6h4Z" fill="#e1704d"/></g>`;
+const use=(id,x,y,k=1)=>'<use href="#ev-'+id+'" transform="translate('+x+' '+y+')'+(k===1?'':'scale('+k+')')+'"/>';
 const ridge=`<path d="M0 110L43 61 72 88 106 49 128 66 140 62 184 92 211 83 241 101 271 76 281 78 322 40 349 61 367 52 414 85 480 39V128H0" fill="#796299"/>
 <path d="M85 72l21-23 22 17-22-10-9 12 4-10ZM271 76l10 2 41-38 27 21-24-14 7 18-13-15-16 18 6-11-25 25Z" fill="#f1b39c"/>
 <path d="M0 58L75 83 86 76 141 101 174 95 225 114 275 93 298 95 352 64 390 88 457 55 480 69V125H0" fill="#514774"/>
@@ -37,9 +37,8 @@ function landscape(theme,night){
  const city=theme==='festival',temple=theme==='martial'||theme==='temple';
  const high=night?'#393577':'#795599',low=night?'#969edc':'#ffbc88',light=night?'#d3e4ff':'#ffedb2';
  return `<defs><radialGradient id="ev-glow" cx=".5" cy=".65" r=".7"><stop stop-color="${light}"/><stop offset=".24" stop-color="${low}"/><stop offset=".55" stop-color="${high}"/><stop offset="1" stop-color="#14112a"/></radialGradient>
- <radialGradient id="ev-flare"><stop stop-color="#ffbc58" stop-opacity=".94"/><stop offset="1" stop-color="#fd5e28" stop-opacity="0"/></radialGradient>
  <linearGradient id="ev-fade" x2="0" y2="1"><stop stop-color="#131126"/><stop offset=".24" stop-color="#131126" stop-opacity="0"/><stop offset=".72" stop-color="#131126" stop-opacity="0"/><stop offset="1" stop-color="#131126"/></linearGradient>
- ${sky}</defs>
+ ${sky}${city?spire+roof+lamp:temple?roof:''}${star}</defs>
  <path fill="url(#ev-glow)" d="M0 0H480V164H0Z"/>
  <g stroke="${light}" stroke-width=".75" fill="none" transform="translate(240 73)">
  <circle r="43"/><circle r="46" stroke-dasharray="1 3"/><circle r="60" stroke-opacity=".65"/>
@@ -56,5 +55,5 @@ function landscape(theme,night){
 export function sceneVista(theme,hour){
  const night=Number.isInteger(hour)&&(hour<6||hour>=18);
  return '<svg class="vista" aria-hidden="true" viewBox="0 0 480 164" preserveAspectRatio="xMidYMid slice">'+
-  (theme==='forge'?forgeVista():landscape(theme,night))+'</svg>';
+  (theme==='forge'?forgeVista():landscape(theme,night)).replace(/>\s+</g,'><')+'</svg>';
 }

@@ -2,6 +2,7 @@
 // disclosure and the morning renewal card. Keep campaign content out of
 // the templates. Only the decorative geometry and layout are shared.
 import {sceneVista} from './panel-vistas.mjs';
+import {panelStyles} from './panel-styles.mjs';
 import {frontispiece,ornament,checkFigure,checkStyle} from './panel-engraving.mjs';
 
 export const escapePanelText=value=>['string','number','boolean'].includes(typeof value)
@@ -85,10 +86,11 @@ export function sceneCard({date:d={},locationName},{place,event,subtitle,section
  }).join('');
  const day=[d.day,d.month,d.year].filter(x=>esc(x)).join(' ');
  const date=[d.weekday,day].filter(Boolean).join(' · ');
- return '<style>'+sceneStyle+'</style><div class="ely"><div class="frame">'+corners+field('brand','ELYNDRA')+
+ const card='<div class="ely"><div class="frame">'+corners+field('brand','ELYNDRA')+
   field('era',d.era)+sceneVista(vista??theme,d.hour)+seal(symbol)+'<h2>'+esc(title)+'</h2>'+field('ward',locationName!==title?locationName:'')+
   (event||subtitle||groups?ornament+field('gem','◆')+field('event',event)+field('sub',subtitle)+groups:'')+
   (date||clock(d)||d.season?rule('◇')+field('date',date)+(clock(d)?'<div class="foot">'+field('time',clock(d))+'</div>':'')+field('season',d.season):'')+'</div></div>';
+ return '<style>'+panelStyles(sceneStyle,card)+'</style>'+card;
 }
 
 // Both of the compact morning panels use the same nested inscription.
@@ -127,9 +129,10 @@ const shortStyle=`
 ${checkStyle.replace(/(^|\n|,)\./g,'$1.inscribed .')}
 `;
 function shortCard(style,heading,name,caption,body,footer=''){
- return '<style>'+shortStyle+'</style><div class="inscribed '+style+'"><div class="inner">'+
+ const card='<div class="inscribed '+style+'"><div class="inner">'+
   frontispiece(style==='renewal'?'renewal':style==='development melody'?'melody':'star')+field('kicker','✧　'+heading+'　✧')+'<h2>'+esc(name)+'</h2>'+field('caption',caption)+
   '<div class="values">'+body+'</div>'+(footer?'<hr><footer>❖　'+esc(footer)+'　❖</footer>':'')+'</div></div>';
+ return '<style>'+panelStyles(shortStyle,card)+'</style>'+card;
 }
 const melody=`<svg style="display:block" aria-hidden="true" viewBox="0 0 300 32" width="100%" fill="none" stroke="#b49a60" stroke-width="1">
 <path d="M5 16H85Q110 -4 130 16L141 16L147 5L154 27L160 16H170Q190 -4 215 16H295"/>

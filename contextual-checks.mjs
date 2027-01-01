@@ -41,6 +41,8 @@ const traits={
 };
 const disadvantages=['poor-memory','frail','poor-coordination','reckless','short-temper'];
 const situations={prepared:1,advantageous:2,distracted:-1,adverse:-2};
+export const checkVocabulary=Object.freeze({skills:ordinarySkillNames,attributes:Object.freeze([...attributes]),
+ situations:Object.freeze({...situations})});
 const movement=['footwork','balance','stealth','athletics','wrestling','riding','swimming','endurance'];
 const coordination=['footwork','balance','stealth','archery','riding','swordsmanship'];
 // Reading a situation is different from seeing it, testing it, or acting on it.
@@ -205,7 +207,7 @@ export function writingCapability(s,actor){
 
 // Campaign Bible §26. These are GM references, never a list of legal DCs.
 // Keep them out of action inputs, player previews and saved receipts.
-const difficultyGuide=Object.freeze({
+export const difficultyGuide=Object.freeze({
  anchors:Object.freeze({
   Trivial:5,Easy:8,Routine:10,Moderate:12,Difficult:15,'Very Difficult':18,
   Extreme:22,Legendary:26,'Near Impossible':'30+'
@@ -216,9 +218,34 @@ const difficultyGuide=Object.freeze({
  countOnce:'Check contribution.parts. Keep each circumstance on one side only. A benefit used for insight or preparation cannot also lower the DC.'
 });
 
+export const effortGuide='For everyday tasks use seconds and physical.effort without check or dc. Use none for watching, light for walking, moderate for sustained movement or heavy for strenuous work. Count shared time once. Use physical.partner for a willing NPC. For genuine uncertainty use check.effort and check.opponent for direct opposition.';
+const newest=(a,b)=>b.revision-a.revision;
+
+// The brief can select a particular move, or look up recent skill IDs
+// (including custom skills) without learning an opponent's private details.
+export function recentChecks(s,actor,limit,skill,method){
+ const recent=[];
+ for(const [requestId,h] of Object.entries(s.history)){
+  const r=h.result,x=r.check;
+  if(!x||method&&(x.actorId!==actor||x.method?.fact!==method.fact||method.move&&x.method.move!==method.move))continue;
+  const acting=x.actorId===actor;
+  const ownSide=acting?x:resistanceView(h,actor);
+  if(!ownSide||skill!==undefined&&ownSide.skill!==skill)continue;
+  const staminaDelta=acting?r.staminaDelta:ownSide.staminaDelta;
+  recent.push({requestId,revision:r.revision,role:acting?'acting':'resisting',
+   ...(skill===undefined?{skill:ownSide.skill,attribute:ownSide.attribute}:{}),
+   ...(staminaDelta?{staminaDelta}:{}),
+   roll:acting?r.roll:ownSide.roll,total:acting?r.total:ownSide.total,
+   ...(x.opposed?{opposed:true}:{dc:r.dc,description:s.targets[x.targetId].context.description}),
+   parts:ownSide.parts,modifier:ownSide.modifier,
+   outcome:ownSide.outcome,band:ownSide.band,...(ownSide.learning?{learning:ownSide.learning}:{})});
+ }
+ return recent.sort(newest).slice(0,limit);
+}
+
 // Private, actor-scoped context for adjudicating a freeform action.
 // A search narrows eligible lessons. It never selects or grants a bonus.
-export function skillContext(s,actor,selection){
+export function skillContext(s,actor,selection,method){
  if(!only(selection,['skill','attribute','query','limit','insight','situation','effort'])||
     own(selection,'query')&&(typeof selection.query!=='string'||selection.query.length>120)||
     own(selection,'limit')&&(!Number.isInteger(selection.limit)||selection.limit<1||selection.limit>20))
@@ -226,31 +253,15 @@ export function skillContext(s,actor,selection){
  const {limit=5,query='',...side}=selection;
  validateSide(s,actor,side,false);
  const contribution=participant(s,actor,side,s.actors[actor].location);
- const recent=[];
- for(const [requestId,h] of Object.entries(s.history)){
-  const r=h.result,x=r.check;
-  if(!x)continue;
-  const acting=x.actorId===actor;
-  const ownSide=acting?x:resistanceView(h,actor);
-  if(ownSide?.skill!==side.skill)continue;
-  const staminaDelta=acting?r.staminaDelta:ownSide.staminaDelta;
-  recent.push({requestId,revision:r.revision,role:acting?'acting':'resisting',
-   ...(staminaDelta?{staminaDelta}:{}),
-   roll:acting?r.roll:ownSide.roll,total:acting?r.total:ownSide.total,
-   ...(x.opposed?{opposed:true}:{dc:r.dc,description:s.targets[x.targetId].context.description}),
-   parts:ownSide.parts,modifier:ownSide.modifier,
-   outcome:ownSide.outcome,band:ownSide.band,...(ownSide.learning?{learning:ownSide.learning}:{})});
- }
- const newest=(a,b)=>b.revision-a.revision;
  const term=query.trim().toLowerCase();
  const lessons=[...personalLessons(s,actor)].map(([id,revision])=>({id,revision,text:s.world.facts[id].text}))
   .filter(f=>!term||f.id.toLowerCase().includes(term)||f.text.toLowerCase().includes(term)).sort(newest);
  const effort={level:taskEffort(side,attributeOf(side)),
-  guide:'For everyday tasks use seconds and physical.effort without check or dc. Use none for watching, light for walking, moderate for sustained movement or heavy for strenuous work. Count shared time once. Use physical.partner for a willing NPC. For genuine uncertainty use check.effort and check.opponent for direct opposition.'};
+  guide:effortGuide};
  const practice=experience(s,actor).find(e=>e.skill===side.skill)??null,tier=practice?.tier??practice?.bonus??0;
  return {skill:side.skill,...(interpretation.has(side.skill)?{defaultResolution:'interpretation-only'}:{}),
   difficulty:difficultyGuide,effort,contribution,practice,practiceStage:skillStage(tier),nextStage:skillStage(tier+1)??null,
-  recent:recent.sort(newest).slice(0,limit),lessons:lessons.slice(0,limit),matchingLessons:lessons.length};
+  recent:recentChecks(s,actor,limit,side.skill,method),lessons:lessons.slice(0,limit),matchingLessons:lessons.length};
 }
 
 export function prepareCheck(s,t){
