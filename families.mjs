@@ -249,11 +249,18 @@ function familyHistory(s){
 function bondRecords(s){return familyHistory(s).flatMap(h=>h.result.success===true&&h.result.social?.bond?[h.result.social.bond]:[]);}
 const pairMatches=(x,a,b)=>x.parties.includes(a)&&x.parties.includes(b);
 const parentRecords=s=>familyHistory(s).flatMap(h=>h.result.success===true&&h.result.social?.familyPlan?[h.result.social.familyPlan]:[]);
-export function personalBonds(s,a){
+// A scene can involve several pairs. Filter the shared journal once and
+// ask the ordinary bond owner for the same active and closed records.
+export function castBonds(s,ids){
+ const history=familyHistory(s).filter(h=>h.result.social?.bond||h.result.social?.marriage);
+ return new Map(ids.map(id=>[id,readBonds(s,id,history)]));
+}
+export function personalBonds(s,a){return readBonds(s,a,familyHistory(s));}
+function readBonds(s,a,history){
  // Index only for this query. Preserve journal ordering and the first
  // recorded marriage; never persist a second authoritative relationship state.
  const records=[],closed=new Set(),separated=new Set(),marriages=new Map();
- for(const h of familyHistory(s)){
+ for(const h of history){
   if(h.result.success!==true)continue;
   const x=h.result.social?.bond,m=h.result.social?.marriage;
   if(m&&!marriages.has(m.household))marriages.set(m.household,m);

@@ -2,6 +2,10 @@
 
 Use this with [OPT-B](OPT-B.md) and the [chat workflow](README.md#chat-turn-workflow) for any campaign. Keep the full scene, the independent world, the actual costs and the confirmed interactive panels. Spend the reply on the conversation and its consequences.
 
+## People in the scene
+
+Keep the individual voices, independent priorities and peer relationships from `privateGM.portrayal` in view. For a changed speaker, audience or tone, use `selection.interaction` or the small [cast lookup](NPC-PORTRAYAL.md#a-quick-change-in-the-conversation). Use [witnessed reactions](NPC-PORTRAYAL.md#when-something-carries-forward) only when a response matters later. Ordinary banter needs no extra read or write.
+
 ## Fetch the missing context together
 
 On entry, subject change or material change, use the normal private brief with the relevant cast, exchange, topics, optional `selection.lookup` and task guide. Keep the current verified save and runtime available. Reuse what the exchange already established. For a narrower question within that exchange, retrieve evidence, the known portion of a book and task terms together as needed.

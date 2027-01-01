@@ -24,7 +24,8 @@ import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
 import {combatDirection} from './combat-timing.mjs';
 import {gameplayActionWindows as actionWindows,missingFormCount} from './system-windows.mjs';
 import {personalJusticeChanges} from './justice.mjs';
-import {gmAuthorized} from './world-registry.mjs';
+import {gmAuthorized,gmContext} from './world-registry.mjs';
+import {witnessedFact} from './npc-portrayal.mjs';
 import {personalManifestations,manifestationForms,groupManifestations,mapManifestations,openDesign,stageReached} from './personal-manifestations.mjs';
 import {restrictedTitle} from './families.mjs';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
@@ -370,7 +371,7 @@ function resolveBatch(s,batch,openingAuthoring){
  // final committed player step may have no following command.
  if(n!==s&&!checked)validate(n);
  const actor=n.actors[batch.actorId];
- const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));
+ const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>witnessedFact(k,n.world.facts[k]));
  // Bind work to the confirmed player steps, including the realised part
  // of a mixed routine. An occupation receipt alone has no actor identity.
  const practice=steps.filter(x=>x.playerReceipt).flatMap(({requestId})=>{
@@ -592,7 +593,7 @@ function stageRequest(path,campaignId,directory,input,retain){
 }
 // One lightweight read for a specific question. The ordinary opening
 // brief is still the source of full scene grounding and private guidance.
-export function focusTurn(s,{actorId,lookup,book,guide,nameCheck,...other}){
+export function focusTurn(s,{actorId,lookup,book,guide,nameCheck,portrayal,...other}){
  if(Object.keys(other).length||!gmAuthorized(s,'gm')||!id(actorId)||!Object.hasOwn(s.actors,actorId)||
     s.actors[actorId].agency||currentRulesReason(s))throw Error('invalid focus');
  const a=s.actors[actorId],health=a.living?.health;
@@ -604,6 +605,7 @@ export function focusTurn(s,{actorId,lookup,book,guide,nameCheck,...other}){
   ...(health?{hp:health.hp,stamina:health.stamina}:{}),
   ...(lookup!==undefined?{recall:focusedRecall(s,actorId,lookup)}:{}),
   ...(nameCheck===undefined?{}:{nameCheck:checkFamilyName(s,actorId,nameCheck)}),
+  ...(portrayal===undefined?{}:{portrayal:gmContext(s,'gm',actorId,{portrayal}).portrayal}),
   ...(book!==undefined?{book:deskView(s,actorId,book)}:{}),
   ...(guide!==undefined?{guide:taskGuide(s,actorId,guide)}:{})};
 }

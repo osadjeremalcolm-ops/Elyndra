@@ -1,3 +1,4 @@
+import {scenePortrayal,focusedPortrayal,validateReactions,witnessedFact} from './npc-portrayal.mjs';
 import {validatePersonalNames,checkNameRegistration} from './family-names.mjs';
 import {registerFortunes,wealthContext} from './economic-history.mjs';
 import {nativeQuote} from './native-economy.mjs';
@@ -202,10 +203,11 @@ export function validateRegistry(s){
  for(const [k,f] of Object.entries(w.facts)){
   if(own(f,'ranking'))validateRanking(s,f,rankings);
   if(own(f,'publicDate')&&!validPublicDate(s,f))throw Error('invalid public date');
-  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','sceneAt','publicDate','ranking','method','finding','creationAppraisal','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting','passage','names'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','sceneAt','publicDate','ranking','method','finding','creationAppraisal','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting','passage','names','reactions'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
   if(own(f,'passage'))validatePassage(s,k,f);
   if(own(f,'names'))validatePersonalNames(s,f);
-  if(own(f,'sceneAt')&&(!only(f,['entityId','text','kind','discovery','revision','sceneAt','names'])||
+  if(own(f,'reactions'))validateReactions(s,f);
+  if(own(f,'sceneAt')&&(!only(f,['entityId','text','kind','discovery','revision','sceneAt','names','reactions'])||
      f.kind!=='fact'||f.discovery!=='narrative'||!uint(f.sceneAt)||f.sceneAt>s.time))
    throw Error('invalid scene observation');
   if(own(f,'creationAppraisal')){
@@ -276,6 +278,7 @@ export function applyRegistration(s,inputs,{foundation=false}={}){
     if(v.scene!==true)throw Error('invalid scene observation');
     delete f.scene;f.sceneAt=s.time;
    }
+   if(own(f,'reactions'))validateReactions(s,f,true);
    return f;
   });
  }
@@ -381,7 +384,7 @@ export function applyReveal(s,inputs){
 export function registryView(s,principal,actorId){
  if(gmAuthorized(s,principal)&&actorId===undefined)return structuredClone({revision:s.revision,time:s.time,world:s.world,actors:s.actors,targets:s.targets,economy:s.economy,goods:s.goods,organisations:s.organisations,politics:s.politics,militaryUnits:s.militaryUnits,militaryCampaigns:s.militaryCampaigns,militaryFronts:s.militaryFronts,militaryDepots:s.militaryDepots,civilianSettlements:s.civilianSettlements,families:s.families,kinship:s.kinship,lifecycles:s.lifecycles,populationOrigins:s.populationOrigins,mortalSpecies:s.mortalSpecies,mortalSubtypes:s.mortalSubtypes,biologicalForms:s.biologicalForms,evolvedAbilities:s.evolvedAbilities,creatureTerritories:s.creatureTerritories,creaturePassages:s.creaturePassages,creatureBreaths:s.creatureBreaths,expandedSettlements:s.expandedSettlements,divinities:s.divinities,backgrounds:s.backgrounds,academicAssessments:s.academicAssessments,arenaMatches:s.arenaMatches,academySponsorships:s.academySponsorships,circleContests:s.circleContests,justiceLaws:s.justiceLaws,justiceActions:s.justiceActions,justiceCases:s.justiceCases,worldEventLaws:s.worldEventLaws,worldEvents:s.worldEvents,calendars:s.calendars,personas:s.personas,martialLaws:s.martialLaws,martial:s.martial,martialTechniques:s.martialTechniques,martialHigh:s.martialHigh,supremeInheritances:s.supremeInheritances,birthRegions:s.birthRegions,supremeBirths:s.supremeBirths,inheritanceCatalog:s.inheritanceCatalog,inheritancePools:s.inheritancePools,inheritanceDraws:s.inheritanceDraws,soulLaws:s.soulLaws,souls:s.souls,arcaneLaws:s.arcaneLaws,arcaneSpells:s.arcaneSpells,arcane:s.arcane,runicLaws:s.runicLaws,runicPatterns:s.runicPatterns,runicSites:s.runicSites,runic:s.runic,runicArtifacts:s.runicArtifacts,dimensionalLaws:s.dimensionalLaws,dimensionalAnchors:s.dimensionalAnchors,dimensional:s.dimensional,dimensionalPockets:s.dimensionalPockets,dimensionalRifts:s.dimensionalRifts,dimensionalWorldSeeds:s.dimensionalWorldSeeds,dimensionalGates:s.dimensionalGates,transmutationLaws:s.transmutationLaws,transmutation:s.transmutation,genesisSites:s.genesisSites,worldScopes:s.worldScopes,wildSpecies:s.wildSpecies,biospheres:s.biospheres,lifeDominions:s.lifeDominions,genesisCare:s.genesisCare,genesisSanctuaries:s.genesisSanctuaries,genesisEnterprises:s.genesisEnterprises,covenantLaws:s.covenantLaws,covenant:s.covenant,spirits:s.spirits,covenantPacts:s.covenantPacts,spiritMessages:s.spiritMessages,covenantNetworks:s.covenantNetworks,covenantFields:s.covenantFields,covenantSovereignPermissions:s.covenantSovereignPermissions,covenantContinuity:s.covenantContinuity,covenantEchoes:s.covenantEchoes,covenantSites:s.covenantSites,covenantServices:s.covenantServices,mysticismLaws:s.mysticismLaws,mysticismSites:s.mysticismSites,mysticism:s.mysticism,mysticismRequests:s.mysticismRequests,mysticismBlessings:s.mysticismBlessings,mysticismTemples:s.mysticismTemples,mysticismServices:s.mysticismServices,divineFirmamentLaws:s.divineFirmamentLaws,divineFirmaments:s.divineFirmaments,divineEssenceSources:s.divineEssenceSources,divineDomains:s.divineDomains,patronages:s.patronages,patronageShrines:s.patronageShrines,patronageAchievements:s.patronageAchievements,patronageFaith:s.patronageFaith,patronageAwards:s.patronageAwards,patronageWarnings:s.patronageWarnings,patronageBlessings:s.patronageBlessings,patronageInvestments:s.patronageInvestments,patronageSanctuaries:s.patronageSanctuaries,patronageCare:s.patronageCare,patronageSmites:s.patronageSmites,seaRegions:s.seaRegions,seaEntries:s.seaEntries,seaSearches:s.seaSearches,seaTransitions:s.seaTransitions,seaMaterialMoves:s.seaMaterialMoves,seaBodies:s.seaBodies,reincarnations:s.reincarnations,seaCandidates:s.seaCandidates,seaMentorships:s.seaMentorships,seaPreservationOffers:s.seaPreservationOffers,seaPreservations:s.seaPreservations,divineTerritorialPolicies:s.divineTerritorialPolicies,divineTerritories:s.divineTerritories,divinePantheons:s.divinePantheons,divineInvitations:s.divineInvitations,divineAidOffers:s.divineAidOffers,divineWorlds:s.divineWorlds,divineResidenceOffers:s.divineResidenceOffers,divineWorldSupplies:s.divineWorldSupplies});
  if(!id(actorId)||!own(s.actors,actorId)||s.actors[actorId].controller!==principal)throw Error('unauthorized');
- const facts=s.actors[actorId].knowledge.filter(k=>own(s.world?.facts,k)).map(k=>({id:k,...s.world.facts[k]}));
+ const facts=s.actors[actorId].knowledge.filter(k=>own(s.world?.facts,k)).map(k=>witnessedFact(k,s.world.facts[k]));
  return structuredClone({revision:s.revision,time:s.time,facts,...(s.calendars?{date:localCalendarDate(s,s.actors[actorId]?.location)}:{})});
 }
 // Private working context for the narrative GM. Read the existing owners;
@@ -595,6 +598,7 @@ function playContext(s,actorId,selection){
   ...(events.length?{events}:{}),...(settlements.length?{settlements}:{}),
   ...(latest?{lastObservation:{fact:latest.id,secondsAgo:s.time-latest.sceneAt}}:{}),
   grounding,places,people,
+  portrayal:scenePortrayal(s,actorId,(grounding?.people??[]).map(p=>p.id),selection.interaction,privatePortrayal),
   ...(grounding?.learning?{developmentGuide:'Read gm-context with development.actorId for each teacher or pupil, or development.newCharacter true before introducing one. Keep their records separate.'}:{}),
   sources:notes.sort(rank).slice(0,4).map(({key,f})=>({fact:key,entityId:f.entityId,text:f.text,
    knownBy:[actorId,...cast.keys()].filter(id=>s.actors[id].knowledge.includes(key))})),
@@ -627,8 +631,13 @@ export function gmContext(s,principal,actorId,selection={}){
   const development=developmentContext(s,actorId,selection.development);
   return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,development});
  }
+ if(own(selection,'portrayal')){
+  if(!only(selection,['portrayal'])||s.actors[actorId].agency)throw Error('invalid portrayal selection');
+  const portrayal=focusedPortrayal(s,actorId,selection.portrayal,privatePortrayal);
+  return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,portrayal});
+ }
  if(own(selection,'play')){
-  if(!only(selection,['play'])||!only(selection.play,['exchange','topics','actorIds','learning']))throw Error('invalid play selection');
+  if(!only(selection,['play'])||!only(selection.play,['exchange','topics','actorIds','learning','interaction']))throw Error('invalid play selection');
   return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,gmGuide,
    play:playContext(s,actorId,selection.play)});
  }
