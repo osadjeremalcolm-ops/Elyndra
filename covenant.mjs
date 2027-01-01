@@ -2,7 +2,7 @@ import {restoreStamina} from './physical-health.mjs';
 import {validWonder,validWonderTarget,currentWonder,prepareWonder,activateWonder,preparePulse,settlePulse,wonderOpens} from './sacred-wonders.mjs';
 import {guideLineage,settleLineage} from './native-lineage-effects.mjs';
 import {efficientCost} from './resource-yield.mjs';
-import {targetValues} from './validation-targets.mjs';
+import {validationTargets} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,studySteps} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {spiritEvolutionKinds,validSpiritLineage,validateSpiritEvolution,validateSpiritEvolutionTarget,prepareSpiritEvolution,applySpiritEvolution,spiritEvolutionView,validSpiritAttack,prepareSpiritAttack,validSpiritSense,prepareSpiritSense,validSpiritWork,prepareSpiritWork,validSpiritWard,prepareSpiritWard,validSpiritRestoration,prepareSpiritRestoration,prepareSpiritRefinement} from './spirit-evolution.mjs';
@@ -129,7 +129,7 @@ export function validateCovenant(s){
  for(const [k,p] of Object.entries(s.covenantPacts??{}))validPact(s,k,p);
  for(const [a,c] of Object.entries(s.spiritMessages??{})){if(!only(c,['spirit','fact','until'])||!mFor(s,a)||a===c.spirit||!spirit(s,c.spirit)||!known(s,c.spirit,c.fact)||s.world?.facts[c.fact]?.kind!=='fact'||!int(c.until,1,MAX)||c.until-s.time>120)throw Error('invalid spirit message');}
  validateCovenantNetworks(s);validateCovenantFields(s);validateCovenantInfrastructure(s);
- for(const t of targetValues(s))validateCovenantTarget(s,t);
+ for(const t of validationTargets(s,'covenant','covenantUse'))validateCovenantTarget(s,t);
 }
 // An established spiritual acquaintance and a completed historical pact
 // are not current consent. Only newly authored parties and a newly authored

@@ -8,6 +8,20 @@ For one instruction covering several related exchanges, submit **one** request t
 
 Supply `batch.scene` in place of the ordinary command list. Each section accepts `commands` and optional `accounts` in that order. Supply at most 16 sections, 16 commands and eight accounts per section, and 96 expanded steps overall. An inline task uses two steps. An account uses one registration plus one reveal per witness. Keep all IDs distinct in the scene. Prepare compatible steps together. The runtime checks the complete structure, earlier dependencies, task terms and request collisions before settlement. It still checks the current world at every action. Keep a new book and any dependent excerpts in the same section.
 
+If the same terms recur, define them once in `batch.taskTemplates`. Each name holds a partial ordinary task command. Reference it from a scene command using `use` and give distinct `requestId`, `targetId` and `registrationId` every time. Put each varying task term directly on the reference. Supply dependencies through `after` on each reference. Never repeat a field already set in the template. Leave `dc`, time or effort out of the shared terms whenever context varies. A template for a contest includes the opposing actor only for exchanges where that opponent is willing and available. Never assume a future reaction.
+
+For example, the following fragment supplies only the repeated observation terms and the two distinct readings. Insert the actual exchanges between them. The full plan still needs the same campaign, actor, rules, revision, accounts and world budget.
+
+```json
+{"taskTemplates":{"watch":{"principal":"player","onMiss":"continue","task":{"location":"yard","check":{"skill":"observation","effort":"none"}}}},
+ "scene":[
+  {"commands":[{"use":"watch","requestId":"look1","targetId":"see1","registrationId":"add1","description":"Read the front foot","seconds":5,"dc":15}]},
+  {"commands":[{"use":"watch","requestId":"look2","targetId":"see2","registrationId":"add2","description":"Catch the feint behind the post","seconds":4,"dc":18}]}
+ ]}
+```
+
+The engine expands at most 16 named templates before preflight and again for exact readback. Each use still registers and resolves independently. Give success facts and new fact definitions at the point of use. Templates cannot supply a result, a replacement authority, or an implicit loop. Ordinary `commands` remain available alongside them.
+
 For example a spectator has agreed to watch two pilots practise. Both pilots choose their own move. The first section records an observation and the second records their contest. Use actual local actor IDs, terms and available time. Duplicate the pattern with fresh IDs only for further exchanges already in scope.
 
 ```json
@@ -65,7 +79,9 @@ These are command entries in a normal GM turn. Use fresh request IDs and the rea
 
 Use the normal `turn` command with a fresh directory, one batch and the required witness accounts. Review the committed prefix, including each book receipt, costs and stops. Keep the private first line and result files private. Publish once. Show the confirmed preview unchanged, including illustrations, tabs and expandable breakdowns. Keep prose outside it.
 
-For a Library save the host can chain the existing checks using the optional local helper. It makes no network calls.
+For a Library save prefer a single local invocation, `python3 library-turn.py stage ABS_SOURCE ABS_NEW_DIRECTORY`, **instead of** running the normal turn separately. Pipe one JSON object with `metadata` (the fresh single file record) and `request` (the usual batch and presentation envelope). The helper checks the source identity and version before calling the engine. It returns a private first line with `report` and `replacement`, followed by the unchanged preview. Check the report, including stops, before using any replacement. A null replacement means there is nothing to publish. For an accepted prefix use its returned arguments for the single authorised conditional replacement, then continue at step 2. Keep the new directory and exact request for reconciliation if anything is uncertain. The helper itself makes no network calls.
+
+If the turn was already staged through the CLI or a warm session, start at step 1. Never stage it again.
 
 1. Pipe the fresh single Library metadata record to `python3 library-turn.py prepare ABS_SOURCE ABS_STAGE`. Review the returned arguments for the one authorised, version-checked replacement of the same file.
 2. Verify the successful replacement receipt and obtain a separate verified delivery of the current version. Pipe that receipt to `python3 library-turn.py confirm ABS_SOURCE ABS_STAGE ABS_DELIVERY`. It checks identity, version and exact bytes and applies the returned attributes to the staged upload. Use the returned path for the next turn. Where attributes are unavailable, follow the normal verified delivery workflow.

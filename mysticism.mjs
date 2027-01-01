@@ -2,7 +2,7 @@ import {restoreStamina} from './physical-health.mjs';
 import {validWonder,validWonderTarget,currentWonder,prepareWonder,activateWonder,preparePulse,settlePulse,wanderingRecitation} from './sacred-wonders.mjs';
 import {guideSacredLineage,settleLineage} from './native-lineage-effects.mjs';
 import {efficientCost} from './resource-yield.mjs';
-import {targetValues} from './validation-targets.mjs';
+import {validationTargets} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,studySteps} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
@@ -85,7 +85,7 @@ export function validateMysticism(s){
  for(const [a,r] of Object.entries(s.mysticismRequests??{}))if(!validRequest(s,a,r))throw Error('invalid Mysticism petition');
  for(const [a,b] of Object.entries(s.mysticismBlessings??{}))if(!validBlessing(s,a,b))throw Error('invalid Mysticism blessing');
  validateMysticismInfrastructure(s);validateMiddleWorld(s);validateAdvancedWorld(s);validateApexWorld(s);
- for(const t of targetValues(s))validateMysticismTarget(s,t);
+ for(const t of validationTargets(s,'mysticism','mysticismUse'))validateMysticismTarget(s,t);
 }
 // Historical religious attainment is independent of a currently approved
 // petition or usable blessing. Patron and site are established identities.

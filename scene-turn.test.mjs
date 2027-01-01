@@ -117,3 +117,43 @@ test('preflight rejects an impossible later NPC check, duplicate IDs and oversiz
  assert.throws(()=>runGmBatch(s,{...p,commands:[]}),/invalid GM scene/);
  assert.equal(JSON.stringify(s),prior);
 });
+
+function shorthand(plan){
+ const taskTemplates={};
+ const scene=plan.scene.map(p=>({...p,commands:p.commands.map(command=>{
+  const {requestId,targetId,after,task:{registrationId,...task},...fixed}=command;
+  const use=requestId.startsWith('mark')?'read':'race';
+  taskTemplates[use]={...fixed,task};
+  return {use,requestId,targetId,registrationId,after};
+ })}));
+ return {...plan,taskTemplates,scene};
+}
+test('shared scene terms preserve all receipts, private accounts and separate costs',()=>{
+ const s=opening(),plan=series(6),small=shorthand(plan),raw=JSON.stringify(small);
+ assert.ok(raw.length<JSON.stringify(plan).length*.8);
+ const ordinary=runGmBatch(s,plan),compact=runGmBatch(s,small);
+ assert.equal(compact.result.stop,'complete');
+ assert.deepEqual(compact,ordinary);
+ assert.equal(JSON.stringify(small),raw);
+ assert.deepEqual(reconcileGmBatch(compact.state,small,'gm').steps,ordinary.result.steps);
+ small.taskTemplates.read.task.dc++;
+ assert.throws(()=>reconcileGmBatch(compact.state,small,'gm'));
+ const variable=shorthand(plan);
+ delete variable.taskTemplates.read.task.dc;
+ for(const section of variable.scene)section.commands[0].dc=18;
+ assert.deepEqual(runGmBatch(s,variable),ordinary);
+});
+test('late invalid references, duplicate terms or IDs and forged authority cannot spend an opening action',()=>{
+ for(const bad of [{use:'unknown'},{use:'constructor'},{registrationId:'add-mark0'},{requestId:'trial1'},
+   {seconds:9},{principal:'player'},{registrationId:null},{actorId:'a'}]){
+  const s=opening(),prior=JSON.stringify(s),plan=shorthand(series());
+  Object.assign(plan.scene.at(-1).commands[1],bad);
+  assert.throws(()=>runGmBatch(s,plan));
+  assert.equal(JSON.stringify(s),prior);
+ }
+ const plan=shorthand(series());
+ plan.taskTemplates.race.principal='player';
+ const s=opening(),before=JSON.stringify(s);
+ assert.throws(()=>runGmBatch(s,plan),/invalid player scope/);
+ assert.equal(JSON.stringify(s),before);
+});

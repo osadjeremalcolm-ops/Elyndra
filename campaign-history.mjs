@@ -513,7 +513,7 @@ export function finishDraft(n){
  if(goods)n.goods.stocks=goods();
 }
 
-export function actionDraft(s,id,continuation,witness){
+export function actionDraft(s,id,continuation,witness,additions=false){
  const working=transactions.get(s.history);
  // After an ordinary authoring step in a private JSON transaction, a
  // revelation appends to the witness's knowledge and can post testament
@@ -638,6 +638,12 @@ export function actionDraft(s,id,continuation,witness){
  // replaced row in the same operation as the other books and the tail.
  // Opening records cannot alias other data in the file's fresh JSON parse.
  const draft={...s,history:tail},shared={};
+ // A locked additive registration can add a fresh target, never edit a
+ // previous one. Share its existing rows just for this definition. Every
+ // subsequent attempt detaches the playable registry before changing it.
+ // The original parsed state and its journal stay private to this turn.
+ const appendOnly=additions&&scope.world;
+ if(appendOnly)draft.targets=undefined;
  if(scope.world&&s.world){
   draft.world={...s.world};
   for(const book of ['entities','facts']){
@@ -648,6 +654,7 @@ export function actionDraft(s,id,continuation,witness){
   }
  }
  const n=structuredClone(draft);
+ if(appendOnly)n.targets={...s.targets};
  for(const book of Object.keys(shared)){
   for(const id of Object.keys(n.world[book]))shared[book][id]=n.world[book][id];
   n.world[book]=shared[book];

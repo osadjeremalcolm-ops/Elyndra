@@ -99,7 +99,8 @@ function renderRecord(p,inside=false,seriesRevision){
  const gained=p.kind==='cultivation'&&p.tone!=='warning'&&p.rows?.find(r=>r.label==='Realm attained');
  const emblem=gained&&attainedInsignia({kind:'martial',rows:[{label:'Realm',value:gained.value}]});
  const rows=renderRows(p.rows?.filter(r=>!(traits&&r.label==='Temperament')&&!(emblem&&r===gained)));
- const sections=(p.sections??[]).filter(x=>x.rows?.length).map(x=>'<details class="record-detail"><summary>'+esc(x.title)+'</summary><dl>'+renderRows(x.rows)+'</dl></details>').join('');
+ const disclosure=Number.isSafeInteger(seriesRevision)?'<details>':'<details class="record-detail">';
+ const sections=(p.sections??[]).filter(x=>x.rows?.length).map(x=>disclosure+'<summary>'+esc(x.title)+'</summary><dl>'+renderRows(x.rows)+'</dl></details>').join('');
  const meters=(p.meters??[]).filter(x=>Number.isFinite(x.current)&&Number.isFinite(x.maximum)&&x.maximum>0).map(x=>'<div class="measure"><div><span>'+esc(x.label)+'</span><span>'+esc(x.current)+' / '+esc(x.maximum)+(x.unit?' '+esc(x.unit):'')+'</span></div><meter min="0" max="'+x.maximum+'" value="'+Math.max(0,Math.min(x.maximum,x.current))+'"></meter></div>').join('');
  // Ordinary spoken lines belong to narration, not a stat box. Only the
  // exact authorised reply is shown, without synthesising extra speech.
@@ -332,8 +333,11 @@ function pendingReceipts(result,afterReceiptRevision){
 // title, warning, gauge and native disclosure with its own receipt. This
 // path consumes the same selected windows as renderReceipts. A whole
 // activity, non-check or richer record retains its original treatment.
+// Only the two fixed, trusted engravings share the ink rule in this sheet.
+const seriesSeal=engraving('ordinary',false).replace(' fill="none" stroke="currentColor"','');
+const seriesCorner=corner.replace(' fill="none" stroke="currentColor"','');
 function checkSeries(groups){
- if(groups.length<2)return '';
+ if(!groups.length)return '';
  const entries=[];
  for(const {pending} of groups){
   if(pending.length!==1)return '';
@@ -341,35 +345,75 @@ function checkSeries(groups){
   const windows=action.windows.filter(p=>p.kind!=='dialogue');
   if(!windows.length)continue;
   const p=checkSummary(windows);
-  if(!p||p.sections.length!==1||!checkFigure(p.sections[0]))return '';
+  if(!p||p.sections.length!==1||!checkFigure(p.sections[0])||
+   [...p.rows,...p.sections[0].rows].some(r=>r.expression||r.unit))return '';
   entries.push({p,receiptRevision});
  }
- if(entries.length<2)return '';
- const body=entries.map(({p,receiptRevision})=>renderRecord(p,false,receiptRevision)).join(engraving('ordinary',false));
- return '<div class="elyndra-receipt el-series"><style>'+seriesStyle+'</style><article class="record ordinary" data-kind="skill-check">'+
-  engraving('ordinary')+body+'</article></div>';
+ if(!entries.length)return '';
+ if(entries.length===1){
+  const [{p,receiptRevision}]=entries;
+  const body='<div data-receipt-revision="'+receiptRevision+'">'+renderRecord(p)+'</div>';
+  return '<div class="elyndra-receipt"><style>'+panelStyles(singleCheckStyle,'<div class="elyndra-receipt">'+body)+'</style>'+body+'</div>';
+ }
+ const body=entries.map(({p,receiptRevision})=>renderRecord(p,false,receiptRevision)).join(seriesSeal);
+ return '<div class="elyndra-receipt ers"><style>'+seriesStyle+'</style><article class="record ordinary" data-kind="skill-check">'+
+  seriesCorner+seriesCorner+seriesSeal+body+'</article></div>';
 }
 // Scoped for embedding without scripts, network access or CSS nesting.
 // Reuse the live die and the same vector illustrations at either size.
-const seriesStyle=(`
-.record{position:relative;box-sizing:border-box;max-width:36rem;margin:.35rem auto;color-scheme:dark;border:1px solid #c7a569;outline:1px solid #645234;outline-offset:-6px;padding:clamp(1.15rem,4vw,1.5rem);background:radial-gradient(ellipse at 50% 0,#49305e55,transparent 56%),linear-gradient(145deg,#19142c,#121020 70%);box-shadow:inset 0 0 25px #08071a77;color:#f1e7f5;font:15px/1.45 Georgia,serif;overflow-wrap:anywhere}
+// Check-only receipts have no equipment, record tabs or work cards. Keep
+// the original layout without emitting generic record rules and overrides.
+// Rich or mixed records continue to use the general sheet below.
+function checkSheet(scope,rules){
+ return rules.replace(/([^{}]+)\{([^{}]*)\}/g,(_,group,style)=>
+  group.trim().split(',').map(s=>scope+' '+s).join(',')+'{'+style+'}');
+}
+const checkFrame=`
+.record{position:relative;box-sizing:border-box;max-width:36rem;margin:.35rem auto;color-scheme:dark;border:1px solid #c7a569;outline:1px solid #645234;outline-offset:-6px;background:radial-gradient(ellipse at 50% 0,#49305e55,transparent 56%),linear-gradient(145deg,#19142c,#121020 70%);box-shadow:inset 0 0 25px #08071a77;color:#f1e7f5;font:15px/1.45 Georgia,serif;overflow-wrap:anywhere}
 .frond{position:absolute;width:clamp(35px,12%,57px);top:2px;left:2px;color:#c5a368;pointer-events:none}
 .frond+.frond{left:auto;right:2px;transform:scaleX(-1)}
 .seal{display:block;height:3.5rem;width:92%;max-width:303px;margin:-.45rem auto .2rem;color:#d5b574}
+.gauge{height:6px;background:#3b2c52;box-shadow:0 0 0 1px #776196;border-radius:3px;overflow:hidden}
+.record .gauge i{display:block;height:100%;background:linear-gradient(90deg,#9371cc,#e2c5ff)}
+`;
+const seriesStyle=checkSheet('.ers',checkFrame+`
+svg{fill:none;stroke:currentColor}
+.record{padding:clamp(1.15rem,4vw,1.5rem)}
 section+.seal{height:2rem;margin:.35rem auto}
-h2{text-align:center;text-wrap:balance;font:normal clamp(22px,5.8vw,27px)/1.2 Georgia,serif;color:#ffe3a8;margin:.4rem auto}
+h2{text-align:center;text-wrap:balance;font:clamp(22px,5.8vw,27px)/1.2 Georgia,serif;color:#ffe3a8;margin:.4rem auto}
 .warning h2{color:#ffb99d}
 dl{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin:0;font-variant-numeric:tabular-nums;color:#f0d9a4}
 dd{margin:0;text-align:right;color:#ffebbe}
 .gain{color:#a2e8d2}
-.gauge{height:6px;margin:.86rem 0;background:#3b2c52;box-shadow:0 0 0 1px #776196;border-radius:3px;overflow:hidden}
-.gauge i{display:block;height:100%;background:linear-gradient(90deg,#9371cc,#e2c5ff)}
+.gauge{margin:.86rem 0}
 details dl{font-size:.875rem;color:#e3dbee;margin:.6rem 0}
 summary{border-top:1px solid #78603f;min-height:44px;align-content:center;color:#e1c68e;cursor:pointer}
 summary:hover{color:#fff2cc}
 summary:focus-visible{outline:2px solid #f0d9a4}
-`+checkStyle).replace(/([^{}]+)\{([^{}]*)\}/g,(_,group,rules)=>
- group.trim().split(',').map(s=>'.el-series '+s).join(',')+'{'+rules+'}');
+`+checkStyle);
+const singleCheckStyle=checkSheet('.elyndra-receipt',checkFrame+`
+.record{padding:1.4rem 1.5rem}
+h2{display:flex;justify-content:center;align-items:center;text-align:center;text-wrap:balance;font:clamp(22px,5.8vw,27px)/1.2 Georgia,serif;color:#ffe3a8;letter-spacing:.015em;margin:.35rem auto .85rem;padding-bottom:.65rem;border-bottom:1px solid #68583f}
+.warning h2{color:#ffb99d}
+dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem 1rem;margin:0}
+dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;color:#ffebbe}
+dt{color:#d5c8e3}
+.record>dl{font:1rem/1.5 Georgia,serif;grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.record>dl dt{font-size:15px;color:#f0d9a4}
+.gain{margin-left:.35rem;font-variant-numeric:tabular-nums;color:#a2e8d2}
+.record .gauge{margin:.86rem 0 .25rem}
+.record-detail{border-top:1px solid #78603f;padding:.1rem 0;margin:.4rem 0 0}
+.record-detail dl{margin-top:.6rem;padding-bottom:.6rem;font-size:.875rem;color:#e3dbee;line-height:1.5}
+.record-detail dt{font-size:15px}
+.record-detail summary{cursor:pointer;list-style:none;font:15px/1.4 Georgia,serif;color:#e1c68e;min-height:44px;align-content:center}
+.record-detail summary::-webkit-details-marker{display:none}
+.record-detail summary:after{float:right;content:"+"}
+.record-detail[open]>summary:after{content:"−"}
+.record-detail>summary:focus-visible{outline:2px solid #f0d9a4;outline-offset:2px}
+.record-detail summary:hover{color:#fff2cc}
+.record-detail[open] summary{color:#f7dfa6}
+`+checkStyle.replace(/(^|\n|,)\./g,'$1.record .'))+
+ '@media(max-width:380px){.elyndra-receipt dl{gap:.55rem}}@media(max-width:420px){.elyndra-receipt .record{padding:1.15rem}}';
 function receiptFragment(groups){
  const series=checkSeries(groups);
  if(series)return series;

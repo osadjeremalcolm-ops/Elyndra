@@ -27,8 +27,34 @@ export const readGroups=s=>s[lists]?(s[lists].readGroups??=new Map()):undefined;
 export function validationView(state){
  const entries=Object.entries(state.targets);
  const descriptors=Object.getOwnPropertyDescriptors(state);
- descriptors[lists]={value:{entries,values:entries.map(([,target])=>target)}};
+ descriptors[lists]={value:{entries,validation:true,values:entries.map(([,target])=>target)}};
  return Object.create(Object.getPrototypeOf(state),descriptors);
+}
+
+// Validation asks which fields a target owns, including malformed null,
+// undefined and non-enumerable terms. Ordinary planning instead filters
+// on present values. Keep the two separate. Index positions once per
+// validation so aliases remain distinct rows in original registry order.
+function fieldPositions(view){
+ const fields=new Map();
+ for(let i=0;i<view.values.length;i++){
+  for(const key of Object.getOwnPropertyNames(view.values[i])){
+   if(key==='location'||key==='progress')continue;
+   let rows=fields.get(key);
+   if(!rows)fields.set(key,rows=[]);
+   rows.push(i);
+  }
+ }
+ return fields;
+}
+export function validationTargets(s,...keys){
+ const view=s[lists];
+ if(!view?.validation||!keys.length||keys.includes('location')||keys.includes('progress'))return targetValues(s);
+ const positions=view.ownFields??=fieldPositions(view);
+ const listsByKey=keys.map(k=>positions.get(k)).filter(Boolean);
+ if(!listsByKey.length)return [];
+ const rows=listsByKey.length===1?listsByKey[0]:Array.from(new Set(listsByKey.flat())).sort((a,b)=>a-b);
+ return rows.map(i=>view.values[i]);
 }
 
 // Cache a pure part of one actor's decision, never the selected action.

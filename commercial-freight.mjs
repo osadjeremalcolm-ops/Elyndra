@@ -1,4 +1,3 @@
-import {targetValues} from './validation-targets.mjs';
 import {importAllowed,freightPermitted} from './trade-policy.mjs';
 import {householdBudget} from './household-economy.mjs';
 import {procurementOpen} from './production-networks.mjs';
@@ -8,7 +7,7 @@ import {closedBusiness,managedBusiness} from './business-resolution.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {annihilatedLocation} from './world-scope.mjs';
 import {marketPrice} from './goods.mjs';
-import {standingQuote} from './market-circulation.mjs';
+import {reservedCounters,standingQuote} from './market-circulation.mjs';
 import {businessCanBuy} from './enterprise-finance.mjs';
 
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -19,21 +18,6 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const network=s=>s.economy?.circulation?.enterprises;
 const eligible=['market','shop','site','business'];
 const resaleKey=key=>key+'-retail';
-
-// A single invocation checks many pairs of counters against the same
-// registry. Installations add their listings only after every pair passes.
-// Keep the exclusions local to this pass so later orders see new reservations.
-function reservedCounters(s){
- let keys;
- return key=>{
-  if(!keys){
-   keys=new Set();
-   for(const rule of Object.values(s.worldEventLaws??{}))keys.add(rule.response);
-   for(const t of targetValues(s))if(t.warfare)keys.add(t.warfare.purchase);
-  }
-  return keys.has(key);
- };
-}
 
 function publicCounter(s,key,reserved){
  const t=s.targets[key],p=t?.goods,f=network(s).firms,entity=s.world?.entities?.[p?.vendor];

@@ -50,7 +50,7 @@ The compact commands below expand to ordinary registrations and attempts. Use st
 }
 ```
 
-Run `node gm-turn.mjs SAVE.json CAMPAIGN turn NEW_DIRECTORY` with this envelope on stdin. A bare batch and the original single `attempt` still work. Limit the expanded batch to 16 steps. Each inline task costs two steps. A registration or reveal costs one. The GM chooses duration, stakes, difficulty and actor intent. Keep one elapsed interval for simultaneous parts of a task. A real second attempt has its own time.
+For Library play [stage the envelope with fresh metadata](FAST-TURNS.md#finish-one-turn) in one local call and verify the single replacement. For an ordinary local file run `node gm-turn.mjs SAVE.json CAMPAIGN turn NEW_DIRECTORY` with this envelope on stdin. A bare batch and the original single `attempt` still work. Limit the expanded batch to 16 steps. Each inline task costs two steps. A registration or reveal costs one. The GM chooses duration, stakes, difficulty and actor intent. Keep one elapsed interval for simultaneous parts of a task. A real second attempt has its own time.
 
 - For a certain walk or ordinary work use `physical: {"effort":"light","requires":["walk"]}` as appropriate, leaving out `check` and `dc`. A change of engine location uses the real travel command.
 - For personal practice supply the actual check, earned insight, known `method` with its move and prior step if required, and any success-only evidence. Techniques, breakthroughs and other native procedures retain their native commands. Never award an invented unlock.

@@ -75,3 +75,22 @@ test('an activity with totals or a richer record retains its ordinary receipt',(
  assert.doesNotMatch(activity,/<article/);
  assert.match(activity,/Activity record.*World time elapsed.*8s/s);
 });
+
+test('single and grouped checks retain scoped die art and keyboard controls in compact previews',()=>{
+ const source=series(),single=renderChatPanel({status:'confirmed',steps:[source.steps[2]]},options);
+ const grouped=renderChatPanel(source,options);
+ // Fixed fixture budgets only. Never truncate a larger real receipt to fit.
+ assert.ok(single.length<7800);
+ assert.ok(grouped.length<9000);
+ for(const html of [single,grouped]){
+  assert.match(html,/\.trial svg\{[^}]*fill:none;stroke:#edd398;stroke-linejoin:round/);
+  assert.match(html,/summary:focus-visible/);
+  assert.match(html,/min-height:44px/);
+  assert.match(html,/aria-hidden="true"/);
+  assert.match(html,/class="poly".*<b>3<\/b><small>d20<\/small>.*<small>Total<\/small><b>5<em> \/ 15<\/em>/s);
+  assert.match(html,/class="verdict loss">Failure.*Stamina.*-1.*<summary>Skill check · Breakdown<\/summary>.*Reed Step.*3 \+2 = 5 vs 15/s);
+  assert.doesNotMatch(html,/PRIVATE|<script|(?:href|src)="https?:/);
+ }
+ assert.match(single,/\.record-detail\[open\]>summary:after/);
+ assert.match(single,/@media\(max-width:420px\)/);
+});

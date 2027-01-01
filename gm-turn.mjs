@@ -1,6 +1,6 @@
 import {checkFamilyName} from './family-names.mjs';
 import {expandBooks,deskView} from './book-turn.mjs';
-import {expandTasks,preflightTasks,taskGuide} from './opt-tasks.mjs';
+import {expandTasks,preflightTasks,taskGuide,sceneTasks} from './opt-tasks.mjs';
 import {appendAccount,validateFlow,routeTurn,incidentalMiss,finishedInterval,settledContest,sceneBoundary} from './turn-flow.mjs';
 import {withPassage} from './passage-context.mjs';
 import {passageReview} from './passage-review.mjs';
@@ -234,11 +234,11 @@ function prepareBatch(s,input,replay=false){
   if(single)batch=expandAttempt(s,batch);
   return {books,batch,single,commands};
  }
- const {scene,campaignId,actorId,rulesVersion,expectedRevision,...extra}=input;
+ const {scene,taskTemplates,campaignId,actorId,rulesVersion,expectedRevision,...extra}=input;
  if(Object.keys(extra).length||!Array.isArray(scene)||!scene.length||scene.length>16)throw Error('invalid GM scene');
  const head={campaignId,actorId,rulesVersion,expectedRevision};
  const steps=[],commands=[],books={checks:new Map(),review:[]};
- for(const part of scene){
+ for(const part of sceneTasks(scene,taskTemplates)){
   if(!object(part)||Object.keys(part).some(k=>!['commands','account','accounts'].includes(k)))
    throw Error('invalid scene section');
   const group=expandBooks(s,{...head,...part},replay);

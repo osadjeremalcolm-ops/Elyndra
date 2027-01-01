@@ -35,3 +35,48 @@ for i,path in enumerate(sys.argv[1:]):
  assert.notEqual(prepare(meta).status,0);
  assert.equal(readFileSync(f,'utf8'),src);
 });
+
+test('one local call stages once, returns the full preview and only prepares a committed candidate',async t=>{
+ const {currentFixture}=await import('./engine.mjs');
+ const {emptyWorld}=await import('./world-registry.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const {stageTurn}=await import('./gm-turn.mjs');
+ const root=mkdtempSync(join(tmpdir(),'elyndra-local-'));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const source=join(root,'original.json'),stage=join(root,'stage');
+ const s=currentFixture('alpha');
+ s.world=emptyWorld('gm');
+ s.world.entities.yard={kind:'site',name:'Quay',summary:'Stone steps',links:[],revision:0};
+ s.actors.a.living=ordinaryHuman('Courier');
+ const raw=JSON.stringify(s);
+ writeFileSync(source,raw);
+ const py=(args,input)=>spawnSync('python3',args,{input:JSON.stringify(input),encoding:'utf8'});
+ const tag=py(['-c',`import sys,os
+os.setxattr(sys.argv[1],'user.library-file-id',b'alpha-id')
+os.setxattr(sys.argv[1],'user.library-file-version',b'11')`,source],{});
+ if(tag.status!==0)return t.skip('Local Library attributes unavailable');
+ const script=fileURLToPath(new URL('./library-turn.py',import.meta.url));
+ const meta={name:'original.json',size_bytes:Buffer.byteLength(raw),version_id:'11',library_file_id:'alpha-id'};
+ const batch={campaignId:'alpha',actorId:'a',rulesVersion:'b02b',expectedRevision:0,
+  commands:[{principal:'player',requestId:'observe',targetId:'door',task:{registrationId:'register-door',
+   location:'yard',seconds:5,description:'Watch the entrance',check:{skill:'observation',effort:'none'},dc:12}}]};
+ const run=(metadata=meta,b=batch,d=stage)=>py([script,'stage',source,d],{metadata,request:{batch:b}});
+ assert.notEqual(run({...meta,version_id:12}).status,0);
+ assert.throws(()=>readFileSync(join(stage,'request.json')),/ENOENT/);
+ const stale=run(meta,{...batch,expectedRevision:9},join(root,'stale'));
+ assert.equal(stale.status,0,stale.stderr);
+ assert.equal(JSON.parse(stale.stdout).replacement,null);
+ const direct=join(root,'direct'),expected=stageTurn(source,'alpha',direct,batch);
+ const result=run();
+ assert.equal(result.status,0,result.stderr);
+ const i=result.stdout.indexOf('\n'),{report,replacement}=JSON.parse(result.stdout.slice(0,i));
+ assert.deepEqual(report,JSON.parse(JSON.stringify(expected.report)));
+ assert.ok(expected.preview.includes('html preview'));
+ assert.equal(result.stdout.slice(i+1),expected.preview);
+ assert.deepEqual(replacement,JSON.parse(py([script,'prepare',source,stage],meta).stdout));
+ assert.equal(replacement.expected_current_version,11);
+ assert.notEqual(run().status,0);
+ assert.equal(readFileSync(source,'utf8'),raw);
+ for(const name of ['request.json','result.json','original.json'])
+  assert.deepEqual(readFileSync(join(stage,name)),readFileSync(join(direct,name)));
+});
