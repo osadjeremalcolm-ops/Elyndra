@@ -68,7 +68,7 @@ import {knownAppraisals,knownWorkGrades,finishedGradeView,designGrade} from './c
 import {fundedPersonalPreparation} from './npc-fold.mjs';
 import {styleChoices,stylePreference,collectStyleHistory,validateStyleHistory,styleReference,validStyleTarget,fightingStyleView} from './fighting-styles.mjs';
 import {contested} from './skill-practice.mjs';
-import {historyView,withCalendarHistory,hasSkillReceipt,collectRelationships,actionDraft,finishDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
+import {historyView,withGmJournal,withCalendarHistory,hasSkillReceipt,collectRelationships,actionDraft,finishDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
 import {medicalResponder,attendingClinics,localClinics,validationView,calendarTargetView,calendarSubplan,calendarCatalogue,observeTargetWrites,withPreviewTarget,targetsAt,targetsOfKindsAt,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,drawIndex,interpretationOnly,needsSkill,ordinarySkillView,physicalTask,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
@@ -11386,7 +11386,25 @@ function orderWardStaff(s,ids,principal){
   rows.forEach((x,i)=>{ids[x.index]=ordered[i].id;});
  }
 }
-function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied,encounterOnly=false}={}){
+// Reuse the calendar's ordered postings, journal groups and isolated
+// target previews within one decision. Never reuse an NPC's choice. A
+// parallel slot still has to pass the earlier and current plans separately.
+function scheduledNpc(s,principal,options={}){
+ const read=(state,run)=>withCalendarHistory(state,()=>{
+  const view=calendarTargetView()(state);
+  calendarPlanning.add(view);
+  return run(view);
+ });
+ return read(s,now=>{
+  const prior=options.parallelBefore;
+  if(!prior||!options.parallelFocus||s.time<=prior.time)return scheduledChoice(now,principal,options);
+  // Calendar groups are keyed by journal identity. A host's clock-only
+  // preview can share that journal even when actor/control records differ.
+  const opening=prior.history===s.history?{...prior,history:{...prior.history}}:prior;
+  return read(opening,before=>scheduledChoice(now,principal,{...options,parallelBefore:before}));
+ });
+}
+function scheduledChoice(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied,encounterOnly=false}={}){
  const focus=s.actors[focusActor],companions=focus?new Set(partyAgreements(s,focusActor).filter(p=>p.leader===focusActor).map(p=>p.companion)):null;
  // A companion separated by a witnessed departure is still relevant.
  // Do not move anyone, override willingness or bypass due/feasibility.
@@ -11572,25 +11590,14 @@ export function transact(path,q,principal,options) {
 // file transaction. No state supplied by a caller, edited copy, other
 // journal, revision number or frozen lookalike can act as a credential.
 const checkedGmStates=new WeakSet();
-function freezeOpening(value){
- if(!value||typeof value!=='object')return;
- Object.freeze(value);
- for(const key of Object.keys(value))freezeOpening(value[key]);
-}
 export function lockedGmTransaction(path,q,principal,operation){
- return lockedTransaction(path,q,principal,undefined,(s,b,p)=>{
-  freezeOpening(s);
+ return lockedTransaction(path,q,principal,undefined,(s,b,p)=>withGmJournal(s,retain=>{
   checkedGmStates.add(s);
   // Retain at most the initial snapshot and one handoff. A detached
   // journal can still share the original, already frozen receipt trees.
   let handoff;
   function hold(state){
-   Object.freeze(state);
-   for(const key of Object.keys(state))if(key!=='history')freezeOpening(state[key]);
-   Object.freeze(state.history);
-   for(const id of Object.keys(state.history)){
-    if(state.history[id]!==s.history[id])freezeOpening(state.history[id]);
-   }
+   retain(state);
    if(handoff)checkedGmStates.delete(handoff);
    handoff=state;
    checkedGmStates.add(state);
@@ -11614,7 +11621,7 @@ export function lockedGmTransaction(path,q,principal,operation){
    if(handoff)checkedGmStates.delete(handoff);
    handoff=undefined;
   }
- });
+ }));
 }
 export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=resolveCurrent) {
  const tmp=path+'.tmp';

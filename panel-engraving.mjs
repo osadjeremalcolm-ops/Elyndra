@@ -53,7 +53,7 @@ export const checkStyle=`
 .trial em{font:normal .68em Georgia,serif;color:#e2cfb6}
 .trial .poly{position:relative;filter:drop-shadow(0 0 12px #a279ea52)}
 .trial svg{display:block;width:100%}
-.trial .poly b,.trial .poly small{position:absolute;inset:0;display:grid;place-items:center}
+.trial .poly b,.trial .poly small{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center}
 .trial .poly b{font-weight:bold;font-size:clamp(19px,6.2vw,28px)}
 .trial .poly small{top:48%;font-size:9px;letter-spacing:.05em;color:#ffffcc}
 .verdict{text-align:center;letter-spacing:.11em;text-transform:uppercase;font:600 13px/1.5 Georgia,serif;padding:.45rem 0;margin:.35rem 0 1rem;color:#b1f2da;border-block:1px solid #80d3bf70;background:linear-gradient(90deg,transparent,#42786960,transparent)}

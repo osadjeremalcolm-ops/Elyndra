@@ -1,5 +1,7 @@
 # OPT-B · Ordinary play across campaigns
 
+For several independent passes, use [One scene, one turn](FAST-TURNS.md#one-scene-one-turn). The 16-step bound below applies to legacy batches. Scene sections share a 96-step limit and retain the ordinary authoring, action, interruption and publication rules. The only exception for opposed misses is an explicitly scored, harmless NPC practice contest in a scene.
+
 Use the live campaign and its matching runtime. The same interface serves a new world and an existing save. It adds no save fields. Keep the current narrative, agency, timing, knowledge and panel standards in force.
 
 ## 1 · Prepare ordinary work in one request

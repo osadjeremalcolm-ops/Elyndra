@@ -2,6 +2,30 @@
 
 Use this with [OPT-B](OPT-B.md) and the [chat workflow](README.md#chat-turn-workflow) for any campaign. Keep the full scene, the independent world, the actual costs and the confirmed interactive panels. Spend the reply on the conversation and its consequences.
 
+## One scene, one turn
+
+For one instruction covering several related exchanges, submit **one** request to `node gm-turn.mjs SAVE.json CAMPAIGN turn NEW_DIRECTORY`. Read the committed prefix, resolve any new choice separately, and publish the one confirmed candidate through the existing version check. Use the same path for existing and new characters. A short action can still use `commands`.
+
+Supply `batch.scene` in place of the ordinary command list. Each section accepts `commands` and optional `accounts` in that order. Supply at most 16 sections, 16 commands and eight accounts per section, and 96 expanded steps overall. An inline task uses two steps. An account uses one registration plus one reveal per witness. Keep all IDs distinct in the scene. Prepare compatible steps together. The runtime checks the complete structure, earlier dependencies, task terms and request collisions before settlement. It still checks the current world at every action. Keep a new book and any dependent excerpts in the same section.
+
+For example a spectator has agreed to watch two pilots practise. Both pilots choose their own move. The first section records an observation and the second records their contest. Use actual local actor IDs, terms and available time. Duplicate the pattern with fresh IDs only for further exchanges already in scope.
+
+```json
+{"batch":{"campaignId":"river","actorId":"a","expectedRevision":0,"rulesVersion":"b02b","scene":[
+ {"commands":[{"principal":"player","requestId":"look","targetId":"see","onMiss":"continue","task":{"registrationId":"add-see","description":"Watch the opening step from the rail","location":"yard","seconds":5,"check":{"skill":"observation","effort":"none"},"dc":15}}],
+  "accounts":[{"requestId":"note","outcomeOf":"look","entityId":"yard","factId":"fact-note","text":{"success":"I marked the supporting foot before the crossing.","failure":"I only saw the landing."},"witnesses":{"a":"remember-mark"}}]},
+ {"commands":[{"principal":"gm","actorId":"b","requestId":"cross","targetId":"race","after":[],"onMiss":"score","task":{"registrationId":"add-race","description":"Race to touch the chalk line after the opening step","location":"yard","seconds":8,"check":{"skill":"footwork","effort":"light","opponent":{"actorId":"c","skill":"balance","effort":"light"}}}}],
+  "accounts":[{"requestId":"result","outcomeOf":"cross","entityId":"yard","factId":"fact-race","text":{"win":"The pilot crossed first.","loss":"The deckhand crossed first.","tie":"Both crossed together."},"witnesses":{"a":"watched","b":"ran","c":"competed"}}]}
+]},"presentation":{"receipt":{"panel":"receipt"}}}
+```
+
+- Record each observer’s judgement before the outcome. Use a separate observation if someone else really attempts one, with their own viewpoint and actual effort. A GM-directed physical drill requires genuine movement or exertion. Keep an untested opinion as an opinion. Keep any private method or unshared answer in its own audience. A timed method occupies a real interval once.
+- Default to a stop on failure. Use `onMiss: "continue"` only for an eligible incidental check. A later independent action must explicitly say `after: []`. Use `after: ["look"]` for a step requiring that success. The same dependencies span sections. Never preselect an NPC reply that depends on a still unknown outcome.
+- Only use `onMiss: "score"` on a harmless opposed practice check between two present, independently willing NPCs. Use `win`, `loss` and `tie` for that account from the initiating actor’s perspective. It cannot carry a real fight, hazardous action, player resistance, payment, resource gate or technique past a stop. Regular `success` and `failure` accounts still work for an ordinary check. Keep each account truthful for every result it covers.
+- Use `onLimit: "continue"` only for an ordinary single successful routine reaching its exact planned duration under `options.maxSeconds`. Preserve world turns and use the normal living-world budget. A partial interval, autonomous interruption, loss of capacity, unexpected movement, injury or new choice ends the sequence. Never disable the scheduler to save time.
+- Read `reading.outcome` and `reading.band` only as private GM evidence. The engine selects the actual winning account and keeps exact receipts for all sides. The preview comes only from committed player windows. Each disclosure works independently. No action is issued to open or retrieve one.
+- The locked turn reuses only immutable history and definition rows, detaches changing records and validates the result. A scheduled NPC still chooses its action under both sets of circumstances where required. The source and campaign format stay unchanged. On uncertain publication, use the saved `request.json` with `reconcile` against the authoritative snapshot. Never rerun a partial scene or reconstruct it from the prose.
+
 ## People in the scene
 
 Keep the individual voices, independent priorities and peer relationships from `privateGM.portrayal` in view. For a changed speaker, audience or tone, use `selection.interaction` or the small [cast lookup](NPC-PORTRAYAL.md#a-quick-change-in-the-conversation). Use [witnessed reactions](NPC-PORTRAYAL.md#when-something-carries-forward) only when a response matters later. Ordinary banter needs no extra read or write.

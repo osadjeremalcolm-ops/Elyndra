@@ -1,5 +1,7 @@
 ## Phase VI — practical gameplay release
 
+**1 January 2027 — [One scene, one turn](FAST-TURNS.md#one-scene-one-turn).** The GM turn accepts bounded sections with the same command owners and exact readback. Local immutable journal and world rows can be reused inside a locked turn. Parallel NPC planning indexes both ends of the available interval. Multi-check panels share their engraved frame while retaining each die, progress gauge and disclosure. All campaigns keep the same save format.
+
 **30 December 2026 — [Economic histories](README.md#economic-histories).** The private GM can ground personal, commercial and institutional holdings in earlier work, inspect actual means, quote supernatural work across eight disciplines and follow transfers during a passage. Existing accounts retain their prior activity. A continental opening includes endowments, retained capital and finite agreements. Apply this to an older campaign only through its approved one-time registration. Large loans, subscriptions and contributions use the usual transaction, consent and repayment rules.
 
 **30 December 2026 — [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play).** Carry creative discretion in the private brief. Use existing records for consequential retellings and keep a listener’s account alongside later evidence. Continue freeform play within established outcomes and native rules. No additional simulation or save conversion.

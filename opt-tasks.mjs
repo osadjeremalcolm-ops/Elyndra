@@ -47,9 +47,9 @@ function insightStatus(s,actorId,fact,lessons){
 // This is a quote against the opening snapshot. The overlay carries only
 // proposed definitions. A success, movement, payment, consent, passage or
 // other effect is never projected on behalf of a prior command.
-export function preflightTasks(s,viewer,commands){
+export function preflightTasks(s,viewer,commands,scene=false){
  if(!gmAuthorized(s,'gm')||!id(viewer)||!own(s.actors,viewer)||s.actors[viewer].agency)throw Error('unauthorized');
- if(!Array.isArray(commands)||commands.length>16)throw Error('invalid task commands');
+ if(!Array.isArray(commands)||commands.length>(scene?96:16))throw Error('invalid task commands');
  const checks=[],pending=new Set();
  const draft={...s,targets:{...s.targets},world:{...s.world,facts:{...s.world.facts}}};
  let prior=false;
