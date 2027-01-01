@@ -4185,6 +4185,22 @@ function practiceQuotes(s,actorId,principal){
  }
  return options;
 }
+// The GM preflight supplies an actor-bound target checked by the ordinary
+// registry. Ask the execution planner about costs only. This never grants
+// access, consumes a use, rolls, or exposes the planner's mutable objects.
+export function previewContextTask(s,actorId,targetId,principal){
+ const obsolete=currentRulesReason(s);if(obsolete)return {reason:obsolete};
+ const a=validId(actorId)&&Object.hasOwn(s.actors,actorId)&&s.actors[actorId];
+ if(!a||!(a.agency?gmNativePractitioner(s,actorId,principal):authorized(s,principal,actorId)))return {reason:'unauthorized'};
+ if(!validId(targetId)||!Object.hasOwn(s.targets,targetId)||s.targets[targetId]?.context?.actorId!==actorId)return {reason:'unsupported'};
+ const q={actorId,targetId,intent:'attempt'};
+ if(a.agency&&!contextualInstitution(s,q,principal))return {reason:'unauthorized'};
+ const p=planAction(s,q,principal);
+ if(p.reason)return {reason:p.reason};
+ const {other}=p.exertion;
+ return {stamina:p.exertion.cost,mana:p.action.cost,seconds:p.action.seconds,
+  ...(other?{other:{actorId:other.actorId,stamina:other.cost}}:{})};
+}
 export function inspectCombatComposition(s,actorId,principal,composition){
  validate(s);
  const npc=contextualNpcCombat(s,{actorId,intent:'attempt',inputs:{composition}},principal);
@@ -4221,6 +4237,9 @@ export function resolveCurrent(s,q,principal){
 // can edit an intermediate state between its validation and the next action.
 // Keep failures and the exact committed prefix just as separate calls would.
 export function resolveAuthoring(s,actions,principal){
+ return authoringSequence(s,actions,principal,false);
+}
+function authoringSequence(s,actions,principal,checkedOpening){
  if(!Array.isArray(actions)||!actions.length||actions.length>16||
     !Array.from(actions).every(q=>record(q)&&['gm-register','gm-reveal','gm-populate','gm-expand'].includes(q.intent)))
   throw Error('invalid authoring sequence');
@@ -4228,7 +4247,7 @@ export function resolveAuthoring(s,actions,principal){
  let state=s;
  const obsolete=currentRulesReason(s);
  if(obsolete)return {state,results:[{status:'rejected',reason:obsolete}]};
- validate(s);
+ if(!checkedOpening)validate(s);
  for(const q of actions){
   const reject=reason=>({state,result:{status:'rejected',reason}});
   const out=!validId(q.requestId)?reject('request'):Object.hasOwn(state.history,q.requestId)?reject('request-collision'):
@@ -11509,6 +11528,28 @@ export function transact(path,q,principal,options) {
  if(r.error) throw r.error;
  if(r.status!==0) throw Object.assign(Error(r.stderr||'transaction interrupted'),{code:'TRANSACTION_FAILED'});
  return JSON.parse(r.stdout);
+}
+// Only the fresh, validated JSON tree owned by lockedTransaction may enter
+// an opening authoring group without a second full pass. Freeze it before
+// calling the host: a nested edit between validation and use must never be
+// possible. Every changed draft still goes through resolveGM's validation.
+function freezeOpening(value){
+ if(!value||typeof value!=='object')return;
+ Object.freeze(value);
+ for(const key of Object.keys(value))freezeOpening(value[key]);
+}
+export function lockedGmTransaction(path,q,principal,operation){
+ return lockedTransaction(path,q,principal,undefined,(s,b,p)=>{
+  freezeOpening(s);
+  let available=true;
+  function openingAuthoring(state,actions,who){
+   if(!available||state!==s||who!==p)throw Error('invalid opening scope');
+   available=false;
+   return authoringSequence(s,actions,p,true);
+  }
+  try{return operation(s,b,p,openingAuthoring);}
+  finally{available=false;}
+ });
 }
 export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=resolveCurrent) {
  const tmp=path+'.tmp';

@@ -4,6 +4,8 @@ Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered pa
 
 ## Ordinary play and resuming any campaign — 30 December 2026
 
+Apply [OPT-B](OPT-B.md) to every campaign. Use the private brief’s `selection.taskGuide` when preparing contextual work and combine compatible actions, final witness accounts and arrival artwork in one staged turn. Mark a low-stakes miss as independent only when doing so preserves player direction, the world and each participant’s choices. All normal stops remain the default. Publish the confirmed candidate once. Preserve full interactive panels, subject-aware recall and the existing presentation rules.
+
 Follow [Chat turn workflow](README.md#chat-turn-workflow) and [Gameplay panels in chat](PANEL_STANDARD.md#gameplay-panels-in-chat) first. Reuse the current verified runtime and campaign. Use `node gm-turn.mjs SAVE.json CAMPAIGN brief` with the actor and focused selection for the private play read. Include `presentation: {"panel":"scene"}` once on resume. Reuse evidence during the same exchange. A harmless line with no consequences needs no transaction. Refresh for changes of subject, cast or circumstances. Keep full context, records and passage reads available on demand.
 
 For consequential play, prefer `node gm-turn.mjs SAVE.json CAMPAIGN turn NEW_DIRECTORY` with the actual batch over writing a new runner. Keep normal time, budgets, independent decisions, consent, costs, interruptions and knowledge boundaries. Read the committed prefix. Use the same version-checked Library publication below. Never put the private first line in chat. Show only confirmed player previews and narration. This applies to existing campaigns as well as new ones.

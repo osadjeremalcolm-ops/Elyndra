@@ -1,9 +1,13 @@
 // Engraved ornaments never carry information required to read a panel.
-// Anonymous geometry allows several receipts in one self-contained document.
+// Only scene, book and short-card ornaments are unique to one document.
+// Repeatable receipt crests stay anonymous, even when embedded together.
 const flourish='<path d="M2 20H131M31 20Q65 20 76 9C98-9 117 24 87 16Q81 10 94 10M68 20C83 21 103 42 118 24Q121 21 127 20M113 16Q100 3 92 4M46 20Q65 39 77 24Q64 33 46 20Z"/><path fill="currentColor" d="M0 20L10 18L18 20L10 22ZM56 16Q60 7 70 9Q64 16 56 16M85 24Q93 36 104 33Q96 26 85 24M119 20l5-3 5 3-5 3Z"/>';
 const wing='<path d="M5 31L144 46Q95 44 51 17Q78 22 108 37M104 38Q84 18 68 14C117 17 105 40 138 40M16 57Q95 64 134 45Q120 55 101 56Q80 55 60 69Q108 67 125 54M110 46Q65 37 38 42M77 53Q96 43 108 50"/><path fill="currentColor" d="M26 34Q60 34 74 30Q60 38 26 34M73 43Q45 37 19 48L56 45ZM43 61Q69 57 84 59L60 63ZM93 35L59 26L85 36M110 29Q121 38 131 35Q119 34 110 29M76 18Q49 20 33 5Q59 13 76 18"/>';
-const pair=(part,width)=>part+'<g transform="translate('+width+' 0)scale(-1 1)">'+part+'</g>';
-export const ornament='<svg viewBox="0 0 300 40" class="lace" aria-hidden="true" stroke="currentColor" fill="none">'+pair(flourish,300)+
+function pair(part,width,id){
+ const mirror='transform="translate('+width+' 0)scale(-1 1)"';
+ return id?'<g id="'+id+'">'+part+'</g><use href="#'+id+'" '+mirror+'/>':part+'<g '+mirror+'>'+part+'</g>';
+}
+export const ornament='<svg viewBox="0 0 300 40" class="lace" aria-hidden="true" stroke="currentColor" fill="none">'+pair(flourish,300,'ev-lace')+
  '<path d="M129 20L150 7L171 20 150 33Z" fill="#33243f"/><path d="M142 20L150 9L158 20L150 31Z" fill="#9874bc"/><path d="M147 20L150 15L153 20L150 25Z" fill="#ffe5a4"/></svg>';
 const star='M0-28L4-5L19-19L5-4L27 0L5 4L19 19L4 5L0 28L-4 5L-19 19L-5 4L-27 0L-5-4L-19-19L-4-5Z';
 const symbols={
@@ -14,7 +18,7 @@ const symbols={
  star:'<path d="'+star+'" fill="#a488da"/><path d="M0-13L6 0L0 13L-6 0Z" fill="#ffe29d"/>'
 };
 export function frontispiece(kind){
- return '<svg class="crest" viewBox="0 0 360 94" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".9" stroke-linejoin="round">'+pair(wing,360)+
+ return '<svg class="crest" viewBox="0 0 360 94" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".9" stroke-linejoin="round">'+pair(wing,360,kind==='martial'?null:'ev-wing')+
   '<g transform="translate(180 47)"><path d="M0-46L51 0L0 46L-51 0Z" fill="#211934"/><circle r="40" fill="#201a38"/><circle r="37" stroke-dasharray="1 3"/><circle r="33" fill="#35284d"/><path d="M-46 0h-20m112 0h20M0-46v11M0 46V35"/>'+
   (symbols[kind]??symbols.star)+'</g></svg>';
 }

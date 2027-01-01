@@ -12,6 +12,7 @@ import {projectView} from './settlement-projects.mjs';
 import {jurisdictionView} from './political-geography.mjs';
 import {spendingPower} from './economic-circulation.mjs';
 import {withParsedHistory} from './campaign-history.mjs';
+import {registryView} from './world-registry.mjs';
 import {routineTask} from './physical-health.mjs';
 import {resistanceView} from './contextual-checks.mjs';
 import {disclosedName} from './character-presentation.mjs';
@@ -31,15 +32,18 @@ import {activeRecovery} from './combat-timing.mjs';
 import {contextualWindows,gameplayActionWindows as actionWindows,withWorkshopRecord,practisedMethodName} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
-function projection(s,actorId,principal,selection={},data=gameplaySceneData(s,actorId,principal)){
- const v=data.view,world=data.world;
+function sceneAddress(s,actorId,world){
  // The location ID remains the routing key. A link alone does not disclose
  // the destination's name. Use a known fact about it, or a linked account
  // which actually names it (for instance the character's own biography).
  const location=s.actors[actorId].location,place=s.world?.entities?.[location];
  const named=place&&world.facts.some(f=>f.kind==='fact'&&(f.entityId===location||
   f.text.includes(place.name)&&s.world.entities[f.entityId]?.links.some(x=>x.kind==='entity'&&x.id===location)));
- const address=named?{locationName:place.name}:{};
+ return named?{locationName:place.name}:{};
+}
+function projection(s,actorId,principal,selection={},data=gameplaySceneData(s,actorId,principal)){
+ const v=data.view,world=data.world,location=s.actors[actorId].location;
+ const address=sceneAddress(s,actorId,world),named=Object.hasOwn(address,'locationName');
  const community=settlementProfile(s,location,actorId);
  if(community?.district){
   const project=projectView(s,communityAt(s,location));
@@ -150,11 +154,22 @@ export const inspectInstitutions=inspectCivic;
 export function inspectScene(snapshot,campaignId,principal,actorId,selection){
  return inspectSceneState(decode(snapshot.text,campaignId),principal,actorId,selection);
 }
+function sceneViewer(s,principal,actorId){
+ const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
+ if(typeof actorId!=='string'||!own(s.actors,actorId)||s.actors[actorId].agency||s.actors[actorId].controller!==principal)throw Error('unauthorized');
+}
+// A scene panel needs only the known place name and local calendar. The
+// host supplies its freshly decoded or just validated state. Do not build
+// the full action catalogue or expose registry facts in this projection.
+export function sceneHeading(s,principal,actorId){
+ sceneViewer(s,principal,actorId);
+ const world=registryView(s,principal,actorId);
+ return {...sceneAddress(s,actorId,world),...(world.date?{date:world.date}:{})};
+}
 // The local GM already has a parsed state. Use the same validated scene
 // reader without serialising and decoding the entire campaign again.
 export function inspectSceneState(s,principal,actorId,selection){
- const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
- if(!own(s.actors,actorId)||s.actors[actorId].agency||s.actors[actorId].controller!==principal)throw Error('unauthorized');
+ sceneViewer(s,principal,actorId);
  const data=gameplaySceneData(s,actorId,principal,{local:true,scene:selection?.scene,compositions:selection?.compositions});
  const current=projection(s,actorId,principal,selection,data),local=data.local;
  // Select existing specialised inspectors rather than creating another
