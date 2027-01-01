@@ -3,7 +3,7 @@ import {racialAdultYears} from './species.mjs';
 // Regional educational institutions use the established academy, profession,
 // cultivation, mentorship and sponsorship owners. No attained spell, rank,
 // qualification or consent is supplied by enrollment.
-import {drawPopulation,populationName,drawPopulationPotential} from './population.mjs';
+import {drawPopulation,populationNamer,drawPopulationPotential} from './population.mjs';
 import {nativePool} from './world-inheritance.mjs';
 import {YEAR} from './starting-world-data.mjs';
 const profiles={
@@ -52,6 +52,7 @@ function establishedTeacher(s,b,id,system,seed,age,fact,era){
  if(native)(b.historicalAttainment??={})[id]=practice?specialistBiography(s,b,id,key,system,practice,profile,focus):{fact:key,native:{[system]:native}};
 }
 export function seededSchools(s,seed,h,mainEra){
+ const cast=populationNamer(s);
  const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation,route}=h;
  return Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map((id,index)=>{
   const era=regionalEra(s,seed,mainEra,id);
@@ -59,7 +60,7 @@ export function seededSchools(s,seed,h,mainEra){
   const faculty=academy+'-faculty',student=academy+'-student',sponsor=id+'-satellite-authority',issuer=id+'-satellite-leader',info='fact-'+academy,history=info+'-history',name=s.world.entities[village].name+' '+profile.title;
   const open=era?.education==='abundant'?d(5)!==0:era?.education==='scarce'?d(5)===0:index===0||d(2)===0,baseTuition=open?1+d(2):3+d(4),baseCapacity=3+d(6),tuition=era?.education==='abundant'?Math.max(1,Math.floor(baseTuition/2)):era?.education==='scarce'?baseTuition*4:baseTuition,capacity=era?.education==='abundant'?baseCapacity*4:era?.education==='scarce'?Math.max(2,Math.ceil(baseCapacity/3)):baseCapacity,minimum=20+d(3)*5;
   const paths=open?[{kind:'open'}]:[{kind:'professional',profession,subject:skill,minimum},...(system==='arcane'?[{kind:'arcane',subject:'academy-luminous-lance'}]:system==='runic'?[{kind:'runic',law,subject:'structure-bind'}]:system==='martial'?[{kind:'martial',law,proofs:['flesh'],awake:false}]:[{kind:'soul',law,minimum:2}])];
-  const facultyName=populationName(rng),studentName=populationName(rng),traits=()=>Array.from({length:5},()=>25+d(51)),age=19+d(9),facultyAge=37+d(17);
+  const facultyName=cast.draw(rng,academy),studentName=cast.draw(rng,academy),traits=()=>Array.from({length:5},()=>25+d(51)),age=19+d(9),facultyAge=37+d(17);
   const affiliation={id:academy,roles:['member'],standing:1};
   b.entities[academy]=entity('academy',name,'A regional school of '+purpose+' with a '+system+' training path.',[link('entity',village),link('entity',town),link('entity',sponsor),link('actor',faculty),link('actor',student)]);
   b.facts[info]=fact(academy,name+' offers instruction in '+skill+' and '+system+'. '+(open?'Open admission is available.':'Admission requires demonstrated professional mastery of '+minimum+' or the published native capability.')+' Capacity '+capacity+'; tuition '+tuition+' coins. Membership does not establish personal attainment.');
@@ -125,11 +126,12 @@ export function seededSchools(s,seed,h,mainEra){
 // outside academy enrollment. Membership, professional instruction and
 // native advancement remain distinct.
 export function seededIndependentOrders(s,seed,h,mainEra){
+ const cast=populationNamer(s);
  const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}=h;
  return Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map((id,index)=>{
   const r={rng:(seed^Math.imul(index+1,0x62a9d9ed)^0x5728c0af)>>>0},d=n=>drawPopulation(r,n),b=batch(),location=id+'-satellite',academy=id+'-school',org=id+'-sect',leader=org+'-keeper',student=org+'-disciple',info='fact-'+org,local=s.world.entities[id].summary,profile=Object.entries(profiles).find(([k])=>local.includes(k))[1];
   const schoolSystem=profile.systems.find(system=>s[system==='soul'?'souls':system]?.[academy+'-student']),system=profile.systems.find(k=>k!==schoolSystem)??profile.systems[0],law='foundation-'+system;
-  const name=s.world.entities[location].name+' '+(system==='martial'?'Wayfarer Sect':system==='soul'?'Quiet Mind Sect':system==='runic'?'Inscription Sect':'Lantern Sect'),headName=populationName(r),studentName=populationName(r),traits=()=>Array.from({length:5},()=>25+d(51)),{profession,skill}=profile,affiliation={id:org,roles:['member'],standing:1};
+  const name=s.world.entities[location].name+' '+(system==='martial'?'Wayfarer Sect':system==='soul'?'Quiet Mind Sect':system==='runic'?'Inscription Sect':'Lantern Sect'),headName=cast.draw(r,location),studentName=cast.draw(r,location),traits=()=>Array.from({length:5},()=>25+d(51)),{profession,skill}=profile,affiliation={id:org,roles:['member'],standing:1};
   b.entities[org]=entity('sect',name,'An independent local cultivation community, distinct from the formal school.',[link('entity',location),link('entity',academy),link('entity',id+'-satellite-authority'),link('actor',leader),link('actor',student)]);
   b.facts[info]=fact(org,name+' welcomes ordinary disciples without academy tuition. It supports '+system+' practice and '+skill+' work through its own finite treasury. Membership is voluntary and grants no achieved native rank.');
   const leaderAge=34+d(22);

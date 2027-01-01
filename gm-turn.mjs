@@ -1,3 +1,4 @@
+import {checkFamilyName} from './family-names.mjs';
 import {expandBooks,deskView} from './book-turn.mjs';
 import {expandTasks,preflightTasks,taskGuide} from './opt-tasks.mjs';
 import {appendAccount,validateFlow,routeTurn,incidentalMiss} from './turn-flow.mjs';
@@ -591,7 +592,7 @@ function stageRequest(path,campaignId,directory,input,retain){
 }
 // One lightweight read for a specific question. The ordinary opening
 // brief is still the source of full scene grounding and private guidance.
-export function focusTurn(s,{actorId,lookup,book,guide,...other}){
+export function focusTurn(s,{actorId,lookup,book,guide,nameCheck,...other}){
  if(Object.keys(other).length||!gmAuthorized(s,'gm')||!id(actorId)||!Object.hasOwn(s.actors,actorId)||
     s.actors[actorId].agency||currentRulesReason(s))throw Error('invalid focus');
  const a=s.actors[actorId],health=a.living?.health;
@@ -602,6 +603,7 @@ export function focusTurn(s,{actorId,lookup,book,guide,...other}){
  return {actorId,campaignId:s.campaignId,rulesVersion:s.rulesVersion,...scope(s),location:a.location,
   ...(health?{hp:health.hp,stamina:health.stamina}:{}),
   ...(lookup!==undefined?{recall:focusedRecall(s,actorId,lookup)}:{}),
+  ...(nameCheck===undefined?{}:{nameCheck:checkFamilyName(s,actorId,nameCheck)}),
   ...(book!==undefined?{book:deskView(s,actorId,book)}:{}),
   ...(guide!==undefined?{guide:taskGuide(s,actorId,guide)}:{})};
 }

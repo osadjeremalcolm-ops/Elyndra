@@ -8,7 +8,8 @@ import {transmitNewDescendants,nobleHouse} from './families.mjs';
 import {generateInitialInheritance} from './inheritance.mjs';
 import {nativePool} from './world-inheritance.mjs';
 import {registerBackgrounds} from './character-history.mjs';
-import {drawPopulation,populationName} from './population.mjs';
+import {familySurname} from './family-names.mjs';
+import {drawPopulation,populationNamer} from './population.mjs';
 import {mortalCommunities,YEAR} from './starting-world-data.mjs';
 import {regionalPowers} from './starting-world-powers.mjs';
 import {prepareAcademyAdmission} from './academy-admission.mjs';
@@ -65,7 +66,13 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
   if(!eligible.length)throw Error('no compatible starting region');region=choose(eligible).id;
  }
  if(!regions.some(r=>r.id===region))throw Error('invalid starting identity');
- if(playerName==='random')playerName=populationName(rng);
+ const cast=populationNamer();
+ const home=regions.find(r=>r.id===region);
+ for(const name of [home.ruler,home.heir,home.professor,...(home.students??[]),...(home.houses??[]).flatMap(h=>[h[3],h[4]])])if(name)cast.reserve(name);
+ for(const name of Array.isArray(creation?.parentNames)?creation.parentNames:[])cast.reserve(name);
+ const nameSeed=playerName==='random'?{...rng}:null;
+ if(nameSeed)playerName=cast.draw(rng);
+ else if(typeof playerName==='string')cast.reserve(playerName);
  if(creation?.race==='random'){
   const working=creation.origin==='experienced-worker'||creation.profession||creation.years!==undefined;
   const eligible=[{race:'human'},{race:'human'},...mortalCommunities.filter(c=>c.region===region).map(c=>c.resident)].filter(x=>{
@@ -89,6 +96,12 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
   creation.origin=creation.house?'noble-descendant':creation.profession||creation.years!==undefined?'experienced-worker':choose(choices);
  }
  if(creation?.origin==='noble-descendant'&&creation.house===undefined)creation.house='house-'+choose(regions.find(r=>r.id===region).houses)[0];
+ // The house may itself have been chosen after the identity roll. Reuse
+ // that roll for a relative without drawing again from the campaign stream.
+ if(nameSeed&&creation?.house){
+  const homeHouse=home.houses.find(h=>'house-'+h[0]===creation.house);
+  if(homeHouse)playerName=cast.relative(nameSeed,undefined,familySurname(homeHouse[1]));
+ }
  if(creation?.discipline==='random'){
   const paths=startingPaths(creation.race);
   creation.discipline=creation.origin==='noble-descendant'?'none':choose(randomAll?['none','none','none',...paths]:paths);
@@ -115,7 +128,7 @@ export function resolveStartingIdentity({playerName,region,playerAge,seed,creati
  if(generatedWorld&&creation&&creation.family===undefined&&creation.origin!=='noble-descendant')creation.family='random';
  if(creation?.family==='random'){if(generatedWorld&&creation.origin==='noble-descendant')delete creation.family;else creation.family=creation.parentNames!==undefined?'local':creation.origin!=='noble-descendant'&&possibleParent&&drawPopulation(rng,3)!==0?'local':'none';}
  if(creation?.possessions==='random')creation.possessions=choose(['none','provisions']);
- if(creation?.family==='local'&&creation.parentNames===undefined){const count=creation.mixedHeritage?2:randomAll||generatedWorld?1+drawPopulation(rng,2):1;creation.parentNames=Array.from({length:count},()=>populationName(rng));}
+ if(creation?.family==='local'&&creation.parentNames===undefined){const count=creation.mixedHeritage?2:randomAll||generatedWorld?1+drawPopulation(rng,2):1;creation.parentNames=Array.from({length:count},()=>cast.draw(rng));}
  const openingStats=randomAll?{attribute:10+drawPopulation(rng,7),coins:6+drawPopulation(rng,19)}:undefined;
  // A selected identity still needs a narrative voice. Use a local copy of
  // the completed identity RNG for the default so it cannot change the
@@ -212,7 +225,12 @@ export function resolveEstablishedIdentity(s,{playerName,region,location,playerA
   o.race??=race;
  }
  if(randomAll){playerName??='random';region??='random';playerAge??='random';for(const k of ['origin','race','discipline','gender','persona','family','possessions'])o[k]??='random';}
- if(playerName==='random'||playerName===undefined)playerName=populationName(rng);
+ const cast=populationNamer(s);
+ for(const name of Array.isArray(o.parentNames)?o.parentNames:[])cast.reserve(name);
+ const selectedFamily=catalog.families.find(f=>f.id===(o.house??o.familyId));
+ if(playerName==='random'||playerName===undefined)
+  playerName=selectedFamily?cast.relative(rng,undefined,familySurname(selectedFamily.name)):cast.draw(rng);
+ else if(typeof playerName==='string')cast.reserve(playerName);
  if(typeof playerName!=='string'||!playerName.trim())throw Error('invalid character name');
  // A region may be given as an actual inhabited settlement ID for
  // convenience. A separately specified location must agree with region.
@@ -366,7 +384,7 @@ export function resolveEstablishedIdentity(s,{playerName,region,location,playerA
  if(o.possessions==='random')o.possessions=authoredWorld&&!localOpeningFood(s,loc)?'none':choose(['none','provisions']);if(o.possessions!==undefined&&!['none','provisions'].includes(o.possessions))throw Error('invalid possessions');
  const possible=[profile,...(secondary?[secondary]:[])].every(p=>playerAge+p.adultYears+3<=p.typicalLifespan);
  if(o.family==='random')o.family=possible&&draw(3)!==0?'local':'none';
- if(o.family==='local'){if(!possible)throw choiceError('lineage','invalid living parent history');o.parentNames??=Array.from({length:secondary?2:1+draw(2)},()=>populationName(rng));if(!Array.isArray(o.parentNames)||(secondary?o.parentNames.length!==2:![1,2].includes(o.parentNames.length))||o.parentNames.some(n=>typeof n!=='string'||!n.trim()))throw choiceError('parentNames','invalid parent names');}
+ if(o.family==='local'){if(!possible)throw choiceError('lineage','invalid living parent history');o.parentNames??=Array.from({length:secondary?2:1+draw(2)},()=>cast.draw(rng));if(!Array.isArray(o.parentNames)||(secondary?o.parentNames.length!==2:![1,2].includes(o.parentNames.length))||o.parentNames.some(n=>typeof n!=='string'||!n.trim()))throw choiceError('parentNames','invalid parent names');}
  else if(o.parentNames!==undefined||o.family!==undefined&&o.family!=='none')throw choiceError('lineage','invalid family choice');
  const canonical=!authoredWorld&&canonicalRegions.some(r=>r.id===region)&&loc===region+'-capital';
  const localTraining=catalog.training.filter(t=>t.location===loc&&t.discipline===o.discipline&&(!t.institution||institution?.id===t.institution)&&(!t.family||chosenFamily?.id===t.family));

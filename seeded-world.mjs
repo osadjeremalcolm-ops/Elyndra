@@ -1,7 +1,7 @@
 // WGEN-01: seeded content authoring, not a second world or action owner.
 // The fixed founding kingdoms and native laws remain intact. A private
 // independent genesis RNG avoids changing character/native inheritance draws.
-import {drawPopulation,populationName} from './population.mjs';
+import {drawPopulation,populationName,populationNamer} from './population.mjs';
 import {frontierPractice} from './frontier-customs.mjs';
 import {fieldProfile} from './wildlife-field-guide.mjs';
 import {installBeastPowers} from './beast-power-authoring.mjs';
@@ -40,7 +40,8 @@ export function generatedBeastDefinition(sp,a,draw,{prey,predator=false,mount=fa
  const inherited=draw(100)<2,roll=draw(100),potential=inherited?resonant:roll<45?resonant:roll<90?armoured:versatile;
  return {definition,potential,...(inherited?{heritage:trait}:{})};
 }
-export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={}){
+export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={},s){
+ const cast=populationNamer(s);
  if(!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw Error('invalid world seed');
  const rng={rng:(seed^0x91e10da5)>>>0},draw=n=>drawPopulation(rng,n),pool=[...archetypes];
  const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation,route}=h;
@@ -91,7 +92,7 @@ export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={})
   if(!b.biospheres[id].abstract){b.biospheres[id].diet[pred]={prey:sp,daily:1};}
   // Preserve the existing regional/character draws independent of new species content.
   draw(2);draw(5);
-  const surname=populationName(rng).split(' ').at(-1),adult=populationName(rng).split(' ')[0]+' '+surname,younger=populationName(rng).split(' ')[0]+' '+surname;
+  const surname=cast.family(rng,town),adult=cast.relative(rng,town,surname),younger=cast.relative(rng,town,surname);
   const traits=()=>Array.from({length:5},()=>25+draw(51));
   const bio=person(b,{id:guide,name:adult,location:town,age:43+draw(12),story:adult+' coordinates local supplies and responds to '+a.issue+'.',traits:traits(),job:career('governance',['administration'],10,8),org:council,goal:id+'-council-work',share:[regionalFact,councilFact,plantFact,beastFact,custom]});
   const childBio=person(b,{id:heir,name:younger,location:town,age:19+draw(6),story:younger+' assists with the local harvest register and collects different tellings of local stories.',traits:traits(),job:career('governance',['administration'],3,2),org:council,goal:id+'-council-work',share:[regionalFact,plantFact,custom,belief]});
@@ -153,7 +154,8 @@ const beyond=[
  {name:'Zephyrstep',category:'aerial-plateau',categories:['elemental','wind'],aether:'ordinary',fabric:'variable',producer:'Windroot',grazer:'Cloudhoof ibex',town:'Highwind',vein:'Skyiron seam',exposure:6},
  {name:'Duskmarrow',category:'twilight-caverns',categories:['mineral','shadow'],aether:'rich',fabric:'dense',producer:'Duskmoss',grazer:'Cavern hornback',town:'Hollowlight',vein:'Blackglass seam',exposure:5}
 ];
-export function seededRiftSources(seed,frontiers,h){
+export function seededRiftSources(seed,frontiers,h,s){
+ const cast=populationNamer(s);
  const rng={rng:(seed^0xb5297a4d)>>>0},draw=n=>drawPopulation(rng,n),pool=[...beyond],{entity,link,fact}=h;
  const b={entities:{},facts:{},dimensionalAnchors:{}},law='foundation-dimensional',day=86400;
  function anchor(id,location,name,emergence){
@@ -168,7 +170,7 @@ export function seededRiftSources(seed,frontiers,h){
   const e={key,name:a.name,seed,walkable:true,measuredMinerals:true,mineralAppraisal:{profession:'surveying',skill:'survey',support:{property:'resonance',minimum:10}},...schedule,profile:{stratum:i===0?'greater-mortal':'higher',category:a.category,categories:a.categories,aether:a.aether,fabric:a.fabric},ecology:{producer:a.producer,grazer:a.grazer,exposure:a.exposure,...(i===1?{embodied:true}:{})}};
   // One inhabited trade frontier and one wilder expedition frontier.
   // Community and ecology share the existing atomic registration budget.
-  if(i===0)e.community={name:a.town,steward:populationName(rng),population:80+draw(121),productivity:20+draw(21),civic:true,workshop:true,commerce:true,artisan:populationName({rng:(seed^0x7f4a7c15)>>>0})};
+  if(i===0)e.community={name:a.town,steward:cast.draw(rng),population:80+draw(121),productivity:20+draw(21),civic:true,workshop:true,commerce:true,artisan:cast.draw({rng:(seed^0x7f4a7c15)>>>0})};
   else e.secondaryVein=a.vein;
   anchor(id,loc,a.name+' Lattice',e);
  }
@@ -181,13 +183,14 @@ export function seededRiftSources(seed,frontiers,h){
 
 // Generate a second independent institution within each settled region.
 // Native entrants have real goals and aptitudes, not pre-awarded proofs.
-export function seededInstitutionBatches(seed,frontiers,h){
+export function seededInstitutionBatches(seed,frontiers,h,s){
+ const cast=populationNamer(s);
  const rng={rng:(seed^0x63d83595)>>>0},draw=n=>drawPopulation(rng,n),{batch,entity,link,fact,person,career,institution,leaderRoles,work}=h;
  const grades=['F','E','D','C','B','A','S','SS'],weights=[400,250,150,100,60,30,9,1];
  function aptitude(){let n=draw(1000);for(let i=0;i<grades.length;i++){if(n<weights[i])return grades[i];n-=weights[i];}}
  return frontiers.map((frontier,index)=>{
   const id='seeded-frontier-'+(index+1),town=id+'-town',council=id+'-council',org=id+'-guild',leader=id+'-guildmaster',student=id+'-student',workId=id+'-guild-work',info='fact-'+org,policy='fact-'+id+'-charter',system=draw(2)?'arcane':'runic',guildName=frontier.entities[town].name+(system==='arcane'?' Lantern Society':' Inscription Cooperative'),profession=system==='arcane'?'scholarship':'guild-service',skill=system==='arcane'?'research':'assessment';
-  const b=batch(),name=populationName(rng),studentName=populationName(rng),traits=()=>Array.from({length:5},()=>30+draw(51));
+  const b=batch(),name=cast.draw(rng,town),studentName=cast.draw(rng,town),traits=()=>Array.from({length:5},()=>30+draw(51));
   b.entities[org]=entity('guild',guildName,'An independent local institution negotiating its relationship with the governing council.',[link('entity',town),link('entity',council)]);
   b.facts[info]=fact(org,guildName+' maintains a local learning and work register. Members may train voluntarily; office conveys no cultivation attainment.');
   b.facts[policy]=fact(org,'A proposed local training and supply charter: shared access to professional instruction, with each institution retaining its own treasury and consent.');

@@ -5,7 +5,7 @@ import {shapeSpecialist} from './personal-pursuits.mjs';
 import {martialProductionFoundation} from './world-martial-law.mjs';
 import {heritageFoundation} from './starting-world-heritage.mjs';
 import {soulFoundation} from './world-native-integration.mjs';
-import {drawPopulation,drawPopulationPotential,populationName} from './population.mjs';
+import {drawPopulation,drawPopulationPotential,populationNamer} from './population.mjs';
 import {regionalExpression} from './historical-expression.mjs';
 import {regionAt,scopeContains} from './world-scope.mjs';
 import {mortalBody,racialProfile,YEAR} from './species.mjs';
@@ -905,6 +905,7 @@ export function eraMasterStudy(s,{seed,id,system,profile,location,age,race,trait
 // Keep the seeded population stream separate from training decisions.
 // Changes to a curriculum cannot rename the next worker or reroll talent.
 export function eraSpecialistRoster(s,seed,era){
+ const cast=populationNamer(s);
  if(!era)return [];
  const rng={rng:Math.imul(seed^0x17cf58a9,0x9e3779b1)>>>0},d=n=>drawPopulation(rng,n);
  const paths=['martial','arcane','soul','runic',...(s.dimensionalLaws?.['foundation-dimensional']?.studyRequirements&&s.transmutationLaws?.['foundation-transmutation']?.studyRequirements?['dimensional','transmutation']:[])],cohorts=[];
@@ -923,7 +924,7 @@ export function eraSpecialistRoster(s,seed,era){
   }
  }
  return cohorts.map(({system,conditions,rng},i)=>{
-  const d=n=>drawPopulation(rng,n),id='era-master-'+(i+1),name=populationName(rng);
+  const d=n=>drawPopulation(rng,n),id='era-master-'+(i+1),name=cast.draw(rng,s.actors?.['seeded-native-'+system]?.location);
   const race=d(2)?'elf':'human',age=race==='elf'?65+d(116):28+d(49),profile=eraTalent(rng,conditions);
   // The old four-discipline cohort consumed a roll for each Martial or
   // Arcane rank. Preserve its place in the stream, discard its outcome.

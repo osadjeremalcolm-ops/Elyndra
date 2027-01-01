@@ -1,3 +1,4 @@
+import {personalReservoirs} from './personal-reserves.mjs';
 import {authoredArts} from './personal-manifestations.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +26,15 @@ test('frontier customs vary within a terrain and only the recorded public practi
  assert.equal(frontierMotif(s,'seeded-frontier-2'),undefined);
 });
 const ids=s=>Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort();
+// Generated practitioners maintain a margin based on temperament.
+// Use each discipline's attained capacity, including the metabolic reserve.
+function openingBalance(s,id,system,metabolic=false){
+ if(!s.embodiedAscension)return 0;
+ const {caution,diligence}=s.actors[id].agency.personality;
+ const percent=Math.min(100,65+Math.floor((caution+diligence)/5));
+ const row=personalReservoirs(s,id)[system];
+ return Math.floor((metabolic?row.metabolic:row).capacity*percent/100);
+}
 const signature=s=>ids(s).map(id=>({id,name:s.world.entities[id].name,terrain:s.world.entities[id].summary,route:s.targets[id+'-road'].location,seconds:s.targets[id+'-road'].travel.seconds,biosphere:s.biospheres[id],species:s.wildSpecies['species-'+id+'-beast']}));
 test('seeded frontiers are reproducible, materially distinct and connected to actual playable owners',()=>{
  const a=createStartingWorld({...options,seed:2}),same=createStartingWorld({...options,campaignId:'same-seed-other-id',seed:2}),b=createStartingWorld({...options,seed:3});
@@ -39,6 +49,8 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
  assert.deepEqual(popSignature(a),popSignature(same));assert.notDeepEqual(popSignature(a),popSignature(b));
  for(const s of [a,b]){
   validate(s);
+  const names=nativeIds.map(id=>s.actors[id].living.name.toLowerCase());
+  assert.equal(new Set(names).size,nativeIds.length);
   const races=new Set(nativeIds.map(id=>s.actors[id].living.race));assert.equal(races.size,8);
   for(const system of nativeSystems){
    const id='seeded-native-'+system,registry=system==='soul'?'souls':system;
@@ -52,12 +64,12 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
     assert.ok(record.ageSeconds>=apprentice.ageSeconds);assert.ok(actor.knowledge.includes(key));assert.ok(!s.actors.a.knowledge.includes(key));
     const hours=historicalPracticeHours((record.ageSeconds-apprentice.ageSeconds)/YEAR,null)*(50+actor.agency.personality.diligence/2)/100;
     const profile=actor.living.development.potential.find(p=>p.disciplines.includes(system)).profile,focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
-    if(system==='martial'){assert.equal(mcRealm(m),historicalGuildMartialRealm(s.martialLaws[m.law],profile,hours,13,focus,s.martialTechniques));assert.equal(m.vital,0);}
+    if(system==='martial'){assert.equal(mcRealm(m),historicalGuildMartialRealm(s.martialLaws[m.law],profile,hours,13,focus,s.martialTechniques));assert.equal(m.vital,openingBalance(s,id,system));}
     else {const choice=historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);assert.equal(system==='arcane'?m.circle:system==='soul'?m.proofs.length:m.order,choice?.[system==='arcane'?'circle':system==='soul'?'stage':'order']??(system==='arcane'?-1:0));}
    }
    if(system==='covenant'&&historical){
     const m=s.covenant[id],actor=s.actors[id],bio='fact-'+id+'-native-history';
-    assert.ok(actor.knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));assert.ok(m.proofs.length<=7);assert.equal(m.cru,0);
+    assert.ok(actor.knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));assert.ok(m.proofs.length<=7);assert.equal(m.cru,m.proofs.length?openingBalance(s,id,system):0);
     if(m.proofs.length>=2){assert.equal(m.communion.spirit,'seeded-local-spirit');assert.ok(s.actors[m.communion.spirit].knowledge.includes(m.communion.fact));}
     if(m.binding){const pact=s.covenantPacts[m.binding];assert.equal(pact.state.status,'closed');assert.deepEqual(pact.state.paid,pact.terms);assert.equal(pact.state.permission,undefined);assert.equal(pact.state.channeled,m.proofs.length>=5);
      if(s.embodiedAscension&&m.proofs.length>=5){
@@ -75,12 +87,12 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
     if(system==='dimensional'){
      const steep=s.dimensionalLaws[native.law].studyRequirements?.orientation>=43200;
      if(steep){assert.ok(native.proofs.length<=7);assert.equal(native.anchors.length,native.proofs.length>=6?2:native.proofs.length>=3?1:0);for(const k of native.anchors)assert.ok(s.actors[id].knowledge.includes(s.dimensionalAnchors[k].fact));}else {assert.deepEqual(native.proofs,['awaken','orient']);assert.deepEqual(native.anchors,[]);}
-     assert.equal(native.sru,0);assert.equal(native.boundary,undefined);
+     assert.equal(native.sru,openingBalance(s,id,system));assert.equal(native.boundary,undefined);
     }else{
      const l=s.transmutationLaws[native.law],steep=l.studyRequirements?.vital>=57600;
      assert.ok((steep?[0,1,2,3,4,5,6,7,8,9]:[2,3]).includes(native.proofs.length));
      if(native.proofs.length===4){assert.equal(native.proofs.at(-1),'tissue');assert.equal(native.study.tissue,l.studyRequirements.tissue);}
-     assert.equal(native.gcu,0);assert.equal(native.metabolic,0);assert.equal(native.adaptation,undefined);if(native.proofs.length<6)assert.equal(native.modifications,undefined);
+     assert.equal(native.gcu,native.proofs.length?openingBalance(s,id,system):0);assert.equal(native.metabolic,native.proofs.length?openingBalance(s,id,system,true):0);assert.equal(native.adaptation,undefined);if(native.proofs.length<6)assert.equal(native.modifications,undefined);
     }
    }
   }
@@ -123,7 +135,7 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
     if(steep){
      const teacher=s.actors[mentor],record=s.backgrounds[mentor].events.find(x=>x.fact===bio),hours=historicalPracticeHours(Math.max(0,record.ageSeconds/YEAR-racialAdultYears(teacher.living,s)),null)*(50+teacher.agency.personality.diligence/2)/100;
      const profile=teacher.living.development.potential.find(p=>p.disciplines.includes(system)).profile,focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
-     if(system==='martial'){assert.equal(mcRealm(attained),historicalGuildMartialRealm(law,profile,hours,13,focus,s.martialTechniques));assert.equal(attained.vital,0);}
+     if(system==='martial'){assert.equal(mcRealm(attained),historicalGuildMartialRealm(law,profile,hours,13,focus,s.martialTechniques));assert.equal(attained.vital,openingBalance(s,mentor,system));}
      else {const choice=historicalGuildCurriculum(s,system,profile,hours,Infinity,focus),rank=system==='arcane'?attained.circle:system==='soul'?attained.proofs.length:attained.order;assert.ok(rank<=(choice?.[system==='arcane'?'circle':system==='soul'?'stage':'order']??(system==='arcane'?-1:0)));}
     }else{
      if(system==='arcane'){assert.equal(attained.circle,1);assert.equal(attained.spells['academy-luminous-lance'].proven,true);}

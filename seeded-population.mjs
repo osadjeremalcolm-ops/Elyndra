@@ -4,7 +4,7 @@ import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // WGEN-01: generation into existing native, history, population and faith owners.
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
-import {drawPopulation,populationName,addPersonalOutlook} from './population.mjs';
+import {drawPopulation,populationNamer,addPersonalOutlook} from './population.mjs';
 import {eraTalent,eraCulture,eraAt,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute,conventionalCovenantCurriculum,conventionalMysticismCurriculum,specialistStudy,specialistBiography} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
@@ -22,6 +22,7 @@ const paths=[
  ['covenant','archive-service','interpretation','communication']
 ];
 export function seededPopulationBatches(s,seed,h,era){
+ const cast=populationNamer(s);
  const rng={rng:(seed^0x734f210b)>>>0},draw=n=>drawPopulation(rng,n),pool=races.map(x=>[...x]),{batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h;
  const towns=Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map(k=>k+'-town');
  const out=[],year=365*86400,realm='divine-heavens';
@@ -76,7 +77,7 @@ export function seededPopulationBatches(s,seed,h,era){
   return {motive:preferred,priority:65+d(26)};
  }
  for(const [i,[system,job,skill,focus]] of paths.entries()){
-  const loc=towns[i%towns.length],id='seeded-native-'+system,[race,subtype]=origin(),name=populationName(rng),age=racialAdultYears({race})+6+draw(24),b=batch(),profile=aptitude(loc),guild=loc.slice(0,-5)+'-guild',guildFact='fact-'+guild;
+  const loc=towns[i%towns.length],id='seeded-native-'+system,[race,subtype]=origin(),name=cast.draw(rng,loc),age=racialAdultYears({race})+6+draw(24),b=batch(),profile=aptitude(loc),guild=loc.slice(0,-5)+'-guild',guildFact='fact-'+guild;
   const bio=person(b,{id,name,location:loc,age,race,subtype,story:name+' is an independent '+job+' worker pursuing '+system+' training outside hereditary political office.',traits:traits(),job:career(job,[skill],2+draw(8),2+draw(7)),share:[guildFact,'fact-'+loc.slice(0,-5)]});
   const motivation=history(b,id,loc,bio,job,age);
   const assignment=id+'-livelihood';work(b,assignment,loc,guild,job,skill,['member']);
@@ -164,7 +165,7 @@ export function seededPopulationBatches(s,seed,h,era){
    const t=structuredClone(s.targets['genesis-perceive']);t.location=loc;t.context.actorId=id;b.targets[id+'-perceive']=t;
    b.actors[id].agency.goals.push({id:'perceive',intent:'attempt',targetId:id+'-perceive',motive:'growth',priority:98,repeat:false,done:false});
   }else if(system==='covenant'){
-   const spirit='seeded-local-spirit',spiritEntity='spirit-'+spirit,info='fact-'+spirit,song='fact-'+spirit+'-memory',name=populationName(rng)+' of the Crossing';
+   const spirit='seeded-local-spirit',spiritEntity='spirit-'+spirit,info='fact-'+spirit,song='fact-'+spirit+'-memory',name=cast.draw(rng,loc)+' of the Crossing';
    person(b,{id:spirit,name,location:loc,age:48,story:name+' is a manifested local spirit with its own wishes and recollections. Earlier independent practice taught it to interpret crossing records; it is considering paid archive work with the local guild.',traits:traits(),job:career(job,[skill],0,2),share:[guildFact]});
    // The spirit knows a real open guild and the same finite archive work
    // as its mortal neighbour. It starts outside membership, with its own
@@ -252,7 +253,7 @@ export function seededPopulationBatches(s,seed,h,era){
  ][expanded?j:draw(3)];
  b.entities[org]=entity('organisation',name+' Fellowship','An independent mortal tradition whose members decide whether to recognise patronage.',[link('entity',loc)]);
  b.facts['fact-'+org]=fact(org,'A voluntary tradition associated with '+aspect+'. Its proposed patronage grants no automatic blessings.');
- const headName=populationName(rng),workerName=populationName(rng),bio=person(b,{id:leader,name:headName,location:loc,age:38+draw(10),story:headName+' maintains the fellowship and evaluates proposed divine ties.',traits:traits(),job:career('ritual-service',['ritual'],7,8),org,share:['fact-'+org]});
+ const headName=cast.draw(rng,loc),workerName=cast.draw(rng,loc),bio=person(b,{id:leader,name:headName,location:loc,age:38+draw(10),story:headName+' maintains the fellowship and evaluates proposed divine ties.',traits:traits(),job:career('ritual-service',['ritual'],7,8),org,share:['fact-'+org]});
  const workerBio=person(b,{id:worker,name:workerName,location:loc,age,race,subtype,story:workerName+' studies sacred rites and independently chooses whether to profess faith.',traits:traits(),job:career('ritual-service',['ritual'],2,3),org,share:['fact-'+org]});
  const motivation=history(b,worker,loc,workerBio,'ritual-service',age);
  const assignment=worker+'-livelihood';work(b,assignment,loc,org,'ritual-service','ritual',['member']);

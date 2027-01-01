@@ -1,3 +1,4 @@
+import {checkFamilyName} from './family-names.mjs';
 import {lineageGuide} from './lineage-guide.mjs';
 import {economicLeads} from './economic-history.mjs';
 // Trusted GM only. The caller supplies a decoded current campaign. Never add
@@ -209,7 +210,7 @@ export function turnBrief(s,actorId,selection={}){
  if(obsolete)throw Error(obsolete);
  if(s.actors[actorId]?.agency)throw Error('unauthorized');
  if(!selection||typeof selection!=='object'||Array.isArray(selection))throw Error('invalid play selection');
- const {lineageActor,trainingTarget,worldbuilding,wealth,nativeQuote,taskGuide,lookup,...query}=selection;
+ const {lineageActor,trainingTarget,worldbuilding,wealth,nativeQuote,taskGuide,lookup,nameCheck,...query}=selection;
  const {campaignId,rulesVersion,revision,time,play}=gmContext(s,'gm',actorId,{play:query});
  const {location,date,grounding,events,settlements,surroundings,places,leads,sources}=play;
  const evidenceView=evidence(s,actorId,grounding??{people:[],facts:[]},selection.topics);
@@ -217,6 +218,7 @@ export function turnBrief(s,actorId,selection={}){
  const people=play.people.filter(p=>cast.has(p.id)).map(({id,voice,portrayal,goals})=>({id,voice,portrayal,goals}));
  const {region,realm,habitat,local}=surroundings??{};
  const privateGM={judgement:gmJudgement,people,events,settlements,region,realm,
+  ...(nameCheck===undefined?{}:{nameCheck:checkFamilyName(s,actorId,nameCheck)}),
   ...(lookup!==undefined?{lookup:focusedRecall(s,actorId,
    lookup&&typeof lookup==='object'&&!Array.isArray(lookup)?{actorIds:selection.actorIds,...lookup}:lookup)}:{}),
   ...(lineageActor!==undefined?{lineage:lineageGuide(s,lineageActor)}:{}),

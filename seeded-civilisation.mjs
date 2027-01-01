@@ -2,10 +2,11 @@
 // and ancestral owners. Opening stocks are finite assets; later exchanges
 // and all native events must resolve through the engine.
 import {eraCulture,regionalEra} from './historical-eras.mjs';
-import {drawPopulation,populationName} from './population.mjs';
+import {drawPopulation,populationNamer} from './population.mjs';
 import {addAncestralPrelude} from './starting-world-ancestors.mjs';
 const frontiers=s=>Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort();
 export function seededCivilisation(s,seed,h){
+ const cast=populationNamer(s);
  const {batch,entity,link,fact,person,career}=h,rng={rng:(seed^0x2af63571)>>>0},draw=n=>drawPopulation(rng,n),regions=frontiers(s),food='highmere-grain',batches=[],stewards={};
  for(const [i,id] of regions.entries()){
   const b=batch(),location=id+'-town',name=s.world.entities[location].name,org=id+'-council',settlement=id+'-civilian',market='market-'+id+'-grain',info='fact-'+settlement,history='fact-'+id+'-civic-history',population=80+draw(81),need=Math.ceil(population/10),productivity=i===0?17+draw(5):i===1?4+draw(3):10+draw(6);
@@ -31,7 +32,7 @@ export function seededCivilisation(s,seed,h){
   stewards[id+'-steward']={settlement,facts:[info,history,'fact-'+id+'-charter']};
   batches.push(b);
   // Keep each satellite registration within the existing transaction bound.
-  const satellite=seededSatellite(s,seed,id,i,h);
+  const satellite=seededSatellite(s,seed,id,i,h,cast);
   batches.push(satellite.batch);
   stewards[satellite.leader]={settlement:satellite.settlement,facts:satellite.facts};
   stewards[id+'-steward'].facts.push(satellite.charter);
@@ -39,7 +40,7 @@ export function seededCivilisation(s,seed,h){
  // One real cross-regional commercial route. A merchant's existing
  // livelihood planner purchases, travels and sells only if stock and funds
  // make the journey viable, rather than creating goods at the destination.
- const from=regions[0],to=regions[1],b=batch(),actor='seeded-grain-merchant',source=from+'-town',dest=to+'-town',sourceMarket='market-'+from+'-grain',destMarket='market-'+to+'-grain',info='fact-seeded-grain-road',buy='seeded-grain-road-buy',sell='seeded-grain-road-sell',treaty='seeded-provision-charter',fromOrg=from+'-council',toOrg=to+'-council',name=populationName(rng);
+ const from=regions[0],to=regions[1],b=batch(),actor='seeded-grain-merchant',source=from+'-town',dest=to+'-town',sourceMarket='market-'+from+'-grain',destMarket='market-'+to+'-grain',info='fact-seeded-grain-road',buy='seeded-grain-road-buy',sell='seeded-grain-road-sell',treaty='seeded-provision-charter',fromOrg=from+'-council',toOrg=to+'-council',name=cast.draw(rng,source);
  b.facts[info]=fact(sourceMarket,'The source exchange offers four measures of grain for four coins; the receiving exchange offers six coins per lot. Actual supplies, prices and available funds govern each sale.');
  const base={cost:0,seconds:300,dc:0,uses:40,item:food,quantity:4};
  b.targets[buy]={location:source,progress:0,goods:{...base,kind:'buy',vendor:sourceMarket,price:4,tradeStudy:{profession:'commerce',skill:'accounting',challenge:30}}};
@@ -66,8 +67,9 @@ export function seededCivilisation(s,seed,h){
  batches.push(b);return {batches,stewards};
 }
 export function seededAncestralHouse(s,seed,h){
+ const cast=populationNamer(s);
  const rng={rng:(seed^0xc2b2ae35)>>>0},draw=n=>drawPopulation(rng,n),{batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h;
- const regions=frontiers(s),id=regions[draw(regions.length)],location=id+'-town',slug='seeded-lineage',house='house-'+slug,head=slug+'-head',heir=slug+'-heir',surname=populationName(rng).split(' ').at(-1),elder=populationName(rng).split(' ')[0]+' '+surname,adult=populationName(rng).split(' ')[0]+' '+surname,child=populationName(rng).split(' ')[0]+' '+surname,aspect=['Safe roads and returning kin','Household provision and stewardship','Memory and community service'][draw(3)],legacy={name:elder,title:elder.split(' ')[0]+' of the '+s.world.entities[id].name+' Line',age:84+draw(7),aspect,custodian:draw(2)?'custodian-hearth':'custodian-stars',profile:['C','B','A'][draw(3)]},b=batch(),charter='fact-'+house;
+ const regions=frontiers(s),id=regions[draw(regions.length)],location=id+'-town',slug='seeded-lineage',house='house-'+slug,head=slug+'-head',heir=slug+'-heir',surname=cast.family(rng,location),elder=cast.relative(rng,location,surname),adult=cast.relative(rng,location,surname),child=cast.relative(rng,location,surname),aspect=['Safe roads and returning kin','Household provision and stewardship','Memory and community service'][draw(3)],legacy={name:elder,title:elder.split(' ')[0]+' of the '+s.world.entities[id].name+' Line',age:84+draw(7),aspect,custodian:draw(2)?'custodian-hearth':'custodian-stars',profile:['C','B','A'][draw(3)]},b=batch(),charter='fact-'+house;
  b.entities[house]=entity('house','House '+surname,'A family institution distinct from the local governing council, with an elder’s closing lifetime recorded through existing ascension laws.',[link('entity',location),link('actor',head),link('actor',heir)]);
  b.facts[charter]=fact(house,'House '+surname+' traces its recorded family service to '+elder+'. The family maintains its own treasury, voluntary faith and succession; no divine office is inherited automatically.');
  const local=s.world.entities[id].summary,service=local.includes('river marsh')?'maintaining ferry schedules and flood relief':local.includes('upland woodland')?'negotiating commons and harvest claims':local.includes('windswept plateau')?'coordinating caravan passage and winter stores':'organising harbour provisions and storm relief';
@@ -90,7 +92,7 @@ export function seededAncestralHouse(s,seed,h){
  // ancestry. Some households have one recorded parent, others two.
  const parents=[head];
  if(fd(3)!==0){
-  const p=slug+'-co-parent',name=populationName(familyRng),age=heirAge+18+fd(15),story=name+' is a parent of '+child+'; their own history includes '+service+'.';
+  const p=slug+'-co-parent',name=cast.draw(familyRng,location),age=heirAge+18+fd(15),story=name+' is a parent of '+child+'; their own history includes '+service+'.';
   const pf=person(b,{id:p,name,location,age,story,traits:traits(),share:context});
   b.actors[p].living.gender=gender();b.kinship[p]={houses:[],parents:[],birthOrder:1,legitimacy:'recognised',fact:pf};
   parents.push(p);b.kinship[heir].parents.push(p);relation(b,p,head,10+fd(61),20+fd(61));relation(b,p,heir,25+fd(61),25+fd(51));
@@ -99,7 +101,7 @@ export function seededAncestralHouse(s,seed,h){
  // age, gender, attitudes and whether their other parent is recorded.
  const siblings=fd(3);
  for(let i=0;i<siblings;i++){
-  const a=slug+'-sibling-'+(i+1),name=populationName(familyRng,surname),age=Math.max(4,heirAge-2-i*4-fd(3)),story=name+' is a younger member of the household living among the communities concerned with '+service+'.';
+  const a=slug+'-sibling-'+(i+1),name=cast.draw(familyRng,location,surname),age=Math.max(4,heirAge-2-i*4-fd(3)),story=name+' is a younger member of the household living among the communities concerned with '+service+'.';
   const af=person(b,{id:a,name,location,age,story,traits:traits(),share:context});
   b.actors[a].living.gender=gender();b.kinship[a]={houses:[house],parents:[...parents],birthOrder:i+2,legitimacy:'recognised',fact:af};
   relation(b,head,a,25+fd(61),20+fd(51));relation(b,heir,a,20+fd(61),20+fd(51));if(parents[1])relation(b,parents[1],a,25+fd(61),20+fd(51));
@@ -115,13 +117,13 @@ export function seededAncestralHouse(s,seed,h){
 
 /** Contextual settlement authoring. These records describe existing societies,
  * not pre-resolved political decisions. All subsequent acts use normal owners. */
-function seededSatellite(s,seed,id,index,h){
+function seededSatellite(s,seed,id,index,h,cast){
  const {batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h,b=batch();
  const rng={rng:(seed^Math.imul(index+1,0x85ebca6b)^0x4f1c89a3)>>>0},d=n=>drawPopulation(rng,n),pick=a=>a[d(a.length)];
  const location=id+'-satellite',town=id+'-town',council=id+'-council',place=s.world.entities[location],name=place.name,local=s.world.entities[id].summary,origin=place.links[2].id,kingdom=s.world.entities[origin].name;
  const culture=local.includes('river marsh')?{livelihood:'ferry maintenance and grain exchange',founding:['a series of washed-out ferry landings','disagreement over bridge and mill fees','the relocation of flood-prone households'],work:['commerce','accounting'],titles:['Ferry Cooperative','Mill Association'],issue:'reliable ferry supply'}:local.includes('upland woodland')?{livelihood:'herb gardens and woodland supply',founding:['a negotiated commons boundary','the relocation of families after failed harvests','a dispute over woodland access'],work:['civil-service','relief'],titles:['Commons Fellowship','Garden Cooperative'],issue:'seasonal provision and access to commons'}:local.includes('windswept plateau')?{livelihood:'caravan supply and shelter maintenance',founding:['repeated winter convoy losses','the establishment of a protected supply road','a dispute over caravan tolls'],work:['field-service','patrol'],titles:['Road Fellowship','Provision Council'],issue:'winter stores and road access'}:{livelihood:'landing repairs and coastal commerce',founding:['storm damage to earlier quays','a relocation of fishing households','a disagreement over landing fees'],work:['commerce','accounting'],titles:['Landing Cooperative','Cargo Association'],issue:'supply during storm seasons'};
- const noble=index===0||d(3)===0,org=id+'-satellite-authority',family=org,leader=id+'-satellite-leader',member=id+'-satellite-member',surname=populationName(rng).split(' ').at(-1),orgName=noble?'House '+surname:name+' '+pick(culture.titles);
- const headName=populationName(rng,noble?surname:undefined),memberName=populationName(rng,noble?surname:undefined),headGender=pick(['woman','man']),memberGender=pick(['woman','man']),title=noble?(headGender==='woman'?'Baroness':'Baron'):'Convenor',memberTitle=noble?'Recognised heir':'Associate';
+ const noble=index===0||d(3)===0,org=id+'-satellite-authority',family=org,leader=id+'-satellite-leader',member=id+'-satellite-member',surname=cast.family(rng,location),orgName=noble?'House '+surname:name+' '+pick(culture.titles);
+ const headName=cast.draw(rng,location,noble?surname:undefined),memberName=cast.draw(rng,location,noble?surname:undefined),headGender=pick(['woman','man']),memberGender=pick(['woman','man']),title=noble?(headGender==='woman'?'Baroness':'Baron'):'Convenor',memberTitle=noble?'Recognised heir':'Associate';
  const info='fact-'+org,history='fact-'+location+'-history',charter='fact-'+location+'-charter',settlement=location+'-civilian',market='market-'+location,food='highmere-grain',years=35+d(76),population=45+d(76),need=Math.ceil(population/10),productive=d(3)!==0,productivity=productive?13+d(10):4+d(5),buyPrice=productive?4:7;
  b.entities[org]=entity(noble?'noble-house':'organisation',orgName,noble?'A locally chartered baronial household with civil responsibilities.':'An independent association administering local supplies.',[link('entity',location),link('entity',id),link('entity',origin),link('actor',leader),link('actor',member)]);
  b.entities[settlement]=entity('settlement',name+' district','Ordinary households and finite local provisions.',[link('entity',location),link('entity',org)]);
@@ -172,6 +174,7 @@ function seededSatellite(s,seed,id,index,h){
 // institutions, work and political opportunities. Beliefs are not facts
 // about divine existence; religious affiliation is not native enrollment.
 export function seededRegionalTraditions(s,seed,h,mainEra){
+ const cast=populationNamer(s);
  const {batch,entity,link,fact,person,career,institution,leaderRoles,relation,work}=h;
  return frontiers(s).map((id,index)=>{
   const era=regionalEra(s,seed,mainEra,id);
@@ -179,7 +182,7 @@ export function seededRegionalTraditions(s,seed,h,mainEra){
   const town=id+'-town',village=id+'-satellite',council=id+'-council',guild=id+'-guild',org=id+'-observance',keeper=org+'-keeper',attendant=org+'-attendant',local=s.world.entities[id].summary,place=s.world.entities[town].name,hamlet=s.world.entities[village].name;
   const culture=local.includes('river marsh')?{names:['Lanterns of the Ford','Remembered Crossings'],events:['a flood separated the riverside settlements','a ferry crossing was lost during high water'],customs:['leave a lantern for returning travellers','read the names of those who helped maintain the crossings'],belief:'The river carries the remembered obligations of the living.',issue:'custody of the crossing records'}:local.includes('upland woodland')?{names:['Keepers of the First Grove','Circle of the Shared Bough'],events:['a failed harvest brought the woodland households together','a dispute over a common woodland boundary divided the settlements'],customs:['share the first garden harvest with neighbours','recite the names of former commons stewards'],belief:'The living grove remembers hospitality and broken promises.',issue:'stewardship of the commons records'}:local.includes('windswept plateau')?{names:['The Returning Road','Hearths of the High Pass'],events:['a winter convoy failed to reach the upland road','an unusually severe winter cut off the settlements'],customs:['set aside a portion of grain for stranded travellers','read the names of absent household members before winter'],belief:'A traveller’s safe return honours the ancestors who kept the roads.',issue:'custody of the winter supply registers'}:{names:['Keepers of the Returning Tide','The Shore Lantern Fellowship'],events:['a storm interrupted supply between the coastal settlements','a damaged landing forced households to share their stores'],customs:['light a shore lantern in memory of absent mariners','share provisions in remembrance of storm relief'],belief:'The returning tide symbolises the obligations of those who wait.',issue:'control of the harbour memorial registers'};
   const name=pick(culture.names),history='fact-'+id+'-shared-history',info='fact-'+org,belief=info+'-belief',rumour=info+'-rumour',dispute=info+'-dispute',charter=info+'-charter',event=pick(culture.events),custom=pick(era&&(era.culture!=='concord'||era.customCulture)?[...culture.customs,...eraCulture(era).customs]:culture.customs),years=15+d(20),contested=era?.conflict==='abundant'?d(5)!==0:era?.conflict==='scarce'?d(5)===0:d(2)===0;
-  const keeperName=populationName(rng),attendantName=populationName(rng),traits=()=>Array.from({length:5},()=>25+d(51));
+  const keeperName=cast.draw(rng,town),attendantName=cast.draw(rng,town),traits=()=>Array.from({length:5},()=>25+d(51));
   b.entities[org]=entity('religious-order',name,'A local voluntary tradition concerned with remembrance, ordinary service and household provisions.',[link('entity',town),link('entity',village),link('entity',guild),link('entity',council)]);
   b.facts[history]=fact(id,years+' years before the current era, '+event+'. Households in '+place+' and '+hamlet+' coordinated relief. The later observance preserves this shared episode; the surviving registers are held by different institutions.');
   b.facts[info]=fact(org,name+' maintains a voluntary communal observance: residents may '+custom+'. '+(era&&(era.culture!=='concord'||era.customCulture)?'The fellowship debates '+eraCulture(era).pressures[index%2]+' in a society influenced by '+eraCulture(era).value+'. ':'')+'Membership and ceremony do not establish supernatural ability, patronage or divine favour.');

@@ -6756,7 +6756,9 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false,cont
  // historical practice or direct attainment may use it. The same law
  // applies to an unpublished genesis; historical compatibility stays local.
  const register=(state,inputs)=>{
-  const world=applyRegistration(state,inputs),reason=currentOnly?currentRulesReason(state):null;
+  // Fixed foundation casts can intentionally share family names. New
+  // draws still run through the allocator before foundation registration.
+  const world=applyRegistration(state,inputs,{foundation:unpublished}),reason=currentOnly?currentRulesReason(state):null;
   if(reason)throw Error(reason);
   return world;
  };

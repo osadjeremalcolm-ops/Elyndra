@@ -1,7 +1,8 @@
 // Historical household authoring, not a birth simulator. The GM supplies
 // culturally grounded family shape and biography; only unspecified identity
 // details and personality use the same seeded campaign RNG as population.
-import {drawPopulation,populationName,drawPopulationPotential} from './population.mjs';
+import {drawPopulation,populationNamer,drawPopulationPotential} from './population.mjs';
+import {familySurname} from './family-names.mjs';
 import {historicalParentAllowed} from './families.mjs';
 import {mortalBody,racialProfile,racialAdultYears,mortalDescent,localMortalWeights,localMortalSubtypeWeights} from './species.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,keys)=>rec(o)&&Object.keys(o).every(k=>keys.includes(k));
@@ -25,7 +26,8 @@ export function expandHistoricalHousehold(s,inputs){
  b.accounts??=[];
  const add=(key,k,v)=>{if(own(b[key],k)||own(key==='entities'?s.world.entities:key==='facts'?s.world.facts:s[key],k))throw Error('household identity collision');b[key][k]=v;};
  const contextEntities=h.context.map(k=>fact(k).entityId);
- const familyName=entity(h.family)?.name??'',defaultSurname=h.surname??(familyName.startsWith('House ')?familyName.slice(6):familyName.endsWith(' family')?familyName.slice(0,-7):null);
+ const familyName=entity(h.family)?.name??'',parsed=familyName?familySurname(familyName):null;
+ const defaultSurname=h.surname??(familyName.startsWith('House ')||familyName.endsWith(' family')?parsed:null);
  let sharedSurname=defaultSurname;
  // Parent-first registration allows racial defaults to follow actual ancestry
  // even when the GM lists the youngest member first. Forward biography
@@ -36,6 +38,20 @@ export function expandHistoricalHousehold(s,inputs){
   let progress=false;
   for(const [a,m] of pending)if(!(m.parents??[]).some(p=>pending.has(p))){ordered.push(m);pending.delete(a);progress=true;}
   if(!progress)throw Error('cyclic contextual household');
+ }
+ // Respect explicit identities even if they come after an unnamed character.
+ const cast=ordered.some(m=>m.name===undefined)?populationNamer(s):null;
+ if(cast){
+  for(const actor of Object.values(b.actors))if(label(actor?.living?.name))cast.reserve(actor.living.name,actor.location);
+  for(const [key,e] of Object.entries(b.entities)){
+   if(!label(e?.name))continue;
+   if(e.kind==='person')cast.reserve(e.name);
+   if(family(key)||['house','noble-house','royal-house','family','clan'].includes(e.kind))cast.reserve('',undefined,familySurname(e.name));
+  }
+  for(const m of ordered){
+   if(label(m.name))cast.reserve(m.name,m.location??h.location);
+   if(label(m.surname))cast.reserve('',m.location??h.location,m.surname);
+  }
  }
  for(const m of ordered){
   if(!only(m,['id','name','surname','gender','age','story','race','subtype','mixedHeritage','location','houses','parents','caregivers','birthOrder','legitimacy','traits','relationships','knowledge','shareable','goals','history','careers','memberships','potential','livelihood','carePolicy','pools'])||!id(m.id)||m.id.length>55||own(s.actors,m.id)||!label(m.story)||m.name!==undefined&&!label(m.name)||m.surname!==undefined&&!label(m.surname)||m.gender!==undefined&&(!label(m.gender)||m.gender.length>80)||!bounded(m.birthOrder??1,1,1000)||!label(m.legitimacy??'recognised')||!list(m.parents??[],id)||(m.parents??[]).length>2||!list(m.houses??(h.family?[h.family]:[]),k=>id(k)&&!!family(k))||m.traits!==undefined&&(!only(m.traits,traits)||!Object.values(m.traits).every(x=>bounded(x,0,100)))||m.relationships!==undefined&&!rec(m.relationships)||m.goals!==undefined&&!Array.isArray(m.goals))throw Error('invalid contextual family member');
@@ -49,8 +65,12 @@ export function expandHistoricalHousehold(s,inputs){
   // primary). Unspecified ancestry follows the ordinary racial descent law.
   const subtype=m.subtype??(localRandom?weighted(s,localMortalSubtypeWeights(s,location,race))||undefined:race===descent.race?descent.subtype:undefined),mixedHeritage=m.mixedHeritage??(race===descent.race?descent.mixedHeritage:undefined);
   if(!id(location)||!entity(location)||!profile||!bounded(m.age,1,profile.startingAgeLimit))throw Error('invalid historical family age or location');
-  if(isHousehold&&m.name===undefined&&m.surname===undefined&&!sharedSurname)sharedSurname=populationName(s).split(' ').at(-1);
-  const name=m.name??populationName(s,m.surname??sharedSurname??undefined),living=mortalBody(name,race,subtype,mixedHeritage,s),genderRoll=m.gender===undefined?drawPopulation(s,100):null;
+  if(isHousehold&&m.name===undefined&&m.surname===undefined&&!sharedSurname){
+   // These labels historically took a draw even for a named house.
+   const drawn=cast.family(s,location);
+   sharedSurname=parsed&&parsed!==familyName?parsed:drawn;
+  }
+  const name=m.name??cast.draw(s,location,m.surname??sharedSurname??undefined),living=mortalBody(name,race,subtype,mixedHeritage,s),genderRoll=m.gender===undefined?drawPopulation(s,100):null;
   living.gender=m.gender??(genderRoll<49?'woman':genderRoll<98?'man':'nonbinary');
   const minor=m.age<racialAdultYears(living,s),bio='fact-'+a+'-biography',person='person-'+a,houses=m.houses??(h.family?[h.family]:[]);
   const extraKnowledge=m.knowledge??[];
