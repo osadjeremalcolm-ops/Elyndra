@@ -101,7 +101,15 @@ function limitDetails(grounding,privateGM){
  }else narrow(grounding,'learning',2300);
  narrow(grounding,'world',1600);
  narrow(grounding,'latestDialogue',1800,({revision,speaker,npc})=>({revision,speaker,npc}));
- narrow(privateGM,'people',3000,rows=>rows.map(({id})=>({id})));
+ // Give every actor a share. One long dossier cannot evict the voices of
+ // the entire cast. Keep whole short cues, never half of a qualification.
+ narrow(privateGM,'people',3000,rows=>rows.map(({id,voice,goals,portrayal})=>{
+  const short={id},budget=Math.floor(2950/rows.length);
+  for(const [k,v] of [['voice',voice],['goals',goals?.slice(0,1)],['portrayal',portrayal?.motive?{motive:portrayal.motive}:undefined]]){
+   if(v&&JSON.stringify({...short,[k]:v}).length<=budget)short[k]=v;
+  }
+  return short;
+ }));
  narrow(privateGM,'leads',900,rows=>rows.map(({targetId})=>({targetId})));
  narrow(privateGM,'connections',1700,({roots,subjects})=>({roots:roots.map(x=>x.id),subjects:subjects.map(x=>x.id),partial:true}));
  narrow(privateGM,'era',2200,({field,response})=>({field,response,partial:true}));
@@ -217,7 +225,7 @@ export function turnBrief(s,actorId,selection={}){
  const cast=new Set(evidenceView.grounding.people.map(p=>p.id));
  const people=play.people.filter(p=>cast.has(p.id)).map(({id,voice,portrayal,goals})=>({id,voice,portrayal,goals}));
  const {region,realm,habitat,local}=surroundings??{};
- const privateGM={judgement:gmJudgement,people,events,settlements,region,realm,
+ const privateGM={judgement:gmJudgement,people,...(play.portrayal?{portrayal:play.portrayal}:{}),events,settlements,region,realm,
   ...(nameCheck===undefined?{}:{nameCheck:checkFamilyName(s,actorId,nameCheck)}),
   ...(lookup!==undefined?{lookup:focusedRecall(s,actorId,
    lookup&&typeof lookup==='object'&&!Array.isArray(lookup)?{actorIds:selection.actorIds,...lookup}:lookup)}:{}),

@@ -4,6 +4,8 @@ Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered pa
 
 ## Ordinary play and resuming any campaign — 30 December 2026
 
+Apply [How people stand apart in a scene](NARRATIVE_STANDARD.md#how-people-stand-apart-in-a-scene) in new and continuing campaigns. Include the relevant cast in `selection.actorIds`. Read `privateGM.portrayal` alongside recent exchanges. Keep each person's priorities, relationships and knowledge separate. Let the player keep their own voice without giving it to the whole room. Reuse the brief during ordinary dialogue and keep these cues private.
+
 Apply [Family names and introductions](FAMILY-NAMES.md) in every campaign. Before assigning a name, including an answer about a previously unnamed surname, check the people, family histories and branches with the private `nameCheck` selection. Use `names` on the introduction for precise attribution. Preserve established kinship and avoid accidental local namesakes.
 
 Follow [Fast turns and books](FAST-TURNS.md) for every PC and NPC, in current and future campaigns. Default to short sections with real page counts and source boundaries. Generate exact prose only when it matters or is requested. Preserve existing editions. Gather missing facts together, stage compatible work once, keep the full interactive presentation and verify the same published save.
