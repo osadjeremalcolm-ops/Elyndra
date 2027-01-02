@@ -148,3 +148,18 @@ export function nativePreparationYield(system,kind,plan){
  const remaining=plan.sustainedRemaining??plan.preparationRemaining;
  return {gain,...(Number.isSafeInteger(remaining)&&remaining>=gain?{remaining}:{}),...(plan.trainingEnvironment?{environment:{...plan.trainingEnvironment}}:{})};
 }
+
+// A brief encounter may have room for part of a familiar exercise. Take
+// only *whole* units at the slower of the quoted and native rates. Leave
+// fixed costs alone, including full opening expenditure. Native preparation
+// must price the surviving effort, eligibility and actual benefit again.
+// Never trim a proof, initiation, pact, rite of passage or transformation.
+export function fitNativePractice(system,terms,quotedSeconds,available){
+ if(!isNativePreparation(system,terms.kind)||!uint(quotedSeconds)||quotedSeconds<terms.seconds||
+    !uint(available)||available>=quotedSeconds)return;
+ const unit=system==='mysticism'||system==='godhood'?'amount':'effort',full=terms[unit];
+ if(!uint(full)||full<2||!Number.isSafeInteger(quotedSeconds*full))return;
+ const count=Math.floor(available*full/quotedSeconds);
+ if(count<1)return;
+ return {...terms,[unit]:count,seconds:Math.ceil(quotedSeconds*count/full)};
+}

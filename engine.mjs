@@ -68,7 +68,7 @@ import {validateCirculation,settleCirculation} from './economic-circulation.mjs'
 import {knownAppraisals,knownWorkGrades,finishedGradeView,designGrade} from './creation-grades.mjs';
 import {fundedPersonalPreparation} from './npc-fold.mjs';
 import {styleChoices,stylePreference,collectStyleHistory,validateStyleHistory,styleReference,validStyleTarget,fightingStyleView} from './fighting-styles.mjs';
-import {contested} from './skill-practice.mjs';
+import {contested,rehearsalReceipt} from './skill-practice.mjs';
 import {historyView,withGmJournal,withCalendarHistory,hasSkillReceipt,collectRelationships,actionDraft,finishDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
 import {medicalResponder,attendingClinics,localClinics,validationView,calendarTargetView,calendarSubplan,calendarCatalogue,observeTargetWrites,withPreviewTarget,targetsAt,targetsOfKindsAt,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
@@ -227,7 +227,7 @@ import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,a
 import {deliverArchive} from './manifestation-archive.mjs';
 import {institutionalMedicineOptions,clinicalSupplyOptions,validateGoods,prepareGoods,applyGoods,applyReading,goodsView} from './goods.mjs';
 import {validStorageInputs,contextualStorage,storageOptions,carriedTravel,evacuationLoad} from './storage-items.mjs';
-import {chooseNpcCreationMaterials,resolveCreationMaterials,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
+import {chooseNpcCreationMaterials,resolveCreationMaterials,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView,validEmphasis} from './material-creation.mjs';
 import {employerMemberships,localCraftDesign,localCraftRequirements,nextEmploymentBoundary,employmentNotice} from './npc-livelihood.mjs';
 import {weaponDelivery,reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
@@ -265,7 +265,7 @@ function localOpportunityBoundary(s,a,end){
  let first=Infinity;
  for(const [,t] of targetsAt(s,actor.location,'opportunity')){
   const o=t.opportunity;
-  if(!o?.uses||t.secret||!actor.knowledge.includes(o.knowledge))continue;
+  if(!o?.uses||t.secret||!opportunityAvailable(s,actor,t,Math.max(s.time,o.opensAt)))continue;
   if(o.opensAt>s.time&&o.opensAt<=end)first=Math.min(first,o.opensAt);
   if(o.closesAt>s.time&&o.closesAt<=end)first=Math.min(first,o.closesAt);
  }
@@ -1633,6 +1633,16 @@ function nativeTrainingExpenditure(key,p,plan,soulLaw){
 export function nativeProgressionOptions(s,actorId,principal){
  return nativeProgressionOptionsPrepared(checkState(s,true),actorId,principal);
 }
+// Only the individual’s currently disclosed, ordinary practice terms can
+// be quoted for a shorter opportunity. No hidden targets or speculative roll.
+export function opportunityTerms(s,a,principal,key,id){
+ if(!gmAuthorized(s,'gm')||!Object.hasOwn(trainingOwners,key)||!validId(id))throw Error('invalid opportunity');
+ const state=checkState(s,true);
+ const option=nativeProgressionOptionsPrepared(state,a,principal).find(o=>o.targetId===id&&o.intent==='cultivate-'+key&&['registered','contextual'].includes(o.source));
+ if(!option)return;
+ const t=option.source==='contextual'?contextualTraining(state,a)[id]?.target:state.targets[id];
+ if(t&&plainTraining(t,key))return {terms:structuredClone(t[key]),original:option};
+}
 export function nativeProgressionReport(s,actorId,principal){
  const unmet=[],state=checkState(s,true),options=nativeProgressionOptionsPrepared(state,actorId,principal,unmet);
  const allowed=gmNativePractitioner(s,actorId,principal)||!s.actors[actorId].agency&&!restrictedTitle(s,actorId);
@@ -1907,7 +1917,8 @@ function validPhysicalNative(n){
 }
 function physicalNative(x){return x.native===undefined?[]:Array.isArray(x.native)?x.native:[x.native];}
 function validPhysicalDesign(x){
- if(!record(x)||!Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native','interchangeable','components','substitutions','mechanism','method'].includes(k)))return false;
+ if(!record(x)||!Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native','interchangeable','components','substitutions','mechanism','method','emphasis'].includes(k)))return false;
+ if(Object.hasOwn(x,'emphasis')&&!validEmphasis(x.emphasis))return false;
  const method=Object.hasOwn(x,'method');
  if(method&&(!validId(x.method)||!validId(x.property)))return false;
  // A method can address an existing property without adding material.
@@ -1921,7 +1932,7 @@ function validPhysicalDesign(x){
  const substitutions=x.substitutions??[];
  if(Object.hasOwn(x,'substitutions')&&(!Array.isArray(substitutions)||!substitutions.length||substitutions.length>8||!substitutions.every(v=>record(v)&&Object.keys(v).length===2&&validId(v.slot)&&record(v.requirements)&&Object.keys(v.requirements).every(k=>['unit','category','form','minimumGrade','minimumPurity','minimumCondition','traits','properties'].includes(k))&&validId(v.requirements.unit)&&record(v.requirements.properties))||new Set(substitutions.map(v=>v.slot)).size!==substitutions.length))return false;
  if(Object.hasOwn(x,'mechanism')&&!validMechanism(x.mechanism))return false;
- if(!physicalComponents(x).length&&!native.length&&!substitutions.length&&!x.mechanism&&!method)return false;
+ if(!physicalComponents(x).length&&!native.length&&!substitutions.length&&!x.mechanism&&!method&&!x.emphasis)return false;
  return (!Object.hasOwn(x,'parent')||typeof x.parent==='string'&&/^original-physical-[a-f0-9]{32}$/.test(x.parent))&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80;
 }
 function physicalMethod(d,kind){
@@ -2009,6 +2020,13 @@ function originalPhysicalPlan(s,a,x){
  }
  if(!validConvergence(s,recipe))return null;
  if(x.mechanism&&!assembleMechanism(s,recipe,kind,x.mechanism))return null;
+ if(x.emphasis){
+  // Interpret an established design through something the maker knows.
+  // Revisions inherit this choice. The same trade cannot be stacked.
+  if(d.emphasis||!known(x.emphasis.source))return null;
+  recipe.creation.emphasis={...x.emphasis};
+  recipe.creation.knowledge=[...new Set([...(recipe.creation.knowledge??[]),x.emphasis.source])];
+ }
  if(x.method){
   const {method:skill,property}=x,techniques=s.economy.professions[d.profession].techniques;
   const bindings=d.methods??[];
@@ -2030,7 +2048,7 @@ function originalPhysicalPlan(s,a,x){
  recipe.creation.challenge=Math.min(100,d.challenge+10*complexity);
  const seconds=Math.max(p.seconds,parent?.target.goods.seconds??0)*(1+complexity);if(!Number.isSafeInteger(seconds))return null;
  const nativeIdentity=native.map(n=>[n.system,n.subject,n.minimum,n.application,...(n.manifestation?['manifestation',n.manifestation]:[])]);
- const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>Object.hasOwn(c,'slot')?['slot',c.slot,c.property,c.quantity,c.requirements,...(c.contributor?['contributor',c.contributor.design,c.contributor.minimumQuality]:[])]:[c.material,c.property,c.quantity,!!c.interchangeable])]:[]),...(x.substitutions?['substitutions',x.substitutions.map(v=>[v.slot,v.requirements])]:[]),...(x.mechanism?['mechanism',x.mechanism.property,x.mechanism.stages]:[]),...(x.method?['professional-method',x.method]:[])]).slice(0,32);
+ const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>Object.hasOwn(c,'slot')?['slot',c.slot,c.property,c.quantity,c.requirements,...(c.contributor?['contributor',c.contributor.design,c.contributor.minimumQuality]:[])]:[c.material,c.property,c.quantity,!!c.interchangeable])]:[]),...(x.substitutions?['substitutions',x.substitutions.map(v=>[v.slot,v.requirements])]:[]),...(x.mechanism?['mechanism',x.mechanism.property,x.mechanism.stages]:[]),...(x.method?['professional-method',x.method]:[]),...(x.emphasis?['emphasis',x.emphasis.source,x.emphasis.favor,x.emphasis.sacrifice]:[])]).slice(0,32);
  return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds,parent);
 }
 // Both established workshops and original designs report the same native
@@ -2040,7 +2058,8 @@ function approachQuote(plan){
  return approach?{approach:structuredClone(approach)}:{};
 }
 function workshopNativeQuote(s,recipe,p){
- const mechanism={...approachQuote(p),...(recipe?.creation?.mechanism?{mechanism:mechanismView(s,recipe,p.goods.creation.selection)}:{}),
+ const e=recipe?.creation?.emphasis;
+ const mechanism={...approachQuote(p),...(e?{emphasis:{favor:e.favor,sacrifice:e.sacrifice}}:{}),...(recipe?.creation?.mechanism?{mechanism:mechanismView(s,recipe,p.goods.creation.selection)}:{}),
   ...(p.goods?.creation?.methods?{methods:structuredClone(p.goods.creation.methods)}:{})};
  return recipe?.creation?.native?.some(n=>n.application)?{...mechanism,nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{}),...(p.covenant?{cru:p.covenant.cru,covenantStrain:p.covenant.strain}:{}),...(p.mysticism?{sacredCharge:p.mysticism.charge,manifestationUses:1}:{}),...(p.godhood?{deu:p.godhood.deu}:{})}}:mechanism;
 }
@@ -5921,6 +5940,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(combat?.fighting&&!interrupted){
   const side=result.combat.fighting={...combat.fighting};
   if(contested(result))recordPractice(s,side,success);
+ }
+ if(context?.rehearsal){
+  result.rehearsal=rehearsalReceipt(s,q.actorId,q.targetId,context.rehearsal,result.elapsed);
  }
  if(context?.check){
   result.check=checkReceipt(context.check,q,modifier,roll,total,action.dc,resistance,success);

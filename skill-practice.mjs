@@ -32,7 +32,7 @@ const ordinarySteps=[...steps,900,4500,18000,72000,288000];
 export const ordinaryTier=points=>ordinarySteps.filter(min=>points>=min).length;
 
 function progress(e,thresholds=steps){
- const practice=e.successes*2+Math.min(e.setbacks,e.successes+1);
+ const practice=e.successes*2+Math.min(e.setbacks,e.successes+1)+(e.familiar??0);
  const bonus=thresholds.filter(min=>practice>=min).length;
  return {...e,practice,bonus,next:thresholds[bonus]??null};
 }
@@ -58,6 +58,13 @@ function experience(s,actor){
  for(let i=cursor.through;i<checks.length;i++){
   const h=checks[i];
   const r=h.result,c=r.check;
+  const q=r.rehearsal;
+  if(q?.actorId===actor){
+   const e=bySkill.get(q.skill)??{skill:q.skill,successes:0,setbacks:0};
+   e.familiar=(e.familiar??0)+q.gained;
+   e.carry=((e.carry??0)+q.seconds%1800)%1800;
+   bySkill.set(q.skill,e);
+  }
   if(r.roll===null||!timedAction(r))continue;
   const defending=h.resistance?.actorId===actor;
   const fighting=r.combat?.fighting;
@@ -77,9 +84,25 @@ function experience(s,actor){
  return [...bySkill.values()].map(ordinaryProgress);
 }
 function advancement(old,won){
- const next=ordinaryProgress({successes:old.successes+Number(won),setbacks:old.setbacks+Number(!won)});
+ const next=ordinaryProgress({...old,successes:old.successes+Number(won),setbacks:old.setbacks+Number(!won)});
  const gained=next.practice-old.practice;
  return {next,learning:gained?{gained,practice:next.practice,bonus:next.bonus,next:next.next}:undefined};
+}
+// Carry the fraction across real paid intervals. No invented win, setback,
+// method completion or bank of unused awards after a skill reaches its cap.
+// A first demonstration can make a beginner comfortable. Further fluency
+// depends on actual uses, and rehearsal alone cannot make an expert.
+export function rehearse(old,seconds){
+ const prior=old??{successes:0,setbacks:0};
+ const carry=(prior.carry??0)+seconds%1800,earned=prior.familiar??0;
+ const room=Math.max(0,Math.min(60,3+prior.successes*2)-earned);
+ const gained=Math.min(room,Math.floor(seconds/1800)+Math.floor(carry/1800));
+ return {gained,next:ordinaryProgress({...prior,familiar:earned+gained,carry:carry%1800})};
+}
+export function rehearsalReceipt(s,actorId,targetId,skill,seconds){
+ const old=experience(s,actorId).find(e=>e.skill===skill);
+ const {gained,next}=rehearse(old,seconds);
+ return {actorId,targetId,skill,seconds,gained,practice:next.practice};
 }
 export function recordPractice(s,side,won){
  const old=experience(s,side.actorId).find(e=>e.skill===side.skill)??progress({successes:0,setbacks:0});

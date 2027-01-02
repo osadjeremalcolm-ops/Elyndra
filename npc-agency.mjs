@@ -1,3 +1,4 @@
+import {learningReluctance} from './npc-learning.mjs';
 import {validateCompanyPractice} from './company-practice.mjs';
 import {otherworldAccord} from './otherworld-society.mjs';
 import {speakingBeast,willingBeast} from './beast-speech.mjs';
@@ -145,7 +146,7 @@ export function goalScore(s,actorId,g,offered){
  const rest=g.intent==='rest'&&t?.healthCare?.kind==='rest'&&(!t.healthCare.patient||t.healthCare.patient===actorId);
  const loss=study||rest?100-(practiceCondition(a,s.time)?.retentionPercent??100):0;
  const recovery=Math.floor(loss*(50+p.caution)/150)*(rest?1:-1);
- return g.priority+motivation-opportunityCost+recovery+pactRecoveryPriority(s,actorId,g)+commitment-risk+politicalGoalAdjustment(s,actorId,g);
+ return g.priority+motivation-opportunityCost+recovery+pactRecoveryPriority(s,actorId,g)+commitment-risk+politicalGoalAdjustment(s,actorId,g)-learningReluctance(s,actorId,g,t);
 }
 // A spirit with a live local agreement can prepare its own reserves without
 // borrowing the other participant's mana or granting permission. Prefer a

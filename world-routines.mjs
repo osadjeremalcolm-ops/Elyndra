@@ -21,6 +21,13 @@ export function validateWorldTarget(t,s){
  if(Object.hasOwn(t,'opportunity')){
   const o=t.opportunity;
   if(!rec(o)||!intents().includes(o.intent)||!motives.includes(o.motive)||!uint(o.priority)||o.priority>100||!label(o.knowledge)||!uint(o.opensAt)||!uint(o.closesAt)||o.closesAt<=o.opensAt||!uint(o.uses))throw Error('invalid opportunity');
+  if(Object.hasOwn(o,'actorId')&&(!id(o.actorId)||!Object.hasOwn(s.actors,o.actorId)))throw Error('invalid opportunity actor');
+  if(Object.hasOwn(o,'event')){
+   const law=s.worldEventLaws?.[o.event],window=s.worldEvents?.[o.event];
+   // Keep historical bindings valid after an event closes or is resolved.
+   if(!id(o.event)||!law||!window||law.location!==t.location||o.opensAt<window.openedAt||o.closesAt>window.closesAt)
+    throw Error('invalid opportunity event');
+  }
   const compatible=t.patronage?o.intent==='patronage':t.godhood?o.intent==='cultivate-godhood':t.mysticism?o.intent==='cultivate-mysticism':t.covenant?o.intent==='cultivate-covenant':t.transmutation?o.intent==='cultivate-transmutation':t.dimensional?o.intent==='cultivate-dimensional':t.runic?o.intent==='cultivate-runic':t.arcane?o.intent==='cultivate-arcane':t.soul?o.intent==='cultivate-soul':t.martial?o.intent==='cultivate-martial':t.estate?t.estate.kind===o.intent:t.political?t.political.kind===o.intent:t.organisation?t.organisation.kind===o.intent:t.goods?t.goods.kind===o.intent:t.profession?t.profession.kind===o.intent:t.context?o.intent==='attempt':o.intent==='practice'?!t.healthCare&&!t.social&&(!t.nativeChallenge||!!t.nativePractice):['demonstrate','awaken'].includes(o.intent)?t.nativeChallenge?.kind===o.intent:['rest','treat'].includes(o.intent)?t.healthCare?.kind===o.intent:!!t.social;
   if(!compatible)throw Error('opportunity action mismatch');
  }
@@ -34,7 +41,15 @@ export function validateRoutine(n){
 }
 export function targetLocation(s,t){return t.social?s.actors[t.social.npc].location:t.location;}
 export function opportunityIntent(t,intent){return t.opportunity.intent===intent||t.opportunity.intent==='treat'&&intent==='request-care';}
-export function opportunityAvailable(s,a,t,at=s.time){const o=t.opportunity;return !!o&&o.uses>0&&at>=o.opensAt&&at<o.closesAt&&a.knowledge.includes(o.knowledge);}
+export function opportunityAvailable(s,a,t,at=s.time){
+ const o=t.opportunity;
+ if(!o||!o.uses||at<o.opensAt||at>=o.closesAt||!a.knowledge.includes(o.knowledge))return false;
+ if(o.actorId!==undefined&&a!==s.actors[o.actorId])return false;
+ if(o.event===undefined)return true;
+ const window=s.worldEvents?.[o.event],law=s.worldEventLaws?.[o.event];
+ return window?.status==='open'&&window.openedAt<=at&&at<window.closesAt&&
+  law?.location===t.location&&a.knowledge.includes(law.fact);
+}
 // Optional unlawful work competes with legitimate occupations. A chosen
 // explicit goal remains possible; this is only autonomous opportunity uptake.
 function unlawfulOpportunityAllowed(s,a,id,t){

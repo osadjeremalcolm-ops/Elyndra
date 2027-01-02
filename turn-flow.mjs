@@ -7,7 +7,7 @@ const accountBranch=Symbol('witness account');
 
 export function appendAccount(steps,scope,account,id){
  if(!obj(account))throw Error('invalid scene account');
- const {requestId,factId,entityId,text,witnesses,outcomeOf,after,names,reactions,...other}=account;
+ const {requestId,factId,entityId,text,witnesses,outcomeOf,after,names,reactions,learning,...other}=account;
  const conditional=has(account,'outcomeOf');
  const line=x=>typeof x==='string'&&x.trim();
  if(conditional&&after!==undefined||Object.keys(other).length||!id(factId)||!id(entityId)||!obj(witnesses)||
@@ -17,6 +17,8 @@ export function appendAccount(steps,scope,account,id){
   throw Error('invalid scene account');
  // Record actual responses only after the exchange. An unplayed
  // conditional branch must never preselect an NPC's response.
+ if(learning!==undefined&&(conditional||names!==undefined||reactions!==undefined||!obj(learning)||
+    Object.keys(witnesses).length!==1||learning.actor!==Object.keys(witnesses)[0]))throw Error('invalid private learning');
  if(reactions!==undefined&&(conditional||!obj(reactions)||Object.entries(reactions).some(([actor,r])=>
    !obj(r)||!has(witnesses,actor)||!has(witnesses,r.to))))throw Error('invalid witnessed reactions');
  // Each audience has its own registration and individual knowledge receipts.
@@ -24,7 +26,7 @@ export function appendAccount(steps,scope,account,id){
  const add=(key,intent,inputs)=>steps.push({principal:'gm',action:{...scope,requestId:key,intent,inputs},
   ...(after!==undefined?{after}:{}),
   ...(conditional?{[accountBranch]:{source:outcomeOf,text,factId,witnesses:Object.keys(witnesses)}}:{})});
- add(requestId,'gm-register',{facts:{[factId]:{entityId,kind:'fact',discovery:'narrative',scene:true,...(reactions===undefined?{}:{reactions}),...(names===undefined?{}:{names}),...(conditional?{}:{text})}}});
+ add(requestId,'gm-register',{facts:{[factId]:{entityId,kind:'fact',discovery:'narrative',scene:true,...(learning===undefined?{}:{learning}),...(reactions===undefined?{}:{reactions}),...(names===undefined?{}:{names}),...(conditional?{}:{text})}}});
  for(const [viewer,key] of Object.entries(witnesses))add(key,'gm-reveal',{actorId:viewer,facts:[factId]});
 }
 

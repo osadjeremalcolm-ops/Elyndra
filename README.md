@@ -1,5 +1,7 @@
 # Elyndra
 
+For all campaigns, read [Growing up in Elyndra](LIVING-PROGRESSION.md) for lived progression, individual learners and teachers, creative work, quiet practice and native opportunities. The [private examples](LIVING-PROGRESSION.md#private-operation) show how to use the existing GM turn and campaign journal.
+
 Persistent fantasy RPG engine (Node.js 22+, Linux for local transaction locking). Run only relevant named tests, e.g. `node --test engine.test.mjs`, plus the existing small smoke coverage as appropriate. Whole-engine regression is explicitly retired; see [AGENTS.md](AGENTS.md).
 
 For play, start with [Everyday high fantasy](NARRATIVE_STANDARD.md#everyday-high-fantasy) and [GM judgement during play](NARRATIVE_STANDARD.md#gm-judgement-during-play). The private `gmGuide` in `gm-scene`, `gm-context` and committed GM batch results reminds the GM to make creative decisions, use existing rules and preserve consequences. It stays outside campaign state and player panels. See [Local prices and availability](NARRATIVE_STANDARD.md#local-prices-and-availability) for the standing rule on all economic decisions, including previews and unlisted requests.
