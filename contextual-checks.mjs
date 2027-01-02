@@ -3,7 +3,7 @@ import {checkHistory} from './campaign-history.mjs';
 import {prepareMethod,methodReceipt,methodHistory,verifyMethodStep,legacyLessonSources} from './authored-methods.mjs';
 // Ordinary, finite GM-authored actions share the main action transaction.
 // No player input supplies a score, die, opponent, evidence or consequence.
-import {experience,progress,earlierLesson,verifyPractice,advancement,trainingEvidence,contested,skillStage} from './skill-practice.mjs';
+import {experience,progress,rehearse,earlierLesson,verifyPractice,advancement,trainingEvidence,contested,skillStage} from './skill-practice.mjs';
 export {recordPractice} from './skill-practice.mjs';
 import {newPhysicalSkills} from './weapon-training.mjs';
 import {verifyFighting} from './close-combat.mjs';
@@ -98,11 +98,21 @@ export function personalLessons(s,actor,wanted){
  return lessons;
 }
 
+// Transfer an actual attempt across fields. A prior miss can inspire
+// another approach without revealing what would have worked. The cost and
+// result belong to the new action. One source can help one attempt only.
+function inspiredBy(s,actor,x,at=Infinity){
+ if(typeof x.inspiration!=='string'||!own(s.history,x.inspiration)||own(x,'insight'))return false;
+ const source=s.history[x.inspiration].result;
+ return source.revision<at&&source.check?.actorId===actor&&source.check.skill!==x.skill&&
+  !source.check.inspiration&&contested(source);
+}
 function validateSide(s,actor,x,opposing){
- if(!only(x,['skill','attribute','insight','situation','effort',...(opposing?['actorId']:['opponent','partner'])])||!id(x.skill)||
+ if(!only(x,['skill','attribute','insight','situation','effort',...(opposing?['actorId']:['opponent','partner','inspiration'])])||!id(x.skill)||
   own(x,'effort')&&!validEffort(x.effort)||
   !own(s.actors,actor)||!s.actors[actor].living||
   (own(skills,x.skill)?own(x,'attribute')&&x.attribute!==skills[x.skill]:!attributes.includes(x.attribute)&&!(own(newPhysicalSkills,x.skill)&&!own(x,'attribute')))||
+  own(x,'inspiration')&&!inspiredBy(s,actor,x)||
   own(x,'situation')&&(typeof x.situation!=='string'||!own(situations,x.situation))||
   own(x,'insight')&&(typeof x.insight!=='string'||!own(s.world.facts,x.insight)||s.world.facts[x.insight].discovery!=='resolved'||s.world.facts[x.insight].kind!=='fact'))throw Error('invalid check capability');
 }
@@ -119,16 +129,51 @@ export function validateRoutine(s,t){
  const c=t.context,p=t.physical;
  if(!routineTask(t)||!only(t,['location','progress','context','physical'])||
     !only(p,['effort','requires','natural','partner'])||
-    !only(c,['actorId','description','seconds','cost','uses','requiresKnowledge','requiresCompletion','requirements','successFacts','culturalLesson'])||
+    !only(c,['actorId','description','seconds','cost','uses','requiresKnowledge','requiresCompletion','requirements','successFacts','culturalLesson','rehearsal'])||
     !s.actors[c.actorId]?.living||c.cost!==0||c.successFacts.length||t.progress+c.uses!==1)
   throw Error('invalid routine task');
  if(own(p,'partner'))validatePartner(s,c.actorId,p.partner);
 }
 
+// The GM may set familiar work under one already priced scene. A prior
+// success supplies the skill, never the result of today's action. An
+// observed demonstration can start practice, not confer a proficiency.
+export function rehearsalBasis(s,t,at=Infinity){
+ const c=t.context,p=c.rehearsal,actor=c.actorId;
+ if(!only(p,['from','lesson'])||Object.keys(p).length!==1||!ordinaryTask(t)||
+    !s.actors[actor]?.living||c.method||c.culturalLesson||!c.check&&!routineTask(t)||
+    c.check?.opponent||c.check?.partner||t.physical?.partner||t.secret||
+    t.physical?.onSuccess||t.physical?.onFailure)throw Error('invalid rehearsal');
+ let side;
+ if(own(p,'from')){
+  const r=typeof p.from==='string'&&own(s.history,p.from)&&s.history[p.from].result;
+  const x=r?.check;
+  if(!x||x.actorId!==actor||r.revision>=at||!r.success||!r.elapsed||
+     x.method?.kind==='fighting'||x.opposed||x.outcome!=='win')throw Error('unfamiliar practice');
+  side=s.targets[x.targetId]?.context?.check;
+  if(!side||side.skill!==x.skill)throw Error('invalid rehearsal source');
+ }else{
+  const f=typeof p.lesson==='string'&&own(s.world.facts,p.lesson)&&s.world.facts[p.lesson];
+  if(!f||f.revision>=at||f.learning?.kind!=='example'||f.learning.actor!==actor||
+     !c.requiresKnowledge.includes(p.lesson))throw Error('missing witnessed example');
+  side={skill:f.learning.skill};
+ }
+ const bodily=bodilyAttribute(attributeOf(side));
+ if(!attributeOf(side)||c.check?.skill===side.skill||
+    bodily&&(!routineTask(t)||t.physical.effort==='none'))throw Error('incompatible rehearsal');
+ return side.skill;
+}
+export function prepareRehearsal(s,t){
+ const actor=t.context.actorId,skill=rehearsalBasis(s,t);
+ const barrier=participant(s,actor,{skill,attribute:t.context.rehearsal.from?
+  attributeOf(s.targets[s.history[t.context.rehearsal.from].result.check.targetId].context.check):undefined},t.location);
+ return barrier.reason?{reason:barrier.reason}:{skill};
+}
+
 export function validateCheck(s,t){
  const c=t.context,x=c.check;
  if(!only(t,['location','context','progress','physical','secret'])||t.physical?.feat||
-    !only(c,['actorId','description','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','requiresCompletion','requirements','dc','check','method'])||
+    !only(c,['actorId','description','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','requiresCompletion','requirements','dc','check','method','rehearsal'])||
     !own(c,'actorId')||t.progress>1||t.progress&&c.uses)throw Error('invalid check target');
  validateSide(s,c.actorId,x,false);
  if(own(x,'partner')){
@@ -179,8 +224,13 @@ function participant(s,actor,x,location,seconds=0){
  if(mastery||specialty)parts[mastery>=specialty?'mastery':'specialty']=Math.max(mastery,specialty);
  if(practice)parts.practice=practice;
  if(x.insight)parts.insight=1;
+ if(x.inspiration){
+  if(!inspiredBy(s,actor,x)||checkHistory(s).some(h=>h.result.check?.inspiration===x.inspiration))
+   return {reason:'inspiration-spent'};
+  parts.inspiration=1;
+ }
  const gift=giftCheck(s,actor,skill,attribute,seconds);
- if(gift&&!x.insight)parts.ancestry=gift;
+ if(gift&&!x.insight&&!x.inspiration)parts.ancestry=gift;
  const activeTraits=(p?.traits??[]).filter(k=>traits[k].includes(skill));
  for(const k of activeTraits)parts[k]=disadvantages.includes(k)?-1:1;
  const martial=s.martial?.[actor],law=s.martialLaws?.[martial?.law];
@@ -196,7 +246,7 @@ function participant(s,actor,x,location,seconds=0){
  if(x.situation)parts[x.situation]=situations[x.situation];
  const modifier=Object.values(parts).reduce((n,m)=>n+m,0);
  if(!Number.isSafeInteger(modifier+20))return {reason:'overflow'};
- return {actorId:actor,skill,attribute,score,parts,modifier,...(x.insight?{insight:x.insight}:{})};
+ return {actorId:actor,skill,attribute,score,parts,modifier,...(x.insight?{insight:x.insight}:{}),...(x.inspiration?{inspiration:x.inspiration}:{})};
 }
 
 // Fair copies use the writer's actual aptitude, prior personal practice
@@ -344,7 +394,7 @@ export function interpretationOnly(s,ids){
 
 function consistentSide(x,actor,def){
  return x?.actorId===actor&&x.skill===def.skill&&x.attribute===attributeOf(def)&&
-  x.insight===def.insight&&Number.isSafeInteger(x.score)&&x.score>=0&&
+  x.insight===def.insight&&x.inspiration===def.inspiration&&Number.isSafeInteger(x.score)&&x.score>=0&&
   record(x.parts)&&x.parts.attribute===Math.floor((x.score-10)/2)&&
   Object.values(x.parts).every(Number.isSafeInteger)&&Number.isSafeInteger(x.modifier+20)&&
   Object.values(x.parts).reduce((n,m)=>n+m,0)===x.modifier;
@@ -368,11 +418,37 @@ function verifyEarlierLesson(s,h,hash){
 const recognised=h=>h.priorPractice?.at??h.result.revision;
 export function validateCheckHistory(s,used,hash){
  const spent=new Set(),records=new Map(),methods=methodHistory();
- const revisions=new Set();
+ const revisions=new Set(),inspired=new Set();
  for(const h of checkHistory(s).toSorted((a,b)=>recognised(a)-recognised(b)||Number(!!a.priorPractice)-Number(!!b.priorPractice))){
   const r=h.result,x=r.check,y=h.resistance;
   if(revisions.has(r.revision))throw Error('duplicate skill receipt');
   revisions.add(r.revision);
+  if(own(r,'rehearsal')){
+   const p=r.rehearsal,t=typeof p?.targetId==='string'&&own(s.targets,p.targetId)&&s.targets[p.targetId],c=t?.context;
+   if(!only(p,['actorId','targetId','skill','gained','seconds','practice'])||!c?.rehearsal||
+      h.priorPractice||h.resistance||h.partner||r.combat||c.actorId!==p.actorId||c.uses||
+      p.seconds!==c.seconds||r.elapsed!==p.seconds||t.progress!==Number(r.success)||
+      !Number.isSafeInteger(p.gained)||p.skill!==rehearsalBasis(s,t,r.revision)||
+      c.rehearsal.lesson&&!s.actors[p.actorId].knowledge.includes(c.rehearsal.lesson)||
+      spent.has(p.targetId))throw Error('invalid rehearsal receipt');
+   const a=p.actorId,key=a+':'+p.skill;
+   const direct=[s.actors[a].controller,...(s.actors[a].agency?[s.world.gm]:[])].some(principal=>
+    h.fingerprint===hash([principal,s.campaignId,r.revision-1,a,'attempt',p.targetId,s.rulesVersion,null]));
+   const scheduled=r.npcAction?.intent==='attempt'&&r.npcAction.targetId===p.targetId&&s.actors[a].agency&&
+    h.fingerprint===hash(['world',s.campaignId,r.revision-1,a,'npc-turn',a,s.rulesVersion,null]);
+   if(!direct&&!scheduled)throw Error('unbound rehearsal');
+   const {gained,next}=rehearse(records.get(key),p.seconds);
+   if(gained!==p.gained||next.practice!==p.practice)throw Error('invalid rehearsal credit');
+   records.set(key,next);
+   if(c.check){
+    if(x?.targetId!==p.targetId)throw Error('invalid rehearsal pairing');
+   }else{
+    if(own(r,'check')||r.roll!==null||r.total!==null||r.dc!==null||r.success!==true||
+       r.resolution!=='certain')throw Error('invalid familiar work');
+    spent.add(p.targetId);
+    continue;
+   }
+  }
   if(own(r.combat,'fighting')){
    const side=verifyFighting(s,h);
    verifyPractice(records,side,contested(r),r.success);
@@ -386,9 +462,14 @@ export function validateCheckHistory(s,used,hash){
    continue;
   }
   const t=s.targets[x?.targetId],c=t?.context,d=c?.check;
-  if(!d||typeof r.success!=='boolean'||c.uses||spent.has(x.targetId)||!consistentSide(x,c.actorId,d)||x.opposed!==!!d.opponent||
+  if(!d||!!c.rehearsal!==!!r.rehearsal||typeof r.success!=='boolean'||c.uses||spent.has(x.targetId)||!consistentSide(x,c.actorId,d)||x.opposed!==!!d.opponent||
    own(h,'resistance')!==x.opposed||r.dc!==(c.dc??null)||r.elapsed!==c.seconds||t.progress!==Number(r.success)||
    (r.roll===null?r.total!==null||!r.success||r.resolution!=='certain':!die(r.roll,r.total,x.modifier)))throw Error('invalid skill receipt');
+  if(d.inspiration){
+   if(!inspiredBy(s,c.actorId,d,r.revision)||inspired.has(d.inspiration)||x.parts.inspiration!==1||
+      own(x.parts,'ancestry')||own(x.parts,'insight'))throw Error('invalid inspiration');
+   inspired.add(d.inspiration);
+  }else if(own(x.parts,'inspiration'))throw Error('invalid inspiration');
   spent.add(x.targetId);
   if(x.opposed&&(!consistentSide(y,d.opponent.actorId,d.opponent)||
    (r.roll===null?y.roll!==null||y.total!==null:!die(y.roll,y.total,y.modifier))))throw Error('invalid resistance receipt');

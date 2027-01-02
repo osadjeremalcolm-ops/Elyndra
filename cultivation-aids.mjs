@@ -33,6 +33,7 @@ const transitions={
  covenant:['attune-spirit'],mysticism:['commune','consecrate','benediction','form-vessel','manifest'],
  godhood:['ignite-spark','stabilize-circulation','anchor-existence','manifest-authority']
 };
+export const isNativeTransition=(system,kind)=>Object.hasOwn(transitions,system)&&transitions[system].includes(kind);
 // Replenishment and repair are separate material properties, not a general
 // cultivation bonus. Only actions with a native recovery owner qualify.
 const recoveryKinds={

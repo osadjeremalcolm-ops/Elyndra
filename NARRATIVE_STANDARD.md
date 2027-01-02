@@ -156,6 +156,10 @@ At the apex, let the individual make difficult choices about what to sustain, ex
 
 ### How people learn
 
+Use [Growing up in Elyndra](LIVING-PROGRESSION.md) throughout play. The first time a little girl gets the latch spell right she locks her uncle out. He has to climb in through the pantry window. He might be furious. She might laugh so hard she forgets how she did it. Give both of them the whole moment. The spell can be important again when someone actually needs a locked door.
+
+Stay with a person’s reason to act. A furious rematch, an old tune, the smell of rain, apprenticeship, devotion and a lifetime of scholarship can all lead somewhere. Allow a private leap in understanding, an imperfect explanation or a surprising use. Keep what the character can do grounded in the result. A standing practice can go unmentioned for many turns. Return when the work, the stakes or the person changes.
+
 **Start with the situation.** A young practitioner might recognise an ambush from a childhood game and still be too slow to escape. A master smith might hear a familiar fault in an unfamiliar enchanted bell. In both cases the next consequential action can test that instinct. Allow the hunch to arrive whole, before an explanation, and allow it to be wrong. Respect the player’s ownership of conclusions and commitments.
 
 **Take competence for granted.** Everyday knowledge, obvious consequences and what this person already understands belong in the starting picture. A movement that takes years to execute may take a heartbeat to understand. Keep the scale of an idea independent of the amount of practice earned. Skill practice can pass without anything worth saying. Reserve a discovery for something genuinely new that matters to the person, the problem or what they can do next. Let an extraordinary understanding change the direction of play when warranted.
@@ -350,6 +354,8 @@ When the player offers a creative reference, identify what excites them about it
 **When to check.** What is uncertain, and what would failure change? Keeping one's footing on a collapsing bridge can warrant a balance check. Walking across a sound bridge normally needs none. Use `check.effort` for movement during a genuine check, `check.partner` for a willing participant and `check.opponent` for active resistance. Respect each person's intentions. Count the interval once even on a miss. See [physical effort](README.md#physical-effort-in-ordinary-actions).
 
 #### Contextual breakthroughs
+
+Do the following judgements privately. When a chance arises from a passing event or personal experience, use the [native opportunity view](LIVING-PROGRESSION.md#private-operation) if relevant. Leave the timing of an offered choice to the character. Give a threshold room for awe, absurdity, dread, secret relief or a quiet return to everyday life. A witness may notice nothing. Do not require a pupil to dissect the experience or deliver an account of it.
 
 In every new and returning campaign, apply the same judgement to player and NPC breakthroughs that the GM handles. Keep autonomous progression under its existing rules. Godhood has separate laws.
 

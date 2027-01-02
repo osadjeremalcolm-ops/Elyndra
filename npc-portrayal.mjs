@@ -6,6 +6,7 @@ import {speakingBeast} from './beast-speech.mjs';
 import {populationCanConverse} from './population.mjs';
 import {castBonds} from './families.mjs';
 import {portrayalSources} from './portrayal-sources.mjs';
+import {learningPortrayal} from './npc-learning.mjs';
 import {castTies} from './portrayal-ties.mjs';
 
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -144,7 +145,7 @@ function review(c,people){
   warnings.push('Leave room for silence, competing business and exchanges between others.');
  return warnings;
 }
-export function scenePortrayal(s,viewer,ids,input={},profile){
+export function scenePortrayal(s,viewer,ids,input={},profile,learningScene=false){
  const cast=[...new Set(ids)].filter(id=>id!==viewer&&s.actors[id]?.agency&&
   s.actors[id].location===s.actors[viewer].location&&!s.lifecycles?.[id]?.death).sort();
  const c=situation(input,viewer,cast),members=new Set([viewer,...cast]);
@@ -154,12 +155,16 @@ export function scenePortrayal(s,viewer,ids,input={},profile){
   const recent=remembered(s,id,members),goal=openGoal(a);
   const nonverbal=!populationCanConverse(s,id)||unpersonified(a)&&!speakingBeast(s,id);
   const details=profile(s,id),sources=portrayalSources(s,id);
+  const partner=id===c.speaker&&c.addressed.length===1?c.addressed[0]:c.speaker;
+  // A reunion need not drift into another lesson just because the
+  // speaker trained yesterday. Honour the existing scene focus.
+  const learning=learningScene&&!nonverbal?learningPortrayal(s,id,partner):undefined;
   // Never truncate a long qualification. Refer to the full owner instead.
   const detail=Object.fromEntries(['beyond','motive'].filter(k=>details?.[k]?.length<=210).map(k=>[k,details[k]]));
   return {id,...(nonverbal?{nonverbal:true}:voice&&voice.length<=160?{voice}:{}),
    ...detail,...(sources.length?{anchor:sources[0]}:{}),
    temperament:{ambition:p.ambition,caution:p.caution,compassion:p.compassion,diligence:p.diligence,sociability:p.sociability},
-   ...(goal?{goal}:{}),...(recent.length?{recent}:{}),
+   ...(goal?{goal}:{}),...(learning?{learning}:{}),...(recent.length?{recent}:{}),
    ...(nonverbal?{delivery:'Behaviour only. Respect actual means of communication.'}:
     {delivery:delivery(p),...response(a,id,c,recent)})};
  });

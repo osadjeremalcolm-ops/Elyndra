@@ -319,6 +319,10 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
  // An ordinary purchase or shift owns its own duration. A due background
  // job can share that interval, never append hours to the customer's day.
  if(s.economy?.circulation&&!encounterOnly&&['buy','sell','work','enterprise','bequeath','inherit'].includes(q.intent))completeBy=n.time;
+ // Practice shares the scene clock. Schedule independent work that fits
+ // and retain deferred progress. A borrowed pen must not acquire a long
+ // serial shift from elsewhere. Mandatory encounter responses still run.
+ if(!encounterOnly&&(first.result.rehearsal||first.result.check?.method?.kind==='drill'))completeBy=n.time;
  if(first.calendarActors){
   completeBy=n.time;
   for(const id of first.calendarActors)occupied.set(id,{calendar:true});

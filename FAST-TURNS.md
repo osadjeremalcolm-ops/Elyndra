@@ -4,6 +4,8 @@ Use this with [OPT-B](OPT-B.md) and the [chat workflow](README.md#chat-turn-work
 
 ## One scene, one turn
 
+[Quiet practice](LIVING-PROGRESSION.md#private-operation) can accompany existing timed tasks. A standing intention alone needs no new task. For a named drill check the private background alternative before creating another roll. A repeated description creates neither a fresh obstacle nor a reason to advance the clock.
+
 For one instruction covering several related exchanges, submit **one** request to `node gm-turn.mjs SAVE.json CAMPAIGN turn NEW_DIRECTORY`. Read the committed prefix, resolve any new choice separately, and publish the one confirmed candidate through the existing version check. Use the same path for existing and new characters. A short action can still use `commands`.
 
 Supply `batch.scene` in place of the ordinary command list. Each section accepts `commands` and optional `accounts` in that order. Supply at most 16 sections, 16 commands and eight accounts per section, and 96 expanded steps overall. An inline task uses two steps. An account uses one registration plus one reveal per witness. Keep all IDs distinct in the scene. Prepare compatible steps together. The runtime checks the complete structure, earlier dependencies, task terms and request collisions before settlement. It still checks the current world at every action. Keep a new book and any dependent excerpts in the same section.

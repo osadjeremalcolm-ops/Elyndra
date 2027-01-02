@@ -60,7 +60,7 @@ function collectCalendar(rows,id,h,targets){
  // A check can name a student, a resisting actor or a historical pupil.
  // Keep one reference per participant. The practice owner still determines
  // which side learned, whether the roll counted and the value of failure.
- const ids=new Set([r.check?.actorId,h.resistance?.actorId,r.combat?.fighting?.actorId]);
+ const ids=new Set([r.check?.actorId,h.resistance?.actorId,r.combat?.fighting?.actorId,r.rehearsal?.actorId]);
  if(h.priorPractice)ids.add(targets?.[h.priorPractice.targetId]?.context?.actorId);
  for(const actor of ids)group(rows.checksByActor,actor,h);
 }
@@ -213,7 +213,7 @@ export function demonstrationHistory(s,actor){
 export const mentorshipHistory=s=>rowsFor(s)?.mentorships??Object.values(s.history??{});
 export const commitmentHistory=s=>rowsFor(s)?.commitments??Object.values(s.history??{});
 export const artHistory=s=>s[index]?.arts??Object.values(s.history??{});
-export const hasSkillReceipt=h=>Object.hasOwn(h.result,'check')||Object.hasOwn(h,'resistance')||
+export const hasSkillReceipt=h=>Object.hasOwn(h.result,'rehearsal')||Object.hasOwn(h.result,'check')||Object.hasOwn(h,'resistance')||
  Object.hasOwn(h,'priorPractice')||Object.hasOwn(h.result.combat??{},'fighting');
 export const checkHistory=s=>rowsFor(s)?.checks??Object.values(s.history??{}).filter(hasSkillReceipt);
 // Only an append-only calendar may use an incremental practice cursor.

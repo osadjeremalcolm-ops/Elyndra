@@ -3,6 +3,7 @@
 import {gmAuthorized,validateContext} from './world-registry.mjs';
 import {validatePhysical} from './physical-health.mjs';
 import {skillContext,personalLessons,checkVocabulary,interpretationOnly,recentChecks,difficultyGuide,effortGuide} from './contextual-checks.mjs';
+import {growthView} from './growth.mjs';
 import {inspectMethod} from './authored-methods.mjs';
 import {previewContextTask} from './engine.mjs';
 
@@ -23,7 +24,7 @@ export function sceneTasks(scene,templates){
  for(const name of unused){
   const t=templates[name];
   if(!id(name)||!only(t,['principal','actorId','options','onMiss','onLimit','task'])||!id(t.principal)||
-     !only(t.task,['description','seconds','location','cost','physical','check','dc','method','minimumAttribute',
+     !only(t.task,['description','seconds','location','cost','physical','check','dc','method','rehearsal','minimumAttribute',
                    'requiresKnowledge','requiresCompletion','requirements']))
    throw Error('invalid scene task template');
  }
@@ -50,7 +51,7 @@ export function compileTask(command,viewer){
     own(command,'intent')||own(command,'inputs'))throw Error('invalid task command');
  const {registrationId,location,physical,facts,requiresKnowledge=[],successFacts=[],cost=0,...terms}=task;
  if(!id(registrationId)||!id(location)||registrationId===requestId||
-    !only(terms,['description','seconds','check','method','dc','minimumAttribute','requiresCompletion','requirements'])||
+    !only(terms,['description','seconds','check','method','rehearsal','dc','minimumAttribute','requiresCompletion','requirements'])||
     !(object(terms.check)||!own(terms,'check')&&!own(terms,'dc')&&own(physical,'effort'))||
     !Array.isArray(successFacts)||facts!==undefined&&(!object(facts)||!Object.entries(facts)
      .every(([k,f])=>successFacts.includes(k)&&f?.kind==='fact'&&f.discovery==='resolved')))
@@ -82,7 +83,7 @@ function insightStatus(s,actorId,fact,lessons){
 export function preflightTasks(s,viewer,commands,scene=false){
  if(!gmAuthorized(s,'gm')||!id(viewer)||!own(s.actors,viewer)||s.actors[viewer].agency)throw Error('unauthorized');
  if(!Array.isArray(commands)||commands.length>(scene?96:16))throw Error('invalid task commands');
- const checks=[],pending=new Set();
+ const checks=[],pending=new Set(),inspired=new Set();
  const draft={...s,targets:{...s.targets},world:{...s.world,facts:{...s.world.facts}}};
  let prior=false;
  for(const command of commands){
@@ -110,6 +111,10 @@ export function preflightTasks(s,viewer,commands,scene=false){
     draft.world.facts[k]=f;
    }
    draft.targets[targetId]=t;
+   if(c.check?.inspiration){
+    if(inspired.has(c.check.inspiration))throw Error('duplicate inspiration');
+    inspired.add(c.check.inspiration);
+   }
    for(const side of [c.check,c.check?.opponent]){
     if(!side?.insight)continue;
     const who=side===c.check?actorId:side.actorId;
@@ -168,8 +173,12 @@ export function taskGuide(s,viewer,selection){
    m.move!==undefined&&!id(m.move)||m.after!==undefined&&!id(m.after)||m===method&&(move!==undefined||after!==undefined))
   throw Error('invalid task method');
  const out={actorId,location:a.location,vocabulary:checkVocabulary,
-  guidance:'Use a routine for ordinary effort. Compare like obstacles before selecting a DC. Apply only earned, relevant insight. Verify willingness separately. A quote reserves nothing.'};
- if(m)out.method=methodView(s,actorId,m,limit);
+  guidance:'Let familiar practice ride with the scene. Check only a consequential change. Use a routine for ordinary effort. Compare like obstacles before selecting a DC. Apply only earned, relevant insight. Verify willingness separately. A quote reserves nothing.'};
+ if(m){
+  out.method=methodView(s,actorId,m,limit);
+  if(m.move&&out.method.kind==='drill'&&a.location===s.actors[viewer].location&&a.living)
+   out.background=growthView(s,viewer,{actorId,method:{fact:m.fact,move:m.move},purpose:'background'});
+ }
  else out.methods=a.knowledge.filter(f=>s.world.facts[f]?.method).slice(-limit).reverse().map(fact=>({
   fact,name:s.world.facts[fact].method.name,kind:s.world.facts[fact].method.kind}));
  if(skill!==undefined){

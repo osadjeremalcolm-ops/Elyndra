@@ -7,6 +7,8 @@ import {currentRulesReason,passageOutlook,nativeProgressionReport} from './engin
 import {gmAuthorized,gmContext} from './world-registry.mjs';
 import {disclosedPeople} from './character-presentation.mjs';
 import {socialHistory} from './campaign-history.mjs';
+import {growthView} from './growth.mjs';
+import {nativeOpportunity} from './native-opportunities.mjs';
 import {resumeMemory,gmJudgement} from './scene-memory.mjs';
 import {activeControl,activeSurrender,surrenderOffers} from './combat.mjs';
 import {recoveryView} from './combat-timing.mjs';
@@ -218,14 +220,16 @@ export function turnBrief(s,actorId,selection={}){
  if(obsolete)throw Error(obsolete);
  if(s.actors[actorId]?.agency)throw Error('unauthorized');
  if(!selection||typeof selection!=='object'||Array.isArray(selection))throw Error('invalid play selection');
- const {lineageActor,trainingTarget,worldbuilding,wealth,nativeQuote,taskGuide,lookup,nameCheck,...query}=selection;
+ const {lineageActor,trainingTarget,worldbuilding,wealth,nativeQuote,taskGuide,lookup,nameCheck,growth,nativeOpportunity:occasion,...query}=selection;
  const {campaignId,rulesVersion,revision,time,play}=gmContext(s,'gm',actorId,{play:query});
  const {location,date,grounding,events,settlements,surroundings,places,leads,sources}=play;
  const evidenceView=evidence(s,actorId,grounding??{people:[],facts:[]},selection.topics);
  const cast=new Set(evidenceView.grounding.people.map(p=>p.id));
  const people=play.people.filter(p=>cast.has(p.id)).map(({id,voice,portrayal,goals})=>({id,voice,portrayal,goals}));
  const {region,realm,habitat,local}=surroundings??{};
- const privateGM={judgement:gmJudgement,people,...(play.portrayal?{portrayal:play.portrayal}:{}),events,settlements,region,realm,
+ const development=growthView(s,actorId,growth,query);
+ const privateGM={judgement:gmJudgement,...(development?{growth:development}:{}),
+  ...(occasion!==undefined?{nativeOpportunity:nativeOpportunity(s,actorId,occasion)}:{}),people,...(play.portrayal?{portrayal:play.portrayal}:{}),events,settlements,region,realm,
   ...(nameCheck===undefined?{}:{nameCheck:checkFamilyName(s,actorId,nameCheck)}),
   ...(lookup!==undefined?{lookup:focusedRecall(s,actorId,
    lookup&&typeof lookup==='object'&&!Array.isArray(lookup)?{actorIds:selection.actorIds,...lookup}:lookup)}:{}),

@@ -295,12 +295,29 @@ function validMethodRecord(s,k,x,r){
    JSON.stringify(m.native)===JSON.stringify(native)&&int(m.before)&&int(m.after,m.before)&&x.properties[property]===m.after;
  });
 }
+// A maker may favour one useful property at the expense of another.
+// The inspiration stays in the maker's known sources. Merely holding
+// the finished object never teaches its story, its recipe or its magic.
+const capability=k=>id(k)&&!k.startsWith('wear-slot-')&&
+ !['mass-kg','storage-carried-content-percent','consume-seconds','durability-wear','inscription-layers'].includes(k);
+export function validEmphasis(x){
+ return only(x,['source','favor','sacrifice'])&&id(x.source)&&capability(x.favor)&&
+  capability(x.sacrifice)&&x.favor!==x.sacrifice;
+}
+function validEmphasisDesign(s,d){
+ const x=d.emphasis;
+ return validEmphasis(x)&&!d.process&&!d.manuscript?.stationery&&
+  d.knowledge?.includes(x.source)&&s.world?.facts[x.source]?.kind==='fact'&&
+  (d.methods===undefined||Array.isArray(d.methods))&&
+  [x.favor,x.sacrifice].every(k=>own(d.properties,k)&&!d.methods?.some(m=>m?.property===k));
+}
 export function validateCreation(s,r){
  const d=r.creation;if(d===undefined)return;
  const personal=d?.manuscript?.stationery!==undefined;
  if(personal)validateHandCopy(s,r);
  const profession=s.economy?.professions[d?.profession],out=Object.entries(r.outputs),process=d?.process;
- if(!only(d,['profession','skills','properties','knowledge','challenge','process','insight','capabilities','specialisation','alternatives','equipment','medicine','serving','mechanism','native','methods','contributors','distinction','recognition','manuscript','facility','gradeCeiling'])||!personal&&(!profession||!Array.isArray(d.skills)||!d.skills.length||new Set(d.skills).size!==d.skills.length||!d.skills.every(k=>profession.skills.includes(k)))||!int(d.challenge,1,100)||d.knowledge!==undefined&&(!Array.isArray(d.knowledge)||!d.knowledge.every(k=>id(k)&&own(s.world?.facts,k)))||d.capabilities!==undefined&&(!properties(d.capabilities)||Object.values(d.capabilities).some(v=>v<1))||d.insight!==undefined&&(!label(d.insight)||s.world?.facts[d.insight]?.discovery!=='resolved'||s.world.facts[d.insight].kind!=='fact')||out.length!==1||(!process&&(!rec(d.properties)||!d.manuscript&&!Object.keys(d.properties).length||out[0][1]!==1))||s.goods.items[out[0][0]].creationRecord||Object.keys(r.failure).some(k=>s.goods.items[k].creationRecord))throw Error('invalid creation design');
+ if(!only(d,['profession','skills','properties','knowledge','challenge','process','insight','capabilities','specialisation','alternatives','equipment','medicine','serving','mechanism','native','methods','contributors','distinction','recognition','manuscript','facility','gradeCeiling','emphasis'])||!personal&&(!profession||!Array.isArray(d.skills)||!d.skills.length||new Set(d.skills).size!==d.skills.length||!d.skills.every(k=>profession.skills.includes(k)))||!int(d.challenge,1,100)||d.knowledge!==undefined&&(!Array.isArray(d.knowledge)||!d.knowledge.every(k=>id(k)&&own(s.world?.facts,k)))||d.capabilities!==undefined&&(!properties(d.capabilities)||Object.values(d.capabilities).some(v=>v<1))||d.insight!==undefined&&(!label(d.insight)||s.world?.facts[d.insight]?.discovery!=='resolved'||s.world.facts[d.insight].kind!=='fact')||out.length!==1||(!process&&(!rec(d.properties)||!d.manuscript&&!Object.keys(d.properties).length||out[0][1]!==1))||s.goods.items[out[0][0]].creationRecord||Object.keys(r.failure).some(k=>s.goods.items[k].creationRecord))throw Error('invalid creation design');
+ if(own(d,'emphasis')&&!validEmphasisDesign(s,d))throw Error('invalid craft emphasis');
  if(d.mechanism!==undefined)validateMechanism(s,r,s.goods.items[out[0][0]].kind);
  if(d.gradeCeiling!==undefined&&!creationGradeNames.includes(d.gradeCeiling))throw Error('invalid creation grade classification');
  if(d.facility!==undefined){
@@ -406,7 +423,7 @@ export function validateCreatedItem(s,k,item){
  if(d.process){
   if(!expected.quantity||x.quantity!==expected.quantity||JSON.stringify(item.material)!==JSON.stringify(expected.material)||JSON.stringify(x.properties)!==JSON.stringify(expected.material.properties)||x.grade!==expected.material.grade)throw Error('invalid processed material provenance');
  }else{
-  const verify=x.methods||x.selection!==undefined||d.equipment||d.medicine||d.manuscript||d.facility||d.serving||d.mechanism||
+  const verify=d.emphasis||x.methods||x.selection!==undefined||d.equipment||d.medicine||d.manuscript||d.facility||d.serving||d.mechanism||
    ['food','clothing','accessory','container','storage'].includes(item.kind);
   if(x.quantity!==undefined||item.material!==undefined||
      Object.keys(x.properties).length!==Object.keys(d.properties).length||
@@ -475,7 +492,8 @@ export function prepareCreation(s,a,recipe,stockOwner=a,selected=resolveCreation
  if(d.methods&&d.process&&!Object.keys(r.inputs).some(k=>own(s.goods.items[k].material?.properties,d.process.treatment.property)))return {reason:'material-selection'};
  // The before/after reading cannot serve as a free assay. An unrelated
  // seal, e.g. on the origin of an otherwise known metal, is immaterial.
- for(const {property} of d.methods??[]){
+ const emphasis=d.emphasis?[{property:d.emphasis.favor},{property:d.emphasis.sacrifice}]:[];
+ for(const {property} of [...(d.methods??[]),...emphasis]){
   for(const k of d.process?Object.keys(r.inputs):d.properties[property]){
    const seals=s.goods.items[k].appraisal;
    if(seals&&['purity','condition','properties','property-'+property].some(field=>own(seals,field)&&!actor.knowledge.includes(seals[field])))
@@ -554,14 +572,26 @@ function processedProfile(s,r,quality){
  }
  return {quantity,material,...(residue?{residue}:{})};
 }
-function derivedProperties(s,r,quality){
- const derived={};
+function derivedProperties(s,r,quality,effect){
+ const derived={},emphasis=r.creation.emphasis;
+ // Redistribute at most ten points of workmanship in each property's
+ // own units. Never exceed the real stock, turn a zero into a bonus,
+ // lower a functioning part to zero, or get a free gain from rounding.
+ const shift=emphasis?Math.min(10,100-quality,quality-1):0;
+ let improved,reduced;
  for(const [prop,sources] of Object.entries(r.creation.properties??{})){
   const effective=sources.map(k=>{const item=s.goods.items[k],m=item.material;return m?BigInt(m.properties[prop])*BigInt(m.purity)*BigInt(m.condition)/10000n:BigInt(item.creationRecord.properties[prop]);});
   const mechanism=r.creation.mechanism;
   const base=mechanism?.property===prop?mechanismCapacity(s,mechanism):effective.reduce((a,b)=>a<b?a:b);
   derived[prop]=Number(base*BigInt(quality)/100n);
   if(mechanism&&prop==='service-life')derived[prop]=Math.max(1,derived[prop]);
+  if(shift&&prop===emphasis.favor)improved=Number(base*BigInt(quality+shift)/100n);
+  if(shift&&prop===emphasis.sacrifice)reduced=Math.max(1,Number(base*BigInt(quality-shift)/100n));
+ }
+ if(shift&&derived[emphasis.favor]>0&&improved>derived[emphasis.favor]&&reduced<derived[emphasis.sacrifice]){
+  derived[emphasis.favor]=improved;
+  derived[emphasis.sacrifice]=reduced;
+  if(effect)effect.traded=true;
  }
  return derived;
 }
@@ -571,6 +601,12 @@ export function creationLearningApplication(s,recipe){
  const r=s.goods.recipes[recipe],d=r.creation;
  const canonical=x=>Array.isArray(x)?x.map(canonical):rec(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
  const {challenge,recognition,distinction,gradeCeiling,...method}=d;
+ if(d.emphasis){
+  const {source,...trade}=d.emphasis;
+  method.emphasis=trade;
+  method.knowledge=method.knowledge.filter(k=>k!==source);
+  if(!method.knowledge.length)delete method.knowledge;
+ }
  // Each original has a distinct manual for access. Its title and maker
  // do not turn the same physical operation into new practical experience.
  if(recipe.startsWith('original-physical-')&&method.knowledge){
@@ -580,6 +616,27 @@ export function creationLearningApplication(s,recipe){
  const output=Object.keys(r.outputs)[0],item=s.goods.items[output];
  const structure=canonical({inputs:r.inputs,tools:r.tools,output:{kind:item.kind,quantity:r.outputs[output],material:item.material??null},method});
  return 'craft:'+createHash('sha256').update(JSON.stringify(structure)).digest('hex');
+}
+function finishedPractice(s,a,plan,d,seconds,effect){
+ if(d.manuscript?.stationery)return {};
+ const application=d.emphasis&&!effect.traded?undefined:creationLearningApplication(s,plan.recipe);
+ const firstUse=()=>{
+  // Completing a design leaves permanent maker provenance even if the
+  // lot was sold, given away or consumed. Ignore the just-made product.
+  if(!d.emphasis&&!d.methods&&!d.mechanism&&!d.manuscript&&!d.insight&&
+     !d.native?.some(n=>n.application)&&!plan.recipe.startsWith('original-physical-'))return false;
+  const seen=new Set();
+  for(const item of Object.values(s.goods.items)){
+   const x=item.creationRecord;
+   if(!x||x.residue||x.maker!==a||x.revision>=s.revision||seen.has(x.design))continue;
+   if(x.design===plan.recipe||creationLearningApplication(s,x.design)===application)return false;
+   seen.add(x.design);
+  }
+  return true;
+ };
+ let fresh;
+ return advanceMastery(s.actors[a].career[d.profession],plan.practiceSkills??d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s,
+  {application,seconds,firstUse:()=>fresh??=firstUse()});
 }
 function creationQuality(plan,d,margin){
  return Math.min(100,Math.max(1,50+Math.floor(plan.competency/2)+Math.min(20,margin)-Math.floor(d.challenge/4)+(plan.workmanship??0)));
@@ -606,7 +663,7 @@ export function finishCreation(s,a,plan,total,dc,modifier,nativeWork,seconds,rec
  const quality=work?Math.floor((earlierWork(s,plan.recipe)+shiftQuality)/work.shifts):shiftQuality;
  const processed=d.process?processedProfile(s,r,quality):null;
  if(processed&&!processed.quantity)return {quantity:0,quality,growth:{}};
- const derived=processed?processed.material.properties:derivedProperties(s,r,quality);
+ const effect={},derived=processed?processed.material.properties:derivedProperties(s,r,quality,effect);
  const methods=plan.methods?realiseMethods(s,r,derived,plan.methods):null;
  // A high-grade constituent or subject does not guarantee a high-grade result.
  const grade=processed?processed.material.grade:finishedGrade(s,r,quality);
@@ -617,7 +674,7 @@ export function finishCreation(s,a,plan,total,dc,modifier,nativeWork,seconds,rec
  if(processed?.residue){const v=processed.residue,lot=key+'-residue',record={...creationRecord,residue:true,quantity:v.quantity,properties:v.material.properties};s.goods.items[lot]={name:s.goods.items[d.process.residue.item].name,kind:'material',creationRecord:record,material:v.material};residue={item:lot,quantity:v.quantity};}
  // Residue is untreated. Only the primary product bears the technique.
  if(methods)Object.assign(creationRecord,{methods,methodReceipt:receipt});
- const growth=d.manuscript?.stationery?{}:advanceMastery(s.actors[a].career[d.profession],plan.practiceSkills??d.skills,d.challenge,s.actors[a],s.economy.professions[d.profession],s,{application:creationLearningApplication(s,plan.recipe),seconds});
+ const growth=finishedPractice(s,a,plan,d,seconds,effect);
  const learned=d.insight&&!s.actors[a].knowledge.includes(d.insight)?[d.insight]:[];
  s.actors[a].knowledge.push(...learned);
  return {key,record:creationRecord,growth,...(work?{shiftQuality}:{}),quantity:processed?.quantity??1,learned,...(residue?{residue}:{})};

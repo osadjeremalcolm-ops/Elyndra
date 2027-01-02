@@ -1191,6 +1191,10 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
    row('Mana spent by body',p.manaCost,'MU'),row('Stamina spent by body',p.staminaCost));
   if(m.threshold&&!m.threshold.passThrough)rows.push(row('Movement','Stopped at a threshold'));
  }
+ if(r.rehearsal?.gained&&!r.npcAction){
+  const x=r.rehearsal;
+  rows.push(row(label(x.skill)+' practice',signed(x.gained)+' · '+skillStage(ordinaryTier(x.practice))));
+ }
  if(r.check)out.push(skillWindow(r.check,r));
  for(const x of r.gameplayResistance??[])out.push(skillWindow(x,x));
  if(r.combat?.intrinsicProtection?.manifestation){const x=r.combat.intrinsicProtection;rows.push(row('Manifested protection',label(x.manifestation.foundation)),row('Absorbed',x.absorbed));}
